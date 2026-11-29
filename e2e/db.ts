@@ -450,6 +450,8 @@ export async function setPaidPeriodEnded(email: string, daysAgo: number): Promis
      WHERE "organizationId" = (SELECT m."organizationId" FROM member m JOIN "user" u ON u.id = m."userId" WHERE u.email = $1 LIMIT 1) AND "endDate" IS NULL`,
     [email, daysAgo],
   );
+  // #104: the same in Ops's snapshot; validUntil stays ahead so only the paid period has ended, not the snapshot itself.
+  await updateOpsSnapshot(email, (data) => ({ ...data, status: "ACTIVE", trialEndsAt: null, currentPeriodEnd: new Date(Date.now() - daysAgo * 86_400_000).toISOString(), validUntil: new Date(Date.now() + 86_400_000).toISOString() }));
 }
 
 /** Adds `count` plain customers to the user's business, for the list paging spec. */
@@ -621,6 +623,22 @@ export async function getLatestInvoiceLink(organizationId: string, event: "invoi
   return rows[0]?.url ?? null;
 }
 
+/**
+ * With OPS_BILLING on, Caterly reads Ops's snapshot (`ops_snapshot`), not the subscription rows, so a plan change made for a test has to be made there too.
+ * Waits up to 20 s for the first snapshot Ops sends the new kitchen, then rewrites its data with `change`. Does nothing with OPS_BILLING off.
+ */
+async function updateOpsSnapshot(email: string, change: (data: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+  if (process.env.OPS_BILLING !== "1") return;
+  for (let i = 0; i < 40; i++) {
+    const { rows } = await pool.query(`SELECT s."businessId", s.data FROM ops_snapshot s JOIN member m ON m."organizationId" = s."organizationId" JOIN "user" u ON u.id = m."userId" WHERE u.email = $1 LIMIT 1`, [email]);
+    if (rows[0]) {
+      await pool.query(`UPDATE ops_snapshot SET data = $2::jsonb WHERE "businessId" = $1`, [rows[0].businessId, JSON.stringify(change(rows[0].data))]);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
 /** Chunk 20: runs a kitchen's trial out (or a paid period out), so the paywall applies. */
 export async function expireSubscription(email: string): Promise<void> {
   await pool.query(
@@ -628,6 +646,8 @@ export async function expireSubscription(email: string): Promise<void> {
      WHERE "endDate" IS NULL AND "organizationId" IN (SELECT m."organizationId" FROM member m JOIN "user" u ON u.id = m."userId" WHERE u.email = $1)`,
     [email],
   );
+  // #104: the same trial end in Ops's snapshot.
+  await updateOpsSnapshot(email, (data) => ({ ...data, status: "TRIALING", trialEndsAt: new Date(Date.now() - 86_400_000).toISOString() }));
 }
 
 /** Chunk 20: what a successful payment leaves behind, without going through Razorpay. */
@@ -640,19 +660,11 @@ export async function activatePaidPlan(email: string, planCode: string, daysFrom
      FROM org, subscription_plan p WHERE p.code = $2`,
     [email, planCode, String(daysFromNow), interval],
   );
-  // With OPS_BILLING on, Caterly reads Ops's snapshot instead of these rows, so the snapshot is made paid too (once Ops has sent the first one).
-  if (process.env.OPS_BILLING === "1") {
-    for (let i = 0; i < 40; i++) {
-      const { rows } = await pool.query(`SELECT s."businessId", s.data FROM ops_snapshot s JOIN member m ON m."organizationId" = s."organizationId" JOIN "user" u ON u.id = m."userId" WHERE u.email = $1 LIMIT 1`, [email]);
-      if (rows[0]) {
-        const end = new Date(Date.now() + daysFromNow * 86_400_000).toISOString();
-        const data = { ...rows[0].data, status: "ACTIVE", plan: { code: planCode, name: planCode }, interval, trialEndsAt: null, currentPeriodEnd: end, validUntil: end, entitlements: { ...rows[0].data.entitlements, ...entitlements } };
-        await pool.query(`UPDATE ops_snapshot SET data = $2::jsonb WHERE "businessId" = $1`, [rows[0].businessId, JSON.stringify(data)]);
-        return;
-      }
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
+  // The snapshot is made paid too. validUntil is how long the snapshot itself holds, not the period: a past one (an ended period) would make Caterly
+  // ignore the snapshot as invalid ("validUntil is before issuedAt", #104), so it stays at least a day ahead.
+  const end = new Date(Date.now() + daysFromNow * 86_400_000).toISOString();
+  const validUntil = new Date(Date.now() + Math.max(daysFromNow, 1) * 86_400_000).toISOString();
+  await updateOpsSnapshot(email, (data) => ({ ...data, status: "ACTIVE", plan: { code: planCode, name: planCode }, interval, trialEndsAt: null, currentPeriodEnd: end, validUntil, entitlements: { ...(data.entitlements as object), ...entitlements } }));
 }
 
 /** Chunk 23: moves a kitchen onto a plan that includes multiple locations (its own plan row, not the shared ones). */
@@ -982,3 +994,4 @@ export async function seedMealPlan(orderId: string): Promise<void> {
     );
   }
 }
+

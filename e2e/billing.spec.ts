@@ -4,7 +4,8 @@ import { signUpCaterer } from "./auth-helpers";
 
 /**
  * A kitchen whose trial has run out can sign in but reaches only the "plan ended" screen. Caterly takes no payment itself (AJ, 2026-11-14): the Business Admin
- * renews in the Platterly Store, and /subscribe and /settings/subscription only send people there. Once a payment lands the whole account opens again.
+ * renews in the Platterly Store, and the old /subscribe address only sends people there (/settings/subscription is the read-only Subscription page again
+ * since 2026-11-15, covered by plan-billing-view.spec.ts). Once a payment lands the whole account opens again.
  * Razorpay is not called here, so a landed payment is simulated in the DB.
  */
 
@@ -21,14 +22,12 @@ test("an ended trial lands on the plan-ended screen only; the Admin renews in th
   cleanupEmails.push(email);
   await signUpCaterer(page, email, { firstName: "Bill", lastName: "Payer", phone: "9800000077" });
 
-  // Fresh trial: the app is open. The old billing addresses send the Admin to the Store (the browser's request to the Store is what is checked).
+  // Fresh trial: the app is open. The old billing address sends the Admin to the Store (the browser's request to the Store is what is checked).
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard/);
-  for (const path of ["/subscribe", "/settings/subscription"]) {
-    const toStore = page.waitForRequest(/store\.localhost:3300\/manage\/caterly/, { timeout: 15_000 });
-    await page.goto(path).catch(() => undefined);
-    await toStore;
-  }
+  const toStore = page.waitForRequest(/store\.localhost:3300\/manage\/caterly/, { timeout: 15_000 });
+  await page.goto("/subscribe").catch(() => undefined);
+  await toStore;
   await page.goto("/dashboard");
 
   await expireSubscription(email);
