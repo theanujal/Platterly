@@ -30,9 +30,10 @@ test.afterAll(async () => {
   await pool.end();
 });
 
-const signed = () => {
+// The site build's signature: v2, for the path it is sent to (security F12).
+const signed = (path: string) => {
   const ts = Math.floor(Date.now() / 1000);
-  return { "x-platterly-timestamp": String(ts), "x-platterly-signature": `v1=${createHmac("sha256", envValue("SITE_SECRET")).update(`${ts}.`).digest("hex")}`, "x-platterly-event-id": "e2e" };
+  return { "x-platterly-timestamp": String(ts), "x-platterly-signature": `v2=${createHmac("sha256", envValue("SITE_SECRET")).update(`${ts}.GET.${path}.`).digest("hex")}`, "x-platterly-event-id": "e2e" };
 };
 
 test("staff write a post in the visual editor with a picture, keep a draft out of the site, and the picture library protects what is in use", async ({ page, request }) => {
@@ -90,13 +91,13 @@ test("staff write a post in the visual editor with a picture, keep a draft out o
   // Pictures are served to signed-in staff and the signed site build only.
   expect((await page.request.get(`/uploads/${mediaName}`)).status()).toBe(200);
   expect((await request.get(`/api/site/media/${mediaName}`)).status()).toBe(401);
-  const build = await request.get(`/api/site/media/${mediaName}`, { headers: signed() });
+  const build = await request.get(`/api/site/media/${mediaName}`, { headers: signed(`/api/site/media/${mediaName}`) });
   expect(build.status()).toBe(200);
   expect(build.headers()["content-type"]).toBe("image/png");
   expect((await build.body()).equals(PNG)).toBe(true);
 
   // It is in the content the site builds from, with its picture listed.
-  const bundle = await (await request.get("/api/site/content", { headers: signed() })).json();
+  const bundle = await (await request.get("/api/site/content", { headers: signed("/api/site/content") })).json();
   expect(bundle.posts.some((p: { slug: string }) => p.slug === SLUG)).toBe(true);
   expect(bundle.media).toContain(mediaName);
 
@@ -111,7 +112,7 @@ test("staff write a post in the visual editor with a picture, keep a draft out o
   await page.getByLabel("Status").selectOption("DRAFT");
   await page.getByRole("button", { name: "Add post" }).click();
   await expect(page.locator("p[role=status]")).toContainText("Saved");
-  const withDraft = await (await request.get("/api/site/content", { headers: signed() })).json();
+  const withDraft = await (await request.get("/api/site/content", { headers: signed("/api/site/content") })).json();
   expect(withDraft.posts.some((p: { slug: string }) => p.slug === DRAFT)).toBe(false);
   await page.goto("/site/posts");
   await expect(page.getByRole("row").filter({ hasText: "E2E draft post" })).toContainText("Draft");

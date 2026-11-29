@@ -44,7 +44,8 @@ test("the content endpoint is closed to anyone without the signature", async ({ 
   const secret = envValue("SITE_SECRET");
   if (secret) {
     const timestamp = Math.floor(Date.now() / 1000);
-    const headers = { "x-platterly-timestamp": String(timestamp), "x-platterly-signature": `v1=${createHmac("sha256", secret).update(`${timestamp}.`).digest("hex")}`, "x-platterly-event-id": "e2e" };
+    // v2, signed for this route (security F12).
+    const headers = { "x-platterly-timestamp": String(timestamp), "x-platterly-signature": `v2=${createHmac("sha256", secret).update(`${timestamp}.GET./api/site/content.`).digest("hex")}`, "x-platterly-event-id": "e2e" };
     const ok = await request.get("/api/site/content", { headers });
     expect(ok.status()).toBe(200);
     expect((await ok.json()).version).toBe(1);

@@ -24,12 +24,14 @@ if (!url || !secret) {
 }
 
 try {
-  // docs/ops-contract.md, "The website content": HMAC-SHA256 over "<timestamp>." (an empty body), like every signed ops call.
-  const signed = () => {
+  // docs/ops-contract.md, "The website content": v2, HMAC-SHA256 over "<timestamp>.GET.<path with query>." (an empty body), so a
+  // signature opens only the address it was made for (security F12).
+  const signed = (target) => {
     const timestamp = Math.floor(Date.now() / 1000);
-    return { "x-platterly-timestamp": String(timestamp), "x-platterly-signature": `v1=${createHmac("sha256", secret).update(`${timestamp}.`).digest("hex")}`, "x-platterly-event-id": `site-build-${timestamp}`, "x-platterly-contract": "1" };
+    const { pathname, search } = new URL(target);
+    return { "x-platterly-timestamp": String(timestamp), "x-platterly-signature": `v2=${createHmac("sha256", secret).update(`${timestamp}.GET.${pathname}${search}.`).digest("hex")}`, "x-platterly-event-id": `site-build-${timestamp}`, "x-platterly-contract": "1" };
   };
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000), headers: signed() });
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000), headers: signed(url) });
   if (!response.ok) throw new Error(`Platterly Ops refused the content request (${response.status}). Check OPS_CONTENT_URL and SITE_SECRET.`);
   const data = await response.json();
   if (data.version !== 1 || !Array.isArray(data.releases) || !Array.isArray(data.posts) || !Array.isArray(data.pages)) throw new Error("Platterly Ops sent content in a shape this site does not understand.");
@@ -44,7 +46,8 @@ try {
   rmSync(uploads, { recursive: true, force: true });
   if (wanted.size > 0) mkdirSync(uploads, { recursive: true });
   for (const name of wanted) {
-    const picture = await fetch(new URL(`/api/site/media/${encodeURIComponent(name)}`, url), { signal: AbortSignal.timeout(30_000), headers: signed() });
+    const pictureUrl = new URL(`/api/site/media/${encodeURIComponent(name)}`, url);
+    const picture = await fetch(pictureUrl, { signal: AbortSignal.timeout(30_000), headers: signed(pictureUrl) });
     if (!picture.ok) throw new Error(`The picture ${name} is used by the content but Ops answered ${picture.status} for it.`);
     writeFileSync(join(uploads, name), Buffer.from(await picture.arrayBuffer()));
   }

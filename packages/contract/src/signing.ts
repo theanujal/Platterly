@@ -7,7 +7,7 @@ import { CONTRACT_VERSION, SIGNATURE_TOLERANCE_SECONDS } from "./version";
  * A request between ops and a product is also bound to where it is going (issue 80), so one captured request can't be
  * replayed against another route or another business's id:
  *   X-Platterly-Signature: v2=<hex HMAC-SHA256 of "<timestamp>.<METHOD>.<path with query>.<raw body>">
- * Responses, and the website's own calls, stay v1. One secret per product per direction. During a rotation both the old
+ * The website build's content and picture reads are v2 too (security F12). Responses and the publish hook stay v1. One secret per product per direction. During a rotation both the old
  * and the new secret are valid, so verify takes a list.
  */
 export const HEADERS = {

@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { signedHeaders, verifyRequest } from "@platterly/contract";
+import { requestTarget, signedHeaders, verifyRequest } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import { ensureCateringProduct } from "@/modules/plans/__tests__/catering-product";
 import { GET as getContent } from "@/app/api/site/content/route";
@@ -204,16 +204,21 @@ describe("saving and the bundle", () => {
 
 describe("the signed content endpoint", () => {
   const call = (headers: Record<string, string>) => getContent(new Request("http://ops.test/api/site/content", { headers }));
+  // Signed for this route (v2, security F12); the host is left out, so the site may reach Ops by another address.
+  const target = requestTarget("GET", "https://ops.example/api/site/content");
   it("answers a correctly signed request and refuses everything else", async () => {
     await saveSiteNotice({ enabled: true, text: "Hello", linkLabel: "", linkHref: "" }, null);
-    const good = await call(signedHeaders(SECRET, "build-1", ""));
+    const good = await call(signedHeaders(SECRET, "build-1", "", { target }));
     expect(good.status).toBe(200);
     expect((await good.json()).notice.text).toBe("Hello");
     expect((await call({})).status).toBe(401);
-    expect((await call(signedHeaders("wrong-secret", "build-1", ""))).status).toBe(401);
-    expect((await call(signedHeaders(SECRET, "build-1", "", { now: Math.floor(Date.now() / 1000) - 3600 }))).status).toBe(401);
+    expect((await call(signedHeaders("wrong-secret", "build-1", "", { target }))).status).toBe(401);
+    expect((await call(signedHeaders(SECRET, "build-1", "", { target, now: Math.floor(Date.now() / 1000) - 3600 }))).status).toBe(401);
+    // A v1 signature (not bound to a route) and a v2 signature made for another route are both refused.
+    expect((await call(signedHeaders(SECRET, "build-1", ""))).status).toBe(401);
+    expect((await call(signedHeaders(SECRET, "build-1", "", { target: requestTarget("GET", "https://ops.example/api/site/media/a.png") }))).status).toBe(401);
     delete process.env.SITE_SECRET;
-    expect((await call(signedHeaders(SECRET, "build-1", ""))).status).toBe(404);
+    expect((await call(signedHeaders(SECRET, "build-1", "", { target }))).status).toBe(404);
   });
 });
 
