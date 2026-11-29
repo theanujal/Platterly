@@ -122,7 +122,11 @@ test("staff write a post in the visual editor with a picture, keep a draft out o
   await expect(card).toContainText("E2E editor post");
   await expect(card.getByRole("button", { name: "Delete" })).toBeDisabled();
   // Bad uploads are refused with a plain message.
-  const refused = await page.request.post("/api/site/media", { multipart: { file: { name: "evil.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg onload='alert(1)'/>") } } });
+  // page.request sends no Origin of its own; a browser fetch from Ops does.
+  const svg = { file: { name: "evil.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg onload='alert(1)'/>") } };
+  const refused = await page.request.post("/api/site/media", { headers: { origin: new URL(page.url()).origin }, multipart: svg });
   expect(refused.status()).toBe(400);
   expect((await refused.json()).error).toContain("PNG, JPG, GIF or WebP");
+  // An upload sent from another site is refused even with the staff cookie (security F6).
+  expect((await page.request.post("/api/site/media", { headers: { origin: "https://evil.test" }, multipart: svg })).status()).toBe(403);
 });

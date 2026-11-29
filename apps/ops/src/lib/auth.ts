@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
  * Ops staff sign in here and nowhere else; these accounts are separate from every product's logins (AJ, 2026-10-05).
  * There is no sign-up: staff are created by `npm run ops:create-staff`.
  */
-function trustedOrigins(): string[] {
+export function trustedOrigins(): string[] {
   const extra = (process.env.OPS_TRUSTED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return [process.env.BETTER_AUTH_URL ?? "http://ops.localhost:3200", ...extra];
 }
