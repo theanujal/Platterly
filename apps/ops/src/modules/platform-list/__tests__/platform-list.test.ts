@@ -180,6 +180,8 @@ describe("platform product list (F6.1.0)", () => {
 
     it("in production accepts a correctly signed request that came through the proxy over https", async () => {
       const sign = await provisionKnown();
+      // Production reads stored secrets only with OPS_SECRETS_KEY (security F9); CI has none, so use the key the secret was just stored with.
+      vi.stubEnv("OPS_SECRETS_KEY", process.env.OPS_SECRETS_KEY || process.env.BETTER_AUTH_SECRET!);
       vi.stubEnv("NODE_ENV", "production");
       expect((await call(sign, { headers: { "x-forwarded-proto": "https" } })).status).toBe(200);
     });
