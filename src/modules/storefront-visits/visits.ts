@@ -38,7 +38,10 @@ export async function recordVisit(report: VisitReport, headers: Headers, now: Da
     ancestor: short(report.ancestor, 2000),
     ownHost: headers.get("host"),
   });
-  const key = visitorKey(ip, ua, now, process.env.BETTER_AUTH_SECRET ?? "platterly");
+  // Security review F15: the hard-coded salt is for development only.
+  const salt = process.env.BETTER_AUTH_SECRET ?? (process.env.NODE_ENV === "production" ? undefined : "platterly");
+  if (!salt) throw new Error("BETTER_AUTH_SECRET must be set in production.");
+  const key = visitorKey(ip, ua, now, salt);
 
   const location = pickLocation(headers);
   // A reload or a second tab a moment later is the same visit. Two reports can arrive at the same instant, so the

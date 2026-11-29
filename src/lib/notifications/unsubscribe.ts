@@ -8,7 +8,13 @@ import { canonicalUrl } from "@/lib/seo/canonical";
  * It only opts out of promotional messages; the emails a customer asked for (quotation, invoice, receipt,
  * reminders...) keep coming.
  */
-const secret = () => process.env.UNSUBSCRIBE_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "dev-unsubscribe-secret";
+// Security review F14: the hard-coded secret is for development only; production refuses to sign without a real one.
+const secret = () => {
+  const value = process.env.UNSUBSCRIBE_SECRET ?? process.env.BETTER_AUTH_SECRET;
+  if (value) return value;
+  if (process.env.NODE_ENV === "production") throw new Error("UNSUBSCRIBE_SECRET (or BETTER_AUTH_SECRET) must be set in production.");
+  return "dev-unsubscribe-secret";
+};
 
 function sign(customerId: string): string {
   return createHmac("sha256", secret()).update(`unsubscribe:${customerId}`).digest("base64url").slice(0, 22);

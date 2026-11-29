@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { customerIdFromUnsubscribeToken, unsubscribeUrl } from "@/lib/notifications/unsubscribe";
 
 describe("unsubscribe links", () => {
@@ -15,5 +15,17 @@ describe("unsubscribe links", () => {
     expect(customerIdFromUnsubscribeToken("nonsense")).toBeNull();
     expect(customerIdFromUnsubscribeToken("")).toBeNull();
     expect(customerIdFromUnsubscribeToken(".abc")).toBeNull();
+  });
+});
+
+// F14 (security review 2026-11-23): production never signs links with the hard-coded development secret.
+describe("unsubscribe secret in production", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("refuses to sign when no secret is set", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UNSUBSCRIBE_SECRET", undefined);
+    vi.stubEnv("BETTER_AUTH_SECRET", undefined);
+    expect(() => unsubscribeUrl("cust_123")).toThrow(/UNSUBSCRIBE_SECRET/);
   });
 });

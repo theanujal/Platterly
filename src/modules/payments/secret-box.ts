@@ -7,8 +7,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  * has to be configured. A stored value looks like `v1.<iv>.<tag>.<ciphertext>` (base64url).
  */
 function key(): Buffer {
-  const secret = process.env.PAYMENT_SECRETS_KEY ?? process.env.BETTER_AUTH_SECRET;
-  if (!secret) throw new Error("PAYMENT_SECRETS_KEY (or BETTER_AUTH_SECRET) must be set to store payment credentials.");
+  // Security review F9: production needs its own key; only dev falls back to the sign-in secret. Setting PAYMENT_SECRETS_KEY to the
+  // BETTER_AUTH_SECRET value an install used before gives the same key, so values stored earlier stay readable.
+  const production = process.env.NODE_ENV === "production";
+  const secret = process.env.PAYMENT_SECRETS_KEY || (production ? undefined : process.env.BETTER_AUTH_SECRET);
+  if (!secret) throw new Error(production ? "PAYMENT_SECRETS_KEY must be set in production to store payment credentials." : "PAYMENT_SECRETS_KEY (or BETTER_AUTH_SECRET) must be set to store payment credentials.");
   return createHash("sha256").update(`platterly-payments:${secret}`).digest();
 }
 

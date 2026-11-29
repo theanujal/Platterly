@@ -30,11 +30,13 @@ import { PLATFORM_CLIENT_ID, PLATFORM_PROVIDER_ID, platformIssuer } from "@/lib/
  * the linked user's current email is kept for this sign-in. Without that, the refresh would collide on Caterly's unique email and the person could not sign
  * in at all. Everything else (names, phone) still refreshes, and the email follows as soon as the clash is gone.
  */
-async function fetchPlatterlyUserInfo(tokens: { accessToken?: string }): Promise<({ [key: string]: unknown; id: string; email: string; emailVerified: boolean; name?: string; image?: string }) | null> {
+export async function fetchPlatterlyUserInfo(tokens: { accessToken?: string }): Promise<({ [key: string]: unknown; id: string; email: string; emailVerified: boolean; name?: string; image?: string }) | null> {
   if (!tokens.accessToken) return null;
-  const discovery = (await (await fetch(`${platformIssuer()}/.well-known/openid-configuration`, { cache: "no-store" })).json().catch(() => null)) as { userinfo_endpoint?: string } | null;
+  const discovery = (await (await fetch(`${platformIssuer()}/.well-known/openid-configuration`, { cache: "no-store", signal: AbortSignal.timeout(10_000) })).json().catch(() => null)) as { userinfo_endpoint?: string } | null;
   if (!discovery?.userinfo_endpoint) return null;
-  const res = await fetch(discovery.userinfo_endpoint, { headers: { authorization: `Bearer ${tokens.accessToken}` }, cache: "no-store" });
+  // Security review F13: the access token goes only to the issuer's own origin, whatever the discovery document says.
+  if (URL.parse(discovery.userinfo_endpoint)?.origin !== new URL(platformIssuer()).origin) return null;
+  const res = await fetch(discovery.userinfo_endpoint, { headers: { authorization: `Bearer ${tokens.accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
   if (!res.ok) return null;
   const info = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (!info || typeof info.sub !== "string" || typeof info.email !== "string") return null;
@@ -61,7 +63,8 @@ export const auth = betterAuth({
     defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
   },
   // Only the production rehearsal (e2e through one IP) switches this off; never set it in production.
-  ...(process.env.AUTH_RATE_LIMIT_OFF === "1" ? { rateLimit: { enabled: false } } : {}),
+  // Security review F5: ignored in production, as the Platform does.
+  ...(process.env.AUTH_RATE_LIMIT_OFF === "1" && process.env.NODE_ENV !== "production" ? { rateLimit: { enabled: false } } : {}),
   // No password of Caterly's own (AJ, 2026-11-10): sign-in, sign-up, forgot-password and email verification are all done on Platterly's central pages, so the
   // email-and-password and email-code endpoints are switched off here and a hand-written request to them fails.
   emailAndPassword: {

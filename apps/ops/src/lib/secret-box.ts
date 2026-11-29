@@ -7,8 +7,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  * `v1.<iv>.<tag>.<ciphertext>` (base64url). Same format as the catering app's payment-secret box.
  */
 function key(): Buffer {
-  const secret = process.env.OPS_SECRETS_KEY || process.env.BETTER_AUTH_SECRET;
-  if (!secret) throw new Error("OPS_SECRETS_KEY (or BETTER_AUTH_SECRET) must be set to store product secrets.");
+  // Security review F9: production needs its own key; only dev falls back to the sign-in secret. Setting OPS_SECRETS_KEY to the
+  // BETTER_AUTH_SECRET value an install used before gives the same key, so values stored earlier stay readable.
+  const production = process.env.NODE_ENV === "production";
+  const secret = process.env.OPS_SECRETS_KEY || (production ? undefined : process.env.BETTER_AUTH_SECRET);
+  if (!secret) throw new Error(production ? "OPS_SECRETS_KEY must be set in production to store product secrets." : "OPS_SECRETS_KEY (or BETTER_AUTH_SECRET) must be set to store product secrets.");
   return createHash("sha256").update(`platterly-ops:${secret}`).digest();
 }
 
