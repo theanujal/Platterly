@@ -40,9 +40,8 @@ test.afterEach(async () => {
     await identity.query('delete from "user" where email = any($1)', [emails]).finally(() => identity.end());
   }
 });
-test.afterAll(async () => {
-  await pool.end();
-});
+// No pool.end() in afterAll (#147): with fullyParallel a worker can run afterAll and then get another test from this file, which would find the
+// pool ended. The worker's exit closes the connections (see kitchenlogin.spec.ts).
 
 async function fill(page: Page, label: string, value: string, options?: { exact?: boolean }) {
   await page.locator('[data-hydrated="true"]').waitFor();

@@ -35,9 +35,7 @@ test.afterEach(async () => {
     await caterly.query(`delete from organization where "businessId" = $1`, [id]);
   }
 });
-test.afterAll(async () => {
-  await Promise.all([caterly.end(), platform.end(), identity.end(), ops.end()]);
-});
+// No pool.end() in afterAll (#147): with fullyParallel a worker can run afterAll and then get another test from this file. The worker's exit closes them.
 
 async function fill(page: Page, label: string, value: string) {
   await page.locator('[data-hydrated="true"]').waitFor();
