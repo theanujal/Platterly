@@ -311,8 +311,8 @@ test("a name and phone changed in the Account reach Caterly at the next sign-in"
   await page.getByLabel("Phone").fill("+91 98000 00999");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Your details were saved.")).toBeVisible();
-  // Not pushed: Caterly still holds the old details until the person signs in there again.
-  expect(await caterlyRow(to)).toMatchObject({ firstName: "Sso", phone: "+919800000123" });
+  // The save also queues person.profile (apps/platform/src/modules/outbox/person-profile.ts), so Caterly may already have the new details when the
+  // outbox runs before the sign-in below (#148); either way they must be there after it.
 
   await signOutOfAccount(page);
   await expect(page).toHaveURL(/auth\.localhost:3300\/sign-in\?/);
