@@ -11,6 +11,8 @@ test("Order Activity has Orders and Revenue only, and Event Insights and Public 
   const email = `e2e-dashlayout-${Date.now()}@example.test`;
   emails.push(email);
   await signUpCaterer(page, email);
+  // Without a claimed link the Dashboard opens "Create Your Custom Link", which hides the cards from role queries (#106).
+  await markPublicLinkClaimed(email);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/dashboard");
 
