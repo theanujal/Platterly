@@ -53,6 +53,8 @@ export async function disableMember(organizationId: string, memberId: string, ac
   }
 
   const after = await prisma.member.update({ where: { id: memberId }, data: { disabledAt: new Date() } });
+  // Sign them out of every session that is working in this kitchen, as removeMember does; sessions in another kitchen they belong to stay.
+  await prisma.session.deleteMany({ where: { userId: member.userId, activeOrganizationId: organizationId } });
 
   await audit({
     organizationId,

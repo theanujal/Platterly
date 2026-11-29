@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { organization, genericOAuth } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prisma } from "@/lib/db";
 import { ac, roles } from "./permissions";
 import { rememberCentralSubject } from "@/lib/platform/central-subject";
@@ -73,6 +74,13 @@ export const auth = betterAuth({
   //  2. From then on the account row alone decides: the central subject finds the Caterly user, whatever either email later becomes.
   // Anything else (an unverified address on either side, an already-linked user) is refused as "account not linked" and creates no second user.
   account: { accountLinking: { enabled: true, requireLocalEmailVerified: true, trustedProviders: [] as string[] } },
+  // Security review F2: Better Auth's /organization/* endpoints skip the app's tenant rules (roles, disabled members, plan locks), so a browser gets 404.
+  // Only HTTP requests carry ctx.request; the app's own server calls through auth.api.* (invitations, member roles, active kitchen) still run.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.request && ctx.path.startsWith("/organization/")) throw new APIError("NOT_FOUND");
+    }),
+  },
   user: {
     additionalFields: {
       /**
@@ -159,6 +167,8 @@ export const auth = betterAuth({
       ac,
       roles,
       creatorRole: "owner",
+      // Kitchens are made by auto-provision (Prisma) only, never by a signed-in person through Better Auth.
+      allowUserToCreateOrganization: false,
       // AJ, 2026-09-30: invitation links are valid for 48 hours only.
       invitationExpiresIn: INVITATION_EXPIRES_IN_SECONDS,
       // Log-only today via notify() (Chunk 2's "interface now, integration
