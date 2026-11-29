@@ -3,6 +3,8 @@ import { strFromU8, unzipSync } from "fflate";
 /** Reads the first sheet of an .xlsx or a .csv into rows of text. No spreadsheet library: .xlsx is a zip of XML (fflate is already used for export). */
 export class UnreadableFileError extends Error {}
 
+const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
+
 const unescapeXml = (s: string) =>
   s.replace(/&(lt|gt|amp|quot|apos);/g, (_, e: string) => ({ lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" })[e]!);
 
@@ -16,11 +18,21 @@ function columnIndex(ref: string): number {
 
 export function parseXlsx(data: Uint8Array): string[][] {
   let files: Record<string, Uint8Array>;
+  let tooLarge = false;
   try {
-    files = unzipSync(data, { filter: (f) => f.name === "xl/sharedStrings.xml" || f.name === "xl/worksheets/sheet1.xml" });
+    files = unzipSync(data, {
+      filter: (f) => {
+        if (f.name !== "xl/sharedStrings.xml" && f.name !== "xl/worksheets/sheet1.xml") return false;
+        // Security review F4: a tiny zip can declare gigabytes, and fflate allocates the declared size up front. fflate never unpacks past
+        // the declared size, so checking it here is enough.
+        if (f.originalSize > MAX_UNPACKED_BYTES) tooLarge = true;
+        return !tooLarge;
+      },
+    });
   } catch {
     throw new UnreadableFileError("That is not a valid Excel (.xlsx) file.");
   }
+  if (tooLarge) throw new UnreadableFileError("That spreadsheet is too large. Keep it under 20 MB unpacked, or split it into smaller files.");
   const sheet = files["xl/worksheets/sheet1.xml"];
   if (!sheet) throw new UnreadableFileError("That is not a valid Excel (.xlsx) file.");
   const shared = files["xl/sharedStrings.xml"]
