@@ -995,3 +995,32 @@ export async function seedMealPlan(orderId: string): Promise<void> {
   }
 }
 
+/**
+ * #105: the catalog picker specs need these Platterly catalog rows. A local database may never have run `npm run db:seed-catalog` (it had 51 dishes and no
+ * ingredients), so insert the ones that are missing and return a cleanup that removes only those; rows already there (seeded, or edited in Ops) are left alone.
+ */
+export async function ensureCatalogRows(rows: {
+  dishes?: { name: string; foodType: "VEGETARIAN" | "NON_VEGETARIAN"; categoryName: string }[];
+  ingredients?: { name: string; categoryName: string; unit: string }[];
+}): Promise<() => Promise<void>> {
+  const dishes: string[] = [];
+  const ingredients: string[] = [];
+  for (const d of rows.dishes ?? []) {
+    const { rows: added } = await pool.query(
+      `INSERT INTO system_food_item (id, name, "foodType", "categoryName", "updatedAt") VALUES ('e2e-' || md5(random()::text), $1, $2::"FoodType", $3, now()) ON CONFLICT (name) DO NOTHING RETURNING id`,
+      [d.name, d.foodType, d.categoryName],
+    );
+    if (added[0]) dishes.push(added[0].id);
+  }
+  for (const i of rows.ingredients ?? []) {
+    const { rows: added } = await pool.query(
+      `INSERT INTO system_ingredient (id, name, "categoryName", unit, "updatedAt") VALUES ('e2e-' || md5(random()::text), $1, $2, $3, now()) ON CONFLICT (name) DO NOTHING RETURNING id`,
+      [i.name, i.categoryName, i.unit],
+    );
+    if (added[0]) ingredients.push(added[0].id);
+  }
+  return async () => {
+    if (dishes.length) await pool.query("DELETE FROM system_food_item WHERE id = ANY($1)", [dishes]);
+    if (ingredients.length) await pool.query("DELETE FROM system_ingredient WHERE id = ANY($1)", [ingredients]);
+  };
+}

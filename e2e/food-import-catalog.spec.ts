@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupOnboardingTestUser } from "./db";
+import { cleanupOnboardingTestUser, ensureCatalogRows } from "./db";
 import { signUpCaterer } from "./auth-helpers";
 
 /**
@@ -7,16 +7,23 @@ import { signUpCaterer } from "./auth-helpers";
  * CSV. Names are unique per business, so a second import of the same file adds nothing.
  */
 const cleanupEmails: string[] = [];
+const cleanups: (() => Promise<void>)[] = [];
 
 test.afterEach(async () => {
   const email = cleanupEmails.pop();
   if (email) await cleanupOnboardingTestUser(email);
+  for (const undo of cleanups.splice(0)) await undo();
 });
 
 test("add dishes from the Platterly catalog and import a CSV", async ({ page }) => {
   test.setTimeout(90_000);
   const email = `e2e-foodimport-${Date.now()}@example.test`;
   cleanupEmails.push(email);
+  // The two catalog dishes picked below (#105: present on live, missing from a local DB that never ran db:seed-catalog).
+  cleanups.push(await ensureCatalogRows({ dishes: [
+    { name: "Paneer Butter Masala", foodType: "VEGETARIAN", categoryName: "Main Course" },
+    { name: "Gulab Jamun", foodType: "VEGETARIAN", categoryName: "Desserts" },
+  ] }));
   await signUpCaterer(page, email, { firstName: "Import", lastName: "Tester", closeClaimDialog: false });
 
   await page.goto("/menu-catalog/items");

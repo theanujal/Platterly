@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupOnboardingTestUser } from "./db";
+import { cleanupOnboardingTestUser, ensureCatalogRows } from "./db";
 import { signUpCaterer, selectOption } from "./auth-helpers";
 
 /**
@@ -7,16 +7,23 @@ import { signUpCaterer, selectOption } from "./auth-helpers";
  * the unit the kitchen confirms, at zero stock) and import a CSV with opening stock. A new ingredient is not stock.
  */
 const cleanupEmails: string[] = [];
+const cleanups: (() => Promise<void>)[] = [];
 
 test.afterEach(async () => {
   const email = cleanupEmails.pop();
   if (email) await cleanupOnboardingTestUser(email);
+  for (const undo of cleanups.splice(0)) await undo();
 });
 
 test("add ingredients from the Platterly catalog and import a CSV; only stocked items are in stock", async ({ page }) => {
   test.setTimeout(90_000);
   const email = `e2e-invimport-${Date.now()}@example.test`;
   cleanupEmails.push(email);
+  // The two catalog ingredients picked below (#105: present on live, missing from a local DB that never ran db:seed-catalog).
+  cleanups.push(await ensureCatalogRows({ ingredients: [
+    { name: "Basmati Rice", categoryName: "Grains & Cereals", unit: "kg" },
+    { name: "Paneer", categoryName: "Dairy", unit: "kg" },
+  ] }));
   await signUpCaterer(page, email, { firstName: "Stock", lastName: "Tester", closeClaimDialog: false });
 
   await page.goto("/inventory");
