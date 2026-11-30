@@ -78,6 +78,27 @@ jobs:
 
       - run: npm run check:links
 
+  # The Caterly phone app (apps/mobile, Expo) has its own install; its tests need no database.
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test -- --ci
+
   # Ops (apps/ops) has its own install and its own database; it shares only packages/contract with the other apps.
   # The database name must contain "test": several Ops tests delete the platform_reader row and refuse to run on any other name (platform-list/__tests__/helpers.ts).
   ops:

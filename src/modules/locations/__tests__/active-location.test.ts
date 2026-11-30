@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 let cookieValue: string | undefined;
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "active_location" && cookieValue ? { value: cookieValue } : undefined) }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "active_location" && cookieValue ? { value: cookieValue } : undefined) }), headers: async () => new Headers() }));
 
 import { prisma } from "@/lib/db";
 import {

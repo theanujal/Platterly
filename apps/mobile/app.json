@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Caterly",
+    "slug": "caterly",
+    "scheme": "caterly",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "in.platterly.caterly", "supportsTablet": false },
+    "android": { "package": "in.platterly.caterly", "allowBackup": false },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router"]
+  }
+}

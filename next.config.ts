@@ -52,6 +52,17 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }],
       },
       { source: "/:tenantSlug/plan/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      // Dev only: the mobile app's Expo web preview (localhost:8081, the 375 px checks) calls the mobile API cross-origin. The phone app needs no CORS.
+      ...(process.env.NODE_ENV === "production"
+        ? []
+        : [{
+            source: "/api/mobile/:path*",
+            headers: [
+              { key: "Access-Control-Allow-Origin", value: "http://localhost:8081" },
+              { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, OPTIONS" },
+              { key: "Access-Control-Allow-Headers", value: "authorization, content-type, x-caterly-location" },
+            ],
+          }]),
     ];
   },
 };

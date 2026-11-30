@@ -1,0 +1,30 @@
+import { prisma } from "@/lib/db";
+import { requireActiveOrganization } from "@/lib/auth/require-session";
+import { isLocked } from "@/modules/ops-link/entitlements";
+import { getActiveLocation } from "@/modules/locations/active-location";
+import { listLocations } from "@/modules/locations/locations";
+import { mobileError, mobileRoute } from "@/modules/mobile-api/route";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * The signed-in person, their business, their role and location (the owner's pick arrives as the x-caterly-location header, checked by
+ * getActiveLocation): the app's first call after sign-in and on every start. A business whose plan has ended answers
+ * 403 organization_locked, worded by role (plan, Phase 1 step 3): plain text, never a link to a payment page (plan decision 7).
+ */
+export const GET = mobileRoute(async () => {
+  const { session, organizationId } = await requireActiveOrganization({ allowLocked: true });
+  const [organization, member] = await Promise.all([
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { id: true, name: true } }),
+    prisma.member.findFirstOrThrow({ where: { organizationId, userId: session.user.id }, select: { role: true } }),
+  ]);
+  if (await isLocked(organizationId)) {
+    return mobileError(403, "organization_locked", member.role === "owner" ? "Manage your business account on the Caterly web dashboard." : "This business's plan has ended. Ask your Admin.");
+  }
+  const active = await getActiveLocation(organizationId, session.user.id);
+  const options = active.enabled ? (await listLocations(organizationId)).map(({ id, name }) => ({ id, name })) : [];
+  return Response.json(
+    { user: { id: session.user.id, name: session.user.name, email: session.user.email }, organization, role: member.role, location: { ...active, options } },
+    { headers: { "cache-control": "no-store" } },
+  );
+});

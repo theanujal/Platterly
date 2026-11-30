@@ -1,11 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { isMultiLocationEnabled } from "./locations";
 
 export const ACTIVE_LOCATION_COOKIE = "active_location";
+export const MOBILE_LOCATION_HEADER = "x-caterly-location";
 
 export interface ActiveLocation {
   /** Multiple locations are switched on (and the plan allows it). False means no location filtering anywhere. */
@@ -31,7 +32,8 @@ export const getActiveLocation = cache(async (organizationId: string, userId: st
   if (member?.locationId) return { enabled: true, locationId: member.locationId, locked: true, canSwitch: false };
   const canSwitch = member?.role === "owner";
   if (!canSwitch) return { enabled: true, locationId: null, locked: false, canSwitch: false };
-  const wanted = (await cookies()).get(ACTIVE_LOCATION_COOKIE)?.value;
+  // The mobile app sends its owner's choice as a header (an app can't rely on setting a Cookie header); checked exactly like the cookie below.
+  const wanted = (await cookies()).get(ACTIVE_LOCATION_COOKIE)?.value ?? (await headers()).get(MOBILE_LOCATION_HEADER) ?? undefined;
   // A cookie from another kitchen (or a deleted location) is ignored, never trusted.
   const valid = wanted ? await prisma.kitchen.findFirst({ where: { id: wanted, organizationId }, select: { id: true } }) : null;
   return { enabled: true, locationId: valid?.id ?? null, locked: false, canSwitch };

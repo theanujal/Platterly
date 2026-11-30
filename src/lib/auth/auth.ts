@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { organization, genericOAuth } from "better-auth/plugins";
+import { organization, genericOAuth, bearer } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prisma } from "@/lib/db";
@@ -46,6 +46,8 @@ export async function fetchPlatterlyUserInfo(tokens: { accessToken?: string }): 
   if (linked && linked.user.email.toLowerCase() !== email.toLowerCase() && (await prisma.user.findFirst({ where: { email: email.toLowerCase(), NOT: { id: linked.userId } }, select: { id: true } }))) email = linked.user.email;
   return { ...info, id: info.sub, email, emailVerified: info.email_verified === true, image: typeof info.picture === "string" ? info.picture : undefined, name: typeof info.name === "string" ? info.name : undefined };
 }
+
+const bearerPlugin = bearer();
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -229,6 +231,10 @@ export const auth = betterAuth({
         },
       ],
     }),
+    // The mobile app signs in with `Authorization: Bearer <session token>` (mobile plan, decision 1). Only the plugin's "before" half is kept: its "after"
+    // half copies the token into a `set-auth-token` header on every response that sets the session cookie, web pages included, which would hand page
+    // JavaScript what the httpOnly cookie hides. The app gets its token from /api/mobile/v1/auth/verify only.
+    { ...bearerPlugin, hooks: { before: bearerPlugin.hooks.before } },
     // Must stay last — sets/reads cookies via Next.js's own cookies() API.
     nextCookies(),
   ],

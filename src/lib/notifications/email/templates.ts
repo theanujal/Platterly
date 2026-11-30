@@ -92,6 +92,23 @@ export function verificationCodeEmail(code: string, expiresInMinutes: number): R
   };
 }
 
+/** The Caterly app's sign-in code (mobile app: sign-in by code, no password). */
+export function appSignInCodeEmail(code: string, expiresInMinutes: number): RenderedEmail {
+  return {
+    subject: "Your Caterly app sign-in code",
+    html: renderEmail({
+      tag: "App Sign-in",
+      eyebrow: "Sign in to the Caterly app",
+      title: "Your sign-in code",
+      greeting: "Hello,",
+      bodyHtml: p("Someone asked to sign in to the Caterly app with this email. Type the code below in the app to sign in."),
+      code: { label: "Your sign-in code", value: code, note: `Valid for ${expiresInMinutes} minutes` },
+      afterCodeHtml: p("If this wasn't you, don't share the code with anyone, and you can ignore this email: no one can sign in without it."),
+      securityNote: SECURITY_NOTE,
+    }),
+  };
+}
+
 /** Password reset code (same code box as sign-up). */
 export function passwordResetEmail(code: string, expiresInMinutes: number): RenderedEmail {
   return {
