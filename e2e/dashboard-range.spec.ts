@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { cleanupOnboardingTestUser, seedApprovedOrderForShare } from "./db";
+import { cleanupOnboardingTestUser, seedApprovedOrderForShare, slowDashboardFor } from "./db";
 import { signUpCaterer } from "./auth-helpers";
 
 /**
@@ -110,4 +110,29 @@ test("the range picker fits a phone", async ({ page }) => {
   await page.getByRole("radio", { name: "Last 7 Days" }).click();
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByTestId("dashboard-range")).toContainText("Last 7 Days");
+});
+
+// #150: on a phone the sidebar turns into its drawer right after the layout hydrates. That must not make React throw away the Dashboard's server HTML
+// while the page is still streaming in: it used to, the whole page was drawn again in the browser, and for a moment two headers were in the page.
+test("on a phone, a Dashboard that streams in late keeps the page the server sent", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = `e2e-range3-${Date.now()}@example.test`;
+  emails.push(email);
+  await signUpAndClaim(page, email);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Remembers the first range picker the server's HTML puts in the page; a redraw in the browser replaces it with a new element.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const first = document.querySelector('[data-testid="dashboard-range"]');
+      if (first) {
+        (window as unknown as { serverPicker: Element }).serverPicker = first;
+        observer.disconnect();
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await slowDashboardFor(3_000);
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("dashboard-range")).toHaveCount(1);
+  await page.waitForTimeout(1_000);
+  expect(await page.evaluate(() => (window as unknown as { serverPicker?: Element }).serverPicker === document.querySelector('[data-testid="dashboard-range"]'))).toBe(true);
 });

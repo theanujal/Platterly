@@ -301,6 +301,16 @@ export async function setPushPromptState(email: string, state: "PENDING" | "LATE
   );
 }
 
+/**
+ * #150: makes the Dashboard page stream in late, the way it does under load. Locks meal_plan_entry (the Dashboard reads it, the app layout does not) for
+ * `ms`, so the layout arrives and hydrates first. Resolves once the lock is held; every kitchen's meal plan reads wait meanwhile.
+ */
+export async function slowDashboardFor(ms: number): Promise<void> {
+  const client = await pool.connect();
+  await client.query("BEGIN; LOCK TABLE meal_plan_entry IN ACCESS EXCLUSIVE MODE");
+  setTimeout(() => void client.query("COMMIT").finally(() => client.release()), ms);
+}
+
 export async function getPushPrompt(email: string): Promise<{ state: string; count: number; daysUntilNext: number | null }> {
   // Prisma stores UTC in a zone-less column, so compare against UTC "now" rather than the session's local time.
   const { rows } = await pool.query<{ pushPromptState: string; pushPromptCount: number; days: string | null }>(

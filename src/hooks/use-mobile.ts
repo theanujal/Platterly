@@ -17,9 +17,11 @@ function subscribe(callback: () => void) {
   return () => mql.removeEventListener("change", callback)
 }
 
-function getSnapshot() {
+/** Read at call time, for handlers that must not re-render anything when the width crosses the breakpoint. */
+export function isMobileNow() {
   return window.innerWidth < MOBILE_BREAKPOINT
 }
+const getSnapshot = isMobileNow
 
 function getServerSnapshot() {
   return false
