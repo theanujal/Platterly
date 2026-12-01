@@ -5,7 +5,9 @@ import { assertOrderAtMyLocation, getActiveLocation } from "@/modules/locations/
 import { getOrderMenuApproval } from "@/modules/menu-approvals/approval-link";
 import { orderPageMode } from "@/modules/menu-approvals/page-access";
 import { getOrder } from "@/modules/orders/order";
-import { orderDetailForApp } from "@/modules/mobile-api/serialize";
+import { listOrderPayments } from "@/modules/payments/payment";
+import { customerHasApproved } from "@/modules/payments/payment-math";
+import { orderDetailForApp, paymentRowForApp } from "@/modules/mobile-api/serialize";
 import { mobileRoute } from "@/modules/mobile-api/route";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,15 @@ export const GET = mobileRoute(async (_request: Request, { params }: { params: P
     prices.commercialDocuments && (await hasPermission({ invoices: ["view"] }, organizationId))
       ? await prisma.invoice.findFirst({ where: { organizationId, orderId: id, type: "INVOICE", status: { not: "CANCELLED" } }, select: { id: true, number: true } })
       : undefined;
-  const body = { ...orderDetailForApp(order, approval, { ...prices, contacts: mode === "edit", showLocation: active.enabled }), ...(invoice ? { invoice } : {}) };
+  // The payments panel, as the web's full order page shows it: the paymentDetails key only (the restricted view has none).
+  const payments =
+    mode === "edit" && prices.paymentDetails
+      ? await Promise.all([listOrderPayments(organizationId, id), hasPermission({ payments: ["create"] }, organizationId), hasPermission({ payments: ["manage"] }, organizationId)]).then(([rows, record, manage]) => ({
+          rows: rows.map(paymentRowForApp),
+          can: { record, manage },
+          recordBlocked: !customerHasApproved(order.status),
+        }))
+      : undefined;
+  const body = { ...orderDetailForApp(order, approval, { ...prices, contacts: mode === "edit", showLocation: active.enabled }), ...(invoice ? { invoice } : {}), ...(payments ? { payments } : {}) };
   return Response.json(body, { headers: { "cache-control": "no-store" } });
 });

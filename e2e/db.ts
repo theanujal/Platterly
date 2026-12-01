@@ -571,6 +571,14 @@ export async function seedOrderWithEvent(email: string): Promise<{ orderId: stri
   return { orderId, orderNumber };
 }
 
+/** #136: gives a seeded order a meal on its event day, so staff bookings compare by date and meal. */
+export async function addOrderMeal(orderId: string, mealType: "BREAKFAST" | "LUNCH" | "DINNER"): Promise<void> {
+  await pool.query(
+    `INSERT INTO meal_plan_entry (id, "orderId", date, "mealType") SELECT $1, o.id, date_trunc('day', o."eventStartDate"), $2::"MealType" FROM "order" o WHERE o.id = $3`,
+    [`mpe_${Math.random().toString(36).slice(2, 10)}`, mealType, orderId],
+  );
+}
+
 /** Chunk 23: puts an order's event at a named location. */
 export async function assignOrderEventToLocation(orderId: string, locationName: string): Promise<void> {
   await pool.query(

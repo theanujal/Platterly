@@ -1,5 +1,7 @@
 import type { DashboardSnapshot } from "@/app/(app)/dashboard/_data";
-import type { getOrder } from "@/modules/orders/order";
+import type { getOrder, listOverdueOrders } from "@/modules/orders/order";
+import type { listOrderPayments } from "@/modules/payments/payment";
+import type { listMembers } from "@/modules/team/team";
 import { getGuestCount } from "@/modules/orders/order-card";
 import type { getKitchenPrepSheet, listKitchenProductionBoard } from "@/modules/menu-approvals/menu-approval";
 
@@ -74,6 +76,8 @@ export function orderDetailForApp(
   };
   return {
     id: o.id,
+    // The order's event, for its staffing (#136).
+    eventId: o.events[0]?.id ?? null,
     orderNumber: o.orderNumber,
     status: o.status,
     orderKind: o.orderKind,
@@ -88,6 +92,31 @@ export function orderDetailForApp(
     ...(can.showLocation ? { location: o.events[0]?.assignedKitchen?.name ?? null } : {}),
     menuApproval: approval ? { status: approval.status, kitchenStage: approval.kitchenProductionStatus } : null,
     ...(Object.keys(money).length > 0 ? { money } : {}),
+  };
+}
+
+type PaymentRow = Awaited<ReturnType<typeof listOrderPayments>>[number];
+
+/** The order's payments, as the web order page's payments panel lists them (only for the paymentDetails key, on the full order page). */
+export function paymentRowForApp(p: PaymentRow) {
+  return { id: p.id, amount: Number(p.amount), type: p.type, method: p.method, source: p.source, status: p.status, receivedAt: p.receivedAt.toISOString(), reference: p.reference, receiptNumber: p.receipt?.number ?? null };
+}
+
+type OverdueRow = Awaited<ReturnType<typeof listOverdueOrders>>[number];
+
+/** One row of the web's Overdue Payments page: the same fields it shows, the customer's phone included (the page shows it to everyone who may open it). */
+export function overdueRowForApp(r: OverdueRow) {
+  return {
+    id: r.id,
+    orderNumber: r.orderNumber,
+    customer: { name: r.customer.name, phone: r.customer.phone },
+    eventTypeName: r.eventType?.name ?? null,
+    eventEndDate: r.eventEndDate.toISOString(),
+    venue: r.venue,
+    total: r.total,
+    paid: r.paid,
+    balance: r.balance,
+    daysOverdue: r.daysOverdue,
   };
 }
 
@@ -116,6 +145,7 @@ export function prepSheetForApp(sheet: PrepSheet, can: { updateStage: boolean; p
   const { event } = selection;
   return {
     id: selection.id,
+    eventId: selection.event.id,
     stage: selection.kitchenProductionStatus,
     orderNumber: event.order?.orderNumber ?? null,
     customerName: event.customer.name,
@@ -133,5 +163,21 @@ export function prepSheetForApp(sheet: PrepSheet, can: { updateStage: boolean; p
       categories: m.categories.map((c) => ({ name: c.name, items: c.items.map((i) => ({ name: i.name, guestQuantity: i.guestQuantity, cookQuantity: i.cookQuantity })) })),
     })),
     can: { updateStage: can.updateStage, pdf: can.pdf },
+  };
+}
+
+type TeamMember = Awaited<ReturnType<typeof listMembers>>[number];
+
+/** One row of the web's Team Members tab, after `applyTeamPrivacy`: a hidden email arrives as "" and is left out; the location only when locations are on (the owner has none). */
+export function memberForApp(m: TeamMember, viewerId: string, locationsOn: boolean) {
+  return {
+    id: m.id,
+    name: m.user.name,
+    ...(m.user.email ? { email: m.user.email } : {}),
+    role: m.role,
+    ...(locationsOn && m.role !== "owner" ? { location: m.location?.name ?? null } : {}),
+    disabled: m.disabledAt != null,
+    you: m.userId === viewerId,
+    joinedAt: m.createdAt.toISOString(),
   };
 }

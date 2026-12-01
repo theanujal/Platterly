@@ -7,7 +7,9 @@ import { requireActiveOrganization, requirePermission } from "@/lib/auth/require
 import { saveStaffCounts, saveEventManager } from "@/modules/employees/staff-counts";
 import { saveLogistics } from "@/modules/logistics/logistics";
 import { DISPATCH_STATUSES, SETUP_STATUSES } from "@/modules/logistics/labels";
-import type { DispatchStatus, SetupStatus } from "@/generated/prisma/enums";
+import { pickPerson, unpickPerson, type PickResult } from "@/modules/employees/pick";
+import type { PersonRef } from "@/modules/employees/availability";
+import type { DispatchStatus, SetupStatus, StaffDuty } from "@/generated/prisma/enums";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -80,4 +82,21 @@ export async function saveLogisticsAction(orderId: string | null, eventId: strin
   }
   refresh(orderId);
   return { ok: true };
+}
+
+/** Picks a named person for a duty on the order (#136). A clash with another order's meal comes back in `bookings`: a warning, never a refusal. */
+export async function assignStaffAction(orderId: string | null, eventId: string, person: PersonRef, duty: StaffDuty): Promise<PickResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ staffing: ["edit"] }, organizationId);
+  const result = await pickPerson(organizationId, session.user.id, eventId, { person, duty });
+  if (result.ok) refresh(orderId);
+  return result;
+}
+
+export async function removeAssignmentAction(orderId: string | null, assignmentId: string): Promise<ActionResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ staffing: ["edit"] }, organizationId);
+  const result = await unpickPerson(organizationId, session.user.id, assignmentId);
+  if (result.ok) refresh(orderId);
+  return result;
 }

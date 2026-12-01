@@ -5,14 +5,12 @@ import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { InvoiceError, cancelInvoice, generateInvoiceFromOrder } from "@/modules/invoices/invoice";
 import { sendInvoiceDocument, sendReceiptForPayment } from "@/modules/invoices/invoice-send";
-import { PaymentError, assertCustomerApproved, confirmPayment, recordPayment, rejectPayment } from "@/modules/payments/payment";
-import { createPaymentLink, sendPaymentLink, type PaymentLinkKind } from "@/modules/payments/payment-links";
-import type { GstType, PaymentMethod, PaymentType } from "@/generated/prisma/enums";
+import { PaymentError } from "@/modules/payments/payment";
+import type { PaymentLinkKind } from "@/modules/payments/payment-links";
+import { confirmOrderPayment, createOrderPaymentLink, emailNote, recordOrderPayment, rejectOrderPayment, type RecordPaymentInput } from "@/modules/payments/team-payments";
+import type { GstType } from "@/generated/prisma/enums";
 
 export type ActionResult<T = object> = ({ ok: true; message?: string } & T) | { ok: false; error: string };
-
-const METHODS: PaymentMethod[] = ["UPI", "CARD", "NET_BANKING", "CASH", "BANK_TRANSFER"];
-const TYPES: PaymentType[] = ["ADVANCE", "PARTIAL", "FINAL"];
 
 function refresh(orderId?: string, invoiceId?: string) {
   revalidatePath("/invoices");
@@ -30,9 +28,6 @@ async function guarded<T extends object = object>(task: () => Promise<ActionResu
     throw error;
   }
 }
-
-const emailNote = (emailActive: boolean, hasEmail: boolean) =>
-  !hasEmail ? "The customer has no email address on file, so nothing was emailed." : emailActive ? "Sent by email." : "Queued, but email is not connected yet, so nothing is delivered until it is.";
 
 export async function createInvoiceAction(orderId: string, input: { gstType: GstType; gstRate: number; dueDate: string }): Promise<ActionResult<{ invoiceId: string }>> {
   const { organizationId, session } = await requireActiveOrganization();
@@ -72,70 +67,31 @@ export async function cancelInvoiceAction(invoiceId: string): Promise<ActionResu
   });
 }
 
-export interface RecordPaymentFormValues {
-  orderId: string;
-  invoiceId?: string | null;
-  amount: number;
-  type: string;
-  method: string;
-  receivedAt: string;
-  reference: string;
-  sendReceipt: boolean;
-}
+export type RecordPaymentFormValues = RecordPaymentInput;
 
 export async function recordPaymentAction(input: RecordPaymentFormValues): Promise<ActionResult> {
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ payments: ["create"] }, organizationId);
-  await assertOrderAtMyLocation(organizationId, session.user.id, input.orderId);
-  if (!TYPES.includes(input.type as PaymentType) || !METHODS.includes(input.method as PaymentMethod)) return { ok: false, error: "Choose a payment type and method." };
-  return guarded(async () => {
-    await assertCustomerApproved(organizationId, input.orderId);
-    const payment = await recordPayment({
-      organizationId,
-      orderId: input.orderId,
-      invoiceId: input.invoiceId ?? null,
-      amount: input.amount,
-      type: input.type as PaymentType,
-      method: input.method as PaymentMethod,
-      receivedAt: input.receivedAt ? new Date(input.receivedAt) : new Date(),
-      reference: input.reference,
-      actorUserId: session.user.id,
-    });
-    let message = "Payment recorded.";
-    if (input.sendReceipt) {
-      const sent = await sendReceiptForPayment(organizationId, payment.id, session.user.id);
-      if (sent) message = `Payment recorded. ${emailNote(sent.emailActive, sent.hasEmail)}`;
-    }
-    refresh(input.orderId, input.invoiceId ?? undefined);
-    return { ok: true, message };
-  });
+  const result = await recordOrderPayment(organizationId, session.user.id, input);
+  if (result.ok) refresh(input.orderId, input.invoiceId ?? undefined);
+  return result;
 }
 
 export async function confirmPaymentAction(paymentId: string, sendReceipt: boolean): Promise<ActionResult> {
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ payments: ["manage"] }, organizationId);
-  await assertPaymentAtMyLocation(organizationId, session.user.id, paymentId);
-  return guarded(async () => {
-    const payment = await confirmPayment(organizationId, paymentId, session.user.id);
-    let message = "Payment confirmed.";
-    if (sendReceipt) {
-      const sent = await sendReceiptForPayment(organizationId, paymentId, session.user.id);
-      if (sent) message = `Payment confirmed. ${emailNote(sent.emailActive, sent.hasEmail)}`;
-    }
-    refresh(payment.orderId, payment.invoiceId ?? undefined);
-    return { ok: true, message };
-  });
+  const result = await confirmOrderPayment(organizationId, session.user.id, paymentId, sendReceipt);
+  if (!result.ok) return result;
+  refresh(result.orderId, result.invoiceId ?? undefined);
+  return { ok: true, message: result.message };
 }
 
 export async function rejectPaymentAction(paymentId: string): Promise<ActionResult> {
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ payments: ["manage"] }, organizationId);
-  await assertPaymentAtMyLocation(organizationId, session.user.id, paymentId);
-  return guarded(async () => {
-    await rejectPayment(organizationId, paymentId, session.user.id);
-    refresh();
-    return { ok: true };
-  });
+  const result = await rejectOrderPayment(organizationId, session.user.id, paymentId);
+  if (result.ok) refresh();
+  return result;
 }
 
 export async function sendReceiptAction(paymentId: string): Promise<ActionResult> {
@@ -152,15 +108,5 @@ export async function sendReceiptAction(paymentId: string): Promise<ActionResult
 export async function createPaymentLinkAction(input: { orderId: string; invoiceId?: string | null; kind: PaymentLinkKind; amount?: number; send: boolean }): Promise<ActionResult<{ url: string; amount: number }>> {
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ payments: ["create"] }, organizationId);
-  await assertOrderAtMyLocation(organizationId, session.user.id, input.orderId);
-  return guarded(async () => {
-    await assertCustomerApproved(organizationId, input.orderId);
-    const { link, url } = await createPaymentLink({ organizationId, orderId: input.orderId, invoiceId: input.invoiceId ?? null, kind: input.kind, amount: input.amount, actorUserId: session.user.id });
-    let message = "Payment link ready.";
-    if (input.send) {
-      const sent = await sendPaymentLink({ organizationId, orderId: input.orderId, url, amount: Number(link.amount) });
-      message = sent.emailActive ? "Payment link sent." : "Payment link queued. Email is not connected yet, so copy the link to share it now.";
-    }
-    return { ok: true, message, url, amount: Number(link.amount) };
-  });
+  return createOrderPaymentLink(organizationId, session.user.id, input);
 }

@@ -6,6 +6,7 @@ import { RULES, validateInput } from "@/lib/validation";
 import type { StaffDuty } from "@/generated/prisma/enums";
 import { isAnyStaffDuty, staffingStatus } from "./duty";
 import { onStaffAssigned } from "@/modules/notifications/triggers";
+import { bookingsOf } from "./availability";
 
 export class StaffAssignmentError extends Error {}
 
@@ -17,7 +18,7 @@ export interface AssignInput {
   notes?: string;
 }
 
-const memberName = (user: { firstName: string | null; lastName: string | null; name: string }) => [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.name;
+export const memberName = (user: { firstName: string | null; lastName: string | null; name: string }) => [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.name;
 
 /** Team members with a login who can be scheduled (not disabled). */
 export async function listAssignableMembers(organizationId: string) {
@@ -26,21 +27,12 @@ export async function listAssignableMembers(organizationId: string) {
 }
 
 /**
- * Who else is booked on an overlapping event. Only a heads-up for the kitchen team: nothing stops a double booking,
- * because only they know whether it is real (a split shift, two halls next door).
+ * Who else has this person on a clashing event (same date and meal, see `availability.ts`). Only a heads-up for the kitchen team: nothing
+ * stops a double booking, because only they know whether it is real (a split shift, two halls next door).
  */
 async function findConflicts(organizationId: string, eventId: string, person: { staffMemberId?: string; memberId?: string }) {
-  const event = await prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { startDate: true, endDate: true } });
-  const others = await prisma.staffAssignment.findMany({
-    where: {
-      organizationId,
-      eventId: { not: eventId },
-      ...(person.staffMemberId ? { staffMemberId: person.staffMemberId } : { memberId: person.memberId }),
-      event: { startDate: { lte: event.endDate }, endDate: { gte: event.startDate } },
-    },
-    select: { event: { select: { id: true, name: true, orderId: true, order: { select: { orderNumber: true } } } } },
-  });
-  return others.map((o) => ({ eventId: o.event.id, orderId: o.event.orderId, label: o.event.order?.orderNumber ?? o.event.name }));
+  const ref = person.staffMemberId ? { staffMemberId: person.staffMemberId } : { memberId: person.memberId! };
+  return (await bookingsOf(organizationId, eventId, [ref])).values().next().value ?? [];
 }
 
 export async function assignStaff(organizationId: string, eventId: string, input: AssignInput, actorUserId: string) {
@@ -65,9 +57,15 @@ export async function assignStaff(organizationId: string, eventId: string, input
   const duplicate = await prisma.staffAssignment.findFirst({ where: { eventId, ...(input.staffMemberId ? { staffMemberId: input.staffMemberId } : { memberId: input.memberId }) }, select: { id: true } });
   if (duplicate) throw new StaffAssignmentError(`${label} is already on this event.`);
 
-  const assignment = await prisma.staffAssignment.create({
-    data: { organizationId, eventId, staffMemberId: input.staffMemberId ?? null, memberId: input.memberId ?? null, duty: input.duty, notes: input.notes?.trim() || null, createdByUserId: actorUserId },
-  });
+  // The check above and this create are not atomic: a second pick at the same moment hits the unique key, and gets the same answer.
+  const assignment = await prisma.staffAssignment
+    .create({
+      data: { organizationId, eventId, staffMemberId: input.staffMemberId ?? null, memberId: input.memberId ?? null, duty: input.duty, notes: input.notes?.trim() || null, createdByUserId: actorUserId },
+    })
+    .catch((error: unknown) => {
+      if ((error as { code?: string }).code === "P2002") throw new StaffAssignmentError(`${label} is already on this event.`);
+      throw error;
+    });
   await audit({ organizationId, actorUserId, action: "staff_assignment.create", recordType: "StaffAssignment", recordId: assignment.id, after: { eventId, person: label, duty: input.duty } });
   await onStaffAssigned(organizationId, eventId, input.memberId ?? null, input.duty, actorUserId);
   return { assignment, conflicts: await findConflicts(organizationId, eventId, input) };

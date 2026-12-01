@@ -62,7 +62,8 @@
       "lowStock": "Low stock",
       "expiringSoon": "Expiring soon",
       "expired": "Expired",
-      "nothing": "Nothing to show for your role yet."
+      "nothing": "Nothing to show for your role yet.",
+      "seeOverdue": "See overdue payments"
     },
     "notifications": {
       "title": "Alerts",
@@ -136,6 +137,87 @@
       "invoice": "Invoice {number} (PDF)",
       "opening": "Opening…",
       "failed": "Couldn't open this document. Try again."
+    },
+    "payments": {
+      "title": "Payment history",
+      "none": "No payments yet.",
+      "record": "Record payment",
+      "link": "Payment link",
+      "blocked": "Payments can be recorded once the customer approves the menu.",
+      "status": {
+        "PENDING": "Awaiting confirmation",
+        "CONFIRMED": "Confirmed",
+        "FAILED": "Rejected"
+      },
+      "source": {
+        "MANUAL": "Recorded by the team",
+        "RAZORPAY": "Via Razorpay",
+        "UPI_QR": "UPI QR, reported by the customer"
+      },
+      "receipt": "Receipt {number}",
+      "reference": "Ref {reference}",
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "rejectAgain": "Tap again to reject",
+      "working": "Saving…",
+      "recordTitle": "Record payment",
+      "balanceNow": "Balance {amount}",
+      "amount": "Amount",
+      "type": "Payment type",
+      "method": "Method",
+      "receivedOn": "Received on (YYYY-MM-DD)",
+      "referenceLabel": "Reference (optional)",
+      "save": "Record",
+      "saveAndSend": "Record and email receipt",
+      "linkTitle": "Payment link",
+      "linkFor": "What is the link for?",
+      "advance": "Advance",
+      "advanceHint": "Your advance percentage of the order",
+      "balance": "Balance",
+      "balanceHint": "What is still unpaid, {amount}",
+      "custom": "Custom amount",
+      "customHint": "Part of the balance",
+      "create": "Create link",
+      "scan": "Ask the customer to scan this to pay {amount}.",
+      "share": "Share link",
+      "shareMessage": "Please pay {amount} for your order {order}: {url}",
+      "another": "Make another link",
+      "overdueTitle": "Overdue payments",
+      "overdueEmpty": "Nothing overdue.",
+      "daysOverdue": "{count, plural, one {# day overdue} other {# days overdue}}",
+      "total": "Total",
+      "paid": "Paid",
+      "balanceDue": "Balance due",
+      "call": "Call {phone}",
+      "openOrder": "Open order"
+    },
+    "staffing": {
+      "title": "Staff",
+      "open": "Staff for this order",
+      "manager": "Event Manager",
+      "noManager": "Not chosen yet",
+      "picked": "{count} of {planned} picked",
+      "pickedOnly": "{count} picked",
+      "nobody": "Nobody picked yet.",
+      "add": "Add person",
+      "close": "Done",
+      "free": "Free",
+      "booked": "Booked: {what}",
+      "alsoBooked": "Also booked: {what}",
+      "remove": "Remove {name}",
+      "noPeople": "Nobody left to add. Add staff on the Caterly website.",
+      "working": "Saving…",
+      "myEvents": "My events",
+      "myEventsEmpty": "You are not on any upcoming orders.",
+      "as": "as {duty}"
+    },
+    "team": {
+      "title": "Team",
+      "you": "You",
+      "disabled": "Disabled",
+      "allLocations": "All locations",
+      "joined": "Joined {date}",
+      "onWeb": "Invite people and change roles on the Caterly website."
     }
   },
   "roles": {
@@ -181,5 +263,25 @@
     "HITEA": "Hi-Tea",
     "DINNER": "Dinner",
     "OTHER": "Other"
+  },
+  "paymentType": {
+    "ADVANCE": "Advance",
+    "PARTIAL": "Partial",
+    "FINAL": "Final"
+  },
+  "paymentMethod": {
+    "UPI": "UPI",
+    "CARD": "Card",
+    "NET_BANKING": "Net Banking",
+    "CASH": "Cash",
+    "BANK_TRANSFER": "Bank Transfer"
+  },
+  "staffDuty": {
+    "KITCHEN": "Cooking",
+    "SERVING": "Serving",
+    "SETUP": "Setup",
+    "EVENT_MANAGER": "Event Manager",
+    "DELIVERY": "Delivery",
+    "STORE": "Store"
   }
 }

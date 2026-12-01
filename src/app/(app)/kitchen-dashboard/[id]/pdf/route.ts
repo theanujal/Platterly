@@ -1,3 +1,6 @@
+import { listEventAssignments } from "@/modules/employees/assignment";
+import { getStaffCounts } from "@/modules/employees/staff-counts";
+import { STAFF_DUTIES, STAFF_DUTY_LABEL } from "@/modules/employees/duty";
 import { kitchenAtMyLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
@@ -27,11 +30,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { event } = selection;
   const order = event.order;
 
-  const [organization, sheetText, logistics] = await Promise.all([
+  const [organization, sheetText, logistics, staffing] = await Promise.all([
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, addressLine1: true, addressLine2: true, city: true, state: true, contactPhone: true } }),
     getKitchenSheetText(organizationId),
     listLogistics(organizationId, event.id),
+    // Who runs the event and who goes (#134, #136).
+    Promise.all([
+      prisma.event.findUniqueOrThrow({ where: { id: event.id }, select: { eventManagerName: true } }),
+      getStaffCounts(organizationId, event.id),
+      listEventAssignments(organizationId, event.id),
+    ]),
   ]);
+  const [{ eventManagerName }, staffCounts, picks] = staffing;
 
   // Each meal's own pickup time (an order with several events has a logistics record per event); the event's own record is the fallback.
   const perEvent = (await getLogisticsSlots(organizationId, event.id)).slots.length >= 2;
@@ -57,6 +67,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     notes: notes || null,
     serviceIncludes: textToPoints(sheetText.serviceIncludes),
     pleaseNote: textToPoints(sheetText.pleaseNote),
+    staffing: {
+      manager: eventManagerName,
+      duties: STAFF_DUTIES.map((duty) => ({ label: STAFF_DUTY_LABEL[duty], count: staffCounts[duty] ?? 0, names: picks.filter((p) => p.duty === duty).map((p) => p.name) })),
+    },
     meals: meals.map((meal) => ({
       title: MEAL_TYPE_LABEL[meal.mealType],
       dayLabel: manyDays ? `Day ${days.indexOf(meal.date.getTime()) + 1}` : null,

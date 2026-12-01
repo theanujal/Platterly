@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, Text, View } from "react-native";
 import { useFormatter, useTranslations } from "use-intl";
+import { PaymentsCard } from "@/components/payments-card";
 import { PdfButton } from "@/components/pdf-button";
+import { StaffButton } from "@/components/staff-button";
 import { Card, Loading, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { OrderDetail } from "@/lib/types";
@@ -54,6 +56,7 @@ function Order({ order }: { order: OrderDetail }) {
         <Field label={t("venue")} value={order.venue} />
         <Field label={t("address")} value={order.eventAddress} />
         {order.location !== undefined ? <Field label={t("location")} value={order.location} /> : null}
+        <StaffButton eventId={order.eventId} />
       </Card>
       <Card title={t("guests")}>
         <Field label={t("guestsTotal")} value={String(order.guests.total)} />
@@ -80,6 +83,7 @@ function Order({ order }: { order: OrderDetail }) {
           {order.invoice ? <PdfButton path={`/invoices/${encodeURIComponent(order.invoice.id)}/pdf`} filename={order.invoice.number} label={documents("invoice", { number: order.invoice.number })} /> : null}
         </Card>
       ) : null}
+      {order.payments ? <PaymentsCard orderId={order.id} payments={order.payments} /> : null}
     </>
   );
 }

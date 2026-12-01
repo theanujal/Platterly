@@ -11,6 +11,7 @@ import { MAX_STAFF_COUNT } from "@/modules/employees/staff-count-limits";
 import type { StaffDuty } from "@/generated/prisma/enums";
 import { SummaryCard } from "../../orders/_components/order-form-parts";
 import { saveStaffCountsAction } from "../event-ops-actions";
+import { StaffPicks, type PickOption, type PickedPerson } from "./staff-picks";
 
 /** An icon per duty, so the three numbers read at a glance. */
 const DUTY_ICON: Partial<Record<StaffDuty, LucideIcon>> = { KITCHEN: ChefHat, SERVING: ConciergeBell, SETUP: Settings };
@@ -19,7 +20,26 @@ const DUTY_ICON: Partial<Record<StaffDuty, LucideIcon>> = { KITCHEN: ChefHat, SE
  * Staffing (AJ, 2026-10-14): the Event Manager is picked from team members with access and staff whose duty is Event Manager (AJ, 2026-10-16); Cooking, Serving and Setup are numbers
  * only. A blank box is zero. The Staff page and the order's Staffing tab both use this card, so they always agree.
  */
-export function StaffingCountsCard({ orderId, eventId, initial, eventManager, suggestions, canEdit }: { orderId: string | null; eventId: string; initial: Record<StaffDuty, number>; eventManager: string; suggestions: string[]; canEdit: boolean }) {
+export function StaffingCountsCard({
+  orderId,
+  eventId,
+  initial,
+  eventManager,
+  suggestions,
+  canEdit,
+  picks = [],
+  people = [],
+}: {
+  orderId: string | null;
+  eventId: string;
+  initial: Record<StaffDuty, number>;
+  eventManager: string;
+  suggestions: string[];
+  canEdit: boolean;
+  /** The named people already picked per duty, and who can still be picked (#136). */
+  picks?: PickedPerson[];
+  people?: PickOption[];
+}) {
   const [manager, setManager] = useState(eventManager);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(STAFF_DUTIES.map((d) => [d, initial[d] ? String(initial[d]) : ""])));
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -76,7 +96,7 @@ export function StaffingCountsCard({ orderId, eventId, initial, eventManager, su
           <div className="flex flex-col gap-4">
             <div>
               <h3 className="text-base font-semibold">Staff Count</h3>
-              <p className="text-sm text-muted-foreground">Enter how many people are needed for each activity.</p>
+              <p className="text-sm text-muted-foreground">Enter how many people are needed for each activity, then add who is going.</p>
             </div>
             <div className="grid grid-cols-1 gap-3 @sm:grid-cols-3">
               {STAFF_DUTIES.map((duty) => {
@@ -110,6 +130,7 @@ export function StaffingCountsCard({ orderId, eventId, initial, eventManager, su
                         }
                       }}
                     />
+                    <StaffPicks orderId={orderId} eventId={eventId} duty={duty} planned={initial[duty] ?? 0} picks={picks} people={people} canEdit={canEdit} />
                   </div>
                 );
               })}

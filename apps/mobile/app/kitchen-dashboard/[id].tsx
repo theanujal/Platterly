@@ -3,6 +3,7 @@ import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 import { useFormatter, useTranslations } from "use-intl";
 import { PdfButton } from "@/components/pdf-button";
+import { StaffButton } from "@/components/staff-button";
 import { Button, Card, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -42,6 +43,7 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
         <Text style={styles.detail}>{[day(sheet.date, true), t("guests", { count: sheet.guests }), sheet.location].filter(Boolean).join(" · ")}</Text>
         {sheet.can.updateStage ? <StageButtons sheet={sheet} /> : null}
         {sheet.can.pdf ? <PdfButton path={`/kitchen/${encodeURIComponent(sheet.id)}/pdf`} filename={`kitchen-${sheet.orderNumber ?? sheet.id}`} label={documents("kitchenSheet")} /> : null}
+        <StaffButton eventId={sheet.eventId} />
       </Card>
       <Card title={t("notes")}>
         {sheet.notes.length === 0 ? <Text style={styles.label}>{t("noNotes")}</Text> : sheet.notes.map((n, i) => <Text key={i} style={styles.detail}>{n}</Text>)}

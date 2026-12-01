@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useTranslations } from "use-intl";
@@ -10,6 +11,8 @@ export default function AccountScreen() {
   const t = useTranslations("mobile.account");
   const role = useTranslations("roles");
   const common = useTranslations("mobile.common");
+  const staffing = useTranslations("mobile.staffing");
+  const team = useTranslations("mobile.team");
   if (state.status !== "signedIn") return null;
   const { me } = state;
   return (
@@ -20,6 +23,8 @@ export default function AccountScreen() {
         <Text style={styles.detail}>{me.user.email}</Text>
         <Text style={styles.detail}>{t("business", { business: me.organization.name, role: role.has(me.role as never) ? role(me.role as never) : me.role })}</Text>
         {me.location.enabled ? <Location location={me.location} /> : null}
+        <Button label={staffing("myEvents")} onPress={() => router.push("/my-events")} secondary />
+        {me.can.team ? <Button label={team("title")} onPress={() => router.push("/team")} secondary /> : null}
         <Button label={common("signOut")} onPress={signOut} secondary />
         <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${ACCOUNT_URL}/profile`)} style={styles.link}>
           <Text style={styles.linkText}>{t("deleteAccount")}</Text>

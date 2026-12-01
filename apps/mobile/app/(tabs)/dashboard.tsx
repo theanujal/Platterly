@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { useFormatter, useTranslations } from "use-intl";
 import { OrderRow } from "@/components/order-row";
-import { Card, QueryView, styles } from "@/components/ui";
+import { Button, Card, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { Dashboard } from "@/lib/types";
 
@@ -92,6 +93,7 @@ function Money({ money }: { money: NonNullable<Dashboard["money"]> }) {
       <Text style={styles.label}>{t("outstandingOrders", { count: money.outstandingOrders })}</Text>
       <Line label={t("overdue")} value={inr(money.overdue.amount)} />
       <Text style={styles.label}>{t("overdueOrders", { count: money.overdue.count })}</Text>
+      {money.overdue.count > 0 ? <Button label={t("seeOverdue")} onPress={() => router.push("/overdue-payments")} secondary /> : null}
     </Card>
   );
 }

@@ -53,6 +53,12 @@ const NO_LOCATION = new Set([
  */
 const SHARED_CHECKED: Record<string, string> = {
   updateKitchenStage: "src/modules/kitchen/stage.ts",
+  recordOrderPayment: "src/modules/payments/team-payments.ts",
+  confirmOrderPayment: "src/modules/payments/team-payments.ts",
+  rejectOrderPayment: "src/modules/payments/team-payments.ts",
+  createOrderPaymentLink: "src/modules/payments/team-payments.ts",
+  pickPerson: "src/modules/employees/pick.ts",
+  unpickPerson: "src/modules/employees/pick.ts",
 };
 
 function actionsIn(file: string): { name: string; body: string }[] {

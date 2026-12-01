@@ -30,6 +30,17 @@ import { GET as sheetRoute } from "../kitchen/[id]/route";
 import { POST as stageRoute } from "../kitchen/[id]/status/route";
 import { GET as sheetPdfRoute } from "../kitchen/[id]/pdf/route";
 import { GET as invoicePdfRoute } from "../invoices/[id]/pdf/route";
+import { POST as recordRoute } from "../orders/[id]/payments/route";
+import { POST as linkRoute } from "../orders/[id]/payment-link/route";
+import { POST as confirmRoute } from "../payments/[id]/confirm/route";
+import { POST as rejectRoute } from "../payments/[id]/reject/route";
+import { GET as overdueRoute } from "../overdue-payments/route";
+import { GET as staffingEventRoute } from "../staffing/events/[id]/route";
+import { GET as staffingPeopleRoute } from "../staffing/events/[id]/people/route";
+import { POST as staffingPickRoute } from "../staffing/events/[id]/assignments/route";
+import { DELETE as staffingUnpickRoute } from "../staffing/assignments/[id]/route";
+import { GET as staffingMineRoute } from "../staffing/mine/route";
+import { GET as teamRoute } from "../team/route";
 
 const ROLES = ["owner", "manager", "staff", "kitchen", "inventoryTeam", "accounts", "salesEvents"] as const;
 
@@ -67,7 +78,7 @@ async function kitchen() {
     await prisma.orderItem.create({ data: { orderId: order.id, mealPlanEntryId: meal.id, itemType: "MENU_ITEM", name: "Veg Biryani", unitPrice: 0 } });
     const menu = await prisma.menuSelection.create({ data: { organizationId: org.id, eventId: event.id, status: "FINAL_LOCKED" } });
     const invoice = await prisma.invoice.create({ data: { organizationId: org.id, orderId: order.id, number: `INV-${orderNumber}`, status: "SENT", customerName: "Asha Rao", businessName: "Mobile Role Matrix", total: 5000 } });
-    return { order, menu, invoice };
+    return { order, menu, invoice, event };
   };
   return { org, planId: plan.id, northLocation: north!, south: south!, north: await at("N-1", north!.id), southRecords: await at("S-1", south!.id) };
 }
@@ -89,7 +100,7 @@ const call = (route: Route, token: string, path: string, id = "", init: { method
 /** What the role may do in this business, read from the grants in force: the expected answer of every route. */
 async function grantsOf(role: string) {
   const allows = (wanted: Record<string, string[]>) => roleAllows(k.org.id, role, wanted);
-  const [orders, editOrders, approveMenus, kitchenView, updateStage, sheetPdf, inventory, invoices, keys] = await Promise.all([
+  const [orders, editOrders, approveMenus, kitchenView, updateStage, sheetPdf, inventory, invoices, viewPayments, createPayments, managePayments, staffingView, staffingEdit, team, keys] = await Promise.all([
     allows({ orders: ["view"] }),
     allows({ orders: ["edit"] }),
     allows({ menus: ["approve"] }),
@@ -98,9 +109,35 @@ async function grantsOf(role: string) {
     allows({ kitchen: ["viewPdf"] }),
     allows({ inventory: ["view"] }),
     allows({ invoices: ["view"] }),
+    allows({ payments: ["view"] }),
+    allows({ payments: ["create"] }),
+    allows({ payments: ["manage"] }),
+    allows({ staffing: ["view"] }),
+    allows({ staffing: ["edit"] }),
+    allows({ users: ["view"] }),
     sensitiveKeysFor(k.org.id, role),
   ]);
-  return { orders, page: orderPageMode({ editOrders, approveMenus, viewOrders: orders }), kitchen: kitchenView, updateStage, sheetPdf, inventory, invoicePdf: invoices && keys.commercialDocuments, orderPrices: keys.orderPrices, paymentDetails: keys.paymentDetails };
+  const page = orderPageMode({ editOrders, approveMenus, viewOrders: orders });
+  // Phase 3 step 1: the app's payment routes also need the paymentDetails key (mobile plan, decision 7).
+  const money = (allowed: boolean) => allowed && keys.paymentDetails;
+  return {
+    orders,
+    page,
+    kitchen: kitchenView,
+    updateStage,
+    sheetPdf,
+    inventory,
+    invoicePdf: invoices && keys.commercialDocuments,
+    orderPrices: keys.orderPrices,
+    paymentDetails: keys.paymentDetails,
+    paymentsPanel: page === "edit" && keys.paymentDetails,
+    overdue: money(viewPayments),
+    recordPayment: money(createPayments),
+    managePayment: money(managePayments),
+    staffingView,
+    staffingEdit,
+    team,
+  };
 }
 
 const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
@@ -113,7 +150,7 @@ async function checkEveryRoute(role: string) {
 
   const me = await call(meRoute, token, "me");
   expect(me.status).toBe(200);
-  expect((await me.json()).can).toEqual({ orders: can.orders, kitchen: can.kitchen });
+  expect((await me.json()).can).toEqual({ orders: can.orders, kitchen: can.kitchen, staffing: can.staffingView, team: can.team });
 
   const dashboard = await (await call(dashboardRoute, token, "dashboard")).json();
   const sections = [...(can.orders ? ["orders", "today"] : []), ...(can.orders && can.paymentDetails ? ["money"] : []), ...(can.orders || can.kitchen ? ["kitchenWorkload"] : []), ...(can.inventory ? ["inventory"] : [])];
@@ -154,7 +191,17 @@ async function checkEveryRoute(role: string) {
     expect(has(body.money ?? {}, "total")).toBe(can.orderPrices);
     for (const key of ["advance", "balance", "paymentStatus"]) expect(has(body.money ?? {}, key)).toBe(can.paymentDetails);
     expect(body.invoice).toEqual(can.invoicePdf ? { id: invoice.id, number: "INV-N-1" } : undefined);
+    expect(has(body, "payments")).toBe(can.paymentsPanel);
+    expect(body.eventId).toBe(k.north.event.id);
   }
+
+  // Payments: the bodies are refused after the role checks (422), or the payment doesn't exist (404), so nothing is written.
+  const refusedOr403 = (allowed: boolean, ok: number) => (allowed ? ok : 403);
+  expect((await call(overdueRoute, token, "overdue-payments")).status).toBe(refusedOr403(can.overdue, 200));
+  expect((await call(recordRoute, token, `orders/${order.id}/payments`, order.id, { method: "POST", body: { amount: 1, type: "GIFT", method: "CASH" } })).status).toBe(refusedOr403(can.recordPayment, 422));
+  expect((await call(linkRoute, token, `orders/${order.id}/payment-link`, order.id, { method: "POST", body: { kind: "TIP" } })).status).toBe(refusedOr403(can.recordPayment, 422));
+  expect((await call(confirmRoute, token, "payments/none/confirm", "none", { method: "POST", body: {} })).status).toBe(refusedOr403(can.managePayment, 404));
+  expect((await call(rejectRoute, token, "payments/none/reject", "none", { method: "POST", body: {} })).status).toBe(refusedOr403(can.managePayment, 404));
 
   const board = await call(boardRoute, token, "kitchen");
   expect(board.status).toBe(can.kitchen ? 200 : 403);
@@ -166,7 +213,20 @@ async function checkEveryRoute(role: string) {
 
   const sheet = await call(sheetRoute, token, `kitchen/${menu.id}`, menu.id);
   expect(sheet.status).toBe(can.kitchen ? 200 : 403);
-  if (can.kitchen) expect((await sheet.json()).can).toEqual({ updateStage: can.updateStage, pdf: can.sheetPdf });
+  if (can.kitchen) {
+    const body = await sheet.json();
+    expect(body.can).toEqual({ updateStage: can.updateStage, pdf: can.sheetPdf });
+    expect(body.eventId).toBe(k.north.event.id);
+  }
+
+  // Named staff (#136): seeing needs staffing:view, picking staffing:edit; "My events" is everyone's own. Bodies are refused (422) or the pick does not exist (404), so nothing is written.
+  const ev = k.north.event.id;
+  expect((await call(staffingEventRoute, token, `staffing/events/${ev}`, ev)).status).toBe(can.staffingView ? 200 : 403);
+  expect((await call(staffingPeopleRoute, token, `staffing/events/${ev}/people`, ev)).status).toBe(can.staffingEdit ? 200 : 403);
+  expect((await call(staffingPickRoute, token, `staffing/events/${ev}/assignments`, ev, { method: "POST", body: { person: {}, duty: "SERVING" } })).status).toBe(can.staffingEdit ? 422 : 403);
+  expect((await call(staffingUnpickRoute, token, "staffing/assignments/none", "none", { method: "DELETE" })).status).toBe(can.staffingEdit ? 404 : 403);
+  expect((await call(staffingMineRoute, token, "staffing/mine")).status).toBe(200);
+  expect((await call(teamRoute, token, "team")).status).toBe(can.team ? 200 : 403);
 
   // The same stage picked again writes nothing, so every role can try it on the shared menu.
   expect((await call(stageRoute, token, `kitchen/${menu.id}/status`, menu.id, { method: "POST", body: { status: "IN_PREPARATION" } })).status).toBe(can.updateStage ? 200 : 403);
@@ -182,13 +242,13 @@ describe("mobile v1 role matrix", () => {
     };
     const table = Object.fromEntries(await Promise.all(ROLES.map(async (role) => [role, await summary(role)])));
     expect(table).toEqual({
-      owner: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "invoicePdf", "orderPrices", "paymentDetails"],
-      manager: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory"],
+      owner: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "invoicePdf", "orderPrices", "paymentDetails", "paymentsPanel", "overdue", "recordPayment", "managePayment", "staffingView", "staffingEdit", "team"],
+      manager: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "staffingView", "staffingEdit", "team"],
       staff: ["orders", "page:approval-only"],
-      kitchen: ["page:none", "kitchen", "updateStage", "sheetPdf"],
+      kitchen: ["page:none", "kitchen", "updateStage", "sheetPdf", "staffingView", "staffingEdit"],
       inventoryTeam: ["page:none", "inventory"],
-      accounts: ["orders", "page:approval-only", "invoicePdf", "orderPrices", "paymentDetails"],
-      salesEvents: ["orders", "page:edit"],
+      accounts: ["orders", "page:approval-only", "invoicePdf", "orderPrices", "paymentDetails", "overdue", "recordPayment", "managePayment"],
+      salesEvents: ["orders", "page:edit", "staffingView"],
     });
   });
 
@@ -216,6 +276,10 @@ describe("mobile v1 role matrix", () => {
     expect((await call(sheetPdfRoute, token, `kitchen/${north.menu.id}/pdf`, north.menu.id)).status).toBe(blocked(can.sheetPdf));
     expect((await call(invoicePdfRoute, token, `invoices/${north.invoice.id}/pdf`, north.invoice.id)).status).toBe(blocked(can.invoicePdf));
     expect((await call(invoicePdfRoute, token, `invoices/${southRecords.invoice.id}/pdf`, southRecords.invoice.id)).status).toBe(can.invoicePdf ? 200 : 403);
+    expect((await call(recordRoute, token, `orders/${north.order.id}/payments`, north.order.id, { method: "POST", body: { amount: 1, type: "GIFT", method: "CASH" } })).status).toBe(blocked(can.recordPayment));
+    expect((await call(linkRoute, token, `orders/${north.order.id}/payment-link`, north.order.id, { method: "POST", body: { kind: "TIP" } })).status).toBe(blocked(can.recordPayment));
+    expect((await call(staffingEventRoute, token, `staffing/events/${north.event.id}`, north.event.id)).status).toBe(blocked(can.staffingView));
+    expect((await call(staffingPickRoute, token, `staffing/events/${north.event.id}/assignments`, north.event.id, { method: "POST", body: { person: {}, duty: "SERVING" } })).status).toBe(blocked(can.staffingEdit));
   });
 
   it("follows the business's own role edits: a kitchen role given orders and order prices", async () => {

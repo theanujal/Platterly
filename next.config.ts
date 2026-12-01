@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
             source: "/api/mobile/:path*",
             headers: [
               { key: "Access-Control-Allow-Origin", value: "http://localhost:8081" },
-              { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, OPTIONS" },
+              { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, DELETE, OPTIONS" },
               { key: "Access-Control-Allow-Headers", value: "authorization, content-type, x-caterly-location" },
             ],
           }]),

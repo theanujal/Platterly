@@ -12,6 +12,24 @@ export function Button({ label, onPress, secondary, disabled }: { label: string;
   );
 }
 
+/** A radio group of big touch targets (as the Account tab's location picker). `hint` is a second line under a choice. */
+export function Choices<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string; hint?: string }[] }) {
+  return (
+    <View accessibilityRole="radiogroup" aria-label={label} style={styles.choices}>
+      <Text style={styles.label}>{label}</Text>
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <Pressable key={o.value} accessibilityRole="radio" aria-checked={selected} onPress={() => onChange(o.value)} style={[styles.choice, selected && styles.choiceSelected]}>
+            <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{o.label}</Text>
+            {o.hint ? <Text style={styles.label}>{o.hint}</Text> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <View style={styles.card}>

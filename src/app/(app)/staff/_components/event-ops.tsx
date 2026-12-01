@@ -1,5 +1,6 @@
 import { hasPermission } from "@/lib/auth/require-session";
-import { listManagerSuggestions } from "@/modules/employees/assignment";
+import { listEventAssignments, listManagerSuggestions } from "@/modules/employees/assignment";
+import { listPickablePeople } from "@/modules/employees/availability";
 import { prisma } from "@/lib/db";
 import { getStaffCounts } from "@/modules/employees/staff-counts";
 import { getDeliveryAddress, getLogisticsSlots, listLogistics } from "@/modules/logistics/logistics";
@@ -16,13 +17,16 @@ const toLocalInput = (d: Date | null) => (d ? d.toISOString().slice(0, 16) : "")
  */
 export async function EventOps({ organizationId, eventId, orderId }: { organizationId: string; eventId: string; orderId: string | null }) {
   const canEdit = await hasPermission({ staffing: ["edit"] }, organizationId);
-  const [counts, event, suggestions, rows, address, { orderStatus, slots }] = await Promise.all([
+  const [counts, event, suggestions, rows, address, { orderStatus, slots }, picks, people] = await Promise.all([
     getStaffCounts(organizationId, eventId),
     prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { eventManagerName: true } }),
     listManagerSuggestions(organizationId),
     listLogistics(organizationId, eventId),
     getDeliveryAddress(organizationId, orderId),
     getLogisticsSlots(organizationId, eventId),
+    listEventAssignments(organizationId, eventId),
+    // Only someone who may pick needs the list of people and their bookings.
+    canEdit ? listPickablePeople(organizationId, eventId) : Promise.resolve([]),
   ]);
 
   const entries: Record<string, LogisticsEntry> = Object.fromEntries(
@@ -47,7 +51,11 @@ export async function EventOps({ organizationId, eventId, orderId }: { organizat
 
   return (
     <div className="flex flex-col gap-4">
-      <StaffingCountsCard orderId={orderId} eventId={eventId} initial={counts} eventManager={event.eventManagerName ?? ""} suggestions={suggestions} canEdit={canEdit} />
+      <StaffingCountsCard orderId={orderId} eventId={eventId} initial={counts} eventManager={event.eventManagerName ?? ""} suggestions={suggestions}
+        canEdit={canEdit}
+        picks={picks.map((p) => ({ id: p.id, name: p.name, duty: p.duty }))}
+        people={people.map((p) => ({ key: p.key, staffMemberId: p.staffMemberId, memberId: p.memberId, name: p.name, defaultDuty: p.defaultDuty, bookings: p.bookings.map((b) => ({ label: b.label, meals: b.meals })) }))}
+      />
       <LogisticsCard
         orderId={orderId}
         eventId={eventId}

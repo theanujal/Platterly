@@ -54,6 +54,19 @@ describe("kitchen sheet PDF", () => {
     }
   });
 
+  it("prints the event manager and the staff going (#134, #136); leaves both rows out when nothing is entered", () => {
+    const staffed = text(
+      buildKitchenSheetPdf(input([meal("Lunch")], { staffing: { manager: "Ravi", duties: [{ label: "Cooking", count: 3, names: ["Sujatha", "Anoop"] }, { label: "Serving", count: 0, names: [] }, { label: "Setup", count: 2, names: [] }] } })),
+    );
+    for (const word of ["Event Manager", "Ravi", "Staff", "Cooking: Sujatha, Anoop", "Setup: 2"]) expect(staffed).toContain(word);
+    expect(staffed).not.toContain("Serving:");
+    for (const staffing of [undefined, { manager: null, duties: [{ label: "Cooking", count: 0, names: [] }] }]) {
+      const pdf = text(buildKitchenSheetPdf(input([meal("Lunch")], { staffing })));
+      expect(pdf).not.toContain("Event Manager");
+      expect(pdf).not.toMatch(/\(Staff\)/);
+    }
+  });
+
   it("is for the kitchen only: no contact number, payments, prices, transport or GST", () => {
     const pdf = text(buildKitchenSheetPdf(input([meal("Lunch")])));
     for (const word of ["Contact Number", "Advance Paid", "Pax Price", "Transportation", "GST", "Rs ", "88607"]) expect(pdf).not.toContain(word);

@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { cleanupOnboardingTestUser, seedOrderWithEvent, setMemberRole, setOrderStatus } from "./db";
+import { addOrderMeal, cleanupOnboardingTestUser, seedOrderWithEvent, setMemberRole, setOrderStatus } from "./db";
 import { signUpCaterer } from "./auth-helpers";
 
 /**
  * Staffing (AJ, 2026-10-14): the Event Manager is picked from team members and Event Manager staff (AJ, 2026-10-16); Cooking, Serving and Setup are numbers
- * only (no Delivery or Store). There is no task list, and the staffing and logistics notes live under Additional
+ * (no Delivery or Store), and since #136 (Sharath, 2026-12-01) each also takes the named people going. There is no task list, and the staffing and logistics notes live under Additional
  * Details on the order. The Staff page lists the next 3 days and pages after 10 events.
  */
 
@@ -41,7 +41,7 @@ test("enter staffing as numbers per duty, see them on the Staffing page, add the
   await page.getByRole("button", { name: "Add staff member" }).click();
   await expect(page.getByRole("row", { name: /Asha Rao/ })).toBeVisible();
 
-  // The order's Staffing & Logistics tab: just numbers, no person picker and no tasks card
+  // The order's Staffing & Logistics tab: numbers per duty, and no tasks card
   const consoleErrors: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") consoleErrors.push(msg.text());
@@ -147,4 +147,60 @@ test("enter staffing as numbers per duty, see them on the Staffing page, add the
   await expect(page.getByTestId("staff-paging")).toContainText("Showing 1–10 of 11");
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByTestId("staff-paging")).toContainText("Showing 11–11 of 11");
+});
+
+test("picks named staff per duty and warns about a same-meal booking on another order (#136)", async ({ page }) => {
+  test.setTimeout(150_000);
+  const email = `e2e-staff-picks-${Date.now()}@example.test`;
+  cleanupEmails.push(email);
+  await signUpCaterer(page, email, { firstName: "Pick", lastName: "Tester", closeClaimDialog: false });
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // Three orders on the same day: two at lunch, one at dinner.
+  const first = await seedOrderWithEvent(email);
+  const second = await seedOrderWithEvent(email);
+  const dinner = await seedOrderWithEvent(email);
+  await addOrderMeal(first.orderId, "LUNCH");
+  await addOrderMeal(second.orderId, "LUNCH");
+  await addOrderMeal(dinner.orderId, "DINNER");
+
+  await page.goto("/staff");
+  await page.getByRole("button", { name: "Add Staff Member" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Ravi Kumar");
+  await page.getByLabel("Usual duty").click();
+  await page.getByRole("option", { name: "Serving", exact: true }).click();
+  await page.getByRole("button", { name: "Add staff member" }).click();
+  await expect(page.getByRole("row", { name: /Ravi Kumar/ })).toBeVisible();
+
+  const serving = page.getByTestId("staff-picks-SERVING");
+  const open = async (orderId: string) => {
+    await page.goto(`/orders/${orderId}`);
+    await page.getByRole("tab", { name: "Staffing & Logistics" }).click();
+    await serving.getByRole("button", { name: "Add person" }).click();
+  };
+
+  await open(first.orderId);
+  await expect(page.getByRole("option", { name: /Ravi Kumar/ })).toContainText("free");
+  await page.getByRole("option", { name: /Ravi Kumar/ }).click();
+  await expect(serving.getByRole("listitem")).toContainText("Ravi Kumar");
+  await expect(serving).toContainText("1 picked");
+  // The Serving count box still answers to its own label.
+  await expect(page.getByTestId("staffing-counts-card").getByLabel("Serving")).toHaveCount(1);
+
+  // Same date and meal on another order: booked, still pickable, and the warning stays on the chip.
+  await open(second.orderId);
+  await expect(page.getByRole("option", { name: /Ravi Kumar/ })).toContainText(`booked: ${first.orderNumber}`);
+  await page.getByRole("option", { name: /Ravi Kumar/ }).click();
+  await expect(serving.getByRole("listitem")).toContainText(`Also booked: ${first.orderNumber}`);
+
+  // Dinner the same day is free.
+  await open(dinner.orderId);
+  await expect(page.getByRole("option", { name: /Ravi Kumar/ })).toContainText("free");
+  await page.keyboard.press("Escape");
+
+  await page.goto(`/orders/${second.orderId}`);
+  await page.getByRole("tab", { name: "Staffing & Logistics" }).click();
+  await serving.getByRole("button", { name: "Remove Ravi Kumar" }).click();
+  await expect(serving.getByRole("listitem")).toHaveCount(0);
+  await expect(serving).toContainText("0 picked");
 });

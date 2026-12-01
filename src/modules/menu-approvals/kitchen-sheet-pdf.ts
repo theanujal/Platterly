@@ -38,6 +38,8 @@ export interface KitchenSheetInput {
   /** One point per entry, from Settings -> Kitchen Rules. Empty = that column is left out. */
   serviceIncludes: string[];
   pleaseNote: string[];
+  /** Who runs the event and who goes (#134, #136): a duty prints its picked names, else its planned number; empty ones are left out. */
+  staffing?: { manager: string | null; duties: { label: string; count: number; names: string[] }[] };
 }
 
 const PAGE_W = 595.28;
@@ -124,6 +126,15 @@ export function buildKitchenSheetPdf(input: KitchenSheetInput): jsPDF {
     y += total + 12;
   };
 
+  const staffLine = (input.staffing?.duties ?? [])
+    .filter((d) => d.names.length > 0 || d.count > 0)
+    .map((d) => `${d.label}: ${d.names.length > 0 ? d.names.join(", ") : d.count}`)
+    .join(" · ");
+  const staffRows: Fact[] = [
+    ...(input.staffing?.manager?.trim() ? [{ label: "Event Manager", value: input.staffing.manager.trim() }] : []),
+    ...(staffLine ? [{ label: "Staff", value: staffLine }] : []),
+  ];
+
   /**
    * Lines of text in one or two columns inside a rounded card, split over pages when long (the card's frame repeats on each page).
    * A column may be empty: the other then keeps its half.
@@ -203,6 +214,7 @@ export function buildKitchenSheetPdf(input: KitchenSheetInput): jsPDF {
       { label: "Cook for", value: `${meal.cookFor} portions`, sub: `${meal.extraPercent}% extra on the guest count` },
       { label: "Name", value: input.customerName },
       { label: "Selected Menu", value: meal.menuName ?? "-" },
+      ...staffRows,
     ]);
 
     // The selected categories over two columns, each with its dishes underneath; both columns about as long.
