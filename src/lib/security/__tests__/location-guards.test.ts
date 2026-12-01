@@ -47,6 +47,14 @@ const NO_LOCATION = new Set([
   "addIngredientsAction",
 ]);
 
+/**
+ * Shared functions an action may call instead of checking the location itself: the web action and the mobile API both call them (mobile plan,
+ * decision 2). Each is accepted only because its own file runs the check (asserted below).
+ */
+const SHARED_CHECKED: Record<string, string> = {
+  updateKitchenStage: "src/modules/kitchen/stage.ts",
+};
+
 function actionsIn(file: string): { name: string; body: string }[] {
   const text = readFileSync(path.join(process.cwd(), "src/app/(app)", file), "utf8");
   return text
@@ -58,10 +66,19 @@ function actionsIn(file: string): { name: string; body: string }[] {
 describe("location checks on Server Actions", () => {
   for (const file of FILES) {
     it(`${file}: every action that takes a record checks its location`, () => {
-      const unchecked = actionsIn(file).filter((a) => !NO_LOCATION.has(a.name) && !/AtMyLocation|assertMayMoveEventTo/.test(a.body));
+      const shared = new RegExp(`\\b(${Object.keys(SHARED_CHECKED).join("|")})\\(`);
+      const unchecked = actionsIn(file).filter((a) => !NO_LOCATION.has(a.name) && !/AtMyLocation|assertMayMoveEventTo/.test(a.body) && !shared.test(a.body));
       expect(unchecked.map((a) => a.name)).toEqual([]);
     });
   }
+
+  it("every shared function accepted in place of an action's own check runs the location check itself", () => {
+    for (const [name, file] of Object.entries(SHARED_CHECKED)) {
+      const text = readFileSync(path.join(process.cwd(), file), "utf8");
+      const body = text.split(/\n(?=export async function )/).find((part) => part.startsWith(`export async function ${name}(`)) ?? "";
+      expect(body, name).toMatch(/AtMyLocation/);
+    }
+  });
 
   it("the allow-list only names actions that exist (so it cannot hide a renamed one)", () => {
     const all = new Set(FILES.flatMap((f) => actionsIn(f).map((a) => a.name)));

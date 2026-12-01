@@ -1,0 +1,52 @@
+import * as WebBrowser from "expo-web-browser";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { useTranslations } from "use-intl";
+import { Button, Card, styles } from "@/components/ui";
+import { useAuth, type Me } from "@/lib/auth";
+import { ACCOUNT_URL } from "@/lib/config";
+
+export default function AccountScreen() {
+  const { state, signOut } = useAuth();
+  const t = useTranslations("mobile.account");
+  const role = useTranslations("roles");
+  const common = useTranslations("mobile.common");
+  if (state.status !== "signedIn") return null;
+  const { me } = state;
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Card>
+        <Text style={styles.label}>{t("signedInAs")}</Text>
+        <Text style={styles.title}>{me.user.name}</Text>
+        <Text style={styles.detail}>{me.user.email}</Text>
+        <Text style={styles.detail}>{t("business", { business: me.organization.name, role: role.has(me.role as never) ? role(me.role as never) : me.role })}</Text>
+        {me.location.enabled ? <Location location={me.location} /> : null}
+        <Button label={common("signOut")} onPress={signOut} secondary />
+        <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${ACCOUNT_URL}/profile`)} style={styles.link}>
+          <Text style={styles.linkText}>{t("deleteAccount")}</Text>
+        </Pressable>
+      </Card>
+    </ScrollView>
+  );
+}
+
+/** Which location the lists show. The owner switches (like the web header's switcher); anyone else just sees theirs. */
+function Location({ location }: { location: Me["location"] }) {
+  const { switchLocation } = useAuth();
+  const t = useTranslations("mobile.account");
+  const current = location.options.find((o) => o.id === location.locationId)?.name ?? t("allLocations");
+  if (!location.canSwitch) return <Text style={styles.detail}>{t("locationFixed", { name: current })}</Text>;
+  const choices = [{ id: null, name: t("allLocations") }, ...location.options];
+  return (
+    <View accessibilityRole="radiogroup" aria-label={t("location")} style={styles.choices}>
+      <Text style={styles.label}>{t("location")}</Text>
+      {choices.map((o) => {
+        const selected = o.id === location.locationId;
+        return (
+          <Pressable key={o.id ?? "all"} accessibilityRole="radio" aria-checked={selected} onPress={() => void switchLocation(o.id)} style={[styles.choice, selected && styles.choiceSelected]}>
+            <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{o.name}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

@@ -1,0 +1,231 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+
+vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "true");
+
+// Mobile plan, Phase 2 step 6: every v1 route, for every built-in role, answers as that role's grants say: allowed or 403, price, payment and
+// contact fields only with their key, and a member held to one location gets 404 on another location's records. The expected answer is read
+// from the grants in force (`roleAllows`, `sensitiveKeysFor`), so a business's own role edits are followed too; the first test pins today's
+// built-in grants for the app's routes, so a change to them shows up here. The sign-in routes (auth/*) come before any role: auth.test.ts.
+// Real auth (bearer sessions), roles, orders, locked menus, invoices and the web PDF routes. Stood in for: Next's request scope.
+const current = vi.hoisted(() => ({ headers: new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => current.headers, cookies: async () => ({ get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} }) }));
+
+import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth/auth";
+import { setSetting } from "@/lib/settings/settings";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { todayStartInZone } from "@/lib/time/timezone";
+import { MULTI_LOCATION_KEY } from "@/modules/locations/locations";
+import { defaultGrants, resetRoleGrants, roleAllows, saveRoleGrants, sensitiveKeysFor } from "@/modules/roles/role-grants";
+import { orderPageMode } from "@/modules/menu-approvals/page-access";
+import { GET as meRoute } from "../me/route";
+import { GET as dashboardRoute } from "../dashboard/route";
+import { GET as notificationsRoute } from "../notifications/route";
+import { POST as readRoute } from "../notifications/read/route";
+import { POST as addPushToken, DELETE as removePushToken } from "../push-tokens/route";
+import { GET as ordersRoute } from "../orders/route";
+import { GET as orderRoute } from "../orders/[id]/route";
+import { GET as boardRoute } from "../kitchen/route";
+import { GET as sheetRoute } from "../kitchen/[id]/route";
+import { POST as stageRoute } from "../kitchen/[id]/status/route";
+import { GET as sheetPdfRoute } from "../kitchen/[id]/pdf/route";
+import { GET as invoicePdfRoute } from "../invoices/[id]/pdf/route";
+
+const ROLES = ["owner", "manager", "staff", "kitchen", "inventoryTeam", "accounts", "salesEvents"] as const;
+
+const userIds: string[] = [];
+let k: Awaited<ReturnType<typeof kitchen>>;
+beforeAll(async () => {
+  k = await kitchen();
+});
+afterAll(async () => {
+  await prisma.auditLog.deleteMany({ where: { organizationId: k.org.id } });
+  await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+  await prisma.subscription.deleteMany({ where: { organizationId: k.org.id } });
+  await prisma.organization.deleteMany({ where: { id: k.org.id } });
+  await prisma.subscriptionPlan.deleteMany({ where: { id: k.planId } });
+  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+});
+
+/** Two locations (multi-location on), and at each one order for today: ₹5,000 with ₹1,000 paid, its locked menu (a lunch of one dish) and an invoice. */
+async function kitchen() {
+  const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), name: "Mobile Role Matrix", slug: `mobr-${crypto.randomUUID().slice(0, 8)}`, status: "ACTIVE", createdAt: new Date() } });
+  const plan = await prisma.subscriptionPlan.create({ data: { code: `mobr-test-${crypto.randomUUID()}`, name: "Mobile Role Matrix Multi", multiLocation: true } });
+  await prisma.subscription.create({ data: { organizationId: org.id, subscriptionPlanId: plan.id, status: "ACTIVE", startDate: new Date() } });
+  await setSetting(org.id, MULTI_LOCATION_KEY, true);
+  const branch = await prisma.branch.create({ data: { organizationId: org.id, name: "Main branch", isDefault: true } });
+  const [north, south] = await Promise.all(["North", "South"].map((name, i) => prisma.kitchen.create({ data: { organizationId: org.id, branchId: branch.id, name, isDefault: i === 0 } })));
+  const customer = await prisma.customer.create({ data: { organizationId: org.id, name: "Asha Rao", phone: "+919800000888", email: "asha@example.test" } });
+  const eventType = await prisma.eventType.create({ data: { organizationId: org.id, name: "Wedding" } });
+  const today = todayStartInZone(new Date(), await getTenantTimeZone(org.id));
+  const at = async (orderNumber: string, locationId: string) => {
+    const order = await prisma.order.create({
+      data: { organizationId: org.id, customerId: customer.id, eventTypeId: eventType.id, orderNumber, eventStartDate: today, eventEndDate: today, total: 5000, advance: 1000, balance: 4000, paymentStatus: "PARTIALLY_PAID", status: "SENT_TO_KITCHEN", adultCount: 100, totalParticipants: 100, venue: "Sri Hall", eventAddress: "12 MG Road" },
+    });
+    const event = await prisma.event.create({ data: { organizationId: org.id, customerId: customer.id, eventTypeId: eventType.id, orderId: order.id, name: orderNumber, startDate: today, endDate: today, assignedKitchenId: locationId, guestCount: 100 } });
+    const meal = await prisma.mealPlanEntry.create({ data: { orderId: order.id, date: today, mealType: "LUNCH" } });
+    await prisma.orderItem.create({ data: { orderId: order.id, mealPlanEntryId: meal.id, itemType: "MENU_ITEM", name: "Veg Biryani", unitPrice: 0 } });
+    const menu = await prisma.menuSelection.create({ data: { organizationId: org.id, eventId: event.id, status: "FINAL_LOCKED" } });
+    const invoice = await prisma.invoice.create({ data: { organizationId: org.id, orderId: order.id, number: `INV-${orderNumber}`, status: "SENT", customerName: "Asha Rao", businessName: "Mobile Role Matrix", total: 5000 } });
+    return { order, menu, invoice };
+  };
+  return { org, planId: plan.id, northLocation: north!, south: south!, north: await at("N-1", north!.id), southRecords: await at("S-1", south!.id) };
+}
+
+async function person(role: string, locationId?: string) {
+  const user = await prisma.user.create({ data: { id: `mobr-test-${crypto.randomUUID()}`, name: `Mobile ${role}`, email: `mobr-${crypto.randomUUID()}@example.test`, emailVerified: true } });
+  userIds.push(user.id);
+  await prisma.member.create({ data: { id: crypto.randomUUID(), organizationId: k.org.id, userId: user.id, role, locationId, createdAt: new Date() } });
+  return (await (await auth.$context).internalAdapter.createSession(user.id, false, { activeOrganizationId: k.org.id, userAgent: "caterly-mobile" })).token;
+}
+
+type Route = (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>;
+const call = (route: Route, token: string, path: string, id = "", init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) => {
+  current.headers = new Headers({ authorization: `Bearer ${token}`, ...(init.body !== undefined ? { "content-type": "application/json" } : {}), ...init.headers });
+  const request = new Request(`http://catering.localhost/api/mobile/v1/${path}`, { method: init.method ?? "GET", headers: current.headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+  return route(request, { params: Promise.resolve({ id }) });
+};
+
+/** What the role may do in this business, read from the grants in force: the expected answer of every route. */
+async function grantsOf(role: string) {
+  const allows = (wanted: Record<string, string[]>) => roleAllows(k.org.id, role, wanted);
+  const [orders, editOrders, approveMenus, kitchenView, updateStage, sheetPdf, inventory, invoices, keys] = await Promise.all([
+    allows({ orders: ["view"] }),
+    allows({ orders: ["edit"] }),
+    allows({ menus: ["approve"] }),
+    allows({ kitchen: ["view"] }),
+    allows({ kitchen: ["updateStatus"] }),
+    allows({ kitchen: ["viewPdf"] }),
+    allows({ inventory: ["view"] }),
+    allows({ invoices: ["view"] }),
+    sensitiveKeysFor(k.org.id, role),
+  ]);
+  return { orders, page: orderPageMode({ editOrders, approveMenus, viewOrders: orders }), kitchen: kitchenView, updateStage, sheetPdf, inventory, invoicePdf: invoices && keys.commercialDocuments, orderPrices: keys.orderPrices, paymentDetails: keys.paymentDetails };
+}
+
+const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
+const numbers = (rows: { orderNumber: string }[]) => rows.map((r) => r.orderNumber).sort();
+
+/** Every route, signed in as `role` with no location hold: status, the fields the keys guard, and the customer's contact. */
+async function checkEveryRoute(role: string) {
+  const can = await grantsOf(role);
+  const token = await person(role);
+
+  const me = await call(meRoute, token, "me");
+  expect(me.status).toBe(200);
+  expect((await me.json()).can).toEqual({ orders: can.orders, kitchen: can.kitchen });
+
+  const dashboard = await (await call(dashboardRoute, token, "dashboard")).json();
+  const sections = [...(can.orders ? ["orders", "today"] : []), ...(can.orders && can.paymentDetails ? ["money"] : []), ...(can.orders || can.kitchen ? ["kitchenWorkload"] : []), ...(can.inventory ? ["inventory"] : [])];
+  expect(Object.keys(dashboard).sort()).toEqual(sections.sort());
+  for (const row of dashboard.today?.rows ?? []) {
+    expect(has(row, "total")).toBe(can.orderPrices);
+    expect(has(row, "paymentStatus")).toBe(can.paymentDetails);
+  }
+  if (can.orders) expect(dashboard.today.count).toBe(2);
+
+  // Alerts and push tokens are the person's own: every role.
+  expect((await call(notificationsRoute, token, "notifications")).status).toBe(200);
+  expect((await call(readRoute, token, "notifications/read", "", { method: "POST", body: {} })).status).toBe(200);
+  const pushToken = { token: `ExponentPushToken[${crypto.randomUUID()}]`, platform: "android" };
+  expect((await call(addPushToken, token, "push-tokens", "", { method: "POST", body: pushToken })).status).toBe(200);
+  expect((await call(removePushToken, token, "push-tokens", "", { method: "DELETE", body: pushToken })).status).toBe(200);
+
+  const list = await call(ordersRoute, token, "orders");
+  expect(list.status).toBe(can.orders ? 200 : 403);
+  if (can.orders) {
+    const { orders } = await list.json();
+    expect(numbers(orders)).toEqual(["N-1", "S-1"]);
+    for (const row of orders) {
+      expect(has(row, "total")).toBe(can.orderPrices);
+      expect(has(row, "paymentStatus")).toBe(can.paymentDetails);
+      expect(row).not.toHaveProperty("customerPhone");
+    }
+  }
+
+  const { order, menu, invoice } = k.north;
+  const detail = await call(orderRoute, token, `orders/${order.id}`, order.id);
+  expect(detail.status).toBe(can.page === "none" ? 403 : 200);
+  if (can.page !== "none") {
+    const body = await detail.json();
+    expect(Object.keys(body.customer).sort()).toEqual(can.page === "edit" ? ["email", "name", "phone"] : ["name"]);
+    expect(has(body, "eventAddress")).toBe(can.page === "edit");
+    expect(has(body, "money")).toBe(can.orderPrices || can.paymentDetails);
+    expect(has(body.money ?? {}, "total")).toBe(can.orderPrices);
+    for (const key of ["advance", "balance", "paymentStatus"]) expect(has(body.money ?? {}, key)).toBe(can.paymentDetails);
+    expect(body.invoice).toEqual(can.invoicePdf ? { id: invoice.id, number: "INV-N-1" } : undefined);
+  }
+
+  const board = await call(boardRoute, token, "kitchen");
+  expect(board.status).toBe(can.kitchen ? 200 : 403);
+  if (can.kitchen) {
+    const body = await board.json();
+    expect(body.can).toEqual({ updateStage: can.updateStage, pdf: can.sheetPdf });
+    expect(numbers(body.items)).toEqual(["N-1", "S-1"]);
+  }
+
+  const sheet = await call(sheetRoute, token, `kitchen/${menu.id}`, menu.id);
+  expect(sheet.status).toBe(can.kitchen ? 200 : 403);
+  if (can.kitchen) expect((await sheet.json()).can).toEqual({ updateStage: can.updateStage, pdf: can.sheetPdf });
+
+  // The same stage picked again writes nothing, so every role can try it on the shared menu.
+  expect((await call(stageRoute, token, `kitchen/${menu.id}/status`, menu.id, { method: "POST", body: { status: "IN_PREPARATION" } })).status).toBe(can.updateStage ? 200 : 403);
+  expect((await call(sheetPdfRoute, token, `kitchen/${menu.id}/pdf`, menu.id)).status).toBe(can.sheetPdf ? 200 : 403);
+  expect((await call(invoicePdfRoute, token, `invoices/${invoice.id}/pdf`, invoice.id)).status).toBe(can.invoicePdf ? 200 : 403);
+}
+
+describe("mobile v1 role matrix", () => {
+  it("pins the built-in grants the app's routes follow", async () => {
+    const summary = async (role: string) => {
+      const can = await grantsOf(role);
+      return Object.entries(can).flatMap(([key, value]) => (key === "page" ? [`page:${value}`] : value ? [key] : []));
+    };
+    const table = Object.fromEntries(await Promise.all(ROLES.map(async (role) => [role, await summary(role)])));
+    expect(table).toEqual({
+      owner: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "invoicePdf", "orderPrices", "paymentDetails"],
+      manager: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory"],
+      staff: ["orders", "page:approval-only"],
+      kitchen: ["page:none", "kitchen", "updateStage", "sheetPdf"],
+      inventoryTeam: ["page:none", "inventory"],
+      accounts: ["orders", "page:approval-only", "invoicePdf", "orderPrices", "paymentDetails"],
+      salesEvents: ["orders", "page:edit"],
+    });
+  });
+
+  it.each(ROLES)("%s: every route answers as the role's grants say", async (role) => {
+    await checkEveryRoute(role);
+  });
+
+  it.each(ROLES.filter((r) => r !== "owner"))("%s held to the South location: North's records are 404, lists show South only", async (role) => {
+    const can = await grantsOf(role);
+    const token = await person(role, k.south.id);
+    const { north, southRecords } = k;
+    if (can.orders) {
+      // Asking for North by header changes nothing for someone held to South.
+      expect(numbers((await (await call(ordersRoute, token, "orders", "", { headers: { "x-caterly-location": k.northLocation.id } })).json()).orders)).toEqual(["S-1"]);
+      expect((await (await call(dashboardRoute, token, "dashboard")).json()).today.count).toBe(1);
+    }
+    const blocked = (allowed: boolean) => (allowed ? 404 : 403);
+    expect((await call(orderRoute, token, `orders/${north.order.id}`, north.order.id)).status).toBe(blocked(can.page !== "none"));
+    expect((await call(orderRoute, token, `orders/${southRecords.order.id}`, southRecords.order.id)).status).toBe(can.page !== "none" ? 200 : 403);
+
+    if (can.kitchen) expect(numbers((await (await call(boardRoute, token, "kitchen")).json()).items)).toEqual(["S-1"]);
+    expect((await call(sheetRoute, token, `kitchen/${north.menu.id}`, north.menu.id)).status).toBe(blocked(can.kitchen));
+    expect((await call(sheetRoute, token, `kitchen/${southRecords.menu.id}`, southRecords.menu.id)).status).toBe(can.kitchen ? 200 : 403);
+    expect((await call(stageRoute, token, `kitchen/${north.menu.id}/status`, north.menu.id, { method: "POST", body: { status: "READY" } })).status).toBe(blocked(can.updateStage));
+    expect((await call(sheetPdfRoute, token, `kitchen/${north.menu.id}/pdf`, north.menu.id)).status).toBe(blocked(can.sheetPdf));
+    expect((await call(invoicePdfRoute, token, `invoices/${north.invoice.id}/pdf`, north.invoice.id)).status).toBe(blocked(can.invoicePdf));
+    expect((await call(invoicePdfRoute, token, `invoices/${southRecords.invoice.id}/pdf`, southRecords.invoice.id)).status).toBe(can.invoicePdf ? 200 : 403);
+  });
+
+  it("follows the business's own role edits: a kitchen role given orders and order prices", async () => {
+    await saveRoleGrants(k.org.id, "kitchen", { ...defaultGrants("kitchen"), orders: ["view"], sensitive: ["orderPrices"] });
+    try {
+      const can = await grantsOf("kitchen");
+      expect([can.orders, can.orderPrices, can.paymentDetails]).toEqual([true, true, false]);
+      await checkEveryRoute("kitchen");
+    } finally {
+      await resetRoleGrants(k.org.id, "kitchen");
+    }
+  });
+});

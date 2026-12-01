@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { requireActiveOrganization } from "@/lib/auth/require-session";
+import { hasPermission, requireActiveOrganization } from "@/lib/auth/require-session";
 import { isLocked } from "@/modules/ops-link/entitlements";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { listLocations } from "@/modules/locations/locations";
@@ -21,10 +21,14 @@ export const GET = mobileRoute(async () => {
   if (await isLocked(organizationId)) {
     return mobileError(403, "organization_locked", member.role === "owner" ? "Manage your business account on the Caterly web dashboard." : "This business's plan has ended. Ask your Admin.");
   }
-  const active = await getActiveLocation(organizationId, session.user.id);
+  const [active, orders, kitchen] = await Promise.all([
+    getActiveLocation(organizationId, session.user.id),
+    hasPermission({ orders: ["view"] }, organizationId),
+    hasPermission({ kitchen: ["view"] }, organizationId),
+  ]);
   const options = active.enabled ? (await listLocations(organizationId)).map(({ id, name }) => ({ id, name })) : [];
   return Response.json(
-    { user: { id: session.user.id, name: session.user.name, email: session.user.email }, organization, role: member.role, location: { ...active, options } },
+    { user: { id: session.user.id, name: session.user.name, email: session.user.email }, organization, role: member.role, location: { ...active, options }, can: { orders, kitchen } },
     { headers: { "cache-control": "no-store" } },
   );
 });

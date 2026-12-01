@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, createApi } from "./api";
 import { CATERLY_URL } from "./config";
+import { queryClient } from "./query";
 import { savedLocation, tokens } from "./tokens";
 
 /** Caterly's `GET /me` (src/app/api/mobile/v1/me/route.ts). */
@@ -9,10 +10,12 @@ export type Me = {
   organization: { id: string; name: string };
   role: string;
   location: { enabled: boolean; locationId: string | null; locked: boolean; canSwitch: boolean; options: { id: string; name: string }[] };
+  /** Which tabs to show (the web's orders:view and kitchen:view). */
+  can: { orders: boolean; kitchen: boolean };
 };
 type State =
   | { status: "loading" }
-  | { status: "signedOut"; message?: string }
+  | { status: "signedOut"; reason?: "signedOut" | "offline" }
   | { status: "noAccess"; code: string; message: string }
   | { status: "signedIn"; me: Me };
 
@@ -33,7 +36,7 @@ const Ctx = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading" });
-  const api = useMemo(() => createApi({ baseUrl: CATERLY_URL, fetch, tokens, location: savedLocation, onSignedOut: () => setState({ status: "signedOut", message: "You were signed out. Sign in again." }) }), []);
+  const api = useMemo(() => createApi({ baseUrl: CATERLY_URL, fetch, tokens, location: savedLocation, onSignedOut: () => (queryClient.clear(), setState({ status: "signedOut", reason: "signedOut" })) }), []);
 
   const reload = useCallback(async () => {
     if (!(await tokens.get())) return setState({ status: "signedOut" });
@@ -41,10 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ status: "signedIn", me: await api.get<Me>("/me") });
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setState({ status: "noAccess", code: e.code, message: e.message });
-      else if (!(e instanceof ApiError && e.status === 401)) setState({ status: "signedOut", message: "Can't reach Caterly. Check your connection and try again." });
+      else if (!(e instanceof ApiError && e.status === 401)) setState({ status: "signedOut", reason: "offline" });
     }
   }, [api]);
 
+  // reload sets state only after awaiting the stored token, never synchronously in the effect.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void reload(), [reload]);
 
   const requestCode = useCallback(async (email: string) => {
@@ -60,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await api.post("/auth/sign-out").catch(() => undefined); // signed out here either way
     await Promise.all([tokens.clear(), savedLocation.clear()]);
+    queryClient.clear(); // never show the next person this one's orders
     setState({ status: "signedOut" });
   }, [api]);
 

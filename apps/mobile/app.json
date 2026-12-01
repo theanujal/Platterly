@@ -6,9 +6,34 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "ios": { "bundleIdentifier": "in.platterly.caterly", "supportsTablet": false },
-    "android": { "package": "in.platterly.caterly", "allowBackup": false },
-    "web": { "bundler": "metro", "output": "single" },
-    "plugins": ["expo-router"]
+    "ios": {
+      "bundleIdentifier": "in.platterly.caterly",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "in.platterly.caterly",
+      "allowBackup": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#c2410c"
+        }
+      ],
+      "expo-font",
+      "expo-sharing"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e47ae22e-66f4-4f13-9a41-0981530bafcd"
+      }
+    },
+    "owner": "sharathmekumar"
   }
 }

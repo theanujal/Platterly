@@ -46,6 +46,7 @@ model User {
   pushPromptCount   Int                @default(0)
   pushPromptNextAt  DateTime?
   pushSubscriptions PushSubscription[]
+  mobilePushTokens  MobilePushToken[]
 
   notificationsReceived        Notification[]
   auditLogsActedOn             AuditLog[]
@@ -64,6 +65,27 @@ enum PushPromptState {
 }
 
 // One row per browser/device a person enabled push on. `endpoint` is the browser's private address for it.
+/// Caterly mobile app (Phase 2 step 4): one phone's Expo push token, tied to the app session that registered it, so signing out (or the session
+/// ending any other way) forgets the phone. Pushes for a kitchen go only to phones signed in to that kitchen.
+model MobilePushToken {
+  id             String       @id @default(cuid())
+  token          String       @unique
+  /// "ios" or "android".
+  platform       String
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sessionId      String
+  session        Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  lastUsedAt     DateTime?
+
+  @@index([userId, organizationId])
+  @@index([sessionId])
+  @@map("mobile_push_token")
+}
+
 model PushSubscription {
   id         String    @id @default(cuid())
   userId     String
@@ -90,6 +112,7 @@ model Session {
   userId               String
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   activeOrganizationId String?
+  mobilePushTokens     MobilePushToken[]
 
   @@unique([token])
   @@index([userId])
@@ -143,6 +166,7 @@ model Organization {
   stores                  Store[]
 
   notifications      Notification[]
+  mobilePushTokens   MobilePushToken[]
   whatsAppMessages   WhatsAppMessage[]
   auditLogs          AuditLog[]
   secureAccessTokens SecureAccessToken[]

@@ -5,6 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getChannelSettings } from "@/modules/notifications/channel-settings";
 import { emailMessageFor, whatsappMessageFor } from "@/modules/notifications/channel-settings-config";
 import { sendPushToUser } from "@/modules/notifications/push";
+import { sendAppPush } from "@/modules/notifications/app-push";
 import { emailForEvent } from "./email/templates";
 import { sendEmail } from "./email/zeptomail";
 import { sendWacrmMessage, wacrmConfig } from "./whatsapp/wacrm";
@@ -86,15 +87,21 @@ export async function notify(params: NotifyParams) {
   // Push: the in-app title/message, sent to the person's enabled devices (only if they switched push on).
   if (params.channel === "PUSH" && params.recipient.userId) {
     const data = params.payload as { title?: string; message?: string; orderId?: string; href?: string };
-    const result = await sendPushToUser(params.recipient.userId, {
+    const message = {
       title: data.title ?? "Platterly",
       body: data.message ?? "",
       url: data.href ?? (data.orderId ? `/orders/${data.orderId}` : "/dashboard"),
-    });
+    };
+    const result = await sendPushToUser(params.recipient.userId, message);
     logEntry =
       result.status === "sent"
         ? { status: "sent", detail: `${result.devices} device(s)` }
         : { status: result.status, detail: result.reason };
+    // The Caterly app's phones, apart from the web push so neither can affect the other. A person with no phone signed in to this kitchen gets
+    // nothing new and the log reads exactly as before.
+    const app = await sendAppPush(params.recipient.userId, params.organizationId, message);
+    if (app.status === "sent") logEntry = { status: "sent", detail: [logEntry.status === "sent" ? logEntry.detail : null, `${app.devices} phone(s)`].filter(Boolean).join(", ") };
+    else if (app.status === "failed" && logEntry.status !== "sent") logEntry = { status: "failed", detail: app.reason };
   }
 
   if (sent) logEntry = sent.status === "sent" ? { status: "sent", detail: sent.providerMessageId } : { status: "failed", detail: sent.reason };

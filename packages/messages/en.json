@@ -1,0 +1,185 @@
+{
+  "mobile": {
+    "common": {
+      "appName": "Caterly",
+      "retry": "Retry",
+      "signOut": "Sign out",
+      "cantReach": "Can't reach Caterly. Check your connection and try again.",
+      "stale": "Couldn't refresh. Showing what loaded at {time}."
+    },
+    "tabs": {
+      "dashboard": "Dashboard",
+      "notifications": "Alerts",
+      "account": "Account",
+      "orders": "Orders",
+      "kitchen": "Kitchen"
+    },
+    "signIn": {
+      "title": "Sign in to your kitchen",
+      "emailIntro": "Enter your email. We'll send you a 6-digit code.",
+      "email": "Email",
+      "emailInvalid": "Enter the email you use for Caterly.",
+      "send": "Send code",
+      "sending": "Sending…",
+      "codeIntro": "If {email} has a Caterly account, we sent a code to it, and to WhatsApp when that's set up. It's valid for 10 minutes.",
+      "code": "Code",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "resend": "Send a new code",
+      "otherEmail": "Use another email",
+      "signedOut": "You were signed out. Sign in again."
+    },
+    "noAccess": {
+      "title": "You can't use Caterly right now",
+      "askAdmin": "{message} Ask your Admin.",
+      "checkAgain": "Check again"
+    },
+    "account": {
+      "signedInAs": "Signed in as",
+      "business": "{business} · {role}",
+      "location": "Location",
+      "locationFixed": "Location: {name}",
+      "allLocations": "All locations",
+      "deleteAccount": "Delete my account"
+    },
+    "dashboard": {
+      "activeOrders": "Active orders",
+      "needsReview": "Need review",
+      "awaitingApproval": "Awaiting customer",
+      "upcomingEvents": "Events in 7 days",
+      "today": "Today's orders",
+      "todayEmpty": "No orders today.",
+      "todayMore": "{count, plural, one {# more order today} other {# more orders today}}",
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "money": "Payments",
+      "outstanding": "To collect",
+      "outstandingOrders": "{count, plural, one {from # order} other {from # orders}}",
+      "overdue": "Overdue",
+      "overdueOrders": "{count, plural, =0 {Nothing overdue} one {# order past its event} other {# orders past their event}}",
+      "workload": "Kitchen today",
+      "workloadEmpty": "No meals to cook today.",
+      "inventory": "Inventory",
+      "lowStock": "Low stock",
+      "expiringSoon": "Expiring soon",
+      "expired": "Expired",
+      "nothing": "Nothing to show for your role yet."
+    },
+    "notifications": {
+      "title": "Alerts",
+      "empty": "No alerts yet.",
+      "markAllRead": "Mark all read",
+      "unread": "Unread"
+    },
+    "orders": {
+      "search": "Search orders",
+      "searchHint": "Order number, customer name or phone",
+      "when": {
+        "upcoming": "Upcoming",
+        "past": "Past",
+        "all": "All"
+      },
+      "allStatuses": "All statuses",
+      "empty": "No orders match.",
+      "emptyPast": "No past orders with menu approval work outstanding.",
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "whenLabel": "Event date",
+      "statusLabel": "Status"
+    },
+    "order": {
+      "title": "Order",
+      "customer": "Customer",
+      "call": "Call {phone}",
+      "event": "Event",
+      "dates": "Dates",
+      "venue": "Venue",
+      "address": "Address",
+      "guests": "Guests",
+      "adults": "Adults",
+      "below5": "Children under 5",
+      "from5to10": "Children 5 to 10",
+      "meals": "Meals",
+      "noMeals": "No meals planned yet.",
+      "location": "Location",
+      "menuApproval": "Menu approval",
+      "notStarted": "Not started",
+      "kitchenStage": "Kitchen",
+      "money": "Payments",
+      "total": "Order total",
+      "advance": "Paid",
+      "balance": "Balance",
+      "paymentStatus": "Payment",
+      "eventType": "Type",
+      "guestsTotal": "Total",
+      "noMenu": "Menu not chosen yet",
+      "approvalStatus": "Status"
+    },
+    "kitchen": {
+      "title": "Kitchen",
+      "window": "{days, plural, =0 {Confirmed menus for today, through to delivery.} one {Confirmed menus from today through tomorrow, through to delivery.} other {Confirmed menus from today through the next # days, through to delivery.}}",
+      "empty": "Nothing in production yet. Confirmed menus show up here once they are approved.",
+      "stageEmpty": "Nothing here.",
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "notes": "Preparation notes",
+      "noNotes": "No preparation notes for this order.",
+      "noDishes": "No dishes have been planned for this order yet.",
+      "markAs": "Mark as {stage}",
+      "otherStages": "Move to another stage",
+      "moving": "Saving…",
+      "extra": "Cook quantities include {percent}% extra.",
+      "forGuests": "For guests",
+      "cook": "Cook",
+      "location": "Location",
+      "multiOrder": "Multi order"
+    },
+    "documents": {
+      "kitchenSheet": "Kitchen sheet (PDF)",
+      "invoice": "Invoice {number} (PDF)",
+      "opening": "Opening…",
+      "failed": "Couldn't open this document. Try again."
+    }
+  },
+  "roles": {
+    "owner": "Owner",
+    "manager": "Manager",
+    "staff": "Staff",
+    "kitchen": "Kitchen",
+    "inventoryTeam": "Inventory team",
+    "accounts": "Accounts",
+    "salesEvents": "Sales & events"
+  },
+  "orderStatus": {
+    "PENDING_REVIEW": "Pending Review",
+    "AWAITING_CUSTOMER_APPROVAL": "Awaiting Customer Approval",
+    "APPROVED": "Approved",
+    "SENT_TO_KITCHEN": "Sent to Kitchen",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Rejected / Cancelled"
+  },
+  "paymentStatus": {
+    "UNPAID": "Unpaid",
+    "PARTIALLY_PAID": "Partially Paid",
+    "PAID": "Paid"
+  },
+  "menuApprovalStatus": {
+    "DRAFT": "Needs Review",
+    "SENT_TO_CUSTOMER": "Awaiting Customer Approval",
+    "CUSTOMER_REVIEWING": "Customer Reviewing",
+    "CHANGES_REQUESTED": "Changes Requested",
+    "CUSTOMER_APPROVED": "Customer Approved",
+    "FINAL_LOCKED": "Approved & Sent to Kitchen"
+  },
+  "kitchenStage": {
+    "PENDING": "Pending",
+    "IN_PREPARATION": "In Preparation",
+    "READY": "Ready",
+    "DELIVERED": "Delivered",
+    "CANCELLED": "Cancelled"
+  },
+  "mealType": {
+    "BREAKFAST": "Breakfast",
+    "LUNCH": "Lunch",
+    "HITEA": "Hi-Tea",
+    "DINNER": "Dinner",
+    "OTHER": "Other"
+  }
+}

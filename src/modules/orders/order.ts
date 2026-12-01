@@ -589,6 +589,8 @@ export interface OrderListFilter {
   when?: OrderListWhen;
   /** Caps the result count (e.g. the Dashboard's global search bar) — omitted for the full Orders list. */
   take?: number;
+  /** Skips this many first (the mobile app pages through the list). */
+  skip?: number;
 }
 
 function whenWhere(when: OrderListWhen | undefined): Prisma.OrderWhereInput {
@@ -634,6 +636,7 @@ export async function listOrders(organizationId: string, filter?: OrderListFilte
     },
     orderBy: { createdAt: "desc" },
     take: filter?.take,
+    skip: filter?.skip,
   });
 }
 
