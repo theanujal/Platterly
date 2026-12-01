@@ -114,3 +114,41 @@ export type PrepSheet = {
 
 /** A row of the web's Team Members tab. `email` is left out when the Privacy tab hides it; `location` only when locations are on (null = all). */
 export type TeamMember = { id: string; name: string; email?: string; role: string; location?: string | null; disabled: boolean; you: boolean; joinedAt: string };
+
+export type PoStatus = "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+/** `value` only with the supplierCosts key: the ordered value once priced, else what has arrived so far; null = not yet priced. */
+export type PoRow = { id: string; number: string; supplierName: string; status: PoStatus; itemCount: number; createdAt: string; value?: { kind: "ordered" | "received"; amount: number } | null };
+export type PoList = { can: { create: boolean }; orders: PoRow[] };
+export type PoLine = { id: string; inventoryId: string; name: string; unit: string; quantity: number; receivedQuantity: number; remaining: number; expiryRequired: boolean; unitCost?: number; lastCost?: number | null };
+export type PoReceipt = {
+  id: string;
+  receivedDate: string | null;
+  invoiceNumber: string | null;
+  notes: string | null;
+  lines: { id: string; name: string; unit: string; quantity: number; expiryDate: string | null; lotNumber: string | null; extraQuantity: number; extraReason: string | null; unitCost?: number; costNote?: string | null }[];
+};
+/** The web's purchase order page. Prices (`unitCost`, `total`, `receivedValue`, receipt costs) only with the supplierCosts key (`can.costs`). */
+export type PurchaseOrder = {
+  id: string;
+  number: string;
+  status: PoStatus;
+  supplier: { id: string; name: string };
+  notes: string | null;
+  createdAt: string;
+  lines: PoLine[];
+  total?: number;
+  receivedValue?: number;
+  legacyQuantity: number;
+  receipts: PoReceipt[];
+  whatsapp?: { link: string | null; message: string };
+  can: { edit: boolean; delete: boolean; receive: boolean; costs: boolean };
+};
+export type PoForm = { suppliers: { id: string; name: string }[]; items: { id: string; name: string; unit: string }[]; supplierProducts: Record<string, string[]>; suggested: { inventoryId: string; quantity: number }[] };
+export type StockAlert = { id: string; name: string; unit: string; stock: number; threshold: number | null; level: "out" | "low" | null; expiry: "expired" | "soon" | null; earliestExpiry: string | null };
+export type StockAlerts = { can: { reorder: boolean }; items: StockAlert[] };
+export type SupplierMoney = {
+  supplier: { id: string; name: string; phone: string | null };
+  balance: { received: number; paid: number; outstanding: number };
+  payments: { id: string; amount: number; paidAt: string; method: PaymentRow["method"] | null; note: string | null }[];
+  can: { record: boolean; delete: boolean };
+};

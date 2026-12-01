@@ -154,14 +154,14 @@ describe("GET /api/mobile/v1/orders/:id", () => {
 });
 
 describe("GET /api/mobile/v1/me tells the app which tabs to show", () => {
-  it("orders, kitchen, staffing and team access follow the role", async () => {
+  it("orders, kitchen, staffing, team and stock access follow the role", async () => {
     const k = await kitchen();
     const can = async (role: string) => {
       current.headers = new Headers({ authorization: `Bearer ${await person(k.org.id, role)}` });
       return (await (await meRoute(new Request("http://catering.localhost/api/mobile/v1/me", { headers: current.headers }), undefined)).json()).can;
     };
-    expect(await can("owner")).toEqual({ orders: true, kitchen: true, staffing: true, team: true });
-    expect(await can("kitchen")).toEqual({ orders: false, kitchen: true, staffing: true, team: false });
-    expect(await can("accounts")).toEqual({ orders: true, kitchen: false, staffing: false, team: false });
+    expect(await can("owner")).toEqual({ orders: true, kitchen: true, staffing: true, team: true, stock: true });
+    expect(await can("kitchen")).toEqual({ orders: false, kitchen: true, staffing: true, team: false, stock: false });
+    expect(await can("accounts")).toEqual({ orders: true, kitchen: false, staffing: false, team: false, stock: false });
   });
 });

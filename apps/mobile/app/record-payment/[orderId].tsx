@@ -7,16 +7,11 @@ import { PAYMENT_QUERIES } from "@/components/payments-card";
 import { Button, Card, Choices, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { today } from "@/lib/dates";
 import type { OrderDetail, PaymentRow } from "@/lib/types";
 
 const TYPES: PaymentRow["type"][] = ["ADVANCE", "PARTIAL", "FINAL"];
 const METHODS: PaymentRow["method"][] = ["UPI", "CASH", "CARD", "NET_BANKING", "BANK_TRANSFER"];
-
-/** Today on the phone's calendar, as the web form's date field gives it (YYYY-MM-DD). */
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 /** Record a payment the team took (web: the Record Payment dialog). Opened from the order page or the overdue list; Caterly checks everything again. */
 export default function RecordPaymentScreen() {

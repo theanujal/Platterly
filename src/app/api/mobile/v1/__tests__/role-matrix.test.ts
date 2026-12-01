@@ -41,6 +41,11 @@ import { POST as staffingPickRoute } from "../staffing/events/[id]/assignments/r
 import { DELETE as staffingUnpickRoute } from "../staffing/assignments/[id]/route";
 import { GET as staffingMineRoute } from "../staffing/mine/route";
 import { GET as teamRoute } from "../team/route";
+import { GET as purchasingRoute } from "../purchasing/route";
+import { GET as purchaseFormRoute } from "../purchasing/form/route";
+import { GET as purchaseOrderRoute } from "../purchasing/[id]/route";
+import { GET as supplierRoute } from "../suppliers/[id]/route";
+import { GET as stockAlertsRoute } from "../stock-alerts/route";
 
 const ROLES = ["owner", "manager", "staff", "kitchen", "inventoryTeam", "accounts", "salesEvents"] as const;
 
@@ -100,7 +105,7 @@ const call = (route: Route, token: string, path: string, id = "", init: { method
 /** What the role may do in this business, read from the grants in force: the expected answer of every route. */
 async function grantsOf(role: string) {
   const allows = (wanted: Record<string, string[]>) => roleAllows(k.org.id, role, wanted);
-  const [orders, editOrders, approveMenus, kitchenView, updateStage, sheetPdf, inventory, invoices, viewPayments, createPayments, managePayments, staffingView, staffingEdit, team, keys] = await Promise.all([
+  const [orders, editOrders, approveMenus, kitchenView, updateStage, sheetPdf, inventory, invoices, viewPayments, createPayments, managePayments, staffingView, staffingEdit, team, createStock, editStock, keys] = await Promise.all([
     allows({ orders: ["view"] }),
     allows({ orders: ["edit"] }),
     allows({ menus: ["approve"] }),
@@ -115,6 +120,8 @@ async function grantsOf(role: string) {
     allows({ staffing: ["view"] }),
     allows({ staffing: ["edit"] }),
     allows({ users: ["view"] }),
+    allows({ inventory: ["create"] }),
+    allows({ inventory: ["edit"] }),
     sensitiveKeysFor(k.org.id, role),
   ]);
   const page = orderPageMode({ editOrders, approveMenus, viewOrders: orders });
@@ -137,6 +144,8 @@ async function grantsOf(role: string) {
     staffingView,
     staffingEdit,
     team,
+    orderForm: createStock || editStock,
+    supplierCosts: inventory && keys.supplierCosts,
   };
 }
 
@@ -150,7 +159,7 @@ async function checkEveryRoute(role: string) {
 
   const me = await call(meRoute, token, "me");
   expect(me.status).toBe(200);
-  expect((await me.json()).can).toEqual({ orders: can.orders, kitchen: can.kitchen, staffing: can.staffingView, team: can.team });
+  expect((await me.json()).can).toEqual({ orders: can.orders, kitchen: can.kitchen, staffing: can.staffingView, team: can.team, stock: can.inventory });
 
   const dashboard = await (await call(dashboardRoute, token, "dashboard")).json();
   const sections = [...(can.orders ? ["orders", "today"] : []), ...(can.orders && can.paymentDetails ? ["money"] : []), ...(can.orders || can.kitchen ? ["kitchenWorkload"] : []), ...(can.inventory ? ["inventory"] : [])];
@@ -227,6 +236,12 @@ async function checkEveryRoute(role: string) {
   expect((await call(staffingUnpickRoute, token, "staffing/assignments/none", "none", { method: "DELETE" })).status).toBe(can.staffingEdit ? 404 : 403);
   expect((await call(staffingMineRoute, token, "staffing/mine")).status).toBe(200);
   expect((await call(teamRoute, token, "team")).status).toBe(can.team ? 200 : 403);
+  // Purchasing (Phase 3 step 4): the order itself and its writes are covered in purchasing.test.ts; here who is let in.
+  expect((await call(purchasingRoute, token, "purchasing")).status).toBe(can.inventory ? 200 : 403);
+  expect((await call(stockAlertsRoute, token, "stock-alerts")).status).toBe(can.inventory ? 200 : 403);
+  expect((await call(purchaseFormRoute, token, "purchasing/form")).status).toBe(can.orderForm ? 200 : 403);
+  expect((await call(purchaseOrderRoute, token, "purchasing/none", "none")).status).toBe(can.inventory ? 404 : 403);
+  expect((await call(supplierRoute, token, "suppliers/none", "none")).status).toBe(can.supplierCosts ? 404 : 403);
 
   // The same stage picked again writes nothing, so every role can try it on the shared menu.
   expect((await call(stageRoute, token, `kitchen/${menu.id}/status`, menu.id, { method: "POST", body: { status: "IN_PREPARATION" } })).status).toBe(can.updateStage ? 200 : 403);
@@ -242,11 +257,11 @@ describe("mobile v1 role matrix", () => {
     };
     const table = Object.fromEntries(await Promise.all(ROLES.map(async (role) => [role, await summary(role)])));
     expect(table).toEqual({
-      owner: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "invoicePdf", "orderPrices", "paymentDetails", "paymentsPanel", "overdue", "recordPayment", "managePayment", "staffingView", "staffingEdit", "team"],
-      manager: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "staffingView", "staffingEdit", "team"],
+      owner: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "invoicePdf", "orderPrices", "paymentDetails", "paymentsPanel", "overdue", "recordPayment", "managePayment", "staffingView", "staffingEdit", "team", "orderForm", "supplierCosts"],
+      manager: ["orders", "page:edit", "kitchen", "updateStage", "sheetPdf", "inventory", "staffingView", "staffingEdit", "team", "orderForm"],
       staff: ["orders", "page:approval-only"],
       kitchen: ["page:none", "kitchen", "updateStage", "sheetPdf", "staffingView", "staffingEdit"],
-      inventoryTeam: ["page:none", "inventory"],
+      inventoryTeam: ["page:none", "inventory", "orderForm", "supplierCosts"],
       accounts: ["orders", "page:approval-only", "invoicePdf", "orderPrices", "paymentDetails", "overdue", "recordPayment", "managePayment"],
       salesEvents: ["orders", "page:edit", "staffingView"],
     });

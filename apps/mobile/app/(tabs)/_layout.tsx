@@ -29,6 +29,11 @@ export default function TabsLayout() {
         options={{ title: t("kitchen"), href: state.me.can.kitchen ? undefined : null, tabBarIcon: ({ color, size }) => <Ionicons name="restaurant-outline" color={color as string} size={size} /> }}
       />
       <Tabs.Screen
+        name="stock"
+        // Stock alerts and purchasing: roles with inventory:view (owner, manager and the inventory team by default).
+        options={{ title: t("stock"), href: state.me.can.stock ? undefined : null, tabBarIcon: ({ color, size }) => <Ionicons name="cube-outline" color={color as string} size={size} /> }}
+      />
+      <Tabs.Screen
         name="notifications"
         options={{ title: t("notifications"), tabBarBadge: inbox.data?.unread || undefined, tabBarIcon: ({ color, size }) => <Ionicons name="notifications-outline" color={color as string} size={size} /> }}
       />

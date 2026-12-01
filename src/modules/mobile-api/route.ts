@@ -1,4 +1,5 @@
 import "server-only";
+import { userMessage } from "@/lib/errors";
 import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { getAccessFallbackHTTPStatus, isHTTPAccessFallbackError } from "next/dist/client/components/http-access-fallback/http-access-fallback";
@@ -34,3 +35,6 @@ export function mobileRoute<C>(handler: (request: Request, context: C) => Promis
     }
   };
 }
+
+/** A shared change refused the request (a rule, a status, a bad value): 422 with the same message the web action shows. */
+export const refused = (error: unknown) => mobileError(422, "refused", userMessage(error, "Something went wrong."));

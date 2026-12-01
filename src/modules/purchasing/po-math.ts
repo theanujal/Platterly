@@ -40,3 +40,18 @@ export const PO_STATUS_TONE = {
 
 /** An order has a price once any line has a unit cost; orders raised without prices (the actual cost is captured on receiving) have none yet. */
 export const isPriced = (lines: PoLine[]) => lines.some((l) => l.unitCost > 0);
+
+/**
+ * The value a purchase order list shows: the ordered value once priced; otherwise what has arrived at the prices paid on each receipt
+ * (stock received before receipts were recorded keeps the line's own cost); otherwise null (not yet priced). Same rule as the web list.
+ */
+export function listValue(items: (PoLine & { receipts: { quantity: number; unitCost: number }[] })[]): { kind: "ordered" | "received"; amount: number } | null {
+  if (isPriced(items)) return { kind: "ordered", amount: orderedValue(items) };
+  const received = money(
+    items.reduce((sum, i) => {
+      const receiptQty = i.receipts.reduce((q, r) => q + r.quantity, 0);
+      return sum + i.receipts.reduce((v, r) => v + r.quantity * r.unitCost, 0) + Math.max(0, i.receivedQuantity - receiptQty) * i.unitCost;
+    }, 0),
+  );
+  return received > 0 ? { kind: "received", amount: received } : null;
+}
