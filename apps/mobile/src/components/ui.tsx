@@ -30,6 +30,22 @@ export function Choices<T extends string>({ label, value, onChange, options }: {
   );
 }
 
+/** One-choice filter as a row of chips that scrolls sideways (never the page). */
+export function Chips({ options, value, onChange, label }: { options: { id: string; label: string }[]; value: string; onChange: (id: string) => void; label: string }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" aria-label={label} contentContainerStyle={{ gap: 8 }}>
+      {options.map((o) => {
+        const selected = o.id === value;
+        return (
+          <Pressable key={o.id || "all"} accessibilityRole="radio" aria-checked={selected} onPress={() => onChange(o.id)} style={[styles.choice, selected && styles.choiceSelected, { borderRadius: 999 }]}>
+            <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <View style={styles.card}>

@@ -152,3 +152,113 @@ export type SupplierMoney = {
   payments: { id: string; amount: number; paidAt: string; method: PaymentRow["method"] | null; note: string | null }[];
   can: { record: boolean; delete: boolean };
 };
+
+/** Finance (Phase 3 step 5): the period a finance or report answer is for, as the server read it. */
+export type RangeEcho = { preset: string; from: string | null; to: string | null };
+export type ProfitRow = {
+  orderId: string;
+  orderNumber: string | null;
+  customerName: string;
+  eventDate: string;
+  eventTypeName: string | null;
+  venue: string | null;
+  expenseCount: number;
+  revenue: number;
+  totalCost: number;
+  profit: number;
+  marginPercent: number | null;
+  foodCostPercent: number | null;
+};
+export type ProfitabilityList = { range: RangeEcho; totals: { revenue: number; cost: number; profit: number; marginPercent: number | null }; can: { openOrders: boolean }; orders: ProfitRow[] };
+export type ExpenseRow = {
+  id: string;
+  orderId: string | null;
+  orderNumber: string | null;
+  customerName: string | null;
+  category: string;
+  categoryLabel: string;
+  amount: number;
+  spentAt: string;
+  paymentMethod: string | null;
+  supplierName: string | null;
+  notes: string | null;
+  recurring: boolean;
+};
+export type ExpenseList = { totals: { order: number; company: number; all: number }; expenses: ExpenseRow[] };
+export type OrderProfit = { revenue: number; totalCost: number; profit: number; marginPercent: number | null; foodCostPercent: number | null; inventoryFoodCost: number; byCategory: Record<string, number> };
+export type OrderExpenses = { profitability: OrderProfit | null; expenses: Omit<ExpenseRow, "orderId" | "orderNumber" | "customerName" | "recurring">[] };
+
+/** Reports (Phase 3 step 5): each tab's data as the web loader returns it, dates as ISO strings. Only the fields the app draws. */
+type Labelled = { label: string; count: number };
+export type SalesData = {
+  revenue: number;
+  orders: number;
+  averageOrderValue: number | null;
+  confirmedOrderValue: number;
+  confirmedOrders: number;
+  enquiries: number;
+  conversionRate: number | null;
+  converted: number;
+  quotationValue: number;
+  quotationsSent: number;
+  acceptedQuotationValue: number;
+  revenueByMonth: { label: string; revenue: number; count: number }[];
+};
+export type EventsData = {
+  events: number;
+  guests: number;
+  averageGuests: number | null;
+  revenue: number;
+  byMonth: { label: string; count: number; guests: number; revenue: number }[];
+  byType: { name: string; count: number; guests: number; revenue: number }[];
+  topEvents: { id: string; orderNumber: string | null; customerName: string; eventStartDate: string; eventType: string | null; guests: number | null; total: number }[];
+};
+export type MenuData = {
+  ordersCounted: number;
+  distinctDishes: number;
+  neverPicked: { total: number; names: string[] };
+  mostSelected: { name: string; orders: number; asExtra: number }[];
+  leastSelected: { name: string; orders: number }[];
+  menuTypes: { name: string; orders: number; sharePercent: number; meals: number; avgPerOrder: number; revenue: number }[];
+};
+export type InventoryData = {
+  stock: {
+    totalValue: number;
+    incomplete: boolean;
+    itemsWithUnknownCost: number;
+    byCategory: { category: string; value: number; items: number }[];
+    lowStock: { id: string; name: string; unit: string; stock: number; threshold: number }[];
+    expiring: { name: string; unit: string; stock: number; daysLeft: number; expiryDate: string }[];
+  };
+  movements: { movements: number; stockInValue: number; stockOutValue: number; takenForOrders: number; adjustmentValue: number; unknownCostMovements: number; estimatedUnknownValue: number; busiest: { name: string; unit: string; moves: number; inQty: number; outQty: number }[] };
+  purchases: { orderedValue: number; orders: number; receivedValue: number; stillToReceive: number; bySupplier: { supplierName: string; orders: number; orderedValue: number; receivedValue: number }[] };
+};
+export type FinanceData = {
+  finance: { revenue: number; expenses: number; profit: number; marginPercent: number | null; months: { month: string; label: string; revenue: number; expenses: number; profit: number }[]; expensesByCategory: { label: string; amount: number }[] };
+  receivables: { total: number; orders: number; buckets: { label: string; amount: number; orders: number }[]; biggest: { id: string; orderNumber: string | null; customerName: string; eventDate: string; balance: number }[] };
+  payables: { total: number; buckets: { label: string; amount: number }[]; suppliers: { supplierName: string; oldestDays: number; outstanding: number }[] };
+};
+export type StorefrontData = {
+  storefront: {
+    visits: number;
+    visitors: number;
+    started: number;
+    submitted: number;
+    conversionPercent: number | null;
+    bySource: { label: string; visits: number; visitors: number; sharePercent: number }[];
+    seriesUnit: "day" | "month";
+    series: { label: string; visits: number }[];
+    funnel: { label: string; visits: number; started: number; reachedReview: number; submitted: number; conversionPercent: number | null }[];
+    devices: Labelled[];
+    browsers: Labelled[];
+    countries: Labelled[];
+    cities: Labelled[];
+    embedSites: Labelled[];
+    referralSites: Labelled[];
+    campaignTags: Labelled[];
+  };
+  channels: { label: string; orders: number; sharePercent: number; avgOrder: number; revenue: number }[];
+  recent: { visitedAt: string; sourceLabel: string; sourceDetail: string | null; device: string; browser: string | null; place: string | null; ipAddress: string | null }[] | null;
+};
+export type ReportTab = "sales" | "events" | "menu" | "inventory" | "finance" | "storefront";
+export type ReportAnswer<T> = { range: RangeEcho; tab: ReportTab; location: string | null; can: { openOrders: boolean }; data: T };

@@ -10,8 +10,11 @@ export type Me = {
   organization: { id: string; name: string };
   role: string;
   location: { enabled: boolean; locationId: string | null; locked: boolean; canSwitch: boolean; options: { id: string; name: string }[] };
-  /** Which tabs to show (the web's orders:view and kitchen:view), whether an order's staff can be opened (staffing:view), the Team list (users:view) and the Stock tab (inventory:view). */
-  can: { orders: boolean; kitchen: boolean; staffing: boolean; team: boolean; stock: boolean };
+  /**
+   * Which tabs to show (the web's orders:view and kitchen:view), whether an order's staff can be opened (staffing:view), the Team list (users:view),
+   * the Stock tab (inventory:view), and the Finance (expenses:view) and Reports (reports:view) buttons.
+   */
+  can: { orders: boolean; kitchen: boolean; staffing: boolean; team: boolean; stock: boolean; finance: boolean; reports: boolean };
 };
 type State =
   | { status: "loading" }

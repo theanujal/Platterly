@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslations } from "use-intl";
 import { Button, Card, Loading, QueryView, StaleBanner, styles } from "@/components/ui";
@@ -65,23 +65,18 @@ function DutyCard({
   const t = useTranslations("mobile.staffing");
   const dutyName = useTranslations("staffDuty");
   const common = useTranslations("mobile.common");
-  const bookingText = useBookingText();
   const { api } = useAuth();
   const client = useQueryClient();
   const [warning, setWarning] = useState<Record<string, string>>({});
+  // The pick whose ✕ was tapped: removing asks first (Sharath, 2026-12-01 phone round; the web removes at once).
+  const [asking, setAsking] = useState<string | null>(null);
   const refresh = () => Promise.all(["staffing", "staffing-people", "my-events"].map((key) => client.invalidateQueries({ queryKey: [key] })));
-  const pick = useMutation({
-    mutationFn: (p: Pickable) => api.post<{ assignmentId: string; bookings: Booking[] }>(`/staffing/events/${encodeURIComponent(eventId)}/assignments`, { person: p.staffMemberId ? { staffMemberId: p.staffMemberId } : { memberId: p.memberId }, duty: duty.duty }),
-    onSuccess: async (result) => {
-      if (result.bookings.length) setWarning((w) => ({ ...w, [result.assignmentId]: t("alsoBooked", { what: bookingText(result.bookings) }) }));
-      await refresh();
-    },
-  });
-  const remove = useMutation({ mutationFn: (id: string) => api.delete(`/staffing/assignments/${encodeURIComponent(id)}`), onSuccess: refresh });
-  const busy = pick.isPending || remove.isPending;
-  const failed = pick.error ?? remove.error;
-  // Their usual duty first; the server sends them by name.
-  const list = (people.data?.people ?? []).slice().sort((a, b) => Number(b.defaultDuty === duty.duty) - Number(a.defaultDuty === duty.duty));
+  const remove = useMutation({ mutationFn: (id: string) => api.delete(`/staffing/assignments/${encodeURIComponent(id)}`), onSuccess: () => setAsking(null), onSettled: refresh });
+  const failed = (err: unknown) => (
+    <Text style={styles.error} accessibilityRole="alert">
+      {err instanceof ApiError ? err.message : common("cantReach")}
+    </Text>
+  );
   return (
     <Card title={dutyName(duty.duty)}>
       <Text style={styles.label}>{duty.planned > 0 ? t("picked", { count: duty.picks.length, planned: duty.planned }) : t("pickedOnly", { count: duty.picks.length })}</Text>
@@ -90,34 +85,87 @@ function DutyCard({
         <View key={p.id} style={{ gap: 2 }} testID="staff-pick">
           <View style={styles.row}>
             <Text style={styles.strong}>{p.name}</Text>
-            {canEdit ? (
-              <Pressable accessibilityRole="button" aria-label={t("remove", { name: p.name })} disabled={busy} onPress={() => remove.mutate(p.id)} style={[styles.link, { paddingHorizontal: 12 }]}>
+            {canEdit && asking !== p.id ? (
+              <Pressable accessibilityRole="button" aria-label={t("remove", { name: p.name })} disabled={remove.isPending} onPress={() => setAsking(p.id)} style={[styles.link, { paddingHorizontal: 12 }]}>
                 <Text style={[styles.linkText, { color: "#dc2626" }]}>✕</Text>
               </Pressable>
             ) : null}
           </View>
           {warning[p.id] ? <Text style={styles.warn}>{warning[p.id]}</Text> : null}
+          {asking === p.id ? (
+            <View style={styles.banner} accessibilityRole="alert">
+              <Text style={styles.bannerText}>{t("removeQuestion", { name: p.name, duty: dutyName(duty.duty) })}</Text>
+              <Button label={remove.isPending ? t("working") : t("removeYes")} onPress={() => remove.mutate(p.id)} disabled={remove.isPending} />
+              <Button label={t("cancel")} onPress={() => setAsking(null)} disabled={remove.isPending} secondary />
+              {remove.isError ? failed(remove.error) : null}
+            </View>
+          ) : null}
         </View>
       ))}
-      {canEdit ? <Button label={open ? t("close") : t("add")} onPress={onToggle} secondary /> : null}
-      {open ? (
-        <View style={styles.choices}>
-          {people.isPending ? <Text style={styles.detail}>{t("working")}</Text> : null}
-          {people.isError ? <StaleBanner query={people} /> : null}
-          {people.data && list.length === 0 ? <Text style={styles.detail}>{t("noPeople")}</Text> : null}
-          {list.map((p) => (
-            <Pressable key={p.key} accessibilityRole="button" disabled={busy} onPress={() => pick.mutate(p)} style={styles.choice} testID="pick-person">
-              <Text style={styles.choiceText}>{p.name}</Text>
-              <Text style={p.bookings.length ? styles.warn : styles.label}>{p.bookings.length ? t("booked", { what: bookingText(p.bookings) }) : t("free")}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      {failed ? (
-        <Text style={styles.error} accessibilityRole="alert">
-          {failed instanceof ApiError ? failed.message : common("cantReach")}
-        </Text>
-      ) : null}
+      {canEdit && !open ? <Button label={t("add")} onPress={onToggle} secondary /> : null}
+      {open ? <Picker eventId={eventId} duty={duty.duty} people={people} onDone={onToggle} onWarning={(id, text) => setWarning((w) => ({ ...w, [id]: text }))} refresh={refresh} failed={failed} /> : null}
     </Card>
+  );
+}
+
+/**
+ * The open "Add person" list. Taps only mark people; Save adds them all, Cancel drops them (Sharath, 2026-12-01 phone round: a stray tap
+ * shouldn't put someone on an order; the web still saves each pick at once). Unmounted on close, so the marks never outlive it.
+ */
+function Picker({
+  eventId,
+  duty,
+  people,
+  onDone,
+  onWarning,
+  refresh,
+  failed,
+}: {
+  eventId: string;
+  duty: Duty;
+  people: UseQueryResult<{ people: Pickable[] }>;
+  onDone: () => void;
+  onWarning: (assignmentId: string, text: string) => void;
+  refresh: () => Promise<unknown>;
+  failed: (err: unknown) => ReactNode;
+}) {
+  const t = useTranslations("mobile.staffing");
+  const bookingText = useBookingText();
+  const { api } = useAuth();
+  const [chosen, setChosen] = useState<string[]>([]);
+  // Their usual duty first; the server sends them by name.
+  const list = (people.data?.people ?? []).slice().sort((a, b) => Number(b.defaultDuty === duty) - Number(a.defaultDuty === duty));
+  const save = useMutation({
+    // One by one, as the web adds them; each saved person leaves the marks, so a retry after a failure never adds anyone twice.
+    mutationFn: async (picks: Pickable[]) => {
+      for (const p of picks) {
+        const result = await api.post<{ assignmentId: string; bookings: Booking[] }>(`/staffing/events/${encodeURIComponent(eventId)}/assignments`, { person: p.staffMemberId ? { staffMemberId: p.staffMemberId } : { memberId: p.memberId }, duty });
+        if (result.bookings.length) onWarning(result.assignmentId, t("alsoBooked", { what: bookingText(result.bookings) }));
+        setChosen((c) => c.filter((key) => key !== p.key));
+      }
+    },
+    onSuccess: onDone,
+    onSettled: refresh,
+  });
+  const toggle = (key: string) => setChosen((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
+  return (
+    <View style={styles.choices}>
+      {people.isPending ? <Text style={styles.detail}>{t("working")}</Text> : null}
+      {people.isError ? <StaleBanner query={people} /> : null}
+      {people.data && list.length === 0 ? <Text style={styles.detail}>{t("noPeople")}</Text> : null}
+      {list.length ? <Text style={styles.label}>{t("pickHint")}</Text> : null}
+      {list.map((p) => {
+        const selected = chosen.includes(p.key);
+        return (
+          <Pressable key={p.key} accessibilityRole="checkbox" aria-checked={selected} disabled={save.isPending} onPress={() => toggle(p.key)} style={[styles.choice, selected && styles.choiceSelected]} testID="pick-person">
+            <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{selected ? `✓ ${p.name}` : p.name}</Text>
+            <Text style={p.bookings.length ? styles.warn : styles.label}>{p.bookings.length ? t("booked", { what: bookingText(p.bookings) }) : t("free")}</Text>
+          </Pressable>
+        );
+      })}
+      <Button label={save.isPending ? t("working") : t("save", { count: chosen.length })} onPress={() => save.mutate(list.filter((p) => chosen.includes(p.key)))} disabled={save.isPending || chosen.length === 0} />
+      <Button label={t("cancel")} onPress={onDone} disabled={save.isPending} secondary />
+      {save.isError ? failed(save.error) : null}
+    </View>
   );
 }

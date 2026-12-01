@@ -160,8 +160,8 @@ describe("GET /api/mobile/v1/me tells the app which tabs to show", () => {
       current.headers = new Headers({ authorization: `Bearer ${await person(k.org.id, role)}` });
       return (await (await meRoute(new Request("http://catering.localhost/api/mobile/v1/me", { headers: current.headers }), undefined)).json()).can;
     };
-    expect(await can("owner")).toEqual({ orders: true, kitchen: true, staffing: true, team: true, stock: true });
-    expect(await can("kitchen")).toEqual({ orders: false, kitchen: true, staffing: true, team: false, stock: false });
-    expect(await can("accounts")).toEqual({ orders: true, kitchen: false, staffing: false, team: false, stock: false });
+    expect(await can("owner")).toEqual({ orders: true, kitchen: true, staffing: true, team: true, stock: true, finance: true, reports: true });
+    expect(await can("kitchen")).toEqual({ orders: false, kitchen: true, staffing: true, team: false, stock: false, finance: false, reports: false });
+    expect(await can("accounts")).toEqual({ orders: true, kitchen: false, staffing: false, team: false, stock: false, finance: true, reports: true });
   });
 });

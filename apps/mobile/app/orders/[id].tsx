@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, Text, View } from "react-native";
 import { useFormatter, useTranslations } from "use-intl";
+import { ExpensesCard } from "@/components/expenses-card";
 import { PaymentsCard } from "@/components/payments-card";
 import { PdfButton } from "@/components/pdf-button";
 import { StaffButton } from "@/components/staff-button";
@@ -84,6 +85,7 @@ function Order({ order }: { order: OrderDetail }) {
         </Card>
       ) : null}
       {order.payments ? <PaymentsCard orderId={order.id} payments={order.payments} /> : null}
+      <ExpensesCard orderId={order.id} />
     </>
   );
 }

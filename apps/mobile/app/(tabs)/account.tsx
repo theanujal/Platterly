@@ -13,6 +13,8 @@ export default function AccountScreen() {
   const common = useTranslations("mobile.common");
   const staffing = useTranslations("mobile.staffing");
   const team = useTranslations("mobile.team");
+  const finance = useTranslations("mobile.finance");
+  const reports = useTranslations("mobile.reports");
   if (state.status !== "signedIn") return null;
   const { me } = state;
   return (
@@ -25,6 +27,8 @@ export default function AccountScreen() {
         {me.location.enabled ? <Location location={me.location} /> : null}
         <Button label={staffing("myEvents")} onPress={() => router.push("/my-events")} secondary />
         {me.can.team ? <Button label={team("title")} onPress={() => router.push("/team")} secondary /> : null}
+        {me.can.finance ? <Button label={finance("title")} onPress={() => router.push("/finance")} secondary /> : null}
+        {me.can.reports ? <Button label={reports("title")} onPress={() => router.push("/reports")} secondary /> : null}
         <Button label={common("signOut")} onPress={signOut} secondary />
         <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${ACCOUNT_URL}/profile`)} style={styles.link}>
           <Text style={styles.linkText}>{t("deleteAccount")}</Text>
