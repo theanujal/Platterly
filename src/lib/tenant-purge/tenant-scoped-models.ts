@@ -123,5 +123,7 @@ export const TENANT_SCOPED_DELEGATES = [
  *   with the Organization (it cascades).
  * - RolePermissionOverride: who may do what in the kitchen. It goes with the team (Member is exempt for the same reason), not
  *   with the business records the purge removes; wiping it would silently widen or narrow every teammate's access.
+ * - MobilePushToken: the teammates' phones registered for app pushes (Caterly app). It goes with the team and their sessions, not
+ *   with the business records; purging it would silently stop every phone's pushes. Sign-out and the Organization cascade remove it.
  */
-export const PURGE_EXEMPT_MODELS = ["Member", "Subscription", "SubscriptionPayment", "AuditLog", "OpsSnapshot", "OpsNotice", "RolePermissionOverride", "OrganizationBillingProfile"] as const;
+export const PURGE_EXEMPT_MODELS = ["Member", "Subscription", "SubscriptionPayment", "AuditLog", "OpsSnapshot", "OpsNotice", "RolePermissionOverride", "OrganizationBillingProfile", "MobilePushToken"] as const;
