@@ -41,6 +41,8 @@ jobs:
 
       - run: npm run check:migrations
 
+      - run: npm run check:messages
+
       - run: npx prisma migrate deploy
 
       - run: npm run lint

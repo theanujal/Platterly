@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, CreditCard, Crown, ExternalLink, LogOut, Settings as SettingsIcon, Store, UserRound } from "lucide-react";
 import { signOutAndLeave } from "@/lib/auth/client-sign-out";
+import type { Locale } from "@platterly/messages";
+import { LanguageMenu } from "@/components/app-shell/language-menu";
 import { Badge } from "@/components/ui/badge";
 import { FacebookIcon, InstagramIcon, LinkedinIcon } from "@/components/ui/brand-icons";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -28,7 +30,7 @@ export type DrawerPlan = { name: string; status: string; detail: string };
  * the Store and the plan are the Business Admin's (the crown). Plan and usage show only to roles with "Billing and Plan".
  */
 export function UserMenu({
-  fullName, email, initials, image, businessName, logo, isAdmin, canOpenSettings, accountUrl, showBilling, storeUrl, plan, usage,
+  fullName, email, initials, image, businessName, logo, isAdmin, canOpenSettings, accountUrl, showBilling, storeUrl, plan, usage, locale, locales,
 }: {
   fullName: string;
   email: string;
@@ -44,6 +46,9 @@ export function UserMenu({
   storeUrl: string | null;
   plan: DrawerPlan | null;
   usage: DrawerUsage[];
+  /** The page's language and the ones this site offers (only English on the live site until a translation is ready). */
+  locale: Locale;
+  locales: readonly Locale[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -119,6 +124,8 @@ export function UserMenu({
               {usage.map((row) => <UsageBar key={row.key} row={row} />)}
             </section>
           )}
+
+          <LanguageMenu current={locale} options={locales} />
 
           <section className="flex flex-col gap-3 border-t border-border px-6 py-5" data-testid="drawer-social" aria-label="Follow Platterly">
             <h2 className="text-sm font-semibold">Follow us</h2>

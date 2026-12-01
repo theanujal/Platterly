@@ -19,3 +19,35 @@ describe("userMessage", () => {
     spy.mockRestore();
   });
 });
+
+describe("translated error messages", () => {
+  const tooLong = () => new ValidationError("Too long", { key: "errors.tooLong", params: { max: 5 } });
+
+  it("keeps the key and its values on the error", () => {
+    expect(tooLong().key).toBe("errors.tooLong");
+    expect(tooLong().params).toEqual({ max: 5 });
+    expect(tooLong().message).toBe("Too long");
+  });
+
+  it("shows the message in the person's language when a translator is given", () => {
+    expect(userMessage(tooLong(), undefined, (key, params) => `T:${key}:${params?.max}`)).toBe("T:errors.tooLong:5");
+  });
+
+  it("falls back to the English message when translating fails or finds nothing", () => {
+    expect(userMessage(tooLong(), undefined, () => { throw new Error("no such key"); })).toBe("Too long");
+    expect(userMessage(tooLong(), undefined, (key) => key)).toBe("Too long");
+    expect(userMessage(new ValidationError("No key"), undefined, () => "translated")).toBe("No key");
+  });
+
+  it("still hides internals when a translator is given", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(userMessage(new Error("Invalid `prisma.user.update()` invocation"), "Plain.", () => "translated")).toBe("Plain.");
+    spy.mockRestore();
+  });
+
+  it("passes the translator through toErrorResult", async () => {
+    const { toErrorResult } = await import("@/lib/form-data");
+    expect(toErrorResult(tooLong(), (key) => `T:${key}`)).toEqual({ ok: false, error: "T:errors.tooLong" });
+    expect(toErrorResult(tooLong())).toEqual({ ok: false, error: "Too long" });
+  });
+});

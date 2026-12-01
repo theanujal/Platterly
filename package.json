@@ -22,6 +22,7 @@
     "mail-sink": "node scripts/local/mail-sink.mjs",
     "seed:local": "node scripts/local/seed.mjs",
     "check:migrations": "node scripts/check-migrations.mjs",
+    "check:messages": "node scripts/check-messages.mjs",
     "db:backup": "bash scripts/backup-db.sh",
     "cron:local": "node scripts/cron-local.mjs"
   },
@@ -41,6 +42,7 @@
     "libphonenumber-js": "^1.13.14",
     "lucide-react": "^1.45.0",
     "next": "16.4.6",
+    "next-intl": "^4.16.2",
     "pg": "^8.23.0",
     "prisma": "^7.10.0",
     "qrcode": "^1.5.4",

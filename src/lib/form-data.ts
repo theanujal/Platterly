@@ -1,8 +1,8 @@
-import { userMessage } from "@/lib/errors";
+import { userMessage, type Translate } from "@/lib/errors";
 
-/** A failed server action's result, with a message safe to show (internal errors become a plain sentence). */
-export function toErrorResult(error: unknown): { ok: false; error: string } {
-  return { ok: false, error: userMessage(error, "Something went wrong.") };
+/** A failed server action's result, with a message safe to show (internal errors become a plain sentence), in the person's language when a translator is passed. */
+export function toErrorResult(error: unknown, translate?: Translate): { ok: false; error: string } {
+  return { ok: false, error: userMessage(error, "Something went wrong.", translate) };
 }
 
 /** A trimmed text field, or undefined when it is missing or blank. */

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import createNextIntlPlugin from "next-intl/plugin";
 import { RESERVED_PATH_SEGMENTS } from "./src/lib/routing/reserved-words";
 
 // Chunk 12 — the public storefront is meant to be embedded on a caterer's own
@@ -69,6 +70,9 @@ const nextConfig: NextConfig = {
 
 // Source maps for readable error stacks are uploaded to Sentry only when a build has SENTRY_AUTH_TOKEN (the production build);
 // every other build (dev, CI, local) is the plain config, so error monitoring can never get in the way.
+// next-intl reads each request's language from src/i18n/request.ts (languages plan, Part B; no locale in the URL).
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+
 export default process.env.SENTRY_AUTH_TOKEN
-  ? withSentryConfig(nextConfig, { org: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT, silent: true, telemetry: false, sourcemaps: { deleteSourcemapsAfterUpload: true } })
-  : nextConfig;
+  ? withSentryConfig(withNextIntl(nextConfig), { org: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT, silent: true, telemetry: false, sourcemaps: { deleteSourcemapsAfterUpload: true } })
+  : withNextIntl(nextConfig);

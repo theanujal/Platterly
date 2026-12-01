@@ -5,10 +5,20 @@
  * as they are. Anything internal (a database error that names a table and a file path, a crash, a network failure)
  * is logged on the server and replaced by a plain sentence, so no internals leak to the browser.
  */
+export type MessageParams = Record<string, string | number>;
+/** Turns a message key into the person's language (next-intl's `t`); English stays the fallback when it can't. */
+export type Translate = (key: string, params?: MessageParams) => string;
+
 export class ValidationError extends Error {
-  constructor(message: string) {
+  /** Languages plan, Part B: an optional catalog key (and its values) for this message; `message` stays the English text. */
+  readonly key?: string;
+  readonly params?: MessageParams;
+
+  constructor(message: string, options: { key?: string; params?: MessageParams } = {}) {
     super(message);
     this.name = "ValidationError";
+    this.key = options.key;
+    this.params = options.params;
   }
 }
 
@@ -21,10 +31,18 @@ export function isInternalError(error: unknown): boolean {
 }
 
 /** The message to show a person for a failed action. */
-export function userMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
+export function userMessage(error: unknown, fallback = "Something went wrong. Please try again.", translate?: Translate): string {
   if (isInternalError(error)) {
     console.error("[action error]", error);
     return fallback;
+  }
+  if (translate && error instanceof ValidationError && error.key) {
+    try {
+      const translated = translate(error.key, error.params);
+      if (translated && translated !== error.key) return translated;
+    } catch {
+      // no translation for this key: the English message below
+    }
   }
   const message = (error as Error).message?.trim();
   return message ? message : fallback;

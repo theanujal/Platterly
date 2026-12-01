@@ -38,6 +38,9 @@ model User {
   // `additionalFields.phone` in src/lib/auth/auth.ts.
   phone String?
 
+  // Interface language (languages plan, Part B): one of en, te, kn, ta, ml, hi; null = English. Follows the person across web and app.
+  locale String?
+
   // --- Chunk 16.3: Web Push, per person ---
   // `pushEnabled` is the person's one master switch; devices live in PushSubscription. The prompt fields drive
   // the "Stay updated" popup: asked at sign-up, then again every 3 days after "Maybe Later" (up to 5 times).
