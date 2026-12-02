@@ -14,7 +14,8 @@ import { formatAmountExact, getGuestCount } from "@/modules/orders/order-card";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { STATUS_ICON as ORDER_STATUS_ICON, STATUS_LABEL as ORDER_STATUS_LABEL, STATUS_VARIANT as ORDER_STATUS_VARIANT } from "../../orders/_components/order-display";
+import { STATUS_ICON as ORDER_STATUS_ICON, STATUS_VARIANT as ORDER_STATUS_VARIANT } from "../../orders/_components/order-display";
+import { getTranslations } from "next-intl/server";
 import { STATUS_ICON as QUOTE_STATUS_ICON, STATUS_LABEL as QUOTE_STATUS_LABEL, STATUS_VARIANT as QUOTE_STATUS_VARIANT } from "../../quotations/_components/quotation-display";
 import { EditCustomerDialog } from "../_components/edit-customer-dialog";
 import { CustomerNotes, type NoteRow } from "../_components/customer-notes";
@@ -101,6 +102,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ customers: ["view"] }, organizationId);
+  const tOrder = await getTranslations("orderStatus");
   const canSeeIp = await hasPermission({ tenant: ["view"] }, organizationId);
   // Order and quotation totals are order prices (Sensitive data): opening a customer shows none without that right (AJ, 2026-10-17).
   const showPrices = await canSee("orderPrices", organizationId);
@@ -158,14 +160,14 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             )}
             <Badge variant={ORDER_STATUS_VARIANT[order.status]}>
               <StatusIcon data-icon="inline-start" />
-              {ORDER_STATUS_LABEL[order.status]}
+              {tOrder(order.status)}
             </Badge>
           </div>
         </RowShell>
       ),
     };
   });
-  const orderStatusOptions = [...new Set(orders.map((o) => o.status))].map((value) => ({ value, label: ORDER_STATUS_LABEL[value] }));
+  const orderStatusOptions = [...new Set(orders.map((o) => o.status))].map((value) => ({ value, label: tOrder(value) }));
 
   // Once a quotation becomes an order, the order is the record (AJ, 2026-10-17): the tab lists only quotations still open. The activity timeline keeps the history.
   const openQuotations = quotations.filter((q) => !q.order);

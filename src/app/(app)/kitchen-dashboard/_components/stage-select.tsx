@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { setKitchenProductionStatusAction } from "../actions";
-import { KITCHEN_PRODUCTION_STATUS_LABEL } from "@/modules/menu-approvals/kitchen-production-status";
+import { useTranslations } from "next-intl";
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
 
 // Same 5-tone legend as Badge's neutral/info/warning/success/danger
@@ -30,6 +30,7 @@ interface StageSelectProps {
 }
 
 export function StageSelect({ menuSelectionId, currentStage }: StageSelectProps) {
+  const tKitchen = useTranslations("kitchenStage");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export function StageSelect({ menuSelectionId, currentStage }: StageSelectProps)
   return (
     <div className="flex flex-col gap-1">
       <Select
-        items={KITCHEN_PRODUCTION_STATUS_LABEL}
+        items={Object.fromEntries(STAGE_OPTIONS.map((option) => [option, tKitchen(option)]))}
         value={stage}
         onValueChange={handleChange}
         disabled={pending}
@@ -70,7 +71,7 @@ export function StageSelect({ menuSelectionId, currentStage }: StageSelectProps)
         <SelectContent>
           {STAGE_OPTIONS.map((option) => (
             <SelectItem key={option} value={option}>
-              {KITCHEN_PRODUCTION_STATUS_LABEL[option]}
+              {tKitchen(option)}
             </SelectItem>
           ))}
         </SelectContent>

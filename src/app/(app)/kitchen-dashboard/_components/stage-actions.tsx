@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { setKitchenProductionStatusAction } from "../actions";
-import { KITCHEN_PRODUCTION_STATUS_LABEL } from "@/modules/menu-approvals/kitchen-production-status";
+import { useTranslations } from "next-intl";
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
 
 const STAGES: KitchenProductionStatus[] = ["PENDING", "IN_PREPARATION", "READY", "DELIVERED"];
@@ -17,6 +17,7 @@ const STAGES: KitchenProductionStatus[] = ["PENDING", "IN_PREPARATION", "READY",
  * any other. Delivered has no next stage, so it shows the chevron alone.
  */
 export function StageActions({ menuSelectionId, currentStage }: { menuSelectionId: string; currentStage: KitchenProductionStatus }) {
+  const tKitchen = useTranslations("kitchenStage");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function StageActions({ menuSelectionId, currentStage }: { menuSelectionI
       <div className="flex">
         {next && (
           <Button className="rounded-r-none" disabled={pending} onClick={() => move(next)}>
-            Mark as {KITCHEN_PRODUCTION_STATUS_LABEL[next]}
+            Mark as {tKitchen(next)}
           </Button>
         )}
         <DropdownMenu>
@@ -52,7 +53,7 @@ export function StageActions({ menuSelectionId, currentStage }: { menuSelectionI
           <DropdownMenuContent>
             {STAGES.map((stage) => (
               <DropdownMenuItem key={stage} disabled={stage === currentStage} onClick={() => move(stage)}>
-                {KITCHEN_PRODUCTION_STATUS_LABEL[stage]}
+                {tKitchen(stage)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

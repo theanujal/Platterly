@@ -15,7 +15,8 @@ import { NAV_PERMISSIONS, withoutSupersededEntries } from "@/components/app-shel
 import { Toaster } from "@/components/ui/toaster";
 import { SensitiveAccessProvider } from "@/components/sensitive-access";
 import { UserMenu } from "@/components/app-shell/user-menu";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { intlLocale } from "@/lib/format/locale";
 import { allowedLocales } from "@platterly/messages";
 import { platformAccountOrigin, platformAuthOrigin, platformStoreOrigin } from "@/lib/platform/config";
 import { NotificationBell } from "@/components/app-shell/notification-bell";
@@ -83,7 +84,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const notice = noPlanCards ? null : await getActiveNotice(organizationId);
   // A paid plan's period ended and the 7-day payment grace is running: warn with the day it ends (AJ, 2026-10-12).
   const graceEndsAt = entitlements.graceEndsAt ?? null;
-  const fmt = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const locale = await getLocale();
+  const fmt = (d: Date) => d.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const grace = graceEndsAt ? { daysLeft: daysUntil(graceEndsAt), endsOn: fmt(graceEndsAt) } : null;
   // Yearly is paid once: in its last 30 days the sidebar reminds the owner (auto-pay design, 2026-10-23).
   const periodEnd = entitlements.currentPeriodEnd;
@@ -93,16 +95,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [showBilling, isAdmin] = await Promise.all([canSee("planBilling", organizationId), hasPermission({ tenant: ["edit"] }, organizationId)]);
 
   const usage = showBilling ? await getPlanUsage(organizationId, entitlements) : [];
+  const t = await getTranslations("shell.userMenu");
   const drawerPlan = showBilling && entitlements.planName
     ? {
         name: entitlements.planName,
         status: entitlements.status,
         detail:
           entitlements.status === "TRIALING" && entitlements.trialEndsAt
-            ? `Free trial ends on ${fmt(entitlements.trialEndsAt)}`
+            ? t("trialEnds", { date: fmt(entitlements.trialEndsAt) })
             : entitlements.currentPeriodEnd
-              ? `Plan period ends on ${fmt(entitlements.currentPeriodEnd)}`
-              : "Active",
+              ? t("periodEnds", { date: fmt(entitlements.currentPeriodEnd) })
+              : t("active"),
       }
     : null;
 
@@ -125,7 +128,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="ml-auto flex items-center gap-1">
             {activeLocation.canSwitch && <LocationSwitcher locations={switcherLocations.map((l) => ({ id: l.id, name: l.name }))} activeId={activeLocation.locationId} />}
             <NotificationBell onRead={markNotificationReadAction} onReadAll={markAllNotificationsReadAction} unread={inbox.unread} items={inbox.items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} />
-            <UserMenu fullName={fullName} email={session.user.email} initials={initials} image={session.user.image ?? null} canOpenSettings={allowedHrefs.includes("/settings")} accountUrl={`${platformAccountOrigin()}/profile`} showBilling={showBilling} storeUrl={isAdmin ? platformStoreOrigin() : null} businessName={organization.name} logo={organization.logo} isAdmin={isAdmin} plan={drawerPlan} usage={usage} locale={await getLocale()} locales={allowedLocales(process.env.NODE_ENV === "production")} />
+            <UserMenu fullName={fullName} email={session.user.email} initials={initials} image={session.user.image ?? null} canOpenSettings={allowedHrefs.includes("/settings")} accountUrl={`${platformAccountOrigin()}/profile`} showBilling={showBilling} storeUrl={isAdmin ? platformStoreOrigin() : null} businessName={organization.name} logo={organization.logo} isAdmin={isAdmin} plan={drawerPlan} usage={usage} locale={locale} locales={allowedLocales(process.env.NODE_ENV === "production")} />
           </div>
         </header>
         <div className="flex flex-1 flex-col">{children}</div>
@@ -134,7 +137,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           show={push.showPrompt}
           vapidPublicKey={vapidPublicKey()}
           settingsHref="/settings/communication/push-notifications"
-          benefits={["New orders and customer replies", "Event reminders before your catering events", "Payments received and UPI payments to confirm"]}
         />
       </SidebarInset>
     </SidebarProvider>

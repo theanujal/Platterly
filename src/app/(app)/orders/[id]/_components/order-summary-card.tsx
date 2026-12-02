@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarDays, ChefHat, Hash, History, MapPin, ReceiptText, Tag, User, Users } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
-import { ORDER_STATUS_LABEL } from "@/modules/orders/order-status";
+import { useTranslations } from "next-intl";
 import { SummaryCard, SummaryRow } from "../../_components/order-form-parts";
 import type { OrderStatus } from "@/generated/prisma/enums";
 
@@ -38,9 +38,10 @@ export function OrderSummaryCard({
   createdAt: Date;
   updatedAt: Date;
 }) {
+  const tOrder = useTranslations("orderStatus");
   const copyText = [
     `Order Number: ${orderNumber ?? "—"}`,
-    `Status: ${ORDER_STATUS_LABEL[status]}`,
+    `Status: ${tOrder(status)}`,
     `Customer: ${customer}`,
     `Order Type: ${orderType}`,
     `Event Type: ${eventType ?? "Not set"}`,

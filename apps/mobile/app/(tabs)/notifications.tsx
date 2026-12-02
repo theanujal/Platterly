@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { useFormatter, useNow, useTranslations } from "use-intl";
+import { useNow, useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { Card, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { Inbox } from "@/lib/types";

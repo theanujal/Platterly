@@ -1,4 +1,5 @@
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "./format";
 import type { Booking } from "@/lib/types";
 
 /** "N-1 · Sat 6 Dec Lunch" for each clashing order (meal dates are calendar days stored as UTC midnight). */

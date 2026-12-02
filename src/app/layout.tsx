@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { DM_Sans, Geist_Mono, Noto_Sans_Devanagari, Noto_Sans_Kannada, Noto_Sans_Malayalam, Noto_Sans_Tamil, Noto_Sans_Telugu } from "next/font/google";
 import { isLocale, type Locale } from "@platterly/messages";
 import { Agentation } from "agentation";
-import { getLocale } from "next-intl/server";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
+import { clientMessages } from "@/i18n/client-messages";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NoWheelNumberInputs } from "@/components/ui/no-wheel-number-inputs";
 import "./globals.css";
@@ -44,11 +46,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           hydrates — a real mismatch there is unavoidable and not a bug in
           this app. Scoped to this element only, not deep-tree suppression. */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        {/* No NextIntlClientProvider yet: nothing in the browser translates in L0, and it would add ~10 KB gzipped to every page. Add it with
-            L1's first client `useTranslations`, without the app-only `mobile.*` keys and with an English getMessageFallback. */}
-        <TooltipProvider>{children}</TooltipProvider>
-        <NoWheelNumberInputs />
-        {process.env.NODE_ENV !== "production" && <Agentation />}
+        {/* Locale and time zone come from src/i18n/request.ts; the messages are the shell's only (client-messages.ts), already on English. */}
+        <NextIntlClientProvider messages={clientMessages(await getMessages())}>
+          <TooltipProvider>{children}</TooltipProvider>
+          <NoWheelNumberInputs />
+          {process.env.NODE_ENV !== "production" && <Agentation />}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

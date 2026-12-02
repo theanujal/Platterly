@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, router } from "expo-router";
 import { Linking, Pressable, Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { Button, Card, Loading, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { OverdueList, OverdueRow } from "@/lib/types";

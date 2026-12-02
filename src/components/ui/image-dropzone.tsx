@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { UploadCloud } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 export interface ImageDropzoneProps {
@@ -36,6 +37,7 @@ export function ImageDropzone({
   error,
   className,
 }: ImageDropzoneProps) {
+  const t = useTranslations("common.upload")
   const generatedId = useId()
   const inputId = id ?? generatedId
   const inputRef = useRef<HTMLInputElement>(null)
@@ -63,7 +65,7 @@ export function ImageDropzone({
       <div
         role="button"
         tabIndex={0}
-        aria-label={displayUrl ? "Change image" : "Click to upload image, or drag and drop"}
+        aria-label={displayUrl ? t("changeImageAria") : t("imageAria")}
         onClick={() => inputRef.current?.click()}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -93,14 +95,14 @@ export function ImageDropzone({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={displayUrl} alt="" className="size-20 rounded-lg border border-border object-cover" />
-            <span className="text-xs font-medium text-primary">Click to change image</span>
+            <span className="text-xs font-medium text-primary">{t("changeImage")}</span>
           </>
         ) : (
           <>
             <UploadCloud className="size-8 text-muted-foreground" />
-            <span className="text-sm font-medium">Click to upload image</span>
-            <span className="text-xs text-muted-foreground">or drag and drop</span>
-            <span className="text-xs text-muted-foreground">PNG, JPG or WebP, up to {maxSizeMB}MB</span>
+            <span className="text-sm font-medium">{t("image")}</span>
+            <span className="text-xs text-muted-foreground">{t("dragDrop")}</span>
+            <span className="text-xs text-muted-foreground">{t("imageRules", { maxSizeMB })}</span>
           </>
         )}
         <input
@@ -123,7 +125,7 @@ export function ImageDropzone({
             onRemove?.()
           }}
         >
-          Remove image
+          {t("removeImage")}
         </button>
       )}
       {error && (

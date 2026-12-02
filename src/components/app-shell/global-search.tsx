@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Search, Loader2 } from "lucide-react";
 import { searchOrdersAction, type GlobalSearchResult } from "@/app/(app)/actions";
-import { ORDER_STATUS_LABEL } from "@/modules/orders/order-status";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { inrPlain } from "@/modules/invoices/invoice-format";
 
-const STATUS_LABEL = ORDER_STATUS_LABEL;
 
 // Header search — client name, Order Number, or phone number, all via
 // Order.listOrders' existing search OR-clause (see ../../app/(app)/actions.ts).
@@ -17,6 +16,8 @@ const STATUS_LABEL = ORDER_STATUS_LABEL;
 // project yet and this doesn't need a command palette's full behavior.
 export function GlobalSearch() {
   const router = useRouter();
+  const t = useTranslations("shell.search");
+  const tOrder = useTranslations("orderStatus");
   const containerRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GlobalSearchResult[]>([]);
@@ -69,7 +70,7 @@ export function GlobalSearch() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onFocus={() => results.length > 0 && setOpen(true)}
-        placeholder="Search client, order #, or phone"
+        placeholder={t("placeholder")}
         className="h-9 w-full rounded-lg border border-input bg-background pr-8 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {isPending && (
@@ -78,7 +79,7 @@ export function GlobalSearch() {
       {showDropdown && (
         <div className="absolute top-full left-0 z-20 mt-1 w-full min-w-72 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-md">
           {results.length === 0 ? (
-            <p className="px-3 py-4 text-center text-sm text-muted-foreground">No matching orders.</p>
+            <p className="px-3 py-4 text-center text-sm text-muted-foreground">{t("none")}</p>
           ) : (
             <ul className="max-h-80 overflow-y-auto py-1">
               {results.map((result) => (
@@ -96,7 +97,7 @@ export function GlobalSearch() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-0.5">
                       {result.total !== null && <span className="text-xs font-semibold">{inrPlain(result.total)}</span>}
-                      <span className="text-[11px] text-muted-foreground">{STATUS_LABEL[result.status]}</span>
+                      <span className="text-[11px] text-muted-foreground">{tOrder(result.status)}</span>
                     </div>
                   </button>
                 </li>

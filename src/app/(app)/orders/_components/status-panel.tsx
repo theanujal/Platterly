@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { ORDER_STATUS_LABEL, MENU_SELECTION_STATUS_LABEL, type Tone } from "@/modules/orders/order-status";
+import { type Tone } from "@/modules/orders/order-status";
+import { useTranslations } from "next-intl";
 import { SummaryCard } from "./order-form-parts";
 import type { LucideIcon } from "lucide-react";
 
@@ -31,24 +32,23 @@ type Result = { ok: true } | { ok: false; error: string };
 /** The reason a hand-made change needs is at least this long, the same as the server's rule. */
 const MIN_REASON = 5;
 
-function labelFor(entry: StatusHistoryEntry, status: string | null) {
-  if (!status) return "—";
-  const map = (entry.subject === "ORDER" ? ORDER_STATUS_LABEL : MENU_SELECTION_STATUS_LABEL) as Record<string, string>;
-  return map[status] ?? status;
-}
-
 function formatWhen(date: Date) {
   return new Date(date).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function HistoryItem({ entry }: { entry: StatusHistoryEntry }) {
+  const tOrder = useTranslations("orderStatus");
+  const tMenu = useTranslations("menuApprovalStatus");
+  const t = (entry.subject === "ORDER" ? tOrder : tMenu) as unknown as { (key: string): string; has(key: string): boolean };
+  // A status from an older version of the app may have no label any more: show it as it was saved.
+  const labelFor = (status: string | null) => (!status ? "—" : t.has(status) ? t(status) : status);
   const manual = entry.source === "MANUAL";
   return (
     <li className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm" data-testid="status-history-entry">
       <div className="flex flex-wrap items-center gap-1.5 font-medium">
-        <span>{labelFor(entry, entry.fromStatus)}</span>
+        <span>{labelFor(entry.fromStatus)}</span>
         <ArrowRight className="size-3.5 text-muted-foreground" />
-        <span>{labelFor(entry, entry.toStatus)}</span>
+        <span>{labelFor(entry.toStatus)}</span>
         <Badge variant={manual ? "warning" : "neutral"} className="ml-auto">
           {manual ? "Manual" : "Automatic"}
         </Badge>

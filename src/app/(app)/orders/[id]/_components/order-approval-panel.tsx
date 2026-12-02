@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { MENU_SELECTION_STATUS_LABEL, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { useTranslations } from "next-intl";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
 
 interface OrderApprovalPanelProps {
@@ -34,6 +35,7 @@ const fmt = (d: Date | null) =>
  * Menu Approval tab, so the only control here is a link to it.
  */
 export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprovalPanelProps) {
+  const tMenu = useTranslations("menuApprovalStatus");
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const status = approval?.status ?? null;
@@ -51,7 +53,7 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
           badge:
             i === 0 && v.supersededAt
               ? { variant: "neutral" as const, label: "Replaced" }
-              : { variant: MENU_SELECTION_STATUS_TONE[statusOf(v)], label: MENU_SELECTION_STATUS_LABEL[statusOf(v)] },
+              : { variant: MENU_SELECTION_STATUS_TONE[statusOf(v)], label: tMenu(statusOf(v)) },
         }))
       : [
           {
@@ -59,7 +61,7 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
             sentAt: null,
             note: null,
             badge: status
-              ? { variant: MENU_SELECTION_STATUS_TONE[status], label: MENU_SELECTION_STATUS_LABEL[status] }
+              ? { variant: MENU_SELECTION_STATUS_TONE[status], label: tMenu(status) }
               : { variant: "neutral" as const, label: "Not sent" },
           },
         ];
@@ -138,7 +140,7 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
                     {version.supersededAt ? (
                       <Badge variant="neutral">Replaced</Badge>
                     ) : (
-                      <Badge variant={MENU_SELECTION_STATUS_TONE[statusOf(version)]}>{MENU_SELECTION_STATUS_LABEL[statusOf(version)]}</Badge>
+                      <Badge variant={MENU_SELECTION_STATUS_TONE[statusOf(version)]}>{tMenu(statusOf(version))}</Badge>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">

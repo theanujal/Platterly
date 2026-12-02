@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { markAllRead, markRead } from "@/modules/notifications/inbox";
 import { cookies } from "next/headers";
+import { getTranslations } from "next-intl/server";
 import { requireActiveOrganization, requirePermission, canSee, requireSession } from "@/lib/auth/require-session";
 import { allowedLocales, isLocale } from "@platterly/messages";
 import { ACTIVE_LOCATION_COOKIE, getActiveLocation } from "@/modules/locations/active-location";
@@ -80,7 +81,7 @@ export async function setActiveLocationAction(locationId: string | null): Promis
  * other devices) and in the NEXT_LOCALE cookie, so this browser keeps it after sign-out. Only a language the site offers is accepted.
  */
 export async function setLocaleAction(locale: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!isLocale(locale) || !allowedLocales(process.env.NODE_ENV === "production").includes(locale)) return { ok: false, error: "That language isn't available." };
+  if (!isLocale(locale) || !allowedLocales(process.env.NODE_ENV === "production").includes(locale)) return { ok: false, error: (await getTranslations("shell.language"))("unavailable") };
   const session = await requireSession();
   await prisma.user.update({ where: { id: session.user.id }, data: { locale } });
   (await cookies()).set("NEXT_LOCALE", locale, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });

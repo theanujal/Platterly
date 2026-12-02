@@ -10,8 +10,8 @@ import { getMenuSelection } from "@/modules/menu-approvals/menu-approval";
 import { loadMenuApprovalReviewData } from "@/modules/menu-approvals/review-data";
 import { approvalCapabilities, notStartedState, orderPageMode, parseOrderTab, priceIsFrozen, menuIsWithCustomer } from "@/modules/menu-approvals/page-access";
 import { listStatusChanges } from "@/modules/menu-approvals/status-history";
-import { getOrderStatusHint, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_LABEL, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
-import { KITCHEN_PRODUCTION_STATUS_LABEL } from "@/modules/menu-approvals/kitchen-production-status";
+import { getOrderStatusHint, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { getTranslations } from "next-intl/server";
 import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
@@ -88,6 +88,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const { tab, version } = await searchParams;
   const viewVersion = version && /^\d+$/.test(version) ? Number(version) : null;
   const { organizationId, session } = await requireActiveOrganization();
+  const [tMenu, tKitchen] = await Promise.all([getTranslations("menuApprovalStatus"), getTranslations("kitchenStage")]);
   const [canEditOrders, canApproveMenus, canViewOrders] = await Promise.all([
     hasPermission({ orders: ["edit"] }, organizationId),
     hasPermission({ menus: ["approve"] }, organizationId),
@@ -300,9 +301,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               extraBadges={
                 menuApproval
                   ? [
-                      { label: `Menu Status: ${MENU_SELECTION_STATUS_LABEL[menuApproval.status]}`, tone: MENU_SELECTION_STATUS_TONE[menuApproval.status] },
+                      { label: `Menu Status: ${tMenu(menuApproval.status)}`, tone: MENU_SELECTION_STATUS_TONE[menuApproval.status] },
                       ...(menuApproval.status === "FINAL_LOCKED"
-                        ? [{ label: `Kitchen Status: ${KITCHEN_PRODUCTION_STATUS_LABEL[menuApproval.kitchenProductionStatus]}`, tone: KITCHEN_STATUS_TONE[menuApproval.kitchenProductionStatus] }]
+                        ? [{ label: `Kitchen Status: ${tKitchen(menuApproval.kitchenProductionStatus)}`, tone: KITCHEN_STATUS_TONE[menuApproval.kitchenProductionStatus] }]
                         : []),
                     ]
                   : undefined

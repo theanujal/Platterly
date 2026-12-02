@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { signOutAndLeave } from "@/lib/auth/client-sign-out";
 import { Button, type buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
@@ -16,6 +17,7 @@ interface SignOutButtonProps {
 
 export function SignOutButton({ className, variant = "ghost", size = "sm" }: SignOutButtonProps) {
   const router = useRouter();
+  const t = useTranslations("shell.userMenu");
 
   async function handleSignOut() {
     await signOutAndLeave(router);
@@ -24,7 +26,7 @@ export function SignOutButton({ className, variant = "ghost", size = "sm" }: Sig
   return (
     <Button variant={variant} size={size} onClick={handleSignOut} className={cn("gap-2", className)}>
       <LogOut className="size-4" />
-      Sign out
+      {t("signOut")}
     </Button>
   );
 }

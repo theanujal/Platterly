@@ -1,13 +1,9 @@
 "use client";
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_ORDER } from "@/modules/orders/order-status";
+import { useTranslations } from "next-intl";
+import { ORDER_STATUS_ORDER } from "@/modules/orders/order-status";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-const STATUS_OPTIONS = [
-  { value: "ALL", label: "All Status" },
-  ...ORDER_STATUS_ORDER.map((value) => ({ value, label: ORDER_STATUS_LABEL[value] })),
-];
 
 const ORDER_KIND_OPTIONS = [
   { value: "ALL", label: "All Types" },
@@ -16,6 +12,8 @@ const ORDER_KIND_OPTIONS = [
 ] as const;
 
 export function OrdersFilterBar({ eventTypes }: { eventTypes: { id: string; name: string }[] }) {
+  const tOrder = useTranslations("orderStatus");
+  const STATUS_OPTIONS = [{ value: "ALL", label: "All Status" }, ...ORDER_STATUS_ORDER.map((value) => ({ value, label: tOrder(value) }))];
   const eventTypeOptions = [{ value: "ALL", label: "All Event Types" }, ...eventTypes.map((t) => ({ value: t.id, label: t.name }))];
 
   const router = useRouter();

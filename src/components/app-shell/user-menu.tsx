@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, CreditCard, Crown, ExternalLink, LogOut, Settings as SettingsIcon, Store, UserRound } from "lucide-react";
 import { signOutAndLeave } from "@/lib/auth/client-sign-out";
 import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { LanguageMenu } from "@/components/app-shell/language-menu";
 import { Badge } from "@/components/ui/badge";
 import { FacebookIcon, InstagramIcon, LinkedinIcon } from "@/components/ui/brand-icons";
@@ -21,7 +23,7 @@ const SOCIAL = [
   { name: "LinkedIn", Icon: LinkedinIcon, href: "https://www.linkedin.com/company/platterlyindia" },
 ];
 
-export type DrawerUsage = { key: string; label: string; used: number; limit: number | null };
+export type DrawerUsage = { key: "maxUsers" | "maxEvents" | "maxOrders" | "maxCustomers"; label: string; used: number; limit: number | null };
 export type DrawerPlan = { name: string; status: string; detail: string };
 
 /**
@@ -51,6 +53,7 @@ export function UserMenu({
   locales: readonly Locale[];
 }) {
   const router = useRouter();
+  const t = useTranslations("shell.userMenu");
   const [open, setOpen] = useState(false);
   const signOut = () => signOutAndLeave(router);
   const linkClass = "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-muted";
@@ -58,7 +61,7 @@ export function UserMenu({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        aria-label="Account menu"
+        aria-label={t("trigger")}
         className="flex cursor-pointer items-center gap-2 rounded-lg py-1 pr-1 pl-2 transition-colors hover:bg-muted"
       >
         <div className="hidden flex-col items-end leading-tight sm:flex">
@@ -74,8 +77,8 @@ export function UserMenu({
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </SheetTrigger>
       <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-sm" data-testid="account-drawer">
-        <SheetTitle className="sr-only">Account</SheetTitle>
-        <SheetDescription className="sr-only">Your account, plan and usage</SheetDescription>
+        <SheetTitle className="sr-only">{t("title")}</SheetTitle>
+        <SheetDescription className="sr-only">{t("description")}</SheetDescription>
 
         <div className="flex-1 overflow-y-auto">
           <div className="flex flex-col items-center gap-1.5 border-b border-border bg-muted/40 px-6 pt-10 pb-6 text-center">
@@ -89,28 +92,28 @@ export function UserMenu({
               <div className="flex size-20 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary">{initials}</div>
             )}
             <p className="mt-2 flex items-center gap-1.5 text-base font-semibold" data-testid="drawer-name">
-              {isAdmin && <Crown className="size-4 text-warning" aria-label="Business Admin" />}
+              {isAdmin && <Crown className="size-4 text-warning" aria-label={t("businessAdmin")} />}
               {fullName}
             </p>
             <p className="text-sm text-muted-foreground">{businessName}</p>
             <p className="flex items-center gap-1 text-sm text-muted-foreground">
               {email}
-              <CopyButton value={email} label="Copy email" iconOnly />
+              <CopyButton value={email} label={t("copyEmail")} iconOnly />
             </p>
-            {isAdmin && <Badge variant="warning">Business Admin</Badge>}
+            {isAdmin && <Badge variant="warning">{t("businessAdmin")}</Badge>}
           </div>
 
-          <nav className="grid grid-cols-2 gap-1 border-b border-border p-3" aria-label="Account links">
-            <a href={accountUrl} className={linkClass}><UserRound className="size-4 text-muted-foreground" /> Account</a>
-            {storeUrl && <a href={storeUrl} className={linkClass}><Crown className="size-4 text-warning" /> Store</a>}
-            {canOpenSettings && <Link href="/settings" className={linkClass} onClick={() => setOpen(false)}><SettingsIcon className="size-4 text-muted-foreground" /> Settings</Link>}
-            {showBilling && <Link href="/settings/subscription" className={linkClass} onClick={() => setOpen(false)}><CreditCard className="size-4 text-muted-foreground" /> Billing</Link>}
+          <nav className="grid grid-cols-2 gap-1 border-b border-border p-3" aria-label={t("links")}>
+            <a href={accountUrl} className={linkClass}><UserRound className="size-4 text-muted-foreground" /> {t("account")}</a>
+            {storeUrl && <a href={storeUrl} className={linkClass}><Crown className="size-4 text-warning" /> {t("store")}</a>}
+            {canOpenSettings && <Link href="/settings" className={linkClass} onClick={() => setOpen(false)}><SettingsIcon className="size-4 text-muted-foreground" /> {t("settings")}</Link>}
+            {showBilling && <Link href="/settings/subscription" className={linkClass} onClick={() => setOpen(false)}><CreditCard className="size-4 text-muted-foreground" /> {t("billing")}</Link>}
           </nav>
 
           {showBilling && plan && (
             <section className="flex flex-col gap-1 border-b border-border px-6 py-5" data-testid="drawer-plan">
-              <h2 className="text-sm font-semibold">Subscription</h2>
-              <p className="text-sm">You are on the <span className="font-medium">{plan.name}</span> plan</p>
+              <h2 className="text-sm font-semibold">{t("subscription")}</h2>
+              <p className="text-sm">{t.rich("onPlan", { plan: plan.name, b: (chunks) => <span className="font-medium">{chunks}</span> })}</p>
               <p className="text-sm text-muted-foreground">{plan.detail}</p>
             </section>
           )}
@@ -118,8 +121,8 @@ export function UserMenu({
           {showBilling && usage.length > 0 && (
             <section className="flex flex-col gap-4 px-6 py-5" data-testid="drawer-usage">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Plan usage</h2>
-                {storeUrl && <a href={storeUrl} className="text-sm font-medium text-primary hover:underline">Manage plan</a>}
+                <h2 className="text-sm font-semibold">{t("planUsage")}</h2>
+                {storeUrl && <a href={storeUrl} className="text-sm font-medium text-primary hover:underline">{t("managePlan")}</a>}
               </div>
               {usage.map((row) => <UsageBar key={row.key} row={row} />)}
             </section>
@@ -127,11 +130,11 @@ export function UserMenu({
 
           <LanguageMenu current={locale} options={locales} />
 
-          <section className="flex flex-col gap-3 border-t border-border px-6 py-5" data-testid="drawer-social" aria-label="Follow Platterly">
-            <h2 className="text-sm font-semibold">Follow us</h2>
+          <section className="flex flex-col gap-3 border-t border-border px-6 py-5" data-testid="drawer-social" aria-label={t("followAria")}>
+            <h2 className="text-sm font-semibold">{t("followUs")}</h2>
             <div className="flex gap-2.5">
               {SOCIAL.map(({ name, Icon, href }) => (
-                <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Platterly on ${name}`} className="flex size-[38px] items-center justify-center rounded-[10px] border border-border text-foreground transition-colors hover:bg-muted hover:text-primary">
+                <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={t("socialAria", { name })} className="flex size-[38px] items-center justify-center rounded-[10px] border border-border text-foreground transition-colors hover:bg-muted hover:text-primary">
                   <Icon className="size-[18px]" />
                 </a>
               ))}
@@ -141,7 +144,7 @@ export function UserMenu({
 
         <div className="border-t border-border bg-muted/40 p-3">
           <button type="button" onClick={signOut} className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-semibold tracking-wide text-destructive uppercase transition-colors hover:bg-destructive/10">
-            <LogOut className="size-4" /> Sign out
+            <LogOut className="size-4" /> {t("signOut")}
           </button>
         </div>
       </SheetContent>
@@ -151,16 +154,19 @@ export function UserMenu({
 
 /** One limit: used against what the plan allows. Amber from 80%, red at the limit; an unlimited plan shows the count only. */
 function UsageBar({ row }: { row: DrawerUsage }) {
+  const t = useTranslations("shell.userMenu");
+  const count = new Intl.NumberFormat(intlLocale(useLocale() as Locale));
+  const label = t(`usage.${row.key}`);
   const unlimited = row.limit === null;
   const percent = unlimited || row.limit === 0 ? 0 : Math.min(100, Math.round((row.used / (row.limit as number)) * 100));
   const tone = percent >= 100 ? "[&_[data-slot=progress-indicator]]:bg-destructive" : percent >= 80 ? "[&_[data-slot=progress-indicator]]:bg-warning" : "";
   return (
     <div className="flex flex-col gap-1.5" data-testid={`usage-${row.key}`}>
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="whitespace-nowrap">{row.label}</span>
-        <span className="text-right text-muted-foreground">{unlimited ? `${row.used.toLocaleString("en-IN")} used · Unlimited plan` : `${row.used.toLocaleString("en-IN")} of ${(row.limit as number).toLocaleString("en-IN")} used`}</span>
+        <span className="whitespace-nowrap">{label}</span>
+        <span className="text-right text-muted-foreground">{unlimited ? t("usedUnlimited", { used: count.format(row.used) }) : t("usedOf", { used: count.format(row.used), limit: count.format(row.limit as number) })}</span>
       </div>
-      <Progress value={percent} aria-label={`${row.label} used`} className={cn("gap-0 [&_[data-slot=progress-track]]:h-2", tone)} />
+      <Progress value={percent} aria-label={t("usedAria", { label })} className={cn("gap-0 [&_[data-slot=progress-track]]:h-2", tone)} />
     </div>
   );
 }

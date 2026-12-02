@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { LANGUAGE_NAMES, type Locale } from "@platterly/messages";
 import { setLocaleAction } from "@/app/(app)/actions";
 import { cn } from "cn";
@@ -12,6 +13,7 @@ import { cn } from "cn";
  */
 export function LanguageMenu({ current, options }: { current: Locale; options: readonly Locale[] }) {
   const router = useRouter();
+  const t = useTranslations("shell.language");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   if (options.length < 2) return null;
@@ -25,9 +27,9 @@ export function LanguageMenu({ current, options }: { current: Locale; options: r
     });
 
   return (
-    <section className="flex flex-col gap-3 border-t border-border px-6 py-5" aria-label="Language">
-      <h2 className="text-sm font-semibold">Language</h2>
-      <div role="radiogroup" aria-label="Language" className="flex flex-wrap gap-2">
+    <section className="flex flex-col gap-3 border-t border-border px-6 py-5" aria-label={t("title")}>
+      <h2 className="text-sm font-semibold">{t("title")}</h2>
+      <div role="radiogroup" aria-label={t("title")} className="flex flex-wrap gap-2">
         {options.map((locale) => (
           <button
             key={locale}

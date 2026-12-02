@@ -15,6 +15,7 @@ import { CatalogBrowser, type CatalogEntry, type CatalogSortOption } from "@/com
 import { CATALOG_GRID_CLASSNAME } from "@/components/catalog/catalog-display";
 import { MenuApprovalsFilterBar } from "./_components/menu-approvals-filter-bar";
 import { MENU_SELECTION_STATUS_LABEL, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { getTranslations } from "next-intl/server";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
 import type { LucideIcon } from "lucide-react";
 
@@ -49,6 +50,7 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
   const { organizationId, session } = await requireActiveOrganization();
   const { locationId } = await getActiveLocation(organizationId, session.user.id);
   await requirePermission({ menus: ["approve"] }, organizationId);
+  const tMenu = await getTranslations("menuApprovalStatus");
   const { status } = await searchParams;
   const validStatus = status && status in STATUS_LABEL ? (status as MenuSelectionStatus) : undefined;
 
@@ -65,7 +67,7 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
     const statusBadge = (
       <Badge variant={STATUS_VARIANT[menuSelection.status]}>
         <StatusIcon data-icon="inline-start" />
-        {STATUS_LABEL[menuSelection.status]}
+        {tMenu(menuSelection.status)}
       </Badge>
     );
 

@@ -1,0 +1,108 @@
+# Caterly glossary
+
+The kitchen and status words every catalog must use the same way. The catalogs (`te.json`, `kn.json`, `ta.json`, `ml.json`, `hi.json`) follow this table. Change a word here first, then in every catalog.
+
+**Status: every row is a draft by Claude (languages plan L1, 2026-12-02) and needs review by a native speaker who works in catering. No language is offered to live kitchens until its review is done (`READY` in `index.ts`).**
+
+Brand and product names stay in Latin script in every language: Caterly, Platterly, Platterly Store, Store, UPI, PNG, JPG, WebP.
+
+| Term | en | te | kn | ta | ml | hi | Note |
+|---|---|---|---|---|---|---|---|
+| Kitchen | Kitchen | కిచెన్ | ಅಡುಗೆಮನೆ | சமையலறை | അടുക്കള | किचन | te and hi use the English loanword that catering teams say; kn, ta and ml the native word. Draft, needs native review. |
+| Order | Order | ఆర్డర్ | ಆರ್ಡರ್ | ஆர்டர் | ഓർഡർ | ऑर्डर | Loanword in all five. Draft, needs native review. |
+| Menu | Menu | మెనూ | ಮೆನು | மெனு | മെനു | मेन्यू | Loanword. Draft, needs native review. |
+| Dashboard | Dashboard | డాష్‌బోర్డ్ | ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ | டாஷ்போர்டு | ഡാഷ്ബോർഡ് | डैशबोर्ड | Loanword. Draft, needs native review. |
+| Customer | Customer | కస్టమర్ | ಗ್ರಾಹಕ | வாடிக்கையாளர் | ഉപഭോക്താവ് | ग्राहक | Draft, needs native review. |
+| Order: Pending Review | Pending Review | సమీక్ష పెండింగ్ | ಪರಿಶೀಲನೆ ಬಾಕಿ | மதிப்பாய்வு நிலுவையில் | അവലോകനം ബാക്കി | समीक्षा बाकी | `orderStatus.PENDING_REVIEW`. Draft, needs native review. |
+| Order: Awaiting Customer Approval | Awaiting Customer Approval | కస్టమర్ ఆమోదం కోసం వేచి ఉంది | ಗ್ರಾಹಕರ ಅನುಮೋದನೆಗೆ ಕಾಯುತ್ತಿದೆ | வாடிக்கையாளர் ஒப்புதலுக்குக் காத்திருக்கிறது | ഉപഭോക്താവിന്റെ അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു | ग्राहक की मंज़ूरी का इंतज़ार | Same words as menu `SENT_TO_CUSTOMER`. Long in ta and ml: watch badges at 375 px. Draft, needs native review. |
+| Order: Approved | Approved | ఆమోదించబడింది | ಅನುಮೋದಿಸಲಾಗಿದೆ | ஒப்புதல் அளிக்கப்பட்டது | അംഗീകരിച്ചു | मंज़ूर | Draft, needs native review. |
+| Order: Sent to Kitchen | Sent to Kitchen | కిచెన్‌కు పంపబడింది | ಅಡುಗೆಮನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ | சமையலறைக்கு அனுப்பப்பட்டது | അടുക്കളയിലേക്ക് അയച്ചു | किचन को भेजा गया | Draft, needs native review. |
+| Order: Completed | Completed | పూర్తయింది | ಪೂರ್ಣಗೊಂಡಿದೆ | முடிந்தது | പൂർത്തിയായി | पूरा हुआ | Draft, needs native review. |
+| Order: Rejected / Cancelled | Rejected / Cancelled | తిరస్కరించబడింది / రద్దు | ತಿರಸ್ಕರಿಸಲಾಗಿದೆ / ರದ್ದು | நிராகரிக்கப்பட்டது / ரத்து | നിരസിച്ചു / റദ്ദാക്കി | अस्वीकृत / रद्द | Draft, needs native review. |
+| Kitchen: Pending | Pending | పెండింగ్ | ಬಾಕಿ | நிலுவையில் | ബാക്കി | बाकी | Kitchen stage: not started yet. Draft, needs native review. |
+| Kitchen: In Preparation | In Preparation | తయారవుతోంది | ತಯಾರಿಯಲ್ಲಿದೆ | தயாராகிறது | തയ്യാറാക്കുന്നു | तैयारी में | Draft, needs native review. |
+| Kitchen: Ready | Ready | సిద్ధం | ಸಿದ್ಧ | தயார் | തയ്യാർ | तैयार | Draft, needs native review. |
+| Kitchen: Delivered | Delivered | డెలివరీ అయింది | ತಲುಪಿಸಲಾಗಿದೆ | வழங்கப்பட்டது | എത്തിച്ചു | डिलीवर हुआ | Draft, needs native review. |
+| Kitchen: Cancelled | Cancelled | రద్దు | ರದ್ದು | ரத்து | റദ്ദാക്കി | रद्द | Draft, needs native review. |
+| Menu: Needs Review | Needs Review | సమీక్ష అవసరం | ಪರಿಶೀಲನೆ ಅಗತ್ಯ | மதிப்பாய்வு தேவை | അവലോകനം ആവശ്യം | समीक्षा ज़रूरी | `menuApprovalStatus.DRAFT`. Draft, needs native review. |
+| Menu: Awaiting Customer Approval | Awaiting Customer Approval | కస్టమర్ ఆమోదం కోసం వేచి ఉంది | ಗ್ರಾಹಕರ ಅನುಮೋದನೆಗೆ ಕಾಯುತ್ತಿದೆ | வாடிக்கையாளர் ஒப்புதலுக்குக் காத்திருக்கிறது | ഉപഭോക്താവിന്റെ അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു | ग्राहक की मंज़ूरी का इंतज़ार | Draft, needs native review. |
+| Menu: Customer Reviewing | Customer Reviewing | కస్టమర్ చూస్తున్నారు | ಗ್ರಾಹಕರು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ | வாடிக்கையாளர் பார்க்கிறார் | ഉപഭോക്താവ് പരിശോധിക്കുന്നു | ग्राहक देख रहे हैं | Draft, needs native review. |
+| Menu: Changes Requested | Changes Requested | మార్పులు అడిగారు | ಬದಲಾವಣೆಗಳನ್ನು ಕೇಳಲಾಗಿದೆ | மாற்றங்கள் கோரப்பட்டன | മാറ്റങ്ങൾ ആവശ്യപ്പെട്ടു | बदलाव माँगे गए | Draft, needs native review. |
+| Menu: Customer Approved | Customer Approved | కస్టమర్ ఆమోదించారు | ಗ್ರಾಹಕರು ಅನುಮೋದಿಸಿದ್ದಾರೆ | வாடிக்கையாளர் ஒப்புக்கொண்டார் | ഉപഭോക്താവ് അംഗീകരിച്ചു | ग्राहक ने मंज़ूर किया | Draft, needs native review. |
+| Menu: Approved & Sent to Kitchen | Approved & Sent to Kitchen | ఆమోదించి కిచెన్‌కు పంపబడింది | ಅನುಮೋದಿಸಿ ಅಡುಗೆಮನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ | ஒப்புதலுடன் சமையலறைக்கு அனுப்பப்பட்டது | അംഗീകരിച്ച് അടുക്കളയിലേക്ക് അയച്ചു | मंज़ूर और किचन को भेजा गया | `FINAL_LOCKED`. Draft, needs native review. |
+
+## App terms (languages plan L3, 2026-12-02)
+
+Added from the five drafting agents' notes when the app catalogs were drafted. Every row is a draft by Claude and needs native review, like the table above.
+
+| Key | en | te | kn | ta | ml | hi | Note |
+|---|---|---|---|---|---|---|---|
+| `mealType.BREAKFAST` | Breakfast | బ్రేక్‌ఫాస్ట్ | ಬೆಳಗಿನ ತಿಂಡಿ | காலை உணவு | പ്രഭാതഭക്ഷണം | नाश्ता | te uses English loanwords for meals (బ్రేక్‌ఫాస్ట్, లంచ్, డిన్నర్), not the native words. |
+| `mealType.LUNCH` | Lunch | లంచ్ | ಮಧ್ಯಾಹ್ನದ ಊಟ | மதிய உணவு | ഉച്ചഭക്ഷണം | दोपहर का खाना |  |
+| `mealType.HITEA` | Hi-Tea | హై-టీ | ಹೈ-ಟೀ | ஹை-டீ | ഹൈ-ടീ | हाई-टी |  |
+| `mealType.DINNER` | Dinner | డిన్నర్ | ರಾತ್ರಿ ಊಟ | இரவு உணவு | അത്താഴം | रात का खाना |  |
+| `mealType.OTHER` | Other | ఇతర | ಇತರೆ | மற்றவை | മറ്റുള്ളവ | अन्य |  |
+| `roles.owner` | Owner | యజమాని | ಮಾಲೀಕ | உரிமையாளர் | ഉടമ | मालिक |  |
+| `roles.manager` | Manager | మేనేజర్ | ಮ್ಯಾನೇಜರ್ | மேலாளர் | മാനേജർ | मैनेजर |  |
+| `roles.staff` | Staff | సిబ్బంది | ಸಿಬ್ಬಂದಿ | பணியாளர் | സ്റ്റാഫ് | स्टाफ़ |  |
+| `roles.kitchen` | Kitchen | కిచెన్ | ಅಡುಗೆಮನೆ | சமையலறை | അടുക്കള | किचन |  |
+| `roles.inventoryTeam` | Inventory team | ఇన్వెంటరీ బృందం | ದಾಸ್ತಾನು ತಂಡ | இருப்புக் குழு | ഇൻവെന്ററി ടീം | इन्वेंटरी टीम |  |
+| `roles.accounts` | Accounts | అకౌంట్స్ | ಲೆಕ್ಕಪತ್ರ | கணக்குகள் | അക്കൗണ്ട്സ് | अकाउंट्स | kn ಲೆಕ್ಕಪತ್ರ (bookkeeping), not a loanword. |
+| `roles.salesEvents` | Sales & events | అమ్మకాలు & ఈవెంట్‌లు | ಮಾರಾಟ & ಈವೆಂಟ್‌ಗಳು | விற்பனை & நிகழ்வுகள் | സെയിൽസ് & ഇവന്റുകൾ | सेल्स और इवेंट |  |
+| `staffDuty.KITCHEN` | Cooking | వంట | ಅಡುಗೆ | சமையல் | പാചകം | खाना बनाना |  |
+| `staffDuty.SERVING` | Serving | వడ్డన | ಬಡಿಸುವುದು | பரிமாறுதல் | വിളമ്പൽ | परोसना |  |
+| `staffDuty.SETUP` | Setup | సెటప్ | ಸಿದ್ಧತೆ | ஏற்பாடு | സജ്ജീകരണം | सेटअप |  |
+| `staffDuty.EVENT_MANAGER` | Event Manager | ఈవెంట్ మేనేజర్ | ಈವೆಂಟ್ ಮ್ಯಾನೇಜರ್ | நிகழ்வு மேலாளர் | ഇവന്റ് മാനേജർ | इवेंट मैनेजर |  |
+| `staffDuty.DELIVERY` | Delivery | డెలివరీ | ಡೆಲಿವರಿ | டெலிவரி | ഡെലിവറി | डिलीवरी |  |
+| `staffDuty.STORE` | Store | స్టోర్ | ಸ್ಟೋರ್ | ஸ்டோர் | സ്റ്റോർ | स्टोर |  |
+| `paymentStatus.UNPAID` | Unpaid | చెల్లించలేదు | ಪಾವತಿಸಿಲ್ಲ | செலுத்தப்படவில்லை | അടച്ചിട്ടില്ല | भुगतान बाकी |  |
+| `paymentStatus.PARTIALLY_PAID` | Partially Paid | కొంత చెల్లించారు | ಭಾಗಶಃ ಪಾವತಿ | பகுதி செலுத்தப்பட்டது | ഭാഗികമായി അടച്ചു | आंशिक भुगतान |  |
+| `paymentStatus.PAID` | Paid | చెల్లించారు | ಪಾವತಿಸಲಾಗಿದೆ | செலுத்தப்பட்டது | അടച്ചു | भुगतान हुआ |  |
+| `paymentType.ADVANCE` | Advance | అడ్వాన్స్ | ಮುಂಗಡ | முன்பணம் | അഡ്വാൻസ് | एडवांस |  |
+| `paymentType.PARTIAL` | Partial | కొంత | ಭಾಗಶಃ | பகுதி | ഭാഗികം | आंशिक |  |
+| `paymentType.FINAL` | Final | చివరి | ಅಂತಿಮ | இறுதி | അന്തിമം | फ़ाइनल |  |
+| `paymentMethod.CARD` | Card | కార్డ్ | ಕಾರ್ಡ್ | கார்டு | കാർഡ് | कार्ड |  |
+| `paymentMethod.NET_BANKING` | Net Banking | నెట్ బ్యాంకింగ్ | ನೆಟ್ ಬ್ಯಾಂಕಿಂಗ್ | நெட் பேங்கிங் | നെറ്റ് ബാങ്കിംഗ് | नेट बैंकिंग |  |
+| `paymentMethod.CASH` | Cash | నగదు | ನಗದು | ரொக்கம் | ക്യാഷ് | नकद |  |
+| `paymentMethod.BANK_TRANSFER` | Bank Transfer | బ్యాంక్ ట్రాన్స్‌ఫర్ | ಬ್ಯಾಂಕ್ ವರ್ಗಾವಣೆ | வங்கிப் பரிமாற்றம் | ബാങ്ക് ട്രാൻസ്ഫർ | बैंक ट्रांसफ़र |  |
+| `poStatus.DRAFT` | Draft | డ్రాఫ్ట్ | ಡ್ರಾಫ್ಟ್ | வரைவு | ഡ്രാഫ്റ്റ് | ड्राफ़्ट |  |
+| `poStatus.ORDERED` | Ordered | ఆర్డర్ చేశారు | ಆರ್ಡರ್ ಮಾಡಲಾಗಿದೆ | ஆர்டர் செய்யப்பட்டது | ഓർഡർ ചെയ്തു | ऑर्डर किया |  |
+| `poStatus.PARTIALLY_RECEIVED` | Partly received | కొంత అందింది | ಭಾಗಶಃ ಬಂದಿದೆ | பகுதி பெறப்பட்டது | ഭാഗികമായി ലഭിച്ചു | कुछ मिला |  |
+| `poStatus.RECEIVED` | Received | అందింది | ಬಂದಿದೆ | பெறப்பட்டது | ലഭിച്ചു | मिल गया |  |
+| `poStatus.CANCELLED` | Cancelled | రద్దు | ರದ್ದು | ரத்து | റദ്ദാക്കി | रद्द |  |
+| `mobile.order.meals` | Meals | భోజనాలు | ಊಟಗಳು | உணவு வேளைகள் | ഭക്ഷണങ്ങൾ | भोजन | ml ഭക്ഷണങ്ങൾ, not മീൽസ് (in Kerala that means a rice lunch). |
+| `mobile.stock.ordersTitle` | Purchase orders | కొనుగోలు ఆర్డర్‌లు | ಖರೀದಿ ಆರ್ಡರ್‌ಗಳು | கொள்முதல் ஆர்டர்கள் | പർച്ചേസ് ഓർഡറുകൾ | परचेज़ ऑर्डर | te కొనుగోలు ఆర్డర్ (Purchase order). |
+| `shell.nav.invoices` | Invoices | ఇన్‌వాయిస్‌లు | ಇನ್‌ವಾಯ್ಸ್‌ಗಳು | விலைப்பட்டியல்கள் | ഇൻവോയ്സുകൾ | इनवॉइस | ta விலைப்பட்டியல் matches the web nav. |
+| `mobile.reports.tabs.storefront` | Storefront | స్టోర్‌ఫ్రంట్ | ಸ್ಟೋರ್‌ಫ್ರಂಟ್ | இணையக் கடை | സ്റ്റോർഫ്രണ്ട് | स्टोरफ़्रंट | ta இணையக் கடை (online shop). |
+| `mobile.finance.revenue` | Revenue | ఆదాయం | ಆದಾಯ | வருவாய் | വരുമാനം | आमदनी |  |
+| `mobile.finance.profit` | Profit | లాభం | ಲಾಭ | லாபம் | ലാഭം | मुनाफ़ा |  |
+| `mobile.finance.margin` | Profit margin | లాభ మార్జిన్ | ಲಾಭಾಂಶ | லாப விகிதம் | ലാഭ മാർജിൻ | मुनाफ़ा मार्जिन |  |
+| `mobile.reports.finance.receivables` | Receivables: what customers still owe | రావాల్సినవి: కస్టమర్‌లు ఇంకా చెల్లించాల్సింది | ಬರಬೇಕಾದ ಬಾಕಿ: ಗ್ರಾಹಕರು ಇನ್ನೂ ಕೊಡಬೇಕಾದದ್ದು | வர வேண்டியவை: வாடிக்கையாளர்கள் இன்னும் தர வேண்டியது | കിട്ടാനുള്ളത്: ഉപഭോക്താക്കൾ ഇനിയും നൽകാനുള്ളത് | लेनदारी: ग्राहकों पर अभी बाकी | Only the word before the colon is the term. hi लेनदारी / देनदारी; kn ಬರಬೇಕಾದ / ಕೊಡಬೇಕಾದ ಬಾಕಿ. |
+| `mobile.reports.finance.payables` | Payables: what you owe suppliers | చెల్లించాల్సినవి: మీరు సరఫరాదారులకు ఇవ్వాల్సింది | ಕೊಡಬೇಕಾದ ಬಾಕಿ: ನೀವು ಪೂರೈಕೆದಾರರಿಗೆ ಕೊಡಬೇಕಾದದ್ದು | செலுத்த வேண்டியவை: சப்ளையர்களுக்கு நீங்கள் தர வேண்டியது | നൽകാനുള്ളത്: വിതരണക്കാർക്ക് നിങ്ങൾ നൽകാനുള്ളത് | देनदारी: सप्लायरों को आपको देना है |  |
+| `mobile.purchasing.lot` | Lot {lot} | లాట్ {lot} | ಲಾಟ್ {lot} | லாட் {lot} | ലോട്ട് {lot} | लॉट {lot} |  |
+| `mobile.reports.inventory.expires` | Expires | గడువు | ಅವಧಿ ಮುಕ್ತಾಯ | காலாவதி | കാലാവധി | एक्सपायरी |  |
+| `mobile.reports.inventory.adjustments` | Adjustments (value) | సర్దుబాట్లు (విలువ) | ಹೊಂದಾಣಿಕೆಗಳು (ಮೌಲ್ಯ) | சரிசெய்தல்கள் (மதிப்பு) | അഡ്ജസ്റ്റ്മെന്റുകൾ (മൂല്യം) | एडजस्टमेंट (वैल्यू) | ml അഡ്ജസ്റ്റ്മെന്റുകൾ, because ക്രമീകരണങ്ങൾ means Settings. |
+
+Reviewer flags from the agents: `mobile.purchasing.noProducts` ("Products Supplied" has no web translation yet); `mobile.dashboard.awaitingApproval` is long in ta and te; `mobile.tabs.kitchen` in ta with 6 tabs at 375 px; the wording of `mobile.dashboard.overdueOrders` in hi; kn tile labels "Expiring soon" and "Awaiting customer" may cut off; the ta Alerts tab uses the singular (அறிவிப்பு) to stay short.
+
+The payment link text sent to customers is not in the catalogs: it stays English, like the emails (Sharath, 2026-12-02).
+
+## Cut off on screen (for the reviewer)
+
+The browser check on 2026-12-02 (`check-l1.mjs`) found these drafts too long for their space. Sharath chose to leave them for the native reviewer, who should pick shorter wording:
+
+| Key | ta | ml | Where |
+|---|---|---|---|
+| `shell.nav.kitchenDashboard` | சமையலறை டாஷ்போர்டு | — | Sidebar at 1280 px, shown as "சமையலறை டாஷ்…" |
+| `shell.nav.groups.reports` | அறிக்கைகள் & செயல்பாடு | റിപ്പോർട്ടുകളും പ്രവർത്തനങ്ങളും | Sidebar at 1280 px, cut with "…" |
+| `shell.location.all` | அனைத்து இடங்களும் | എല്ലാ ലൊക്കേഷനുകളും | Header location switcher, cut at 1280 and 375 px |
+
+Telugu, Kannada and Hindi fit everywhere checked.
+
+### App bottom tabs at 375 px (L3, for the reviewer)
+
+Sharath chose on 2026-12-02 to leave these for the native reviewer, who should pick shorter wording: ml (most tabs), kn (Orders, Alerts), ta (Kitchen).
+
+### Numbers in the app (Sharath, 2026-12-02)
+
+Latin digits only, in every language. kn and ml amounts stay `₹125,000` (CLDR thousands grouping); no lakh grouping added.

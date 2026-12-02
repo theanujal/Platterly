@@ -4,7 +4,8 @@ import type { CalendarEvent, CalendarOrder } from "@/modules/orders/calendar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DensityLine } from "@/components/calendar/order-density";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_VARIANT, coversDay, formatDay } from "../_lib";
+import { ORDER_STATUS_VARIANT, coversDay, formatDay } from "../_lib";
+import { useTranslations } from "next-intl";
 
 interface DayListProps {
   monthKey: string;
@@ -21,6 +22,7 @@ interface DayListProps {
  * agree with the counts in the header. Only days inside the month are listed.
  */
 export function DayList({ monthKey, cells, today, orders, standaloneEvents, orderCountsByDay }: DayListProps) {
+  const tOrder = useTranslations("orderStatus");
   const days = cells
     .filter((d) => d.startsWith(monthKey))
     .map((day) => ({
@@ -64,7 +66,7 @@ export function DayList({ monthKey, cells, today, orders, standaloneEvents, orde
                     </span>
                   )}
                   {o.hasEvent && <CalendarCheck aria-label="Has an Event" className="size-4 text-info" />}
-                  <Badge variant={ORDER_STATUS_VARIANT[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+                  <Badge variant={ORDER_STATUS_VARIANT[o.status]}>{tOrder(o.status)}</Badge>
                 </Link>
               </li>
             ))}

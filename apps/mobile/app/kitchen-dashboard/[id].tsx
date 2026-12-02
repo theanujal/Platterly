@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { PdfButton } from "@/components/pdf-button";
 import { StaffButton } from "@/components/staff-button";
 import { Button, Card, Loading, QueryView, styles } from "@/components/ui";

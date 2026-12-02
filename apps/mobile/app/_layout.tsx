@@ -9,14 +9,15 @@ import { queryClient } from "@/lib/query";
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <I18nProvider>
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          {/* Inside AuthProvider: the language follows the signed-in person's saved pick. */}
+          <I18nProvider>
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false }} />
-          </AuthProvider>
-        </QueryClientProvider>
-      </I18nProvider>
+          </I18nProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </SafeAreaProvider>
   );
 }

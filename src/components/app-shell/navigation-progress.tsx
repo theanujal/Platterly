@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 /**
@@ -9,6 +10,7 @@ import { useEffect, useState } from "react";
  * including an order opened from a list and a tab on the same page. (Ops has the same bar.)
  */
 export function NavigationProgress() {
+  const t = useTranslations("shell");
   const here = `${usePathname()}?${useSearchParams().toString()}`;
   // The page the click happened on: the bar shows until the address moves on from it.
   const [clickedOn, setClickedOn] = useState<string | null>(null);
@@ -37,5 +39,5 @@ export function NavigationProgress() {
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, [here]);
-  return busy ? <div role="progressbar" aria-label="Loading page" className="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-primary" /> : null;
+  return busy ? <div role="progressbar" aria-label={t("loadingPage")} className="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-primary" /> : null;
 }

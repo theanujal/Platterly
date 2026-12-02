@@ -5,9 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import type { listOrders } from "@/modules/orders/order";
 import { approvalColumnStatus } from "@/modules/orders/approval-list";
-import { MENU_SELECTION_STATUS_LABEL, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { useTranslations } from "next-intl";
 import { formatAmountExact, formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown } from "@/modules/orders/order-card";
-import { ORDER_KIND_ICON, ORDER_KIND_LABEL, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_LABEL, STATUS_VARIANT, TONE_TEXT } from "./order-display";
+import { ORDER_KIND_ICON, ORDER_KIND_LABEL, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_TEXT } from "./order-display";
 
 type OrderListItem = Awaited<ReturnType<typeof listOrders>>[number];
 
@@ -23,6 +24,8 @@ const INLINE_START_ICON = { "data-icon": "inline-start" } as LucideProps;
  * the customer name is also a real link so the row is keyboard-reachable.
  */
 export function OrderListCells({ order, now, timeZone, showMoney = true, showPayment = true }: { order: OrderListItem; now: Date; timeZone?: string; showMoney?: boolean; showPayment?: boolean }) {
+  const tOrder = useTranslations("orderStatus");
+  const tMenu = useTranslations("menuApprovalStatus");
   const StatusIcon = STATUS_ICON[order.status];
   const OrderKindIcon = ORDER_KIND_ICON[order.orderKind];
   const total = Number(order.total);
@@ -93,7 +96,7 @@ export function OrderListCells({ order, now, timeZone, showMoney = true, showPay
       <TableCell className="px-3 py-3">
         <Badge variant={STATUS_VARIANT[order.status]}>
           {createElement(StatusIcon, INLINE_START_ICON)}
-          {STATUS_LABEL[order.status]}
+          {tOrder(order.status)}
         </Badge>
       </TableCell>
 
@@ -103,7 +106,7 @@ export function OrderListCells({ order, now, timeZone, showMoney = true, showPay
         ) : approval === "NOT_STARTED" ? (
           <Badge variant="neutral">Not Started</Badge>
         ) : (
-          <Badge variant={MENU_SELECTION_STATUS_TONE[approval]}>{MENU_SELECTION_STATUS_LABEL[approval]}</Badge>
+          <Badge variant={MENU_SELECTION_STATUS_TONE[approval]}>{tMenu(approval)}</Badge>
         )}
       </TableCell>
 

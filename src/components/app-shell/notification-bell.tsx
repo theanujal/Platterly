@@ -2,6 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Bell, CheckCheck } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 
@@ -16,13 +17,13 @@ export interface BellItem {
 
 const REFRESH_MS = 60_000;
 
-function ago(iso: string): string {
+function ago(iso: string, t: ReturnType<typeof useTranslations<"shell.notifications">>): string {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("justNow");
+  if (minutes < 60) return t("minutesAgo", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
+  if (hours < 24) return t("hoursAgo", { count: hours });
+  return t("daysAgo", { count: Math.round(hours / 24) });
 }
 
 // The in-app notification feed (Chunk 16.5): the person's own alerts, newest first, with an unread count.
@@ -39,6 +40,7 @@ export function NotificationBell({
   onReadAll: () => Promise<void>;
 }) {
   const router = useRouter();
+  const t = useTranslations("shell.notifications");
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export function NotificationBell({
   return (
     <Popover>
       <PopoverTrigger
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-label={unread > 0 ? t("unreadAria", { count: unread }) : t("title")}
         className="relative flex size-9 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary transition-colors hover:bg-primary/20"
       >
         <Bell className="size-[18px]" />
@@ -68,19 +70,19 @@ export function NotificationBell({
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
-          <p className="text-sm font-medium">Notifications</p>
+          <p className="text-sm font-medium">{t("title")}</p>
           {unread > 0 && (
             <button
               type="button"
               onClick={() => startTransition(() => onReadAll())}
               className="flex items-center gap-1 text-xs text-primary hover:underline"
             >
-              <CheckCheck className="size-3.5" /> Mark all read
+              <CheckCheck className="size-3.5" /> {t("markAllRead")}
             </button>
           )}
         </div>
         {items.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">You&apos;re all caught up — nothing new right now.</p>
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">{t("empty")}</p>
         ) : (
           <ul className="max-h-96 divide-y divide-border overflow-y-auto">
             {items.map((item) => (
@@ -90,7 +92,7 @@ export function NotificationBell({
                   <span className="min-w-0 flex-1">
                     <span className={`block text-sm ${item.read ? "" : "font-medium"}`}>{item.title}</span>
                     {item.message && <span className="block text-xs text-muted-foreground">{item.message}</span>}
-                    <span suppressHydrationWarning className="mt-0.5 block text-[11px] text-muted-foreground">{ago(item.createdAt)}</span>
+                    <span suppressHydrationWarning className="mt-0.5 block text-[11px] text-muted-foreground">{ago(item.createdAt, t)}</span>
                   </span>
                 </button>
               </li>

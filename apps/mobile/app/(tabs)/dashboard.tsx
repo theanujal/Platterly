@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { OrderRow } from "@/components/order-row";
 import { Button, Card, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";

@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { styles } from "@/components/ui";
 import type { DashboardOrderRow } from "@/lib/types";
 

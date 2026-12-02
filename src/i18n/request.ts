@@ -1,22 +1,10 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
-import { allowedLocales } from "@platterly/messages";
+import { allowedLocales, overlay, type Tree } from "@platterly/messages";
 import en from "../../packages/messages/en.json";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db";
 import { localeForRequest } from "@/i18n/resolve";
-
-type Tree = { [key: string]: string | Tree };
-
-/** `base` with every message `over` has laid on top, so a key a translation lacks still has its English text. */
-function overlay(base: Tree, over: Tree): Tree {
-  const out: Tree = { ...base };
-  for (const [key, value] of Object.entries(over)) {
-    const below = out[key];
-    out[key] = typeof value === "object" && typeof below === "object" ? overlay(below, value) : value;
-  }
-  return out;
-}
 
 /** The English text for a key no catalog could format (never a blank or a raw key, unless English lacks it too). */
 function englishFor(path: string): string {

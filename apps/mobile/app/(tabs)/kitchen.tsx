@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { Card, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { KitchenBoard, KitchenItem } from "@/lib/types";

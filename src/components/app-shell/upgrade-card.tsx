@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Sparkles, TriangleAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 interface UpgradeCardProps {
@@ -26,6 +27,7 @@ export interface SidebarNotice {
  * lives today; there's no self-serve checkout yet, so this never claims one.
  */
 export function UpgradeCard({ trialDaysLeft, trialTotalDays }: UpgradeCardProps) {
+  const t = useTranslations("shell.plan");
   const progressPercent =
     trialDaysLeft !== null && trialTotalDays
       ? Math.min(100, Math.max(0, ((trialTotalDays - trialDaysLeft) / trialTotalDays) * 100))
@@ -36,7 +38,7 @@ export function UpgradeCard({ trialDaysLeft, trialTotalDays }: UpgradeCardProps)
       <div className="flex items-center gap-1.5">
         <Sparkles className="size-3.5 shrink-0" />
         <span className="text-xs font-semibold">
-          {trialDaysLeft !== null ? `${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left on your trial` : "You're on a free trial"}
+          {trialDaysLeft !== null ? t("trialDaysLeft", { count: trialDaysLeft }) : t("freeTrial")}
         </span>
       </div>
       {progressPercent !== null && (
@@ -45,7 +47,7 @@ export function UpgradeCard({ trialDaysLeft, trialTotalDays }: UpgradeCardProps)
         </div>
       )}
       <p className="text-xs leading-snug text-white/90">
-        Upgrade to keep every feature after your trial ends.
+        {t("upgradeBody")}
       </p>
       {/*
         size="md" (h-[38px]) — formalized 2026-09-19 as a real Button size
@@ -60,7 +62,7 @@ export function UpgradeCard({ trialDaysLeft, trialTotalDays }: UpgradeCardProps)
         render={<Link href="/subscribe" />}
         nativeButton={false}
       >
-        Upgrade Now
+        {t("upgradeNow")}
       </Button>
     </div>
   );
@@ -71,17 +73,18 @@ export function UpgradeCard({ trialDaysLeft, trialTotalDays }: UpgradeCardProps)
  * trial card in the warning tone (success green means "all is well"), replacing it. The owner gets Renew; everyone sees the day.
  */
 export function GraceCard({ daysLeft, endsOn }: { daysLeft: number; endsOn: string }) {
+  const t = useTranslations("shell.plan");
   return (
     <div data-testid="grace-card" className="flex flex-col gap-2.5 rounded-xl bg-gradient-to-br from-warning to-warning/85 p-3 text-white">
       <div className="flex items-center gap-1.5">
         <TriangleAlert className="size-3.5 shrink-0" />
-        <span className="text-xs font-semibold">Payment overdue</span>
+        <span className="text-xs font-semibold">{t("graceTitle")}</span>
       </div>
       <p className="text-xs leading-snug text-white/90">
-        Your plan has ended. Renew within {daysLeft} day{daysLeft === 1 ? "" : "s"} (by {endsOn}) or your account will be paused. Nothing is deleted.
+        {t("graceBody", { count: daysLeft, date: endsOn })}
       </p>
       <Button size="md" className="w-full bg-white text-warning hover:bg-white/90" render={<Link href="/subscribe" />} nativeButton={false}>
-        Renew now
+        {t("renewNow")}
       </Button>
     </div>
   );
@@ -89,15 +92,16 @@ export function GraceCard({ daysLeft, endsOn }: { daysLeft: number; endsOn: stri
 
 /** A yearly plan is paid once (monthly is auto-pay): in its last 30 days the owner is reminded to renew. Same green box as the trial card. */
 export function RenewalCard({ endsOn }: { endsOn: string }) {
+  const t = useTranslations("shell.plan");
   return (
     <div data-testid="renewal-card" className="flex flex-col gap-2.5 rounded-xl bg-gradient-to-br from-success to-success/85 p-3 text-white">
       <div className="flex items-center gap-1.5">
         <Sparkles className="size-3.5 shrink-0" />
-        <span className="text-xs font-semibold">Plan renews on {endsOn}</span>
+        <span className="text-xs font-semibold">{t("renewalTitle", { date: endsOn })}</span>
       </div>
-      <p className="text-xs leading-snug text-white/90">Your yearly plan is paid once. Renew before {endsOn} to carry on without a break.</p>
+      <p className="text-xs leading-snug text-white/90">{t("renewalBody", { date: endsOn })}</p>
       <Button size="md" className="w-full bg-white text-success hover:bg-white/90" render={<Link href="/subscribe" />} nativeButton={false}>
-        Renew now
+        {t("renewNow")}
       </Button>
     </div>
   );

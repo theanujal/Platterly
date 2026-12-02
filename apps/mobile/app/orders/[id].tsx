@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { ExpensesCard } from "@/components/expenses-card";
 import { PaymentsCard } from "@/components/payments-card";
 import { PdfButton } from "@/components/pdf-button";

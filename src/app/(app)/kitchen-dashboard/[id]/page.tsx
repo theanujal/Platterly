@@ -5,7 +5,7 @@ import { assertKitchenAtMyLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission, hasPermission } from "@/lib/auth/require-session";
 import { getKitchenPrepSheet } from "@/modules/menu-approvals/menu-approval";
 import { MEAL_TYPE_LABEL } from "@/modules/menu-approvals/approval-snapshot";
-import { KITCHEN_PRODUCTION_STATUS_LABEL } from "@/modules/menu-approvals/kitchen-production-status";
+import { getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { PrepSheetActions } from "../_components/prep-sheet-actions";
@@ -36,6 +36,7 @@ export default async function KitchenPrepSheetPage({ params }: { params: Promise
   const { id } = await params;
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ kitchen: ["view"] }, organizationId);
+  const tKitchen = await getTranslations("kitchenStage");
   const [canPdf, canUpdateStage] = await Promise.all([hasPermission({ kitchen: ["viewPdf"] }, organizationId), hasPermission({ kitchen: ["updateStatus"] }, organizationId)]);
 
   const sheet = await getKitchenPrepSheet(organizationId, id);
@@ -57,7 +58,7 @@ export default async function KitchenPrepSheetPage({ params }: { params: Promise
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold">{event.customer.name}</h1>
-            <Badge variant={STAGE_BADGE[selection.kitchenProductionStatus]}>{KITCHEN_PRODUCTION_STATUS_LABEL[selection.kitchenProductionStatus]}</Badge>
+            <Badge variant={STAGE_BADGE[selection.kitchenProductionStatus]}>{tKitchen(selection.kitchenProductionStatus)}</Badge>
           </div>
           <p className="text-sm text-muted-foreground">
             {[event.order?.orderNumber, event.eventType.name].filter(Boolean).join(" · ")}

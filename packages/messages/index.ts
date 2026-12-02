@@ -12,3 +12,15 @@ export const isLocale = (value: unknown): value is Locale => (LOCALES as readonl
 
 /** Production offers only the ready languages; dev and tests offer all 6 so unfinished ones can be checked. */
 export const allowedLocales = (production: boolean): readonly Locale[] => (production ? READY : LOCALES);
+
+export type Tree = { [key: string]: string | Tree };
+
+/** `base` with every message `over` has laid on top, so a key a translation lacks still has its English text (web and app). */
+export function overlay(base: Tree, over: Tree): Tree {
+  const out: Tree = { ...base };
+  for (const [key, value] of Object.entries(over)) {
+    const below = out[key];
+    out[key] = typeof value === "object" && typeof below === "object" ? overlay(below, value) : value;
+  }
+  return out;
+}

@@ -1,5 +1,6 @@
 import { Text, View } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { Card, styles } from "@/components/ui";
 import type { ExpenseRow } from "@/lib/types";
 

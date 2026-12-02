@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react"
 import { UploadCloud } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 export interface FileDropzoneProps {
@@ -18,7 +19,8 @@ export interface FileDropzoneProps {
 // The several-files sibling of ImageDropzone (AJ, 2026-10-03): the same dashed box, cloud icon and
 // "drag and drop or click" wording, for receipts and other documents. Presentational only; it reports
 // the dropped or picked files and the caller validates and uploads them.
-export function FileDropzone({ id, onFilesSelect, accept, caption, label = "Click to upload files, or drag and drop", className }: FileDropzoneProps) {
+export function FileDropzone({ id, onFilesSelect, accept, caption, label, className }: FileDropzoneProps) {
+  const t = useTranslations("common.upload")
   const generatedId = useId()
   const inputId = id ?? generatedId
   const inputRef = useRef<HTMLInputElement>(null)
@@ -28,7 +30,7 @@ export function FileDropzone({ id, onFilesSelect, accept, caption, label = "Clic
     <div
       role="button"
       tabIndex={0}
-      aria-label={label}
+      aria-label={label ?? t("filesAria")}
       onClick={() => inputRef.current?.click()}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -55,8 +57,8 @@ export function FileDropzone({ id, onFilesSelect, accept, caption, label = "Clic
       )}
     >
       <UploadCloud className="size-8 text-muted-foreground" />
-      <span className="text-sm font-medium">Click to upload files</span>
-      <span className="text-xs text-muted-foreground">or drag and drop</span>
+      <span className="text-sm font-medium">{t("files")}</span>
+      <span className="text-xs text-muted-foreground">{t("dragDrop")}</span>
       <span className="text-xs text-muted-foreground">{caption}</span>
       <input
         ref={inputRef}

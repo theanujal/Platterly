@@ -8,7 +8,8 @@ import type { listOrders } from "@/modules/orders/order";
 import { formatAmount, formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown, getCardCountdown, summarizeMenuApproval } from "@/modules/orders/order-card";
 import { OrderCardMenu } from "./order-card-menu";
 import { isOrderLocked } from "@/modules/orders/order-lock";
-import { ORDER_KIND_ICON, ORDER_KIND_LABEL, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_LABEL, STATUS_VARIANT, TONE_SURFACE } from "./order-display";
+import { ORDER_KIND_ICON, ORDER_KIND_LABEL, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_SURFACE } from "./order-display";
+import { useTranslations } from "next-intl";
 
 // Badge pads its leading edge tighter when it sees this attribute on an icon child.
 const INLINE_START_ICON = { "data-icon": "inline-start" } as LucideProps;
@@ -48,6 +49,7 @@ interface OrderCardProps {
  * can't be nested inside an anchor.
  */
 export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney = true, showPayment = true }: OrderCardProps) {
+  const tOrder = useTranslations("orderStatus");
   const StatusIcon = STATUS_ICON[order.status];
   const OrderKindIcon = ORDER_KIND_ICON[order.orderKind];
 
@@ -74,7 +76,7 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
         <div className="order-3 basis-full @sm:order-2 @sm:basis-auto">
           <Badge variant={STATUS_VARIANT[order.status]}>
             <StatusIcon data-icon="inline-start" />
-            {STATUS_LABEL[order.status]}
+            {tOrder(order.status)}
           </Badge>
         </div>
       </div>

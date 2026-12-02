@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ProductLogo } from "@/components/product-logo";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, CalendarDays, ChefHat, Boxes, Users, FileText, ShoppingCart, ShoppingBasket, ClipboardCheck, Flame, Receipt, Wallet, BarChart3, UserRoundCog, BookOpenText } from "lucide-react";
@@ -26,31 +27,32 @@ import { NAV_GROUPS, type NavGroupId } from "@/components/app-shell/nav-groups";
 // boundary between "everything related to inventory" and "everything
 // related to kitchen".
 const SALES_AND_CATALOG_ITEMS = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Orders", href: "/orders", icon: ShoppingCart },
-  { label: "Calendar", href: "/calendar", icon: CalendarDays },
-  { label: "Abandoned Orders", href: "/abandoned-orders", icon: ShoppingBasket },
-  { label: "Quotations", href: "/quotations", icon: FileText },
-  { label: "Invoices", href: "/invoices", icon: Receipt },
-  { label: "Customers", href: "/customers", icon: Users },
-  { label: "Menu Catalog", href: "/menu-catalog", icon: ChefHat },
+  { label: "dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "orders", href: "/orders", icon: ShoppingCart },
+  { label: "calendar", href: "/calendar", icon: CalendarDays },
+  { label: "abandonedOrders", href: "/abandoned-orders", icon: ShoppingBasket },
+  { label: "quotations", href: "/quotations", icon: FileText },
+  { label: "invoices", href: "/invoices", icon: Receipt },
+  { label: "customers", href: "/customers", icon: Users },
+  { label: "menuCatalog", href: "/menu-catalog", icon: ChefHat },
 ] as const;
 
 // Merged entries (AJ, 2026-10-04): one menu item, several pages as tabs. `groupId` points at NAV_GROUPS.
-const FINANCE_ITEM = { label: "Finance", groupId: "finance", icon: Wallet } as const;
-const REPORTS_ITEM = { label: "Reports & Activity", groupId: "reports", icon: BarChart3 } as const;
-const STOCK_ITEM = { label: "Stock & Supplies", groupId: "stock", icon: Boxes } as const;
+const FINANCE_ITEM = { label: "groups.finance", groupId: "finance", icon: Wallet } as const;
+const REPORTS_ITEM = { label: "groups.reports", groupId: "reports", icon: BarChart3 } as const;
+const STOCK_ITEM = { label: "groups.stock", groupId: "stock", icon: Boxes } as const;
 
 // Recipes sit on their own, just below Stock & Supplies (AJ, 2026-10-10).
-const RECIPES_ITEMS = [{ label: "Recipes", href: "/recipes", icon: BookOpenText }] as const;
+const RECIPES_ITEMS = [{ label: "recipes", href: "/recipes", icon: BookOpenText }] as const;
 
 const KITCHEN_ITEMS = [
-  { label: "Menu Approvals", href: "/menu-approvals", icon: ClipboardCheck },
-  { label: "Kitchen Dashboard", href: "/kitchen-dashboard", icon: Flame },
-  { label: "Staff", href: "/staff", icon: UserRoundCog },
+  { label: "menuApprovals", href: "/menu-approvals", icon: ClipboardCheck },
+  { label: "kitchenDashboard", href: "/kitchen-dashboard", icon: Flame },
+  { label: "staff", href: "/staff", icon: UserRoundCog },
 ] as const;
 
 interface NavItem {
+  /** Key under `shell.nav` (the menu name on screen). */
   label: string;
   href: string;
   /** Other addresses that keep this entry highlighted (the other tabs of a merged entry). */
@@ -68,6 +70,7 @@ function groupItem(entry: { label: string; groupId: NavGroupId; icon: NavItem["i
 }
 
 function NavItemGroup({ items, pathname }: { items: readonly NavItem[]; pathname: string }) {
+  const t = useTranslations("shell.nav");
   if (items.length === 0) return null;
   return (
     <SidebarMenu>
@@ -77,12 +80,12 @@ function NavItemGroup({ items, pathname }: { items: readonly NavItem[]; pathname
           <SidebarMenuItem key={item.href}>
             <SidebarMenuButton
               isActive={isActive}
-              tooltip={item.label}
+              tooltip={t(item.label as Parameters<typeof t>[0])}
               render={<Link href={item.href} />}
               className="cursor-pointer"
             >
               <item.icon />
-              <span>{item.label}</span>
+              <span>{t(item.label as Parameters<typeof t>[0])}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         );

@@ -7,7 +7,7 @@ import type { StatusHistoryEntry } from "../../_components/status-panel";
 import { ApprovalSidebarLayout } from "@/modules/menu-approvals/_components/review/sidebar-slot";
 import { StageActions } from "@/app/(app)/kitchen-dashboard/_components/stage-actions";
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
-import { KITCHEN_PRODUCTION_STATUS_LABEL } from "@/modules/menu-approvals/kitchen-production-status";
+import { useTranslations } from "next-intl";
 import { OrderMenuApprovalTab, type NotStartedInfo } from "./order-menu-approval-tab";
 import { OrderStatusCard } from "./order-status-card";
 import { OrderSummaryCard } from "./order-summary-card";
@@ -41,6 +41,7 @@ export interface ApprovalOnlyOrderData {
 
 /** `canApprove` false = a person who can only view orders (the Kitchen Team): the banner says so. `kitchenStage` is set when they may move the kitchen stage. */
 export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove = true, kitchenStage = null }: { order: ApprovalOnlyOrderData; approval: MenuApprovalReviewProps | null; notStarted: NotStartedInfo; canApprove?: boolean; kitchenStage?: { menuSelectionId: string; currentStage: KitchenProductionStatus } | null }) {
+  const tKitchen = useTranslations("kitchenStage");
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8" data-testid="approval-only-order">
       <div className="flex flex-col gap-4">
@@ -92,7 +93,7 @@ export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4" data-testid="kitchen-stage-card">
           <div>
             <p className="text-sm font-medium">Kitchen status</p>
-            <p className="text-sm text-muted-foreground">{KITCHEN_PRODUCTION_STATUS_LABEL[kitchenStage.currentStage]}</p>
+            <p className="text-sm text-muted-foreground">{tKitchen(kitchenStage.currentStage)}</p>
           </div>
           <StageActions menuSelectionId={kitchenStage.menuSelectionId} currentStage={kitchenStage.currentStage} />
         </div>

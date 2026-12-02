@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslations } from "next-intl"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
 /**
@@ -13,8 +14,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Delete",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   destructive = true,
   pending = false,
   onConfirm,
@@ -29,6 +30,7 @@ export function ConfirmDialog({
   pending?: boolean
   onConfirm: () => void | Promise<void>
 }) {
+  const t = useTranslations("common")
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <AlertDialogContent>
@@ -37,7 +39,7 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{cancelLabel ?? t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             disabled={pending}
@@ -46,7 +48,7 @@ export function ConfirmDialog({
               void onConfirm()
             }}
           >
-            {pending ? "Working…" : confirmLabel}
+            {pending ? t("working") : (confirmLabel ?? t("delete"))}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -59,15 +61,16 @@ export function ConfirmDialog({
  * once when nothing was edited and otherwise asks "Discard your changes?" first. Render `dialog` anywhere in the form.
  */
 export function useDiscardGuard(dirty: boolean, close: () => void) {
+  const t = useTranslations("common.discard")
   const [asking, setAsking] = useState(false)
   const dialog = (
     <ConfirmDialog
       open={asking}
       onOpenChange={setAsking}
-      title="Discard your changes?"
-      description="What you typed has not been saved and will be lost."
-      confirmLabel="Discard changes"
-      cancelLabel="Keep editing"
+      title={t("title")}
+      description={t("body")}
+      confirmLabel={t("confirm")}
+      cancelLabel={t("keep")}
       onConfirm={() => {
         setAsking(false)
         close()

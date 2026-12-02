@@ -2,13 +2,18 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Share, Text, TextInput } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { Button, Card, Choices, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { OrderDetail, PaymentLink } from "@/lib/types";
 
 type Kind = "ADVANCE" | "BALANCE" | "CUSTOM";
+
+/** The text sent to the customer stays English whatever the staff member's app language, like the customer emails (Sharath, 2026-12-02). */
+const shareMessage = (amount: number, order: string, url: string) =>
+  `Please pay ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount)} for your order ${order}: ${url}`;
 
 /**
  * Make a payment link (web: the Create Payment Link dialog) and show it as a QR for the customer to scan off this phone, or share it (WhatsApp, …)
@@ -51,7 +56,7 @@ function LinkForm({ order }: { order: OrderDetail }) {
         <Text selectable style={[styles.detail, { fontFamily: "monospace", fontSize: 13 }]} testID="payment-link-url">
           {link.url}
         </Text>
-        <Button label={t("share")} onPress={() => void Share.share({ message: t("shareMessage", { amount: inr(link.amount), order: order.orderNumber ?? "", url: link.url }) }).catch(() => undefined)} />
+        <Button label={t("share")} onPress={() => void Share.share({ message: shareMessage(link.amount, order.orderNumber ?? "", link.url) }).catch(() => undefined)} />
         <Button label={t("another")} onPress={() => create.reset()} secondary />
       </Card>
     );

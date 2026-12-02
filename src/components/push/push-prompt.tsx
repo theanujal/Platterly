@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { Bell, Check, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,9 @@ import { enablePush, pushSupported, thisDeviceHasPush } from "./push-client";
  * It waits for any other dialog (e.g. "Claim your custom link") to close first, and never shows where the browser
  * can't do push or has already blocked it.
  */
-export function PushPrompt({ show, vapidPublicKey, benefits, settingsHref }: { show: boolean; vapidPublicKey: string | null; benefits: string[]; settingsHref: string | null }) {
+export function PushPrompt({ show, vapidPublicKey, settingsHref }: { show: boolean; vapidPublicKey: string | null; settingsHref: string | null }) {
+  const t = useTranslations("common.pushPrompt");
+  const benefits = [t("benefits.orders"), t("benefits.events"), t("benefits.payments")];
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -52,11 +55,11 @@ export function PushPrompt({ show, vapidPublicKey, benefits, settingsHref }: { s
       const result = await enablePush(vapidPublicKey!);
       if (result === "enabled") return setOpen(false);
       if (result === "denied") {
-        setError("Notifications are blocked in your browser. Allow them for this site in the address bar, then try again.");
+        setError(t("blocked"));
         await answerPushPromptAction("later");
         return;
       }
-      setError("We couldn't turn notifications on in this browser.");
+      setError(t("failed"));
     });
   }
 
@@ -68,8 +71,8 @@ export function PushPrompt({ show, vapidPublicKey, benefits, settingsHref }: { s
             <Bell className="size-6" aria-hidden />
           </span>
           <div>
-            <DialogTitle className="text-lg font-semibold">Stay updated with Caterly</DialogTitle>
-            <DialogDescription className="mt-1 text-sm text-muted-foreground">Get alerts on this device, even when Caterly is closed.</DialogDescription>
+            <DialogTitle className="text-lg font-semibold">{t("title")}</DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-muted-foreground">{t("body")}</DialogDescription>
           </div>
         </div>
 
@@ -90,31 +93,29 @@ export function PushPrompt({ show, vapidPublicKey, benefits, settingsHref }: { s
 
         <div className="flex flex-col gap-2.5">
           <Button type="button" size="md" className="w-full" disabled={pending} onClick={enable}>
-            <Bell className="size-4" aria-hidden /> Enable Notifications
+            <Bell className="size-4" aria-hidden /> {t("enable")}
           </Button>
           <div className="grid grid-cols-2 gap-2.5">
             <Button type="button" variant="outline" size="md" disabled={pending} onClick={() => answer("later")}>
-              Maybe Later
+              {t("later")}
             </Button>
             <Button type="button" variant="ghost" size="md" className="text-muted-foreground" disabled={pending} onClick={() => answer("never")}>
-              <X className="size-4" aria-hidden /> Don&apos;t Ask Again
+              <X className="size-4" aria-hidden /> {t("never")}
             </Button>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>
-            {settingsHref ? (
-              <>
-                You can change this anytime in your{" "}
-                <Link href={settingsHref} className="font-medium text-primary hover:underline" onClick={() => setOpen(false)}>
-                  notification settings
-                </Link>
-                .
-              </>
-            ) : (
-              "You can change this anytime."
-            )}
+            {settingsHref
+              ? t.rich("changeInSettings", {
+                  link: (chunks) => (
+                    <Link href={settingsHref} className="font-medium text-primary hover:underline" onClick={() => setOpen(false)}>
+                      {chunks}
+                    </Link>
+                  ),
+                })
+              : t("changeAnytime")}
           </span>
           <Image src="/platterly-logo.svg" alt="Platterly" width={70} height={16} className="h-4 w-auto shrink-0" />
         </div>

@@ -41,7 +41,9 @@
       "location": "Location",
       "locationFixed": "Location: {name}",
       "allLocations": "All locations",
-      "deleteAccount": "Delete my account"
+      "deleteAccount": "Delete my account",
+      "language": "Language",
+      "languageFailed": "The language could not be changed. Try again."
     },
     "dashboard": {
       "activeOrders": "Active orders",
@@ -181,7 +183,6 @@
       "create": "Create link",
       "scan": "Ask the customer to scan this to pay {amount}.",
       "share": "Share link",
-      "shareMessage": "Please pay {amount} for your order {order}: {url}",
       "another": "Make another link",
       "overdueTitle": "Overdue payments",
       "overdueEmpty": "Nothing overdue.",
@@ -498,7 +499,7 @@
       "supplier": "Supplier: {name}",
       "ordered": "Ordered: {quantity} {unit}",
       "received": "Received: {quantity} {unit}",
-      "lineCost": "{cost} each · {amount}",
+      "lineCost": "Unit cost (₹)",
       "total": "Order total: {amount}",
       "notPriced": "Not yet priced. The actual cost is entered when the stock is received.",
       "noCosts": "Costs are not shown for your role.",
@@ -547,7 +548,6 @@
       "fillRemaining": "Fill remaining",
       "fillHint": "Fills every quantity with what is still to arrive. You still enter the cost for each item.",
       "lineQuantity": "Received ({unit}), {remaining} still to arrive",
-      "lineCost": "Unit cost (₹)",
       "lastCost": "Last paid: {cost}",
       "lineExpiry": "Expiry date (YYYY-MM-DD)",
       "lineExpiryOptional": "Expiry date (YYYY-MM-DD, optional)",
@@ -639,5 +639,162 @@
     "EVENT_MANAGER": "Event Manager",
     "DELIVERY": "Delivery",
     "STORE": "Store"
+  },
+  "shell": {
+    "nav": {
+      "dashboard": "Dashboard",
+      "orders": "Orders",
+      "calendar": "Calendar",
+      "abandonedOrders": "Abandoned Orders",
+      "quotations": "Quotations",
+      "invoices": "Invoices",
+      "customers": "Customers",
+      "menuCatalog": "Menu Catalog",
+      "recipes": "Recipes",
+      "menuApprovals": "Menu Approvals",
+      "kitchenDashboard": "Kitchen Dashboard",
+      "staff": "Staff",
+      "groups": {
+        "reports": "Reports & Activity",
+        "finance": "Finance",
+        "stock": "Stock & Supplies"
+      },
+      "tabs": {
+        "reports": "Reports",
+        "activity": "Activity",
+        "expenses": "Expenses",
+        "profitability": "Profitability",
+        "overduePayments": "Overdue Payments",
+        "inventory": "Inventory",
+        "suppliers": "Suppliers",
+        "purchasing": "Purchasing"
+      }
+    },
+    "userMenu": {
+      "trigger": "Account menu",
+      "title": "Account",
+      "description": "Your account, plan and usage",
+      "businessAdmin": "Business Admin",
+      "copyEmail": "Copy email",
+      "links": "Account links",
+      "account": "Account",
+      "store": "Store",
+      "settings": "Settings",
+      "billing": "Billing",
+      "subscription": "Subscription",
+      "onPlan": "You are on the <b>{plan}</b> plan",
+      "trialEnds": "Free trial ends on {date}",
+      "periodEnds": "Plan period ends on {date}",
+      "active": "Active",
+      "planUsage": "Plan usage",
+      "managePlan": "Manage plan",
+      "usage": {
+        "maxUsers": "Team members",
+        "maxEvents": "Events",
+        "maxOrders": "Orders",
+        "maxCustomers": "Customers"
+      },
+      "usedUnlimited": "{used} used · Unlimited plan",
+      "usedOf": "{used} of {limit} used",
+      "usedAria": "{label} used",
+      "followAria": "Follow Platterly",
+      "followUs": "Follow us",
+      "socialAria": "Platterly on {name}",
+      "signOut": "Sign out"
+    },
+    "language": {
+      "title": "Language",
+      "unavailable": "That language isn't available."
+    },
+    "location": {
+      "label": "Location",
+      "all": "All locations"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "unreadAria": "Notifications, {count} unread",
+      "markAllRead": "Mark all read",
+      "empty": "You're all caught up — nothing new right now.",
+      "justNow": "Just now",
+      "minutesAgo": "{count} min ago",
+      "hoursAgo": "{count} h ago",
+      "daysAgo": "{count} d ago"
+    },
+    "search": {
+      "placeholder": "Search client, order #, or phone",
+      "none": "No matching orders."
+    },
+    "plan": {
+      "trialDaysLeft": "{count, plural, one {# day left on your trial} other {# days left on your trial}}",
+      "freeTrial": "You're on a free trial",
+      "upgradeBody": "Upgrade to keep every feature after your trial ends.",
+      "upgradeNow": "Upgrade Now",
+      "graceTitle": "Payment overdue",
+      "graceBody": "Your plan has ended. Renew within {count, plural, one {# day} other {# days}} (by {date}) or your account will be paused. Nothing is deleted.",
+      "renewNow": "Renew now",
+      "renewalTitle": "Plan renews on {date}",
+      "renewalBody": "Your yearly plan is paid once. Renew before {date} to carry on without a break."
+    },
+    "loadingPage": "Loading page"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "working": "Working…",
+    "close": "Close",
+    "toggleSidebar": "Toggle Sidebar",
+    "sidebar": {
+      "title": "Sidebar",
+      "description": "Displays the mobile sidebar."
+    },
+    "discard": {
+      "title": "Discard your changes?",
+      "body": "What you typed has not been saved and will be lost.",
+      "confirm": "Discard changes",
+      "keep": "Keep editing"
+    },
+    "upload": {
+      "filesAria": "Click to upload files, or drag and drop",
+      "files": "Click to upload files",
+      "dragDrop": "or drag and drop",
+      "imageAria": "Click to upload image, or drag and drop",
+      "image": "Click to upload image",
+      "changeImageAria": "Change image",
+      "changeImage": "Click to change image",
+      "imageRules": "PNG, JPG or WebP, up to {maxSizeMB}MB",
+      "removeImage": "Remove image"
+    },
+    "pushPrompt": {
+      "title": "Stay updated with Caterly",
+      "body": "Get alerts on this device, even when Caterly is closed.",
+      "benefits": {
+        "orders": "New orders and customer replies",
+        "events": "Event reminders before your catering events",
+        "payments": "Payments received and UPI payments to confirm"
+      },
+      "blocked": "Notifications are blocked in your browser. Allow them for this site in the address bar, then try again.",
+      "failed": "We couldn't turn notifications on in this browser.",
+      "enable": "Enable Notifications",
+      "later": "Maybe Later",
+      "never": "Don't Ask Again",
+      "changeInSettings": "You can change this anytime in your <link>notification settings</link>.",
+      "changeAnytime": "You can change this anytime."
+    }
+  },
+  "pages": {
+    "forbidden": {
+      "title": "You don't have access to this page",
+      "body": "Your role can't open it, or your account has been disabled. Ask the owner of your kitchen if you need access.",
+      "back": "Back to Dashboard"
+    },
+    "planEnded": {
+      "metaTitle": "Plan ended — Caterly",
+      "trial_ended": "Your free trial has ended",
+      "period_ended": "Your plan has ended",
+      "ended": "Your subscription is not active",
+      "renewBody": "Renew in the Platterly Store to get back into your account. Everything you built is safe and waiting.",
+      "renew": "Renew in the Store",
+      "askAdmin": "Ask your Admin to renew the plan. Everything you built is safe and waiting."
+    }
   }
 }

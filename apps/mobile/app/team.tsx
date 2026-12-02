@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack } from "expo-router";
 import { Text } from "react-native";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
+import { useFormatter } from "@/lib/format";
 import { Card, Loading, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { TeamMember } from "@/lib/types";

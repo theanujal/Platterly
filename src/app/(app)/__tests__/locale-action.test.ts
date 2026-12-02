@@ -10,6 +10,13 @@ vi.mock("@/lib/auth/require-session", () => ({
   canSee: async () => true,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+// The request's translations, here Malayalam for one message, so a refusal shows in the person's language.
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const en = (await import("../../../../packages/messages/en.json")).default;
+  const messages = { ...en, shell: { ...en.shell, language: { ...en.shell.language, unavailable: "ആ ഭാഷ ലഭ്യമല്ല." } } };
+  return { getTranslations: async (namespace?: string) => createTranslator({ locale: "ml", messages, namespace: namespace as never }) };
+});
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: jar.set }), headers: async () => new Headers() }));
 
 import { prisma } from "@/lib/db";
@@ -45,7 +52,7 @@ describe("setLocaleAction", () => {
 
   it("refuses anything that is not one of the 6 languages", async () => {
     who.userId = await person();
-    for (const value of ["fr", "<script>", "", "TA"]) expect((await setLocaleAction(value)).ok).toBe(false);
+    for (const value of ["fr", "<script>", "", "TA"]) expect(await setLocaleAction(value)).toEqual({ ok: false, error: "ആ ഭാഷ ലഭ്യമല്ല." });
     expect(await localeOf(who.userId)).toBeNull();
     expect(jar.set).not.toHaveBeenCalled();
   });

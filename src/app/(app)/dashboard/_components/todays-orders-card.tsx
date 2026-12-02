@@ -6,7 +6,8 @@ import { ArrowRight, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatEventDates } from "@/modules/orders/order-card";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/modules/orders/order-status";
+import { ORDER_STATUS_TONE } from "@/modules/orders/order-status";
+import { useTranslations } from "next-intl";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { cn } from "cn";
 
@@ -30,6 +31,7 @@ const TABS: { key: TabKey; label: string }[] = [
 
 /** Today's Orders, kept small: who, what and how many, with the status. Each row opens the order. */
 export function TodaysOrdersCard({ tabs }: { tabs: Record<TabKey, { count: number; rows: TodaysOrderRow[] }> }) {
+  const tOrder = useTranslations("orderStatus");
   const [tab, setTab] = useState<TabKey>("today");
   const { rows } = tabs[tab];
 
@@ -85,7 +87,7 @@ export function TodaysOrdersCard({ tabs }: { tabs: Record<TabKey, { count: numbe
                     </span>
                   </span>
                   <Badge variant={ORDER_STATUS_TONE[row.status]} className="px-2 py-0.5 text-[11px]">
-                    {ORDER_STATUS_LABEL[row.status]}
+                    {tOrder(row.status)}
                   </Badge>
                 </Link>
               </li>

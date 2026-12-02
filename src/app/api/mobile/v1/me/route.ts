@@ -14,9 +14,10 @@ export const dynamic = "force-dynamic";
  */
 export const GET = mobileRoute(async () => {
   const { session, organizationId } = await requireActiveOrganization({ allowLocked: true });
-  const [organization, member] = await Promise.all([
+  const [organization, member, user] = await Promise.all([
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { id: true, name: true } }),
     prisma.member.findFirstOrThrow({ where: { organizationId, userId: session.user.id }, select: { role: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { locale: true } }),
   ]);
   if (await isLocked(organizationId)) {
     return mobileError(403, "organization_locked", member.role === "owner" ? "Manage your business account on the Caterly web dashboard." : "This business's plan has ended. Ask your Admin.");
@@ -33,7 +34,7 @@ export const GET = mobileRoute(async () => {
   ]);
   const options = active.enabled ? (await listLocations(organizationId)).map(({ id, name }) => ({ id, name })) : [];
   return Response.json(
-    { user: { id: session.user.id, name: session.user.name, email: session.user.email }, organization, role: member.role, location: { ...active, options }, can: { orders, kitchen, staffing, team, stock, finance, reports } },
+    { user: { id: session.user.id, name: session.user.name, email: session.user.email, locale: user.locale }, organization, role: member.role, location: { ...active, options }, can: { orders, kitchen, staffing, team, stock, finance, reports } },
     { headers: { "cache-control": "no-store" } },
   );
 });

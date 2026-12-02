@@ -6,7 +6,8 @@ import { savedLocation, tokens } from "./tokens";
 
 /** Caterly's `GET /me` (src/app/api/mobile/v1/me/route.ts). */
 export type Me = {
-  user: { id: string; name: string; email: string };
+  /** `locale`: the saved language (shared with the web), null until the person picks one. */
+  user: { id: string; name: string; email: string; locale: string | null };
   organization: { id: string; name: string };
   role: string;
   location: { enabled: boolean; locationId: string | null; locked: boolean; canSwitch: boolean; options: { id: string; name: string }[] };
