@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useFormatter as useIntlFormatter } from "use-intl";
 
-type NumberOptions = Parameters<ReturnType<typeof useIntlFormatter>["number"]>[1];
+// Not `Parameters<formatter.number>[1]`: number() is overloaded and that picks the format-name overload (a string).
+type NumberOptions = Intl.NumberFormatOptions;
 
 /**
  * use-intl's formatter, except numbers: always Latin digits grouped the Indian way (1,25,000) in every language (Sharath, 2026-12-02),
