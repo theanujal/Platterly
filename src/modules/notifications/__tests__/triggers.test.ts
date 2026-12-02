@@ -184,10 +184,11 @@ describe("notification triggers (Chunk 16)", () => {
     expect(await rows(t.org.id, "order.status_changed")).toHaveLength(0);
   });
 
+  // Dates in 2031 on purpose: the counts below are across every kitchen in the database, so test orders around today in a dev database must not add to them.
   it("reminders go out once: 1 day before reaches the customer and the kitchen, a second run adds nothing", async () => {
     const t = await makeTeam();
-    await makeOrder(t.org.id, t.sales.id, new Date("2026-12-05"));
-    const now = new Date("2026-12-04T06:00:00Z"); // 11:30 in India, the day before
+    await makeOrder(t.org.id, t.sales.id, new Date("2031-12-05"));
+    const now = new Date("2031-12-04T06:00:00Z"); // 11:30 in India, the day before
 
     const first = await runDueNotifications(now);
     expect(first.eventReminders).toBe(1);
@@ -202,13 +203,13 @@ describe("notification triggers (Chunk 16)", () => {
 
   it("2 days before reminds the customer only; an unpaid balance 3 days out sends one payment notice", async () => {
     const t = await makeTeam();
-    await makeOrder(t.org.id, t.sales.id, new Date("2026-12-06"));
-    const result = await runDueNotifications(new Date("2026-12-04T06:00:00Z"));
+    await makeOrder(t.org.id, t.sales.id, new Date("2031-12-06"));
+    const result = await runDueNotifications(new Date("2031-12-04T06:00:00Z"));
     expect(result.eventReminders).toBe(1);
     expect((await rows(t.org.id, "event.reminder")).some((n) => n.channel === "IN_APP")).toBe(false);
 
-    await makeOrder(t.org.id, t.sales.id, new Date("2026-12-07"));
-    expect((await runDueNotifications(new Date("2026-12-04T06:00:00Z"))).paymentDue).toBe(1);
+    await makeOrder(t.org.id, t.sales.id, new Date("2031-12-07"));
+    expect((await runDueNotifications(new Date("2031-12-04T06:00:00Z"))).paymentDue).toBe(1);
     expect(await rows(t.org.id, "payment.due")).not.toHaveLength(0);
   });
 });

@@ -32,7 +32,8 @@ async function kitchen(label: string, customerName: string, total: number) {
 beforeAll(async () => {
   for (const k of ["OPS_BASE_URL", "OPS_EVENT_SECRET", "OPS_COMMAND_SECRETS", "OPS_PRODUCT_KEY"]) saved[k] = process.env[k];
   await kitchen("a", "Asha Rao Secretname", 4000);
-  await kitchen("b", "Bhavna Mehta Secretname", 6000);
+  // A very large total, so this kitchen stays in the "biggest events" table (top 20 by revenue) even in a dev database full of other orders.
+  await kitchen("b", "Bhavna Mehta Secretname", 9_000_000);
 });
 beforeEach(() => {
   Object.assign(process.env, { OPS_BASE_URL: "http://127.0.0.1:9", OPS_EVENT_SECRET: EVENT_SECRET, OPS_COMMAND_SECRETS: COMMAND_SECRET, OPS_PRODUCT_KEY: "catering" });
