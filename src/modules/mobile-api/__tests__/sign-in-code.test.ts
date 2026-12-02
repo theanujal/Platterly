@@ -90,6 +90,40 @@ describe("app sign-in by code: checking", () => {
     expect(await verifySignInCode(user.email, code)).toBeNull();
   });
 
+  it("counts every try even when wrong guesses arrive at the same moment", async () => {
+    const { user } = await person();
+    await requestSignInCode(user.email);
+    const code = codeFrom(sent.emails[0]!.html)!;
+    const wrong = code === "000000" ? "111111" : "000000";
+    // Worst case: all 20 guesses have read the row before any of them writes (a barrier on the read).
+    const realFind = prisma.verification.findFirst.bind(prisma.verification);
+    let readers = 0;
+    let release!: () => void;
+    const allRead = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi.spyOn(prisma.verification, "findFirst").mockImplementation(((args: Parameters<typeof realFind>[0]) =>
+      realFind(args).then(async (row) => {
+        if (++readers === 20) release();
+        await allRead;
+        return row;
+      })) as never);
+    try {
+      await Promise.all(Array.from({ length: 20 }, () => verifySignInCode(user.email, wrong)));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await prisma.verification.count({ where: { value: { contains: user.id } } })).toBe(0);
+    expect(await verifySignInCode(user.email, code)).toBeNull();
+  });
+
+  it("the right code still works after 4 wrong ones", async () => {
+    const { org, user } = await person();
+    await requestSignInCode(user.email);
+    const code = codeFrom(sent.emails[0]!.html)!;
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 4; i++) expect(await verifySignInCode(user.email, wrong)).toBeNull();
+    expect(await verifySignInCode(user.email, code)).toEqual({ userId: user.id, organizationId: org.id });
+  });
+
   it("refuses a code older than 10 minutes", async () => {
     const { user } = await person();
     await requestSignInCode(user.email, new Date(Date.now() - 11 * 60_000));

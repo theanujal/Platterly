@@ -21,7 +21,7 @@ const hashCode = (userId: string, code: string) => createHmac("sha256", process.
  * App sign-in, step 1 (mobile plan decision 1, revised 2026-11-30: a code by email and WhatsApp, no browser). Sends a 6-digit code to a person who is
  * active in at least one kitchen; for anyone else it does nothing, and the caller answers the same either way, so the app never reveals who has an
  * account. A second request within a minute sends nothing new (the code already sent stays valid).
- * shortcut: limits are per email only (resend cooldown, 5 wrong tries); add a per-IP limit (Nginx, like the sign-in 429) before go-live.
+ * Limits: per email (resend cooldown, 5 tries) here; per visitor address in the two routes and in Nginx (`/api/mobile/v1/auth/`).
  */
 export async function requestSignInCode(rawEmail: string, now = new Date()): Promise<void> {
   const email = normalise(rawEmail);
@@ -64,12 +64,17 @@ export async function verifySignInCode(rawEmail: string, code: string): Promise<
     return null;
   }
   const stored = JSON.parse(row.value) as Stored;
+  // Count the try BEFORE checking it, in one atomic statement: guesses sent at the same moment each get their own number, so only 5 are ever checked.
+  const counted = await prisma.$queryRaw<{ value: string }[]>`
+    UPDATE verification SET value = jsonb_set(value::jsonb, '{attempts}', to_jsonb((value::jsonb->>'attempts')::int + 1))::text
+    WHERE id = ${row.id} RETURNING value`;
+  if (counted.length !== 1) return null;
+  const attempt = (JSON.parse(counted[0]!.value) as Stored).attempts;
+  if (attempt > MAX_ATTEMPTS) return null;
   const expected = Buffer.from(stored.codeHash);
   const actual = Buffer.from(hashCode(stored.userId, code));
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-    // shortcut: two wrong guesses racing can both count as one try; fine at 5 tries on a 10-minute code.
-    if (stored.attempts + 1 >= MAX_ATTEMPTS) await prisma.verification.deleteMany({ where: { id: row.id } });
-    else await prisma.verification.update({ where: { id: row.id }, data: { value: JSON.stringify({ ...stored, attempts: stored.attempts + 1 }) } });
+    if (attempt >= MAX_ATTEMPTS) await prisma.verification.deleteMany({ where: { id: row.id } });
     return null;
   }
   // Of two requests racing with the right code, only the one whose delete removed the row signs in.
