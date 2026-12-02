@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity } from "lucide-react";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,15 +16,10 @@ export interface ActivityPoint {
   guests: number;
 }
 
-const METRICS = [
-  { key: "orders", label: "Orders" },
-  { key: "revenue", label: "Revenue" },
-] as const; // Guests was dropped from the chart (AJ, 2026-10-14); the Total Guests tile and the guest data stay.
-const compactRupees = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
-
-function dayLabel(dateKey: string) {
+const METRICS = [{ key: "orders" }, { key: "revenue" }] as const; // Guests was dropped from the chart (AJ, 2026-10-14); the Total Guests tile and the guest data stay.
+function dayLabel(dateKey: string, locale: Locale) {
   const [y, m, d] = dateKey.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return new Date(y, m - 1, d).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short" });
 }
 
 function Segmented<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string }[]; value: T; onChange: (key: T) => void; label: string }) {
@@ -47,7 +45,10 @@ function Segmented<T extends string>({ items, value, onChange, label }: { items:
 
 /** Order Activity: orders or revenue per day (by the day the order was placed), over 7 days to a year. */
 export function OrdersActivityCard({ activity, showMoney, rangeLabel }: { activity: ActivityPoint[]; showMoney: boolean; rangeLabel: string }) {
-  const metrics = showMoney ? METRICS : METRICS.filter((m) => m.key !== "revenue");
+  const t = useTranslations("dashboard.ordersActivity");
+  const locale = useLocale() as Locale;
+  const compactRupees = new Intl.NumberFormat(intlLocale(locale), { notation: "compact", maximumFractionDigits: 1 });
+  const metrics = (showMoney ? METRICS : METRICS.filter((m) => m.key !== "revenue")).map((m) => ({ key: m.key, label: t(m.key) }));
   const [metric, setMetric] = useState<(typeof METRICS)[number]["key"]>("orders");
   // The range comes from the Dashboard's date picker (the old 7D / 30D / 3M / 1Y buttons are gone): `activity` is already that period.
   const visible = activity;
@@ -62,18 +63,18 @@ export function OrdersActivityCard({ activity, showMoney, rangeLabel }: { activi
             <Activity className="size-4" />
           </div>
           <div className="min-w-0">
-            <CardTitle className="text-lg">Order Activity</CardTitle>
-            <p className="text-xs text-muted-foreground" data-testid="activity-range">By order date · {rangeLabel}</p>
+            <CardTitle className="text-lg">{t("title")}</CardTitle>
+            <p className="text-xs text-muted-foreground" data-testid="activity-range">{t("subtitle", { range: rangeLabel })}</p>
           </div>
         </div>
         <CardAction className="flex flex-wrap items-center justify-end gap-2 max-sm:col-start-1 max-sm:row-start-2 max-sm:row-span-1 max-sm:mt-2 max-sm:justify-self-start">
-          <Segmented items={metrics as unknown as { key: (typeof METRICS)[number]["key"]; label: string }[]} value={metric} onChange={setMetric} label="Metric" />
+          <Segmented items={metrics} value={metric} onChange={setMetric} label={t("metricLabel")} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex-1">
         {!hasData ? (
           <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground xl:h-full">
-            No {metric} in this date range.
+            {metric === "orders" ? t("noOrders") : t("noRevenue")}
           </div>
         ) : (
           <div className="h-48 w-full xl:h-full xl:min-h-48" data-testid="activity-chart">
@@ -86,11 +87,11 @@ export function OrdersActivityCard({ activity, showMoney, rangeLabel }: { activi
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis dataKey="date" tickFormatter={dayLabel} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} interval={Math.max(0, Math.ceil(visible.length / 7) - 1)} />
+                <XAxis dataKey="date" tickFormatter={(key) => dayLabel(String(key), locale)} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} interval={Math.max(0, Math.ceil(visible.length / 7) - 1)} />
                 <YAxis width={44} allowDecimals={false} tickFormatter={format} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} domain={[0, "auto"]} />
                 <Tooltip
-                  formatter={(value) => [format(Number(value ?? 0)), METRICS.find((m) => m.key === metric)?.label ?? ""]}
-                  labelFormatter={(label) => dayLabel(String(label))}
+                  formatter={(value) => [format(Number(value ?? 0)), t(metric)]}
+                  labelFormatter={(label) => dayLabel(String(label), locale)}
                   contentStyle={{ borderRadius: 10, border: "1px solid var(--border)", fontSize: 12 }}
                 />
                 <Area type="monotone" dataKey={metric} stroke="#FF6900" strokeWidth={2} fill="url(#activityFill)" dot={visible.length <= 31 ? { r: 3, fill: "#FF6900", strokeWidth: 0 } : false} />

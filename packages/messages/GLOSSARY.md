@@ -103,6 +103,28 @@ Telugu, Kannada and Hindi fit everywhere checked.
 
 Sharath chose on 2026-12-02 to leave these for the native reviewer, who should pick shorter wording: ml (most tabs), kn (Orders, Alerts), ta (Kitchen).
 
-### Numbers in the app (Sharath, 2026-12-02)
+### Numbers, app and web (Sharath, 2026-12-02)
 
-Latin digits only, in every language. kn and ml amounts stay `₹125,000` (CLDR thousands grouping); no lakh grouping added.
+Latin digits only, in every language. Lakh grouping in every language, kn and ml included: `₹1,25,000` (app `format.ts`, web `NUMBER_LOCALE`), not CLDR's `₹125,000`.
+
+## Dashboard terms (languages plan L2, area 1, 2026-12-02)
+
+Drafts by Claude for `dashboard.*`, `common.dateRange.*` and `common.density.*`; native review needed like every row above. Terms that differ per language and should stay the same across later areas:
+
+| Term | te | kn | ta | ml | hi |
+|---|---|---|---|---|---|
+| Quotation | కొటేషన్ | ಕೊಟೇಶನ್ | விலைப்புள்ளி | ക്വട്ടേഷൻ | कोटेशन |
+| Guests | అతిథులు | ಅತಿಥಿಗಳು | விருந்தினர்கள் | അതിഥികൾ | मेहमान |
+| Event | ఈవెంట్ | ಈವೆಂಟ್ | நிகழ்வு | ഇവന്റ് | इवेंट |
+| Revenue | ఆదాయం | ಆದಾಯ | வருவாய் | വരുമാനം | राजस्व |
+| Inventory | ఇన్వెంటరీ | ದಾಸ್ತಾನು | இருப்பு | ഇൻവെന്ററി | इन्वेंटरी |
+| Needs attention | శ్రద్ధ అవసరం | ಗಮನ ಬೇಕು | கவனம் தேவை | ശ്രദ്ധ വേണ്ടവ | ध्यान देने योग्य |
+| Overdue (payment) | గడువు దాటింది | ಬಾಕಿ ಮೀರಿದೆ | தாமதம் | കാലാവധി കഴിഞ്ഞു | अतिदेय |
+
+Reviewer flags: the greetings (`dashboard.header.good*`; hi afternoon uses नमस्कार); the calendar month shows the short month name outside English so it fits; weekday letters in the calendar card are first letters (te ఆ సో మం బు గు శు శ), the date picker uses short names; `dashboard.needsAttention.overdueDetail` ("and N more") in all five.
+
+### Dashboard text that is long for its space (for the reviewer)
+
+Shortened already so nothing cuts at 1280 px: kpi `awaitingResponse` (te, ta, ml), kpi `notDateFiltered` (ta), `publicMenu.set` (ta, ml), `eventInsights.title` (ta, ml). Still tight in the Orders Calendar card header at 1280 px: the month and year after the long title in ta ("ஆர்டர் காலெண்டர்" + "டிசு. 2026"). At 375 px the whole dashboard scrolls sideways in English too (#157), so 375 px widths are not judged here.
+
+Not translated yet (other areas): the public-link field text inside the custom-link dialog (`SlugField`, settings area), the preview phone in that dialog (storefront, L2b), and the WhatsApp text the kitchen shares with customers (stays English, like emails).

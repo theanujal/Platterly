@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { DashboardIntl } from "./_components/dashboard-intl";
 import { requireActiveOrganization, hasPermission, sensitiveAccess } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/modules/tenants/slug";
@@ -6,7 +9,7 @@ import { isProfileComplete } from "@/modules/tenants/tenant";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { getDashboardSnapshot, redactDashboardSnapshot } from "./_data";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
-import { dayKeyInZone, describeRange, parseDashboardRange } from "@/lib/time/date-range";
+import { dayKeyInZone, describeRange, MAX_RANGE_DAYS, parseDashboardRange } from "@/lib/time/date-range";
 import { OnboardingNudgeBanner } from "./_components/onboarding-nudge-banner";
 import { CustomLinkDialog } from "./_components/custom-link-dialog";
 import { DashboardHeader } from "./_components/dashboard-header";
@@ -20,10 +23,10 @@ import { KitchenWorkloadCard } from "./_components/kitchen-workload-card";
 import { InventoryOverviewCard } from "./_components/inventory-overview-card";
 import { PublicMenuShortcutCard } from "./_components/public-menu-shortcut-card";
 
-export const metadata: Metadata = {
-  title: "Dashboard — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("dashboard");
+  return { title: t("metaTitle"), robots: { index: false, follow: false } };
+}
 
 // Business Command Centre (redesigned 2026-10-10 to AJ's reference): greeting + New Order -> five headline numbers ->
 // Order Activity chart beside Event Insights and the Public Menu QR (all three the same height) -> Orders Calendar, Today's Orders and
@@ -37,7 +40,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // The date range picked in the header (`?from=&to=`), in the kitchen's own time zone; a bad one falls back to This Month and says so.
   const { from, to } = await searchParams;
   const todayIso = dayKeyInZone(new Date(), await getTenantTimeZone(organizationId));
-  const { range, error: rangeError } = parseDashboardRange(from, to, todayIso);
+  const { range, errorCode: rangeErrorCode } = parseDashboardRange(from, to, todayIso);
+  const locale = (await getLocale()) as Locale;
+  const tRange = await getTranslations("common.dateRange");
+  const rangeError = rangeErrorCode ? tRange(`error.${rangeErrorCode}`, { max: MAX_RANGE_DAYS }) : null;
   // Revenue, totals and what is owed are sensitive data, separate from seeing the dashboard (AJ, 2026-10-17): they are removed here, on the server, for a role without them.
   const prices = await sensitiveAccess(organizationId);
   const snapshot = redactDashboardSnapshot(await getDashboardSnapshot(organizationId, locationId, range), prices);
@@ -75,6 +81,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   };
 
   return (
+    <DashboardIntl>
     <main className="flex flex-1 flex-col gap-6 p-6 md:p-8 [&_[data-slot=card]]:[--card-spacing:--spacing(5)]">
       <DashboardHeader
         name={`${firstName} ${lastName}`.trim()}
@@ -110,10 +117,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         // Order Activity on the left; on the right Event Insights and Public Menu / QR side by side at equal width. All three cards
         // are the same height (AJ, 2026-10-14). Below xl the chart takes the full row and the two cards sit under it.
         <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-          <OrdersActivityCard activity={snapshot.activity} showMoney={canSeeMoney} rangeLabel={describeRange(range)} />
+          <OrdersActivityCard activity={snapshot.activity} showMoney={canSeeMoney} rangeLabel={describeRange(range, locale)} />
           <div className="grid grid-cols-1 items-stretch gap-6 sm:grid-cols-2">
             <div className={canSell ? "min-w-0" : "min-w-0 sm:col-span-2"}>
-              <EventTypeCard rows={snapshot.eventTypeDistribution} total={snapshot.eventTotal} rangeLabel={describeRange(range)} />
+              <EventTypeCard rows={snapshot.eventTypeDistribution} total={snapshot.eventTotal} rangeLabel={describeRange(range, locale)} />
             </div>
             {canSell && (
               <div className="min-w-0">
@@ -162,5 +169,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <CustomLinkDialog suggestedSlug={suggestedSlug} defaultOpen={canClaimLink && organization.slugChangeCount === 0} />
     </main>
+    </DashboardIntl>
   );
 }

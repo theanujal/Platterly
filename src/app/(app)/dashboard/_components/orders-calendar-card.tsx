@@ -1,12 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { CardFooterLink } from "./card-footer-link";
 import { DensityLegend, DensityLine, densityBand } from "@/components/calendar/order-density";
 
-const WEEKDAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 function dateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -20,6 +23,9 @@ interface OrdersCalendarCardProps {
 }
 
 export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps) {
+  const t = useTranslations("dashboard.calendar");
+  const tDensity = useTranslations("common.density");
+  const locale = useLocale() as Locale;
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
 
@@ -42,23 +48,23 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
               <CalendarDays className="size-4" />
             </div>
-            <CardTitle className="whitespace-nowrap">Orders Calendar</CardTitle>
+            <CardTitle className="whitespace-nowrap">{t("title")}</CardTitle>
           </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
-              aria-label="Previous month"
+              aria-label={t("previous")}
               onClick={() => setCursor((c) => new Date(c.getFullYear(), c.getMonth() - 1, 1))}
               className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ChevronLeft className="size-3.5" />
             </button>
             <span className="px-1 text-center text-xs font-medium whitespace-nowrap">
-              {cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+              {cursor.toLocaleDateString(intlLocale(locale), { month: locale === "en" ? "long" : "short", year: "numeric" })}
             </span>
             <button
               type="button"
-              aria-label="Next month"
+              aria-label={t("next")}
               onClick={() => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + 1, 1))}
               className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
@@ -69,9 +75,9 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="grid grid-cols-7 gap-1 text-center text-xs">
-          {WEEKDAY_LABELS.map((label, i) => (
-            <span key={i} className="py-1 font-medium text-muted-foreground">
-              {label}
+          {WEEKDAYS.map((day) => (
+            <span key={day} className="py-1 font-medium text-muted-foreground">
+              {t(`weekdays.${day}`)}
             </span>
           ))}
           {cells.map((day) => {
@@ -86,7 +92,7 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
             return (
               <span
                 key={key}
-                title={count > 0 ? `${count} order${count === 1 ? "" : "s"}` : undefined}
+                title={count > 0 ? t("orders", { count }) : undefined}
                 className={`relative flex aspect-square items-center justify-center rounded-md text-[13px] ${
                   isToday ? todayClass : inMonth ? "text-foreground" : "text-muted-foreground/50"
                 }`}
@@ -97,8 +103,8 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
             );
           })}
         </div>
-        <DensityLegend className="border-t border-border pt-3" />
-        <CardFooterLink href="/calendar" label="View full calendar" />
+        <DensityLegend className="border-t border-border pt-3" labels={[tDensity("one"), tDensity("twoToThree"), tDensity("fourToSix"), tDensity("sevenPlus")]} />
+        <CardFooterLink href="/calendar" label={t("viewFull")} />
       </CardContent>
     </Card>
   );

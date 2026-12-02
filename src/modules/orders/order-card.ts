@@ -2,6 +2,8 @@ import type { MenuSelectionStatus, OrderPaymentStatus, OrderStatus } from "@/gen
 import { isPaymentOverdue } from "@/modules/payments/payment-math";
 import { todayStartInZone } from "@/lib/time/timezone";
 import type { Tone } from "./order-status";
+import type { Locale } from "@platterly/messages";
+import { NUMBER_LOCALE, intlLocale } from "@/lib/format/locale";
 
 /**
  * Orders card (AJ, 2026-09-26) — the derived, display-only values the card
@@ -11,8 +13,9 @@ import type { Tone } from "./order-status";
  *
  * Tones are the shared Badge legend (see Tone in order-status.ts).
  */
-const INR_WHOLE = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 0 });
-const INR_FRACTIONAL = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Same in every language (NUMBER_LOCALE).
+const INR_WHOLE = new Intl.NumberFormat(NUMBER_LOCALE, { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const INR_FRACTIONAL = new Intl.NumberFormat(NUMBER_LOCALE, { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Indian digit grouping, paise only when there are some: ₹60,000 but ₹1,21,558.14. */
 export function formatAmount(amount: number): string {
@@ -158,18 +161,18 @@ export function getGuestCount(order: {
   return sum > 0 ? sum : null;
 }
 
-function formatDay(date: Date, withYear = true) {
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+function formatDay(date: Date, withYear = true, locale: Locale = "en") {
+  return date.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 }
 
 /**
  * "26 Sept 2026", "5–6 Dec 2026" for a multi-day event within one month, else
  * "28 Nov – 2 Dec 2026".
  */
-export function formatEventDates(start: Date, end: Date): string {
-  if (start.toDateString() === end.toDateString()) return formatDay(start);
-  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) return `${start.getDate()}–${formatDay(end)}`;
-  return `${formatDay(start, false)} – ${formatDay(end)}`;
+export function formatEventDates(start: Date, end: Date, locale: Locale = "en"): string {
+  if (start.toDateString() === end.toDateString()) return formatDay(start, true, locale);
+  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) return `${start.getDate()}–${formatDay(end, true, locale)}`;
+  return `${formatDay(start, false, locale)} – ${formatDay(end, true, locale)}`;
 }
 
 /**

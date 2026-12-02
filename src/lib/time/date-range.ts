@@ -1,4 +1,6 @@
 import { DEFAULT_TIME_ZONE, isValidTimeZone } from "./timezone";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 
 /**
  * The dashboard's date range (AJ, 2026-10-14). Dates travel as plain "YYYY-MM-DD" calendar days (both ends included) and
@@ -112,13 +114,16 @@ export function presetOf(range: DateRange, todayIso: string): PresetKey | null {
  * The range from the page's `?from=&to=`: valid when both are real days, the end is not before the start and it is not
  * longer than MAX_RANGE_DAYS. Anything else falls back to the default preset and says why.
  */
-export function parseDashboardRange(from: string | undefined, to: string | undefined, todayIso: string): { range: DateRange; error: string | null } {
+export type RangeErrorCode = "invalid" | "endBeforeStart" | "tooLong";
+
+/** `error` is the English text; `errorCode` lets a page show it in the person's language (`common.dateRange.error.<code>`). */
+export function parseDashboardRange(from: string | undefined, to: string | undefined, todayIso: string): { range: DateRange; error: string | null; errorCode: RangeErrorCode | null } {
   const fallback = presetRange(DEFAULT_PRESET, todayIso);
-  if (from === undefined && to === undefined) return { range: fallback, error: null };
-  if (!isIsoDay(from) || !isIsoDay(to)) return { range: fallback, error: "That date range isn't valid, so This Month is shown." };
-  if (to < from) return { range: fallback, error: "The end date is before the start date, so This Month is shown." };
-  if (daysInRange({ from, to }) > MAX_RANGE_DAYS) return { range: fallback, error: `Please pick at most ${MAX_RANGE_DAYS} days, so This Month is shown.` };
-  return { range: { from, to }, error: null };
+  if (from === undefined && to === undefined) return { range: fallback, error: null, errorCode: null };
+  if (!isIsoDay(from) || !isIsoDay(to)) return { range: fallback, error: "That date range isn't valid, so This Month is shown.", errorCode: "invalid" };
+  if (to < from) return { range: fallback, error: "The end date is before the start date, so This Month is shown.", errorCode: "endBeforeStart" };
+  if (daysInRange({ from, to }) > MAX_RANGE_DAYS) return { range: fallback, error: `Please pick at most ${MAX_RANGE_DAYS} days, so This Month is shown.`, errorCode: "tooLong" };
+  return { range: { from, to }, error: null, errorCode: null };
 }
 
 /** An optional range (the Orders list): none when neither end is given or when it is not valid, so the list shows every order. */
@@ -127,13 +132,13 @@ export function parseOptionalRange(from: string | undefined, to: string | undefi
   return { from, to };
 }
 
-const dayText = (iso: string, withYear: boolean) => {
+const dayText = (iso: string, withYear: boolean, locale: Locale) => {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  return new Date(y, m - 1, d).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 };
 
-/** "14 Oct 2026", or "1 Oct – 31 Oct 2026" (the year on the start too when the range crosses years). */
-export function describeRange(range: DateRange): string {
-  if (range.from === range.to) return dayText(range.from, true);
-  return `${dayText(range.from, range.from.slice(0, 4) !== range.to.slice(0, 4))} – ${dayText(range.to, true)}`;
+/** "14 Oct 2026", or "1 Oct – 31 Oct 2026" (the year on the start too when the range crosses years). `locale` defaults to English. */
+export function describeRange(range: DateRange, locale: Locale = "en"): string {
+  if (range.from === range.to) return dayText(range.from, true, locale);
+  return `${dayText(range.from, range.from.slice(0, 4) !== range.to.slice(0, 4), locale)} – ${dayText(range.to, true, locale)}`;
 }

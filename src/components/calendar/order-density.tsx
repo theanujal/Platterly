@@ -27,12 +27,13 @@ export function DensityLine({ count, faded, className }: { count: number; faded?
   return <span aria-hidden className={cn("absolute bottom-1 h-[3px] w-4 rounded-full", band.line, faded && "opacity-50", className)} />;
 }
 
-export function DensityLegend({ className }: { className?: string }) {
+/** `labels` (one per band, in order) lets a screen show the legend in the person's language; without it the English labels show. */
+export function DensityLegend({ className, labels }: { className?: string; labels?: readonly string[] }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground", className)}>
-      {DENSITY_BANDS.map((band) => (
+      {DENSITY_BANDS.map((band, i) => (
         <span key={band.label} className="flex items-center gap-1.5">
-          <span className={cn("h-[3px] w-3.5 rounded-full", band.line)} /> {band.label}
+          <span className={cn("h-[3px] w-3.5 rounded-full", band.line)} /> {labels?.[i] ?? band.label}
         </span>
       ))}
     </div>

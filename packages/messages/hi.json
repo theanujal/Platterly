@@ -682,6 +682,49 @@
       "never": "दोबारा न पूछें",
       "changeInSettings": "आप इसे कभी भी अपनी <link>नोटिफ़िकेशन सेटिंग्स</link> में बदल सकते हैं।",
       "changeAnytime": "आप इसे कभी भी बदल सकते हैं।"
+    },
+    "dateRange": {
+      "today": "आज",
+      "yesterday": "कल",
+      "last7": "पिछले 7 दिन",
+      "last30": "पिछले 30 दिन",
+      "thisMonth": "इस महीने",
+      "lastMonth": "पिछला महीना",
+      "last3Months": "पिछले 3 महीने",
+      "thisYear": "इस साल",
+      "allDates": "सभी तारीखें",
+      "customRange": "कस्टम अवधि",
+      "labelColon": "{label}:",
+      "updating": "डैशबोर्ड अपडेट हो रहा है",
+      "quickRanges": "त्वरित अवधि",
+      "previousMonth": "पिछला महीना",
+      "nextMonth": "अगला महीना",
+      "pickDays": "शुरू और आख़िरी दिन चुनें",
+      "clear": "साफ़ करें",
+      "apply": "लागू करें",
+      "maxDays": "कृपया अधिकतम {max} दिन चुनें।",
+      "startPicked": "शुरुआत {date}। अब आख़िरी दिन चुनें।",
+      "pickStart": "शुरू का दिन चुनें।",
+      "weekdays": {
+        "sun": "रवि",
+        "mon": "सोम",
+        "tue": "मंगल",
+        "wed": "बुध",
+        "thu": "गुरु",
+        "fri": "शुक्र",
+        "sat": "शनि"
+      },
+      "error": {
+        "invalid": "वह तारीख़ अवधि सही नहीं है, इसलिए इस महीने को दिखाया गया है।",
+        "endBeforeStart": "आख़िरी तारीख़ शुरुआती तारीख़ से पहले है, इसलिए इस महीने को दिखाया गया है।",
+        "tooLong": "कृपया अधिकतम {max} दिन चुनें, इसलिए इस महीने को दिखाया गया है।"
+      }
+    },
+    "density": {
+      "one": "1 ऑर्डर",
+      "twoToThree": "2-3 ऑर्डर",
+      "fourToSix": "4-6 ऑर्डर",
+      "sevenPlus": "7+ ऑर्डर"
     }
   },
   "pages": {
@@ -796,5 +839,139 @@
       "renewalBody": "आपका सालाना प्लान एक बार में चुकाया जाता है। बिना रुकावट जारी रखने के लिए {date} से पहले रिन्यू करें।"
     },
     "loadingPage": "पेज लोड हो रहा है"
+  },
+  "dashboard": {
+    "metaTitle": "डैशबोर्ड — Caterly",
+    "header": {
+      "goodMorning": "सुप्रभात",
+      "goodAfternoon": "नमस्कार",
+      "goodEvening": "शुभ संध्या",
+      "title": "{greeting}, {name}",
+      "subtitle": "आज {business} में क्या चल रहा है, यह रहा।"
+    },
+    "newOrder": {
+      "newOrder": "नया ऑर्डर",
+      "create": "बनाएँ",
+      "moreWays": "शुरू करने के और तरीके",
+      "quotation": "नया कोटेशन",
+      "lead": "नया ग्राहक / लीड",
+      "catalog": "मेन्यू कैटलॉग"
+    },
+    "nudge": {
+      "text": "आपकी बिज़नेस प्रोफ़ाइल अभी पूरी नहीं हुई है। Platterly का पूरा फ़ायदा लेने के लिए इसे पूरा करें।",
+      "cta": "प्रोफ़ाइल पूरी करें"
+    },
+    "kpi": {
+      "activeOrders": "सक्रिय ऑर्डर",
+      "needAttention": "{count} पर ध्यान चाहिए",
+      "allOnTrack": "सब कुछ ठीक है",
+      "upcomingEvents": "आने वाले इवेंट",
+      "notDateFiltered": "तारीख़ फ़िल्टर नहीं",
+      "totalGuests": "कुल मेहमान",
+      "byEventDate": "इवेंट की तारीख़ के अनुसार",
+      "pendingRevenue": "बाकी राजस्व",
+      "orders": "{count, plural, one {# ऑर्डर} other {# ऑर्डर}}",
+      "quotations": "कोटेशन",
+      "awaitingResponse": "{count} के जवाब का इंतज़ार"
+    },
+    "needsAttention": {
+      "title": "ध्यान देने योग्य",
+      "viewAll": "सब देखें →",
+      "caughtUp": "सब कुछ निपट गया।",
+      "paymentsOverdue": "{count, plural, one {# भुगतान अतिदेय} other {# भुगतान अतिदेय}}",
+      "overdueBalance": "{amount} बकाया",
+      "overdueDetail": "{amount} बकाया · {customer}{hasOrder, select, yes { ({order})} other {}}{more, plural, =0 {} other { और # और}}",
+      "ordersAwaitingConfirmation": "{count, plural, one {# ऑर्डर पुष्टि का इंतज़ार कर रहा है} other {# ऑर्डर पुष्टि का इंतज़ार कर रहे हैं}}",
+      "quotationsAwaiting": "{count, plural, one {# कोटेशन ग्राहक के जवाब का इंतज़ार कर रहा है} other {# कोटेशन ग्राहक के जवाब का इंतज़ार कर रहे हैं}}",
+      "menuApprovalsPending": "{count, plural, one {# मेन्यू मंज़ूरी बाकी है} other {# मेन्यू मंज़ूरियाँ बाकी हैं}}",
+      "waitingForMenu": "ग्राहक के मेन्यू मंज़ूर करने का इंतज़ार"
+    },
+    "todaysOrders": {
+      "title": "आज के ऑर्डर",
+      "viewAll": "सब देखें",
+      "tabsLabel": "ऑर्डर",
+      "today": "आज",
+      "upcoming": "आने वाले",
+      "all": "सभी",
+      "emptyToday": "आज कोई ऑर्डर नहीं।",
+      "emptyUpcoming": "कोई आने वाला ऑर्डर नहीं।",
+      "emptyAll": "अभी तक कोई ऑर्डर नहीं।",
+      "event": "इवेंट",
+      "guests": "{count} मेहमान"
+    },
+    "kitchenWorkload": {
+      "title": "किचन का काम (आज)",
+      "guestsTotal": "{count} मेहमान",
+      "nothing": "आज पकाने के लिए कुछ नहीं",
+      "open": "किचन डैशबोर्ड खोलें",
+      "guests": "{count} मेहमान",
+      "share": "आज का {meal} हिस्सा"
+    },
+    "ordersActivity": {
+      "title": "ऑर्डर गतिविधि",
+      "subtitle": "ऑर्डर की तारीख़ के अनुसार · {range}",
+      "metricLabel": "मापदंड",
+      "orders": "ऑर्डर",
+      "revenue": "राजस्व",
+      "noOrders": "इस तारीख़ अवधि में कोई ऑर्डर नहीं।",
+      "noRevenue": "इस तारीख़ अवधि में कोई राजस्व नहीं।"
+    },
+    "calendar": {
+      "title": "ऑर्डर कैलेंडर",
+      "previous": "पिछला महीना",
+      "next": "अगला महीना",
+      "orders": "{count, plural, one {# ऑर्डर} other {# ऑर्डर}}",
+      "viewFull": "पूरा कैलेंडर देखें",
+      "weekdays": {
+        "sun": "र",
+        "mon": "सो",
+        "tue": "मं",
+        "wed": "बु",
+        "thu": "गु",
+        "fri": "शु",
+        "sat": "श"
+      }
+    },
+    "inventory": {
+      "title": "इन्वेंटरी की स्थिति",
+      "viewAll": "सब देखें →",
+      "lowStock": "कम स्टॉक",
+      "expiringSoon": "जल्द एक्सपायर",
+      "expired": "एक्सपायर हो चुके",
+      "keyItems": "मुख्य सामान",
+      "none": "कोई सामान कम स्टॉक में नहीं है।",
+      "left": "{stock} {unit} बचा",
+      "low": "कम"
+    },
+    "eventInsights": {
+      "title": "इवेंट की जानकारी",
+      "subtitle": "इवेंट की तारीख़ के अनुसार · {range}",
+      "none": "इस तारीख़ अवधि में कोई इवेंट नहीं।",
+      "events": "{count, plural, one {# इवेंट} other {# इवेंट}}",
+      "eventsLabel": "इवेंट",
+      "other": "अन्य"
+    },
+    "publicMenu": {
+      "title": "पब्लिक मेन्यू / QR",
+      "scan": "QR कोड स्कैन करें या लिंक शेयर करें",
+      "qrAlt": "आपके पब्लिक मेन्यू लिंक का QR कोड",
+      "view": "पब्लिक मेन्यू देखें",
+      "copy": "लिंक कॉपी करें",
+      "download": "QR कोड डाउनलोड करें",
+      "whatsapp": "WhatsApp पर शेयर करें",
+      "manage": "पब्लिक लिंक प्रबंधित करें",
+      "notSet": "आपने अभी तक अपना पब्लिक मेन्यू लिंक सेट नहीं किया है।",
+      "set": "अपना पब्लिक लिंक सेट करें"
+    },
+    "customLink": {
+      "title": "अपना कस्टम लिंक बनाएँ",
+      "description": "अपने मेन्यू पेज के लिए एक कस्टम लिंक बनाएँ, जिसे ग्राहक आसानी से याद रखकर खोल सकें।",
+      "once": "आपका कस्टम लिंक सिर्फ़ एक बार बदला जा सकता है।",
+      "saving": "सेव हो रहा है…",
+      "create": "लिंक बनाएँ",
+      "manage": "सेटिंग्स में अपना लिंक प्रबंधित करें",
+      "headline1": "अपना खुद का",
+      "headline2": "कस्टम लिंक बनाएँ"
+    }
   }
 }

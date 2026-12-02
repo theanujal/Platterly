@@ -1,16 +1,20 @@
+import { getTranslations } from "next-intl/server";
 import { NewOrderMenu } from "./new-order-menu";
 import { DashboardRangePicker } from "./dashboard-range-picker";
 import type { DateRange } from "@/lib/time/date-range";
 
-function greeting(): string {
-  const hour = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+/** Which greeting for an hour of the day (the kitchen's, IST): morning before 12, afternoon before 17, else evening. */
+export function greetingKey(hour: number): "goodMorning" | "goodAfternoon" | "goodEvening" {
+  if (hour < 12) return "goodMorning";
+  if (hour < 17) return "goodAfternoon";
+  return "goodEvening";
 }
 
+// Time arithmetic, not display: "en-IN" here only reads the hour in IST as digits.
+const hourNow = () => Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
+
 /** Greeting on the left; the date range picker and the New Order split button on the right. */
-export function DashboardHeader({
+export async function DashboardHeader({
   name,
   businessName,
   allowed,
@@ -23,13 +27,14 @@ export function DashboardHeader({
   todayIso: string;
   allowed: { order: boolean; quotation: boolean; lead: boolean; catalog: boolean };
 }) {
+  const t = await getTranslations("dashboard.header");
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <h1 className="text-2xl font-semibold">
-          {greeting()}, {name} <span aria-hidden>👋</span>
+          {t("title", { greeting: t(greetingKey(hourNow())), name })} <span aria-hidden>👋</span>
         </h1>
-        <p className="text-sm text-muted-foreground">Here&apos;s what&apos;s happening with {businessName} today.</p>
+        <p className="text-sm text-muted-foreground">{t("subtitle", { business: businessName })}</p>
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <DashboardRangePicker range={range} todayIso={todayIso} />

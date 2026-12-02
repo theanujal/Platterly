@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { CalendarClock, CheckCircle2, ChevronRight, CircleAlert, ClipboardCheck, MessageSquareText, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatAmountExact } from "@/modules/orders/order-card";
@@ -24,40 +25,40 @@ interface Item {
 const MAX_ITEMS = 6;
 
 /** What needs a decision today, each one a direct link to where it is dealt with. */
-export function NeedsAttentionCard({ overdue, pendingReviewOrders, awaitingApprovalOrders, quotationsAwaitingResponse, showMoney, showOrders, showQuotations }: NeedsAttentionCardProps) {
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export async function NeedsAttentionCard({ overdue, pendingReviewOrders, awaitingApprovalOrders, quotationsAwaitingResponse, showMoney, showOrders, showQuotations }: NeedsAttentionCardProps) {
+  const t = await getTranslations("dashboard.needsAttention");
   const items: Item[] = [
     showMoney &&
       overdue.count > 0 && {
         href: "/orders",
         icon: CalendarClock,
         tone: "bg-destructive/10 text-destructive",
-        title: `${plural(overdue.count, "payment")} overdue`,
+        title: t("paymentsOverdue", { count: overdue.count }),
         detail: overdue.top
-          ? `${formatAmountExact(overdue.amount)} balance due · ${overdue.top.customerName}${overdue.top.orderNumber ? ` (${overdue.top.orderNumber})` : ""}${overdue.count > 1 ? ` and ${overdue.count - 1} more` : ""}`
-          : `${formatAmountExact(overdue.amount)} balance due`,
+          ? t("overdueDetail", { amount: formatAmountExact(overdue.amount), customer: overdue.top.customerName, hasOrder: overdue.top.orderNumber ? "yes" : "no", order: overdue.top.orderNumber ?? "", more: overdue.count > 1 ? overdue.count - 1 : 0 })
+          : t("overdueBalance", { amount: formatAmountExact(overdue.amount) }),
       },
     showOrders &&
       pendingReviewOrders > 0 && {
         href: "/orders?status=PENDING_REVIEW",
         icon: ClipboardCheck,
         tone: "bg-primary/10 text-primary",
-        title: `${plural(pendingReviewOrders, "order")} awaiting confirmation`,
+        title: t("ordersAwaitingConfirmation", { count: pendingReviewOrders }),
       },
     showQuotations &&
       quotationsAwaitingResponse > 0 && {
         href: "/quotations?status=SENT",
         icon: MessageSquareText,
         tone: "bg-info/10 text-info",
-        title: `${plural(quotationsAwaitingResponse, "quotation")} awaiting customer response`,
+        title: t("quotationsAwaiting", { count: quotationsAwaitingResponse }),
       },
     showOrders &&
       awaitingApprovalOrders > 0 && {
         href: "/orders?status=AWAITING_CUSTOMER_APPROVAL",
         icon: ShieldCheck,
         tone: "bg-warning/10 text-warning",
-        title: `${plural(awaitingApprovalOrders, "menu approval")} pending`,
-        detail: "Waiting for the customer to approve the menu",
+        title: t("menuApprovalsPending", { count: awaitingApprovalOrders }),
+        detail: t("waitingForMenu"),
       },
   ].filter((item): item is Item => Boolean(item))
     .slice(0, MAX_ITEMS);
@@ -69,17 +70,17 @@ export function NeedsAttentionCard({ overdue, pendingReviewOrders, awaitingAppro
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <CircleAlert className="size-4" />
           </div>
-          <CardTitle className="text-lg">Needs Attention</CardTitle>
+          <CardTitle className="text-lg">{t("title")}</CardTitle>
         </div>
         <CardAction>
-          <Link href="/orders" className="text-xs font-medium text-primary hover:underline">View all →</Link>
+          <Link href="/orders" className="text-xs font-medium text-primary hover:underline">{t("viewAll")}</Link>
         </CardAction>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
           <div className="flex items-center gap-2.5 py-2 text-sm text-muted-foreground">
             <CheckCircle2 className="size-4 text-success" />
-            You&apos;re all caught up.
+            {t("caughtUp")}
           </div>
         ) : (
           <div className="flex flex-col gap-2">

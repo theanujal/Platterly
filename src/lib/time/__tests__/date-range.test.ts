@@ -28,7 +28,10 @@ describe("dashboard date range", () => {
   });
 
   it("accepts a good range and falls back with a reason for a bad one", () => {
-    expect(parseDashboardRange("2026-10-02", "2026-10-05", today)).toEqual({ range: { from: "2026-10-02", to: "2026-10-05" }, error: null });
+    expect(parseDashboardRange("2026-10-02", "2026-10-05", today)).toEqual({ range: { from: "2026-10-02", to: "2026-10-05" }, error: null, errorCode: null });
+    expect(parseDashboardRange("2026-10-05", "2026-10-02", today).errorCode).toBe("endBeforeStart");
+    expect(parseDashboardRange("nope", "2026-10-02", today).errorCode).toBe("invalid");
+    expect(parseDashboardRange("2024-01-01", "2026-10-02", today).errorCode).toBe("tooLong");
     expect(parseDashboardRange(undefined, undefined, today).range).toEqual({ from: "2026-10-01", to: "2026-10-31" });
     expect(parseDashboardRange("2026-10-05", "2026-10-02", today).error).toMatch(/before the start/);
     expect(parseDashboardRange("nope", "2026-10-02", today).error).toMatch(/isn't valid/);

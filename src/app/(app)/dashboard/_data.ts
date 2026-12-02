@@ -210,16 +210,22 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
   // Event types: the four biggest, the rest folded into "Other".
   const typeIds = eventTypeGroups.map((g) => g.eventTypeId);
   const typeNames = new Map((await prisma.eventType.findMany({ where: { id: { in: typeIds } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]));
-  const typeRows = eventTypeGroups.map((g) => ({ name: typeNames.get(g.eventTypeId) ?? "Other", count: g._count._all })).sort((a, b) => b.count - a.count);
+  // `isOther` marks the app's own "Other" (an unknown type, or the fold), so the card can show it in the person's language; a type the kitchen itself named "Other" stays as typed.
+  const typeRows: { name: string; count: number; isOther?: true }[] = eventTypeGroups
+    .map((g) => {
+      const name = typeNames.get(g.eventTypeId);
+      return name === undefined ? { name: "Other", count: g._count._all, isOther: true as const } : { name, count: g._count._all };
+    })
+    .sort((a, b) => b.count - a.count);
   const eventTypeDistribution = [
     ...typeRows.slice(0, 4),
-    ...(typeRows.length > 4 ? [{ name: "Other", count: typeRows.slice(4).reduce((sum, r) => sum + r.count, 0) }] : []),
+    ...(typeRows.length > 4 ? [{ name: "Other", count: typeRows.slice(4).reduce((sum, r) => sum + r.count, 0), isOther: true as const }] : []),
   ];
 
   // Kitchen workload today: guests per meal across every order with that meal today.
   const mealGuests = new Map<MealType, number>();
   for (const entry of mealEntries) mealGuests.set(entry.mealType, (mealGuests.get(entry.mealType) ?? 0) + (getGuestCount(entry.order) ?? 0));
-  const kitchenWorkload = MEAL_ORDER.filter((meal) => (mealGuests.get(meal) ?? 0) > 0).map((meal) => ({ meal: MEAL_LABEL[meal], guests: mealGuests.get(meal) ?? 0 }));
+  const kitchenWorkload = MEAL_ORDER.filter((meal) => (mealGuests.get(meal) ?? 0) > 0).map((meal) => ({ meal: MEAL_LABEL[meal], mealType: meal, guests: mealGuests.get(meal) ?? 0 }));
 
   return {
     activeOrders,

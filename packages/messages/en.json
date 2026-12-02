@@ -779,6 +779,49 @@
       "never": "Don't Ask Again",
       "changeInSettings": "You can change this anytime in your <link>notification settings</link>.",
       "changeAnytime": "You can change this anytime."
+    },
+    "dateRange": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7": "Last 7 Days",
+      "last30": "Last 30 Days",
+      "thisMonth": "This Month",
+      "lastMonth": "Last Month",
+      "last3Months": "Last 3 Months",
+      "thisYear": "This Year",
+      "allDates": "All Dates",
+      "customRange": "Custom Range",
+      "labelColon": "{label}:",
+      "updating": "Updating the dashboard",
+      "quickRanges": "Quick ranges",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "pickDays": "Pick the start and end day",
+      "clear": "Clear",
+      "apply": "Apply",
+      "maxDays": "Please pick at most {max} days.",
+      "startPicked": "Start {date}. Now pick the end day.",
+      "pickStart": "Pick the start day.",
+      "weekdays": {
+        "sun": "Su",
+        "mon": "Mo",
+        "tue": "Tu",
+        "wed": "We",
+        "thu": "Th",
+        "fri": "Fr",
+        "sat": "Sa"
+      },
+      "error": {
+        "invalid": "That date range isn't valid, so This Month is shown.",
+        "endBeforeStart": "The end date is before the start date, so This Month is shown.",
+        "tooLong": "Please pick at most {max} days, so This Month is shown."
+      }
+    },
+    "density": {
+      "one": "1 order",
+      "twoToThree": "2-3 orders",
+      "fourToSix": "4-6 orders",
+      "sevenPlus": "7+ orders"
     }
   },
   "pages": {
@@ -795,6 +838,140 @@
       "renewBody": "Renew in the Platterly Store to get back into your account. Everything you built is safe and waiting.",
       "renew": "Renew in the Store",
       "askAdmin": "Ask your Admin to renew the plan. Everything you built is safe and waiting."
+    }
+  },
+  "dashboard": {
+    "metaTitle": "Dashboard — Caterly",
+    "header": {
+      "goodMorning": "Good morning",
+      "goodAfternoon": "Good afternoon",
+      "goodEvening": "Good evening",
+      "title": "{greeting}, {name}",
+      "subtitle": "Here's what's happening with {business} today."
+    },
+    "newOrder": {
+      "newOrder": "New Order",
+      "create": "Create",
+      "moreWays": "More ways to start",
+      "quotation": "New Quotation",
+      "lead": "New Customer / Lead",
+      "catalog": "Menu Catalog"
+    },
+    "nudge": {
+      "text": "Your business profile isn't finished yet. Complete it to get the most out of Platterly.",
+      "cta": "Finish your profile"
+    },
+    "kpi": {
+      "activeOrders": "Active Orders",
+      "needAttention": "{count} need attention",
+      "allOnTrack": "All on track",
+      "upcomingEvents": "Upcoming Events",
+      "notDateFiltered": "Not date-filtered",
+      "totalGuests": "Total Guests",
+      "byEventDate": "By event date",
+      "pendingRevenue": "Pending Revenue",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "quotations": "Quotations",
+      "awaitingResponse": "{count} awaiting response"
+    },
+    "needsAttention": {
+      "title": "Needs Attention",
+      "viewAll": "View all →",
+      "caughtUp": "You're all caught up.",
+      "paymentsOverdue": "{count, plural, one {# payment overdue} other {# payments overdue}}",
+      "overdueBalance": "{amount} balance due",
+      "overdueDetail": "{amount} balance due · {customer}{hasOrder, select, yes { ({order})} other {}}{more, plural, =0 {} other { and # more}}",
+      "ordersAwaitingConfirmation": "{count, plural, one {# order awaiting confirmation} other {# orders awaiting confirmation}}",
+      "quotationsAwaiting": "{count, plural, one {# quotation awaiting customer response} other {# quotations awaiting customer response}}",
+      "menuApprovalsPending": "{count, plural, one {# menu approval pending} other {# menu approvals pending}}",
+      "waitingForMenu": "Waiting for the customer to approve the menu"
+    },
+    "todaysOrders": {
+      "title": "Today's Orders",
+      "viewAll": "View all",
+      "tabsLabel": "Orders",
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "all": "All",
+      "emptyToday": "No orders for today.",
+      "emptyUpcoming": "No upcoming orders.",
+      "emptyAll": "No orders yet.",
+      "event": "Event",
+      "guests": "{count} guests"
+    },
+    "kitchenWorkload": {
+      "title": "Kitchen Workload (Today)",
+      "guestsTotal": "{count} Guests",
+      "nothing": "Nothing to cook today",
+      "open": "Open Kitchen Dashboard",
+      "guests": "{count} guests",
+      "share": "{meal} share of today"
+    },
+    "ordersActivity": {
+      "title": "Order Activity",
+      "subtitle": "By order date · {range}",
+      "metricLabel": "Metric",
+      "orders": "Orders",
+      "revenue": "Revenue",
+      "noOrders": "No orders in this date range.",
+      "noRevenue": "No revenue in this date range."
+    },
+    "calendar": {
+      "title": "Orders Calendar",
+      "previous": "Previous month",
+      "next": "Next month",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "viewFull": "View full calendar",
+      "weekdays": {
+        "sun": "S",
+        "mon": "M",
+        "tue": "T",
+        "wed": "W",
+        "thu": "T",
+        "fri": "F",
+        "sat": "S"
+      }
+    },
+    "inventory": {
+      "title": "Inventory Status",
+      "viewAll": "View all →",
+      "lowStock": "Low Stock",
+      "expiringSoon": "Expiring Soon",
+      "expired": "Expired",
+      "keyItems": "Key Items",
+      "none": "No items are low on stock.",
+      "left": "{stock} {unit} left",
+      "low": "Low"
+    },
+    "eventInsights": {
+      "title": "Event Insights",
+      "subtitle": "By event date · {range}",
+      "none": "No events in this date range.",
+      "events": "{count, plural, one {# event} other {# events}}",
+      "eventsLabel": "Events",
+      "other": "Other"
+    },
+    "publicMenu": {
+      "title": "Public Menu / QR",
+      "scan": "Scan the QR code or share the link",
+      "qrAlt": "QR code for your public menu link",
+      "view": "View public menu",
+      "copy": "Copy link",
+      "download": "Download QR code",
+      "whatsapp": "Share on WhatsApp",
+      "manage": "Manage public link",
+      "notSet": "You haven't set your public menu link yet.",
+      "set": "Set your public link"
+    },
+    "customLink": {
+      "title": "Create Your Custom Link",
+      "description": "Create a custom link for your menu page that customers can easily remember and access.",
+      "once": "Your custom link can only be changed once.",
+      "saving": "Saving…",
+      "create": "Create Link",
+      "manage": "Manage your link in Settings",
+      "headline1": "Create Your",
+      "headline2": "own Custom link"
     }
   }
 }

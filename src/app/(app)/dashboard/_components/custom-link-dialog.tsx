@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ interface CustomLinkDialogProps {
 // AJ, 2026-10-14 — two-panel layout from his reference: an orange panel with a phone showing the customer form on the
 // left (large screens), the field with its counter and the "changed once" notice on the right.
 export function CustomLinkDialog({ suggestedSlug, defaultOpen }: CustomLinkDialogProps) {
+  const t = useTranslations("dashboard.customLink");
   const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
   const [slug, setSlug] = useState(suggestedSlug ?? "");
@@ -49,15 +51,15 @@ export function CustomLinkDialog({ suggestedSlug, defaultOpen }: CustomLinkDialo
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <div className="grid md:grid-cols-2">
-          <PhonePanel />
+          <PhonePanel headline={[t("headline1"), t("headline2")]} />
           <div className="flex flex-col gap-5 p-6 sm:p-10">
             <DialogHeader className="gap-3 pr-8">
-              <DialogTitle className="text-3xl font-bold leading-tight">Create Your Custom Link</DialogTitle>
-              <DialogDescription className="text-base">Create a custom link for your menu page that customers can easily remember and access.</DialogDescription>
+              <DialogTitle className="text-3xl font-bold leading-tight">{t("title")}</DialogTitle>
+              <DialogDescription className="text-base">{t("description")}</DialogDescription>
             </DialogHeader>
             <p className="flex items-center gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-base text-warning">
               <TriangleAlert className="size-5 shrink-0" />
-              Your custom link can only be changed once.
+              {t("once")}
             </p>
             <SlugField id="custom-slug" value={slug} onChange={setSlug} />
             {error && (
@@ -66,10 +68,10 @@ export function CustomLinkDialog({ suggestedSlug, defaultOpen }: CustomLinkDialo
               </p>
             )}
             <Button size="lg" className="h-12 bg-success text-base font-semibold text-white hover:bg-success/90" disabled={pending || slug.length === 0 || !SLUG_PATTERN.test(slug)} onClick={handleSave}>
-              {pending ? "Saving…" : "Create Link"}
+              {pending ? t("saving") : t("create")}
             </Button>
             <Link href="/settings/integration/public-menu-link" className="self-center text-xs text-muted-foreground hover:text-foreground hover:underline">
-              Manage your link in Settings
+              {t("manage")}
             </Link>
           </div>
         </div>
@@ -79,7 +81,7 @@ export function CustomLinkDialog({ suggestedSlug, defaultOpen }: CustomLinkDialo
 }
 
 /** The orange side: the headline and a tilted phone showing the customer's Plan Your Event form. Decoration only. */
-function PhonePanel() {
+function PhonePanel({ headline }: { headline: [string, string] }) {
   const field = (label: string, placeholder: string) => (
     <div className="flex flex-col gap-1">
       <span className="text-[10px] font-semibold">{label} <span className="text-destructive">•</span></span>
@@ -89,9 +91,9 @@ function PhonePanel() {
   return (
     <div aria-hidden="true" className="relative hidden min-h-[34rem] flex-col items-center overflow-hidden bg-primary px-8 pt-16 text-center text-primary-foreground md:flex">
       <p className="text-4xl font-bold leading-tight">
-        Create Your
+        {headline[0]}
         <br />
-        own Custom link
+        {headline[1]}
       </p>
       <div className="absolute top-60 left-1/2 w-64 -translate-x-1/2 -rotate-[18deg] rounded-[2rem] border-[6px] border-neutral-800 bg-white p-5 text-left text-foreground shadow-xl">
         <p className="text-center text-sm font-bold">Plan Your Event</p>

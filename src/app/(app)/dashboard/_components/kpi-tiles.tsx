@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { NUMBER_LOCALE } from "@/lib/format/locale";
 import { CalendarDays, ChevronRight, FileText, IndianRupee, ShoppingBag, Users, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatAmount } from "@/modules/orders/order-card";
@@ -30,7 +33,9 @@ interface KpiTilesProps {
 }
 
 /** The row of five headline numbers. A tile shows only when the role may see what it counts. */
-export function KpiTiles(props: KpiTilesProps) {
+export async function KpiTiles(props: KpiTilesProps) {
+  const t = await getTranslations("dashboard.kpi");
+  const locale = (await getLocale()) as Locale;
   const tiles: Tile[] = [
     props.showOrders && {
       key: "active",
@@ -38,8 +43,8 @@ export function KpiTiles(props: KpiTilesProps) {
       icon: ShoppingBag,
       chip: "bg-primary/10 text-primary",
       value: String(props.activeOrders),
-      label: "Active Orders",
-      note: props.needAttention > 0 ? `${props.needAttention} need attention` : "All on track",
+      label: t("activeOrders"),
+      note: props.needAttention > 0 ? t("needAttention", { count: props.needAttention }) : t("allOnTrack"),
       noteVariant: props.needAttention > 0 ? "danger" : "success",
     },
     props.showOrders && {
@@ -48,8 +53,8 @@ export function KpiTiles(props: KpiTilesProps) {
       icon: CalendarDays,
       chip: "bg-info/10 text-info",
       value: String(props.upcomingEvents),
-      label: "Upcoming Events",
-      note: "Not date-filtered",
+      label: t("upcomingEvents"),
+      note: t("notDateFiltered"),
       noteVariant: "neutral",
     },
     props.showOrders && {
@@ -57,9 +62,9 @@ export function KpiTiles(props: KpiTilesProps) {
       href: "/calendar",
       icon: Users,
       chip: "bg-success/10 text-success",
-      value: props.rangeGuests.toLocaleString("en-IN"),
-      label: "Total Guests",
-      note: "By event date",
+      value: props.rangeGuests.toLocaleString(NUMBER_LOCALE),
+      label: t("totalGuests"),
+      note: t("byEventDate"),
       noteVariant: "success",
     },
     props.showMoney && {
@@ -68,8 +73,8 @@ export function KpiTiles(props: KpiTilesProps) {
       icon: IndianRupee,
       chip: "bg-primary/10 text-primary",
       value: formatAmount(props.pendingRevenue),
-      label: "Pending Revenue",
-      note: `${props.pendingRevenueOrders} order${props.pendingRevenueOrders === 1 ? "" : "s"}`,
+      label: t("pendingRevenue"),
+      note: t("orders", { count: props.pendingRevenueOrders }),
       noteVariant: "warning",
     },
     props.showQuotations && {
@@ -78,8 +83,8 @@ export function KpiTiles(props: KpiTilesProps) {
       icon: FileText,
       chip: "bg-destructive/10 text-destructive",
       value: String(props.openQuotations),
-      label: "Quotations",
-      note: `${props.quotationsAwaiting} awaiting response`,
+      label: t("quotations"),
+      note: t("awaitingResponse", { count: props.quotationsAwaiting }),
       noteVariant: "warning",
     },
   ].filter((tile): tile is Tile => Boolean(tile));
@@ -101,7 +106,7 @@ export function KpiTiles(props: KpiTilesProps) {
               <span className="text-2xl font-semibold tracking-tight">{tile.value}</span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
             </div>
-            <span className="text-sm whitespace-nowrap text-muted-foreground">{tile.label}</span>
+            <span className={cn("text-sm text-muted-foreground", locale === "en" && "whitespace-nowrap")}>{tile.label}</span>
             <Badge variant={tile.noteVariant} className="self-start px-2 py-0.5 text-[11px]">
               {tile.note}
             </Badge>

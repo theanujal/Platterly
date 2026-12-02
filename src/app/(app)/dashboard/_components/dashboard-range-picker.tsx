@@ -6,16 +6,17 @@ import { CalendarDays, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { describeRange, daysInRange, MAX_RANGE_DAYS, PRESETS, presetOf, presetRange, type DateRange, type PresetKey } from "@/lib/time/date-range";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { cn } from "cn";
 
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 const parse = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
-const show = (iso: string) => parse(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-const rangeText = describeRange;
 
 function monthCells(year: number, month: number): (string | null)[] {
   const first = new Date(year, month, 1);
@@ -36,6 +37,11 @@ function monthCells(year: number, month: number): (string | null)[] {
  * the address, shows `emptyLabel` until a range is applied, and offers Clear to go back to every order.
  */
 export function DashboardRangePicker({ range, todayIso, emptyLabel, testId = "dashboard-range" }: { range: DateRange | null; todayIso: string; emptyLabel?: string; testId?: string }) {
+  const t = useTranslations("common.dateRange");
+  const tCommon = useTranslations("common");
+  const locale = useLocale() as Locale;
+  const show = (iso: string) => parse(iso).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" });
+  const rangeText = (r: DateRange) => describeRange(r, locale);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -108,19 +114,19 @@ export function DashboardRangePicker({ range, todayIso, emptyLabel, testId = "da
         <span className="flex flex-wrap items-baseline gap-x-1.5">
           {range ? (
             <>
-              {appliedPreset && <span className="text-muted-foreground">{PRESETS.find((p) => p.key === appliedPreset)?.label}:</span>}
-              {!appliedPreset && <span className="text-muted-foreground">Custom Range:</span>}
+              {appliedPreset && <span className="text-muted-foreground">{t("labelColon", { label: t(appliedPreset) })}</span>}
+              {!appliedPreset && <span className="text-muted-foreground">{t("labelColon", { label: t("customRange") })}</span>}
               <span data-testid={`${testId}-text`}>{rangeText(range)}</span>
             </>
           ) : (
-            <span data-testid={`${testId}-text`}>{emptyLabel ?? "All Dates"}</span>
+            <span data-testid={`${testId}-text`}>{emptyLabel ?? t("allDates")}</span>
           )}
         </span>
-        {pending && <span className="sr-only" role="status">Updating the dashboard</span>}
+        {pending && <span className="sr-only" role="status">{t("updating")}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(92vw,34rem)] p-0" data-testid={`${testId}-popup`}>
         <div className="flex flex-col sm:flex-row">
-          <div role="radiogroup" aria-label="Quick ranges" className="flex flex-wrap gap-1.5 border-b border-border p-3 sm:w-40 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-r sm:border-b-0">
+          <div role="radiogroup" aria-label={t("quickRanges")} className="flex flex-wrap gap-1.5 border-b border-border p-3 sm:w-40 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-r sm:border-b-0">
             {PRESETS.map((preset) => (
               <button
                 key={preset.key}
@@ -130,7 +136,7 @@ export function DashboardRangePicker({ range, todayIso, emptyLabel, testId = "da
                 onClick={() => choosePreset(preset.key)}
                 className={cn("rounded-md px-2.5 py-1.5 text-left text-sm", !custom && draftPreset === preset.key ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-muted")}
               >
-                {preset.label}
+                {t(preset.key)}
               </button>
             ))}
             <button
@@ -143,24 +149,24 @@ export function DashboardRangePicker({ range, todayIso, emptyLabel, testId = "da
               }}
               className={cn("rounded-md px-2.5 py-1.5 text-left text-sm", custom ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-muted")}
             >
-              Custom Range
+              {t("customRange")}
             </button>
           </div>
 
           <div className="flex flex-1 flex-col gap-3 p-3">
             <div className="flex items-center justify-between">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setView(new Date(year, month - 1, 1))}>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("previousMonth")} onClick={() => setView(new Date(year, month - 1, 1))}>
                 <ChevronLeft className="size-4" />
               </Button>
-              <span className="text-sm font-semibold">{view.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</span>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => setView(new Date(year, month + 1, 1))}>
+              <span className="text-sm font-semibold">{view.toLocaleDateString(intlLocale(locale), { month: "long", year: "numeric" })}</span>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("nextMonth")} onClick={() => setView(new Date(year, month + 1, 1))}>
                 <ChevronRight className="size-4" />
               </Button>
             </div>
-            <div className="grid grid-cols-7 gap-y-1 text-center text-xs" role="grid" aria-label="Pick the start and end day">
+            <div className="grid grid-cols-7 gap-y-1 text-center text-xs" role="grid" aria-label={t("pickDays")}>
               {WEEKDAYS.map((d) => (
                 <span key={d} className="py-1 text-muted-foreground">
-                  {d}
+                  {t(`weekdays.${d}`)}
                 </span>
               ))}
               {monthCells(year, month).map((iso, i) =>
@@ -185,19 +191,19 @@ export function DashboardRangePicker({ range, todayIso, emptyLabel, testId = "da
               )}
             </div>
             <p className="min-h-5 text-xs text-muted-foreground" role="status" data-testid={`${testId}-draft`}>
-              {tooLong ? <span className="text-destructive">Please pick at most {MAX_RANGE_DAYS} days.</span> : draft.from && draft.to ? rangeText({ from: draft.from, to: draft.to }) : draft.from ? `Start ${show(draft.from)}. Now pick the end day.` : "Pick the start day."}
+              {tooLong ? <span className="text-destructive">{t("maxDays", { max: MAX_RANGE_DAYS })}</span> : draft.from && draft.to ? rangeText({ from: draft.from, to: draft.to }) : draft.from ? t("startPicked", { date: show(draft.from) }) : t("pickStart")}
             </p>
             <div className="flex justify-end gap-2 border-t border-border pt-3">
               {emptyLabel && range && (
                 <Button type="button" variant="ghost" size="md" className="mr-auto" onClick={clear}>
-                  Clear
+                  {t("clear")}
                 </Button>
               )}
               <Button type="button" variant="outline" size="md" onClick={() => setOpen(false)}>
-                Cancel
+                {tCommon("cancel")}
               </Button>
               <Button type="button" size="md" disabled={!canApply} onClick={apply}>
-                Apply
+                {t("apply")}
               </Button>
             </div>
           </div>
