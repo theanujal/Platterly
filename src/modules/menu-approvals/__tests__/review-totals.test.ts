@@ -18,7 +18,25 @@ const base: ReviewChargeInputs = {
 describe("reviewTotals", () => {
   it("adds fixed charges and takes off the discount, as the order does", () => {
     // 16,500 meals + 1,650 children = 18,150 subtotal; ORD-0021's own total is 82,640.
-    expect(reviewTotals(16500, base)).toEqual({ chargesAndDiscount: 64490, total: 82640 });
+    expect(reviewTotals(16500, base)).toMatchObject({ chargesAndDiscount: 64490, total: 82640 });
+  });
+
+  it("returns each resolved line, so the saved order, the quotation and both forms share the one formula (#161)", () => {
+    const pct: ReviewChargeInputs = {
+      ...base,
+      discountMode: "PERCENTAGE",
+      discountRate: 10,
+      customChargeLines: [{ label: "Service", amount: 0, mode: "PERCENTAGE", rate: 2 }],
+    };
+    expect(reviewTotals(10000, pct)).toEqual({
+      subtotal: 11650,
+      discount: 1165,
+      otherCharges: 49990,
+      transportationCost: 10000,
+      customCharges: [{ label: "Service", amount: 233, mode: "PERCENTAGE", rate: 2 }],
+      chargesAndDiscount: 59058,
+      total: 70708,
+    });
   });
 
   it("resolves percentage lines against the draft's subtotal, so they follow the meals", () => {
@@ -33,7 +51,7 @@ describe("reviewTotals", () => {
       customChargeLines: [{ label: "Service", amount: 0, mode: "PERCENTAGE", rate: 2 }],
     };
     // subtotal 10,000 + 1,650 = 11,650: discount 1,165, extra 582.5, service 233, transport 1,000.
-    expect(reviewTotals(10000, pct)).toEqual({ chargesAndDiscount: 650.5, total: 12300.5 });
+    expect(reviewTotals(10000, pct)).toMatchObject({ chargesAndDiscount: 650.5, total: 12300.5 });
     // more meals, bigger percentages
     expect(reviewTotals(20000, pct).total).toBeGreaterThan(reviewTotals(10000, pct).total);
   });

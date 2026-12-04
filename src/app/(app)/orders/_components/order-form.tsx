@@ -41,13 +41,13 @@ import { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardC
 import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } from "@/components/orders/form-helpers";
 import { toLocalIsoDate } from "@/lib/time/local-date";
 import { inrPlain } from "@/modules/invoices/invoice-format";
-import { percentOf } from "@/modules/orders/amount";
+import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { orderBlockingField } from "@/modules/orders/required-fields";
 import { formatDateRange } from "@/modules/orders/order-card";
 import { ApprovalSidebarSlotProvider } from "@/modules/menu-approvals/_components/review/sidebar-slot";
 import { ApprovalSavePublisherProvider, UnsavedOrderEditsProvider, type ApprovalSaveState } from "@/modules/menu-approvals/_components/review/approval-save-slot";
 import { LiveOrderTotalProvider, OrderPriceLinesProvider, type OrderPriceLine } from "@/modules/orders/live-total";
-import { MAX_CUSTOM_CHARGES, parseCustomCharges, resolveCustomCharges, sumCustomCharges } from "@/modules/orders/custom-charges";
+import { MAX_CUSTOM_CHARGES, parseCustomCharges } from "@/modules/orders/custom-charges";
 import { TONE_SURFACE, TONE_TEXT } from "./order-display";
 import { getOrderCountsByDayAction, searchCustomersAction, createCustomerForOrderAction, type ActionResult } from "../actions";
 
@@ -461,7 +461,7 @@ export function OrderForm({
       : computeChildrenCharge(childPricingMenu ? { ...childPricingMenu, pricePerPlate: childPricingMenu.price } : null, below5, to10);
   const childBelow5Charge = childBandCharge(below5Count, 0);
   const child5To10Charge = childBandCharge(0, child5To10Count);
-  const subtotal = mealItemsSubtotal + mealsSubtotal + childrenCharge; // carried-over Quotation items are informational, not priced (same as the server)
+  const pricedMealsAmount = mealItemsSubtotal + mealsSubtotal; // children are added in reviewTotals; carried-over Quotation items are informational, not priced (same as the server)
   const eventDaysUntil = daysUntilPreview(values.eventStartDate);
   // No backdated orders (AJ, 2026-09-27). An existing order keeps its own past date untouched.
   const eventDatePast = eventDaysUntil !== null && eventDaysUntil < 0 && values.eventStartDate !== initialValues?.eventStartDate;
@@ -538,15 +538,21 @@ export function OrderForm({
   }
   const individualOn = values.individualPricingEnabled || values.pricingMethod === "INDIVIDUAL";
   const guestsComputed = (Number(values.adultCount) || 0) + (Number(values.childBelow5Count) || 0) + (Number(values.child5To10Count) || 0);
-  // A percentage is of the subtotal (meals + children), to the paisa, like the server (order.ts percentOf).
-  const transportationCostNum = values.transportationMode === "PERCENTAGE" ? percentOf(subtotal, Number.parseFloat(values.transportationCost) || 0) : Number.parseFloat(values.transportationCost) || 0;
-  const discountNum = values.discountMode === "PERCENTAGE" ? percentOf(subtotal, Number.parseFloat(values.discount) || 0) : Number.parseFloat(values.discount) || 0;
-  const otherChargesNum = values.otherChargesMode === "PERCENTAGE" ? percentOf(subtotal, Number.parseFloat(values.otherCharges) || 0) : Number.parseFloat(values.otherCharges) || 0;
-  // A percentage line is a rate of the subtotal; the server resolves it the same way (resolveCustomCharges).
-  const customChargeLines = resolveCustomCharges(parseCustomCharges(values.customCharges.map(customChargeInput)), subtotal);
-  const customChargesNum = sumCustomCharges(customChargeLines);
-  // Mirrors order.ts's server-side recalculateOrderTotals exactly.
-  const total = subtotal - discountNum + transportationCostNum + otherChargesNum + customChargesNum;
+  // The server's own formula (recalculateOrderTotals): a percentage field holds the rate, a fixed one the rupees.
+  const num = (text: string) => Number.parseFloat(text) || 0;
+  const { discount: discountNum, otherCharges: otherChargesNum, transportationCost: transportationCostNum, customCharges: customChargeLines, total } = reviewTotals(pricedMealsAmount, {
+    childrenCharge,
+    discount: num(values.discount),
+    discountMode: values.discountMode,
+    discountRate: num(values.discount),
+    otherCharges: num(values.otherCharges),
+    otherChargesMode: values.otherChargesMode,
+    otherChargesRate: num(values.otherCharges),
+    transportationCost: num(values.transportationCost),
+    transportationMode: values.transportationMode,
+    transportationRate: num(values.transportationCost),
+    customChargeLines: parseCustomCharges(values.customCharges.map(customChargeInput)),
+  });
   const perHead = (charge: number, count: number) => t("summary.perHead", { count, amount: inrPlain(count > 0 ? charge / count : 0) });
   const priceLines: OrderPriceLine[] = [
     { label: t("summary.meals"), amount: mealsSubtotal },

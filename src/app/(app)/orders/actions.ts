@@ -31,6 +31,7 @@ import { listCustomers, createCustomer } from "@/modules/customers/customer";
 import { getMenuPickerData, type MenuPickerData, type MenuPickerAddOn } from "@/modules/menus/menu";
 import { getOrderCountsByDay } from "@/modules/orders/calendar";
 import { isBackdated } from "@/modules/orders/event-date-rule";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 import type { OrderStatus, OrderPaymentStatus, MealType, OrderKind, FoodType, PricingMethod, ChildPricingType, VenueType, VehicleAccessType } from "@/generated/prisma/enums";
 import { numberField, stringField } from "@/lib/form-data";
 
@@ -161,8 +162,8 @@ function buildInput(formData: FormData): OrderInput {
 }
 
 /** No backdated orders (AJ, 2026-09-27) — the server-side copy of order-form.tsx's own check; see modules/orders/event-date-rule.ts. */
-function assertEventDateAllowed(eventStartDate: Date, unchangedFrom?: Date) {
-  if (isBackdated(eventStartDate, unchangedFrom)) throw new ValidationError("Event Date can't be in the past.", { key: "orders.form.errors.dateInPast" });
+async function assertEventDateAllowed(organizationId: string, eventStartDate: Date, unchangedFrom?: Date) {
+  if (isBackdated(eventStartDate, await getTenantTimeZone(organizationId), unchangedFrom)) throw new ValidationError("Event Date can't be in the past.", { key: "orders.form.errors.dateInPast" });
 }
 
 /**
@@ -201,7 +202,7 @@ export async function createOrderAction(formData: FormData): Promise<ActionResul
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData));
     assertRequiredFields(t, input);
-    assertEventDateAllowed(input.eventStartDate);
+    await assertEventDateAllowed(organizationId, input.eventStartDate);
     // Payments are recorded below as real payments, not stored as a bare number.
     const order = await createOrder(organizationId, { ...input, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
     await syncOrderEvent(organizationId, order.id, session.user.id, await myHeldLocation(organizationId, session.user.id));
@@ -225,7 +226,7 @@ export async function createOrderAndNotifyAction(formData: FormData): Promise<Ac
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData));
     assertRequiredFields(t, input);
-    assertEventDateAllowed(input.eventStartDate);
+    await assertEventDateAllowed(organizationId, input.eventStartDate);
     const order = await createOrder(organizationId, { ...input, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
     await syncOrderEvent(organizationId, order.id, session.user.id, await myHeldLocation(organizationId, session.user.id));
     await ensureOrderMenuSelection(organizationId, order.id, session.user.id);
@@ -251,7 +252,7 @@ export async function updateOrderAction(id: string, formData: FormData): Promise
     const input = await withAuthorizedPricing(organizationId, buildInput(formData), id);
     const saved = await getOrder(organizationId, id);
     assertRequiredFields(t, input, saved);
-    assertEventDateAllowed(input.eventStartDate, saved?.eventStartDate);
+    await assertEventDateAllowed(organizationId, input.eventStartDate, saved?.eventStartDate);
     // The money is owned by the Payment summary (Record Payment); saving the order never touches it.
     await saveOrderWithMeals(organizationId, id, { ...input, advance: undefined, paymentStatus: undefined, status: undefined }, session.user.id);
     await syncOrderEvent(organizationId, id, session.user.id, await myHeldLocation(organizationId, session.user.id));
@@ -273,7 +274,7 @@ export async function updateOrderAndNotifyAction(id: string, formData: FormData)
     const input = await withAuthorizedPricing(organizationId, buildInput(formData), id);
     const saved = await getOrder(organizationId, id);
     assertRequiredFields(t, input, saved);
-    assertEventDateAllowed(input.eventStartDate, saved?.eventStartDate);
+    await assertEventDateAllowed(organizationId, input.eventStartDate, saved?.eventStartDate);
     // The money is owned by the Payment summary (Record Payment); saving the order never touches it.
     await saveOrderWithMeals(organizationId, id, { ...input, advance: undefined, paymentStatus: undefined, status: undefined }, session.user.id);
     await syncOrderEvent(organizationId, id, session.user.id, await myHeldLocation(organizationId, session.user.id));

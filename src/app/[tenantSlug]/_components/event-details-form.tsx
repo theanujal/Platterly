@@ -132,7 +132,7 @@ export function EventDetailsForm({ tenantSlug, businessName, eventTypes, draft, 
   const selectedEventType = eventTypes.find((et) => et.id === values.eventTypeId);
   const minGuests = selectedEventType?.minGuests ?? null;
   // 2 days' notice for customers (AJ, 2026-09-27): today and tomorrow are not selectable.
-  const earliestDate = earliestPublicEventDate();
+  const earliestDate = earliestPublicEventDate(Intl.DateTimeFormat().resolvedOptions().timeZone); // the browser's own day, as before; the server checks the kitchen's (#159)
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();

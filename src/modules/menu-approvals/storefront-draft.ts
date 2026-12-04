@@ -12,6 +12,8 @@ import { onNewLead } from "@/modules/notifications/triggers";
 import { ABANDONED_AFTER_MS, isDraftExpired, DRAFT_PURGE_DAYS } from "./storefront-draft-constants";
 import { requiredShortfalls, splitPicks } from "./storefront-selection";
 import { earliestPublicEventDate, PUBLIC_MIN_LEAD_DAYS } from "./public-lead-time";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { dayKeyInZone } from "@/lib/time/date-range";
 import type { FoodType, MealType, Prisma } from "@/generated/prisma/client";
 
 // Chunk 12 (2026-09-25) — the public storefront's multi-step order flow,
@@ -111,10 +113,12 @@ async function validateEventDetails(organizationId: string, details: EventDetail
   if (Number.isNaN(date.getTime())) throw new StorefrontDraftError("Event Date is required.");
   // Customers need 2 days' notice (AJ, 2026-09-27): today and tomorrow can't be picked, and neither can a past date.
   const chosen = details.eventDate.slice(0, 10);
-  if (chosen < earliestPublicEventDate(new Date(Date.now() - PUBLIC_MIN_LEAD_DAYS * 86_400_000))) {
+  // Today in the kitchen's own zone, not the server's (#159).
+  const timeZone = await getTenantTimeZone(organizationId);
+  if (chosen < dayKeyInZone(new Date(), timeZone)) {
     throw new StorefrontDraftError("Event Date can't be in the past.");
   }
-  if (chosen < earliestPublicEventDate()) {
+  if (chosen < earliestPublicEventDate(timeZone)) {
     throw new StorefrontDraftError(`Please pick a date at least ${PUBLIC_MIN_LEAD_DAYS} days from today — we need that much notice.`);
   }
 

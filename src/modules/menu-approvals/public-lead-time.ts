@@ -5,12 +5,11 @@
  * Order form allows today and tomorrow, and neither side allows a past date.
  * Pure (no "server-only") so the public form and the server share one rule.
  */
+import { addDaysIso, dayKeyInZone } from "@/lib/time/date-range";
+
 export const PUBLIC_MIN_LEAD_DAYS = 2;
 
-/** The earliest "YYYY-MM-DD" a customer may choose, from the caller's own calendar day. */
-export function earliestPublicEventDate(now: Date = new Date()): string {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + PUBLIC_MIN_LEAD_DAYS);
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${month}-${day}`;
+/** The earliest "YYYY-MM-DD" a customer may choose, from today in `timeZone` (the server passes the kitchen's, #159; the browser its own). */
+export function earliestPublicEventDate(timeZone: string, now: Date = new Date()): string {
+  return addDaysIso(dayKeyInZone(now, timeZone), PUBLIC_MIN_LEAD_DAYS);
 }

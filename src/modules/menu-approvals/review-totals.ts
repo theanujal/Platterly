@@ -17,16 +17,20 @@ export interface ReviewChargeInputs {
 }
 
 /**
- * The total of a draft meal plan, worked out like `recalculateOrderTotals`: a percentage Discount, Extra / Service Cost, Transportation
- * or team line is a share of the subtotal (meals + children), so it moves with the meals.
+ * The one total formula (#161), used by `recalculateOrderTotals`, `recalculateQuotationTotals`, both forms' live totals and the
+ * approval page: a percentage Discount, Extra / Service Cost, Transportation or team line is a share of the subtotal (meals + children),
+ * so it moves with the meals.
  */
 export function reviewTotals(mealsSubtotal: number, charges: ReviewChargeInputs) {
   const subtotal = mealsSubtotal + charges.childrenCharge;
   const resolve = (mode: "FIXED" | "PERCENTAGE", rate: number, fixed: number) => (mode === "PERCENTAGE" ? percentOf(subtotal, rate) : fixed);
-  const chargesAndDiscount =
-    resolve(charges.transportationMode, charges.transportationRate, charges.transportationCost) +
-    resolve(charges.otherChargesMode, charges.otherChargesRate, charges.otherCharges) +
-    sumCustomCharges(resolveCustomCharges(charges.customChargeLines, subtotal)) -
-    resolve(charges.discountMode, charges.discountRate, charges.discount);
-  return { chargesAndDiscount, total: subtotal + chargesAndDiscount };
+  const discount = resolve(charges.discountMode, charges.discountRate, charges.discount);
+  const otherCharges = resolve(charges.otherChargesMode, charges.otherChargesRate, charges.otherCharges);
+  const transportationCost = resolve(charges.transportationMode, charges.transportationRate, charges.transportationCost);
+  const customCharges = resolveCustomCharges(charges.customChargeLines, subtotal);
+  const customSum = sumCustomCharges(customCharges);
+  const chargesAndDiscount = transportationCost + otherCharges + customSum - discount;
+  // Summed in the order the saved order always used, so stored totals stay the same to the last float bit.
+  const total = subtotal - discount + transportationCost + otherCharges + customSum;
+  return { subtotal, discount, otherCharges, transportationCost, customCharges, chargesAndDiscount, total };
 }

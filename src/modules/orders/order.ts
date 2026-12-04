@@ -11,7 +11,8 @@ import { assertWithinPlanLimit } from "@/modules/subscriptions/limits";
 import { deleteStoredFiles } from "@/modules/expenses/attachment";
 import { derivePaymentState, tenantTodayStart } from "@/modules/payments/payment-math";
 import "server-only";
-import { parseCustomCharges, resolveCustomCharges, sumCustomCharges, type CustomCharge } from "./custom-charges";
+import { parseCustomCharges, type CustomCharge } from "./custom-charges";
+import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { prisma } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { addOnOfferedOnMenu } from "@/modules/addons/addon";
@@ -25,7 +26,6 @@ import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { returnAllOrderItems, returnAllOrderItemsInTransaction } from "@/modules/production/production";
 import type { Prisma } from "@/generated/prisma/client";
 import { moveMealsWithEventDates } from "./meal-dates";
-import { percentOf } from "./amount";
 import { applyEventVenues, type EventVenueInput } from "./event-venues";
 import type { MenuSelectionStatus, OrderStatus, OrderPaymentStatus, OrderItemType, MealType, OrderKind, AmountMode, ChildPricingType, PricingMethod, VenueType, VehicleAccessType, FoodType } from "@/generated/prisma/enums";
 export { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardChildPricingMenuId, type ChildPricingRates, type IndividualChildRates } from "./meal-pricing";
@@ -297,13 +297,20 @@ export async function recalculateOrderTotals(orderId: string, db: Db = prisma) {
     usesIndividualChildRates(order)
       ? computeIndividualChildrenCharge(order, referenceMenuPrice, order.childBelow5Count, order.child5To10Count)
       : computeChildrenCharge(order.childPricingMenu, order.childBelow5Count, order.child5To10Count);
-  const subtotal = mealsSubtotal + childrenCharge;
   // A percentage is of the subtotal (meals + children); the rupee amount is stored so every other reader keeps using `discount` / `otherCharges`.
-  const discount = order.discountMode === "PERCENTAGE" ? percentOf(subtotal, Number(order.discountRate)) : Number(order.discount);
-  const otherCharges = order.otherChargesMode === "PERCENTAGE" ? percentOf(subtotal, Number(order.otherChargesRate)) : Number(order.otherCharges);
-  const transportationCost = order.transportationMode === "PERCENTAGE" ? percentOf(subtotal, Number(order.transportationRate)) : Number(order.transportationCost);
-  const customCharges = resolveCustomCharges(parseCustomCharges(order.customCharges), subtotal);
-  const total = subtotal - discount + transportationCost + otherCharges + sumCustomCharges(customCharges);
+  const { subtotal, discount, otherCharges, transportationCost, customCharges, total } = reviewTotals(mealsSubtotal, {
+    childrenCharge,
+    discount: Number(order.discount),
+    discountMode: order.discountMode,
+    discountRate: Number(order.discountRate),
+    otherCharges: Number(order.otherCharges),
+    otherChargesMode: order.otherChargesMode,
+    otherChargesRate: Number(order.otherChargesRate),
+    transportationCost: Number(order.transportationCost),
+    transportationMode: order.transportationMode,
+    transportationRate: Number(order.transportationRate),
+    customChargeLines: parseCustomCharges(order.customCharges),
+  });
   // Once an order has confirmed payments, they decide advance, balance and payment status (Chunk 14).
   const paid = await db.payment.aggregate({ where: { orderId, status: "CONFIRMED" }, _sum: { amount: true } });
   const confirmedPaid = Number(paid._sum.amount ?? 0);

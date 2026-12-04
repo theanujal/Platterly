@@ -37,9 +37,9 @@ import { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardC
 import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } from "@/components/orders/form-helpers";
 import { toLocalIsoDate } from "@/lib/time/local-date";
 import { inrPlain } from "@/modules/invoices/invoice-format";
-import { percentOf } from "@/modules/orders/amount";
+import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { quotationMissingField, quotationMissingMessage } from "@/modules/quotations/required-fields";
-import { MAX_CUSTOM_CHARGES, parseCustomCharges, resolveCustomCharges, sumCustomCharges } from "@/modules/orders/custom-charges";
+import { MAX_CUSTOM_CHARGES, parseCustomCharges } from "@/modules/orders/custom-charges";
 import { IconTip } from "@/components/ui/icon-tip";
 import { QuotationMenuNotices } from "./quotation-menu-notices";
 import { QuotationLockBanner } from "./quotation-lock-banner";
@@ -283,7 +283,7 @@ export function QuotationForm({
           Number(values.child5To10Count) || 0,
         )
       : computeChildrenCharge(childPricingMenu ? { ...childPricingMenu, pricePerPlate: childPricingMenu.price } : null, Number(values.childBelow5Count) || 0, Number(values.child5To10Count) || 0);
-  const subtotal = mealItemsSubtotal + mealsSubtotal + childrenCharge;
+  const pricedMealsAmount = mealItemsSubtotal + mealsSubtotal; // children are added in reviewTotals
   const eventDaysUntil = daysUntilPreview(values.eventStartDate);
   const eventDateRestricted = eventDaysUntil !== null && eventDaysUntil < MIN_DAYS_BEFORE_EVENT;
   const distinctMealTypes = new Set(values.mealPlanEntries.map((e) => e.mealType)).size;
@@ -299,15 +299,21 @@ export function QuotationForm({
   }
   const individualOn = values.individualPricingEnabled || values.pricingMethod === "INDIVIDUAL";
   const guestsComputed = guestsForPricing;
-  // A percentage is of the subtotal (meals + children), to the paisa, like the server (quotation.ts, via percentOf).
-  const transportationCostNum = values.transportationMode === "PERCENTAGE" ? percentOf(subtotal, Number.parseFloat(values.transportationCost) || 0) : Number.parseFloat(values.transportationCost) || 0;
-  const discountNum = values.discountMode === "PERCENTAGE" ? percentOf(subtotal, Number.parseFloat(values.discount) || 0) : Number.parseFloat(values.discount) || 0;
-  const otherChargesNum = values.otherChargesMode === "PERCENTAGE" ? percentOf(subtotal, Number.parseFloat(values.otherCharges) || 0) : Number.parseFloat(values.otherCharges) || 0;
-  // A percentage line is a rate of the subtotal; the server resolves it the same way (resolveCustomCharges).
-  const customChargeLines = resolveCustomCharges(parseCustomCharges(values.customCharges.map(customChargeInput)), subtotal);
-  const customChargesNum = sumCustomCharges(customChargeLines);
-  // Mirrors quotation.ts's server-side recalculateQuotationTotals exactly.
-  const total = subtotal - discountNum + transportationCostNum + otherChargesNum + customChargesNum;
+  // The server's own formula (recalculateQuotationTotals): a percentage field holds the rate, a fixed one the rupees.
+  const num = (text: string) => Number.parseFloat(text) || 0;
+  const { discount: discountNum, otherCharges: otherChargesNum, transportationCost: transportationCostNum, customCharges: customChargeLines, total } = reviewTotals(pricedMealsAmount, {
+    childrenCharge,
+    discount: num(values.discount),
+    discountMode: values.discountMode,
+    discountRate: num(values.discount),
+    otherCharges: num(values.otherCharges),
+    otherChargesMode: values.otherChargesMode,
+    otherChargesRate: num(values.otherCharges),
+    transportationCost: num(values.transportationCost),
+    transportationMode: values.transportationMode,
+    transportationRate: num(values.transportationCost),
+    customChargeLines: parseCustomCharges(values.customCharges.map(customChargeInput)),
+  });
 
   function buildFormData(): FormData {
     const formData = new FormData();

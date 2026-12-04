@@ -43,6 +43,17 @@ async function tooManyRequests(bucket: string, limit: number): Promise<boolean> 
   return publicActionLimited(bucket, limit);
 }
 
+// #160: the save steps share one hourly bucket per visitor; the running estimate (one call per pick) has its own, larger one.
+const TOO_MANY = { ok: false, error: "Too many attempts. Please try again in a little while." } as const;
+const stepLimited = () => tooManyRequests("draft-step", 300);
+const estimateLimited = () => tooManyRequests("estimate", 600);
+
+/** No real menu has this many dishes or add-ons; a longer list from the browser never reaches the database (#160). */
+const MAX_PICKS = 200;
+function assertPickCount(...lists: unknown[]) {
+  if (lists.some((list) => !Array.isArray(list) || list.length > MAX_PICKS)) throw new StorefrontDraftError("Too many items picked. Please refresh the page and try again.");
+}
+
 function text(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value.trim() : "";
@@ -89,6 +100,7 @@ export async function startDraftAction(tenantSlug: string, formData: FormData): 
 export async function saveDetailsAction(tenantSlug: string, draftId: string, formData: FormData): Promise<StepResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);
+    if (await stepLimited()) return TOO_MANY;
     await saveDraftDetails(organization.id, draftId, readEventDetails(formData));
     return { ok: true };
   } catch (error) {
@@ -99,6 +111,7 @@ export async function saveDetailsAction(tenantSlug: string, draftId: string, for
 export async function saveMenuChoiceAction(tenantSlug: string, draftId: string, mealType: MealType, choice: MenuChoice): Promise<StepResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);
+    if (await stepLimited()) return TOO_MANY;
     await saveDraftMenuChoice(organization.id, draftId, choice, mealType);
     return { ok: true };
   } catch (error) {
@@ -109,6 +122,8 @@ export async function saveMenuChoiceAction(tenantSlug: string, draftId: string, 
 export async function saveItemsAction(tenantSlug: string, draftId: string, mealType: MealType, itemIds: string[]): Promise<StepResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);
+    if (await stepLimited()) return TOO_MANY;
+    assertPickCount(itemIds);
     await saveDraftItems(organization.id, draftId, { itemIds, mealType });
     return { ok: true };
   } catch (error) {
@@ -119,6 +134,8 @@ export async function saveItemsAction(tenantSlug: string, draftId: string, mealT
 export async function saveAddOnsAction(tenantSlug: string, draftId: string, mealType: MealType, addOnIds: string[]): Promise<StepResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);
+    if (await stepLimited()) return TOO_MANY;
+    assertPickCount(addOnIds);
     await saveDraftAddOns(organization.id, draftId, addOnIds, mealType);
     return { ok: true };
   } catch (error) {
@@ -139,6 +156,8 @@ export async function saveBuildMenuAction(
 ): Promise<StepResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);
+    if (await stepLimited()) return TOO_MANY;
+    assertPickCount(input.itemIds, input.addOnIds);
     await saveDraftMenuChoice(organization.id, draftId, input.choice, mealType);
     await saveDraftItems(organization.id, draftId, { itemIds: input.itemIds, mealType });
     await saveDraftAddOns(organization.id, draftId, input.addOnIds, mealType);
@@ -162,6 +181,8 @@ export async function estimateQuoteAction(
 ): Promise<EstimateResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);
+    if (await estimateLimited()) return { ok: false };
+    assertPickCount(input.itemIds, input.addOnIds);
     const draft = await getDraft(organization.id, draftId);
     if (!draft || draft.status === "COMPLETED") return { ok: false };
     if (!draft.data.eventMealTypes.includes(mealType)) return { ok: false };

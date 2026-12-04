@@ -9,9 +9,9 @@ import { unsubscribeUrl } from "@/lib/notifications/unsubscribe";
 import { issueToken, resolveToken } from "@/lib/secure-access/token";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
-import { percentOf } from "@/modules/orders/amount";
+import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { isQuotationRecallable } from "./quotation-lock";
-import { parseCustomCharges, resolveCustomCharges, sumCustomCharges, type CustomCharge } from "@/modules/orders/custom-charges";
+import { parseCustomCharges, type CustomCharge } from "@/modules/orders/custom-charges";
 import {
   resolveCatalogItem,
   createOrder,
@@ -158,13 +158,20 @@ export async function recalculateQuotationTotals(quotationId: string) {
     usesIndividualChildRates(quotation)
       ? computeIndividualChildrenCharge(quotation, referenceMenuPrice, quotation.childBelow5Count, quotation.child5To10Count)
       : computeChildrenCharge(quotation.childPricingMenu, quotation.childBelow5Count, quotation.child5To10Count);
-  const subtotal = mealsSubtotal + childrenCharge;
   // A percentage is of the subtotal (meals + children); the rupee amount is stored so every other reader keeps using the plain field. Same as recalculateOrderTotals.
-  const discount = quotation.discountMode === "PERCENTAGE" ? percentOf(subtotal, Number(quotation.discountRate)) : Number(quotation.discount);
-  const otherCharges = quotation.otherChargesMode === "PERCENTAGE" ? percentOf(subtotal, Number(quotation.otherChargesRate)) : Number(quotation.otherCharges);
-  const transportationCost = quotation.transportationMode === "PERCENTAGE" ? percentOf(subtotal, Number(quotation.transportationRate)) : Number(quotation.transportationCost);
-  const customCharges = resolveCustomCharges(parseCustomCharges(quotation.customCharges), subtotal);
-  const total = subtotal - discount + transportationCost + otherCharges + sumCustomCharges(customCharges);
+  const { subtotal, discount, otherCharges, transportationCost, customCharges, total } = reviewTotals(mealsSubtotal, {
+    childrenCharge,
+    discount: Number(quotation.discount),
+    discountMode: quotation.discountMode,
+    discountRate: Number(quotation.discountRate),
+    otherCharges: Number(quotation.otherCharges),
+    otherChargesMode: quotation.otherChargesMode,
+    otherChargesRate: Number(quotation.otherChargesRate),
+    transportationCost: Number(quotation.transportationCost),
+    transportationMode: quotation.transportationMode,
+    transportationRate: Number(quotation.transportationRate),
+    customChargeLines: parseCustomCharges(quotation.customCharges),
+  });
 
   return prisma.quotation.update({ where: { id: quotationId }, data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, total } });
 }
