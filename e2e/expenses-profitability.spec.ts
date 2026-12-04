@@ -155,7 +155,8 @@ test("the Expenses page: order and company expenses, filters, and the Accounts t
   await page.getByRole("tab", { name: "Invite Member" }).click();
   await page.getByLabel("Email Address").fill(accountsEmail);
   await page.getByRole("button", { name: "Send Invitation" }).click();
-  await expect(page.getByText(accountsEmail)).toBeVisible();
+  // exact: the "Invitation sent to <email>." toast holds the address too (#152).
+  await expect(page.getByText(accountsEmail, { exact: true })).toBeVisible();
   const invitationId = await getPendingInvitationId(accountsEmail);
   expect(invitationId).not.toBeNull();
 

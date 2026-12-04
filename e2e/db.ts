@@ -37,7 +37,24 @@ export async function cleanupOnboardingTestUser(email: string): Promise<void> {
     'SELECT "organizationId" FROM member WHERE "userId" = $1',
     [user.id],
   );
-  const orgIds = memberRows.map((row) => row.organizationId);
+  // A kitchen the Platform made at sign-up (`organisation.link`) has no member until the person joins it: the person is parked in
+  // platform_pending_member by their central subject. Tests often end before that, which left member-less kitchens behind (2026-12-05).
+  const { rows: pendingRows } = await pool.query<{ organizationId: string }>(
+    `SELECT o.id AS "organizationId" FROM platform_pending_member p
+     JOIN account a ON a."accountId" = p.subject AND a."providerId" = 'platterly'
+     JOIN organization o ON o."businessId" = p."businessId"
+     WHERE a."userId" = $1`,
+    [user.id],
+  );
+  await pool.query(`DELETE FROM platform_pending_member WHERE subject IN (SELECT "accountId" FROM account WHERE "providerId" = 'platterly' AND "userId" = $1)`, [user.id]);
+  await deleteOrganizations([...new Set([...memberRows, ...pendingRows].map((row) => row.organizationId))]);
+  await pool.query('DELETE FROM session WHERE "userId" = $1', [user.id]);
+  await pool.query('DELETE FROM account WHERE "userId" = $1', [user.id]);
+  await pool.query('DELETE FROM "user" WHERE id = $1', [user.id]);
+}
+
+/** Deletes kitchens with everything in them, in the order the Restrict foreign keys need. */
+export async function deleteOrganizations(orgIds: string[]): Promise<void> {
   if (orgIds.length > 0) {
     // Chunk 9 — `event` cascades its own `event_required_inventory` rows,
     // but Postgres gives no ordering guarantee between sibling cascade
@@ -71,9 +88,6 @@ export async function cleanupOnboardingTestUser(email: string): Promise<void> {
     await pool.query('DELETE FROM member WHERE "organizationId" = ANY($1)', [orgIds]);
     await pool.query('DELETE FROM organization WHERE id = ANY($1)', [orgIds]);
   }
-  await pool.query('DELETE FROM session WHERE "userId" = $1', [user.id]);
-  await pool.query('DELETE FROM account WHERE "userId" = $1', [user.id]);
-  await pool.query('DELETE FROM "user" WHERE id = $1', [user.id]);
 }
 
 export async function getTrialSubscriptionStatus(email: string): Promise<string | null> {
@@ -151,46 +165,7 @@ export async function getOrganizationNameForUser(email: string): Promise<string 
  */
 export async function cleanupTenantBySlug(slug: string): Promise<void> {
   const { rows } = await pool.query<{ id: string }>('SELECT id FROM organization WHERE slug = $1', [slug]);
-  const org = rows[0];
-  if (!org) return;
-  await pool.query('DELETE FROM event WHERE "organizationId" = $1', [org.id]); // see cleanupOnboardingTestUser's comment
-  await pool.query('DELETE FROM payment WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM invoice WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM payment_link WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM "order" WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM quotation WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM audit_log WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM subscription WHERE "organizationId" = $1', [org.id]);
-  await pool.query('DELETE FROM organization WHERE id = $1', [org.id]);
-}
-
-/**
- * Reads the plain-text OTP Better Auth's `emailOTP` plugin just wrote to its
- * own generic `verification` table (`identifier` = `"email-verification-otp-<email>"`,
- * `value` = `"<otp>:<attempts>"` — see `node_modules/better-auth/dist/
- * plugins/email-otp/utils.mjs`'s `toOTPIdentifier`/`index.mjs`'s
- * `createVerificationValue` call). Delivery is log-only for now (AJ's
- * explicit choice, 2026-09-16) — this is the only way an E2E test (or AJ,
- * manually) can get the code without a real inbox.
- */
-export async function getLatestEmailOtp(email: string): Promise<string | null> {
-  const { rows } = await pool.query<{ value: string }>(
-    'SELECT value FROM verification WHERE identifier = $1 ORDER BY "createdAt" DESC LIMIT 1',
-    [`email-verification-otp-${email}`],
-  );
-  const value = rows[0]?.value;
-  if (!value) return null;
-  return value.slice(0, value.lastIndexOf(":"));
-}
-
-/** The latest 6-digit "forgot password" code for an address (stored by better-auth under its own identifier). */
-export async function getLatestResetOtp(email: string): Promise<string | null> {
-  const { rows } = await pool.query<{ value: string }>(
-    'SELECT value FROM verification WHERE identifier = $1 ORDER BY "createdAt" DESC LIMIT 1',
-    [`forget-password-otp-${email}`],
-  );
-  const value = rows[0]?.value;
-  return value ? value.slice(0, value.lastIndexOf(":")) : null;
+  await deleteOrganizations(rows.map((row) => row.id));
 }
 
 export async function closeDbPool(): Promise<void> {
@@ -693,24 +668,6 @@ export async function givePlanWithMultiLocation(email: string): Promise<void> {
      ON CONFLICT (code) DO UPDATE SET "multiLocation" = true`,
   );
   await activatePaidPlan(email, "e2e-multi-location", 30, "MONTHLY", { multiLocation: true });
-}
-
-/** Chunk 20: a paid plan payment with its invoice snapshot, as confirming a Razorpay payment would leave it. */
-export async function seedPaidPlanPayment(email: string, invoiceNumber: string): Promise<string> {
-  const id = `spay_${Math.random().toString(36).slice(2, 10)}`;
-  const snapshot = {
-    seller: { legalName: "Platterly Technologies", addressLine1: "1 Test Road", addressLine2: null, city: "Bengaluru", state: "Karnataka", stateCode: "29", postalCode: "560001", country: "India", gstin: "29ABCDE1234F1Z5", pan: "ABCDE1234F", sacCode: "998314", email: "billing@platterly.in", phone: null, website: null, note: null },
-    buyer: { name: "ABC Caterer", addressLine1: null, addressLine2: null, city: "Mysuru", state: "Karnataka", postalCode: null, country: "India", gstin: "29AAAAA0000A1Z5" },
-    gst: { kind: "INTRA", lines: [{ label: "CGST (9%)", amount: 270 }, { label: "SGST (9%)", amount: 270 }] },
-    highlights: ["Unlimited orders", "Staff scheduling"],
-  };
-  await pool.query(
-    `INSERT INTO subscription_payment (id, "organizationId", "subscriptionPlanId", interval, amount, "gstPercent", "gstAmount", total, status, "razorpayOrderId", "razorpayPaymentId", "invoiceNumber", "periodStart", "periodEnd", "paidAt", "invoiceSnapshot")
-     SELECT $2, m."organizationId", p.id, 'MONTHLY', 3000, 18, 540, 3540, 'PAID', 'order_' || $2, 'pay_test1234', $3, now(), now() + interval '30 days', now(), $4::jsonb
-     FROM member m JOIN "user" u ON u.id = m."userId", subscription_plan p WHERE u.email = $1 AND p.code = 'premium'`,
-    [email, id, invoiceNumber, JSON.stringify(snapshot)],
-  );
-  return id;
 }
 
 /** Chunk 22: a storefront lead whose journey started from the kitchen's most recent visit from `source`. Returns the customer id. */

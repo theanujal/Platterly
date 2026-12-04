@@ -2,7 +2,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
-import { cleanupInviteeUser, cleanupOnboardingTestUser } from "./db";
+import { cleanupOnboardingTestUser } from "./db";
 import { expectNoAccessPage } from "./auth-helpers";
 
 /**
@@ -23,8 +23,9 @@ const CODE_SUBJECT = /Account Verification|Sign-in Code/;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const created: { admin: string; nominee: string }[] = [];
 test.afterEach(async () => {
+  // The nominee ends as the business's Admin and the old Admin is removed, so the business is found through the nominee (as an invitee it was left behind).
   for (const { admin, nominee } of created.splice(0)) {
-    await cleanupInviteeUser(nominee);
+    await cleanupOnboardingTestUser(nominee);
     await cleanupOnboardingTestUser(admin);
   }
 });
