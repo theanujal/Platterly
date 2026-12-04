@@ -1216,8 +1216,6 @@
       "current": "Order Status: {status}"
     },
     "menuTab": {
-      "recall": "Recall to edit",
-      "recalling": "Recalling…",
       "olderPrice": "The customer is seeing an older price ({amount}). Send the menu again to update it.",
       "olderVersion": "The customer is seeing an older version of this order. Send the menu again to update it.",
       "sending": "Sending…",
@@ -1252,25 +1250,6 @@
       "noMatch": "No matching inventory item.",
       "quantityOf": "Quantity of {item}",
       "remove": "Remove {item}"
-    },
-    "approvalPanel": {
-      "title": "Menu History",
-      "viewHistory": "View History",
-      "versionHistory": "Menu version history",
-      "version": "Version {number}",
-      "sentOn": "Sent on {when}",
-      "notSentYet": "Not sent to the customer yet",
-      "venueDetails": "Venue details:",
-      "received": "Received {when}",
-      "waitingForCustomer": "Waiting for the customer",
-      "openTab": "Open the Menu Approval tab",
-      "openInMenuApprovals": "Open in Menu Approvals",
-      "versionHistoryHelp": "Every time the menu is sent to the customer, that version is saved as it was sent. Only the latest version can be approved.",
-      "current": "Current",
-      "replaced": "Replaced",
-      "notSent": "Not sent",
-      "sent": "Sent {when}",
-      "replacedOn": " · Replaced {when}"
     },
     "expenses": {
       "deleted": "Expense deleted.",

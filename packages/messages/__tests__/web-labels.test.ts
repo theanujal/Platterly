@@ -21,7 +21,6 @@ const COMPONENTS = [
   `${APP}/dashboard/_components/todays-orders-card.tsx`,
   `${APP}/kitchen-dashboard/_components/stage-actions.tsx`,
   `${APP}/kitchen-dashboard/_components/stage-select.tsx`,
-  `${APP}/orders/[id]/_components/order-approval-panel.tsx`,
   `${APP}/orders/[id]/_components/order-status-card.tsx`,
   `${APP}/orders/_components/orders-filter-bar.tsx`,
   `${APP}/orders/_components/status-panel.tsx`,
