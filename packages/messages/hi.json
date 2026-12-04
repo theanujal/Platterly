@@ -1604,5 +1604,104 @@
         "removeAria": "{amount} का भुगतान हटाएँ"
       }
     }
+  },
+  "kitchenDashboard": {
+    "meta": {
+      "board": "किचन डैशबोर्ड — Caterly",
+      "prep": "तैयारी शीट — किचन डैशबोर्ड — Caterly",
+      "production": "प्रोडक्शन प्लानिंग — Caterly"
+    },
+    "window": {
+      "today": "आज",
+      "days": "{count, plural, one {आज और अगला # दिन} other {आज और अगले # दिन}}"
+    },
+    "when": {
+      "overdue": "अतिदेय",
+      "today": "आज",
+      "tomorrow": "कल",
+      "inDays": "{count} दिन में"
+    },
+    "menu": {
+      "none": "कोई मेन्यू तय नहीं",
+      "multiple": "कई मेन्यू"
+    },
+    "board": {
+      "breadcrumbDashboard": "डैशबोर्ड",
+      "title": "किचन डैशबोर्ड",
+      "subtitle": "तैयार हो रहे पक्के मेन्यू ({window}), डिलीवरी तक।",
+      "productionPlanning": "प्रोडक्शन प्लानिंग",
+      "empty": "{window} कुछ नहीं बन रहा — किचन टीम मेन्यू अप्रूवल में मंज़ूरी दे, तब पक्के मेन्यू यहाँ दिखेंगे।",
+      "nothingHere": "यहाँ कुछ नहीं।",
+      "guests": "{count} मेहमान",
+      "viewDetails": "विवरण देखें",
+      "columns": {
+        "order": "ऑर्डर",
+        "customer": "ग्राहक",
+        "eventType": "इवेंट प्रकार",
+        "menu": "मेन्यू",
+        "guests": "मेहमान",
+        "date": "तारीख़",
+        "when": "कब",
+        "stage": "स्टेज",
+        "viewDetails": "विवरण देखें"
+      },
+      "viewDetailsFor": "{name} का विवरण देखें"
+    },
+    "prep": {
+      "previousMeal": "पिछला भोजन",
+      "nextMeal": "अगला भोजन",
+      "meals": "भोजन",
+      "items": "{count, plural, one {# आइटम} other {# आइटम}}",
+      "toPrepare": "{items} बनाने हैं",
+      "toPrepareWithMenu": "{items} बनाने हैं · {menu}",
+      "mealPreparation": "{meal} की तैयारी",
+      "cookFor": "{count} लोगों के लिए पकाएँ ({percent}% ज़्यादा)",
+      "noDishesForMeal": "इस भोजन के लिए कोई डिश नहीं चुनी गई।",
+      "guestQty": "मेहमान मात्रा",
+      "cookQty": "पकाने की मात्रा ({percent}% ज़्यादा)",
+      "notAssigned": "तय नहीं",
+      "noDishesPlanned": "इस ऑर्डर के लिए अभी कोई डिश तय नहीं हुई।",
+      "notesAria": "तैयारी के नोट्स",
+      "notesTitle": "तैयारी के नोट्स",
+      "updated": "अपडेट: {when}",
+      "noNotes": "इस ऑर्डर के लिए तैयारी के कोई नोट्स नहीं। ऑर्डर के किचन नोट्स में टीम जो जोड़े, वह यहाँ दिखेगा।",
+      "print": "प्रिंट",
+      "downloadPdf": "PDF डाउनलोड करें"
+    },
+    "errors": {
+      "invalidStage": "किचन का स्टेज चुनें।",
+      "stageLocked": "इस मेन्यू का किचन स्टेज अब नहीं बदला जा सकता।",
+      "somethingWrong": "कुछ गड़बड़ हो गई।"
+    },
+    "production": {
+      "subtitle": "किचन में जो ऑर्डर हैं ({window}), उन्हें स्टोर से क्या चाहिए — हर डिश की रेसिपी से निकाला गया (मेहमान और {percent}% ज़्यादा)।",
+      "back": "किचन डैशबोर्ड पर वापस",
+      "empty": "{window} कोई ऑर्डर किचन में नहीं है।",
+      "shortfallTitle": "कमी",
+      "shortfallHelp": "जिन ऑर्डरों का स्टॉक अभी नहीं लिया गया, उनकी कुल ज़रूरत, अभी के स्टॉक के मुकाबले।",
+      "noShortfall": "जो लेना बाकी है, वह सब स्टॉक में है।",
+      "columns": {
+        "ingredient": "सामग्री",
+        "needed": "ज़रूरत",
+        "inStock": "स्टॉक में",
+        "shortBy": "कमी"
+      },
+      "createPo": "कमी के लिए परचेज़ ऑर्डर बनाएँ",
+      "noRecipe": "रेसिपी नहीं",
+      "noRecipeNote": "{dishes} (गिना नहीं गया)",
+      "draftRecipe": "ड्राफ़्ट रेसिपी",
+      "draftRecipeNote": "{dishes} (प्रोडक्शन के लिए मंज़ूर नहीं, गिना नहीं गया)",
+      "orderLine": "{customer} · {date} · {guests} मेहमान ({servings} के लिए पकाएँ)",
+      "stockTaken": "स्टॉक लिया गया",
+      "stockNotTaken": "स्टॉक अभी नहीं लिया",
+      "noNeeds": "रेसिपी से कोई ज़रूरत नहीं।",
+      "noNeedsAddGuests": "रेसिपी से कोई ज़रूरत नहीं (मेहमानों की संख्या जोड़ें)।",
+      "returned": "{quantity} {unit} {name} स्टॉक में वापस गया।"
+    }
+  },
+  "stageControl": {
+    "markAs": "{stage} मार्क करें",
+    "changeStage": "स्टेज बदलें",
+    "stageSelect": "किचन प्रोडक्शन स्टेज"
   }
 }

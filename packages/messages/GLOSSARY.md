@@ -166,3 +166,36 @@ Seen in the browser at 1280 and 375 px on 2026-12-04 (Task 8, all six languages)
 | `orders.list.filters.allEventTypes` | — | — | List filter selects truncated at 375 px in ta |
 
 Also at 375 px in ta and ml: order status badges cut at the card edge, and wrapped field labels (e.g. the children-count labels) sit tight line to line. The tab row scrolls sideways in every language; at 375 px the orders pages scroll sideways in English too (#157). The Telugu, Kannada and Hindi sheets (read 2026-12-03) flagged nothing else apart from the kn date ranges, now fixed.
+
+## Kitchen Dashboard terms (languages plan L2, area 3, 2026-12-04)
+
+Drafts by Claude for `kitchenDashboard.*` and `stageControl.*`; native review needed like every row above. The rows above win: Kitchen, the kitchen stage words, Order, Customer, Guests, Stock, Recipe, Purchase order and Kitchen Dashboard (`shell.nav.kitchenDashboard`) are reused as they are, and the app's kitchen screen (`mobile.kitchen.*`) gave the notes, "no dishes" and "Mark as" wording.
+
+| Term | te | kn | ta | ml | hi |
+|---|---|---|---|---|---|
+| Production Planning | ప్రొడక్షన్ ప్లానింగ్ | ಉತ್ಪಾದನಾ ಯೋಜನೆ | உற்பத்தித் திட்டம் | പ്രൊഡക്ഷൻ പ്ലാനിംഗ് | प्रोडक्शन प्लानिंग |
+| Preparation sheet | తయారీ షీట్ | ತಯಾರಿ ಹಾಳೆ | தயாரிப்புத் தாள் | തയ്യാറാക്കൽ ഷീറ്റ് | तैयारी शीट |
+| Stage (kitchen) | దశ | ಹಂತ | நிலை | ഘട്ടം | स्टेज |
+| Portion / cook for N | N మందికి వండండి | N ಜನರಿಗೆ ಅಡುಗೆ | N பேருக்குச் சமைக்க | N പേർക്ക് പാചകം | N लोगों के लिए पकाएँ |
+| Cook quantity | వండే పరిమాణం | ಅಡುಗೆ ಪ್ರಮಾಣ | சமைக்கும் அளவு | പാചക അളവ് | पकाने की मात्रा |
+| Shortfall | కొరత | ಕೊರತೆ | பற்றாக்குறை | കുറവ് | कमी |
+| Ingredient | పదార్థం | ಪದಾರ್ಥ | மூலப்பொருள் | ചേരുവ | सामग्री |
+| Draft recipe | డ్రాఫ్ట్ రెసిపీ | ಡ್ರಾಫ್ಟ್ ರೆಸಿಪಿ | வரைவு செய்முறை | ഡ്രാഫ്റ്റ് പാചകക്കുറിപ്പ് | ड्राफ़्ट रेसिपी |
+| Stock taken | స్టాక్ తీసుకున్నారు | ಸ್ಟಾಕ್ ತೆಗೆದುಕೊಳ್ಳಲಾಗಿದೆ | இருப்பு எடுக்கப்பட்டது | സ്റ്റോക്ക് എടുത്തു | स्टॉक लिया गया |
+| Meal (tab) | భోజనం | ಊಟ | உணவு | ഭക്ഷണം | भोजन |
+
+Reviewer flags: the window phrase (`kitchenDashboard.window.*`) sits in brackets inside the board and production sentences ("… ({window}) …") so it reads in every grammar; English keeps "from {window}" word for word. English says "1 guests" (`{count} guests`, as the page always has), and the drafts keep a plain number to match (the catalog check refuses a plural where English has none). hi "आइटम" has the same singular and plural. ta uses நிலை for the kitchen Stage and for Status (same as the app). The prep sheet's category names "Add-ons" and "Uncategorised" and the "(Extra)" dish suffix come from the server and stay English (menu-approvals module).
+
+### Kitchen Dashboard text that is long for its space (for the reviewer)
+
+Seen in the browser at 1280 and 375 px on 2026-12-04 (Task 6, all six languages). Fixed in code, not wording: the board's list view now scrolls sideways inside its box instead of hiding the Stage column (ta and ml at 1280, English at 375). Still tight, for shorter wording:
+
+| Key | Languages | Where |
+|---|---|---|
+| `kitchenDashboard.menu.none`, the card date | te kn ta ml | Board Grid view at 1280 (4 columns): the right half of each card clips "No menu assigned" and the date |
+| `kitchenStage.*` in the card's stage select | te kn ta ml | Board Grid view at 1280: the stage select is cut at the card edge |
+| `kitchenDashboard.prep.items` | ta ml | Prep sheet meal tabs: the item-count badge runs past the tab |
+| `kitchenDashboard.prep.cookQty` | ta ml | Prep sheet column header wraps to three lines, cut at 375 px |
+| `kitchenDashboard.production.createPo`, the shortfall table | ta | Production Planning at 375 px: button and last column run past the card (English scrolls sideways there too) |
+
+Also seen, other areas: the order page's inventory table (orders area) cuts its last column in ta at 1280; the prep sheet's dish names are unreadable at 375 px in every language including English (issue #163, layout, not wording).

@@ -14,18 +14,19 @@ import { BoardView } from "./_components/board-view";
 import { ProductionList } from "./_components/production-list";
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
 import type { LucideIcon } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Kitchen Dashboard — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("kitchenDashboard.meta");
+  return { title: t("board"), robots: { index: false, follow: false } };
+}
 
 // Four columns (AJ, 2026-09-30): the 3 in-flight stages plus Delivered, which shows a small info card.
-const COLUMNS: { key: KitchenProductionStatus; label: string; icon: LucideIcon; header: string; icon_tint: string }[] = [
-  { key: "PENDING", label: "Pending", icon: Clock, header: "bg-secondary", icon_tint: "text-foreground" },
-  { key: "IN_PREPARATION", label: "In Preparation", icon: ChefHat, header: "bg-tone-teal/10", icon_tint: "text-tone-teal" },
-  { key: "READY", label: "Ready", icon: PackageCheck, header: "bg-info/10", icon_tint: "text-info" },
-  { key: "DELIVERED", label: "Delivered", icon: Truck, header: "bg-success/10", icon_tint: "text-success" },
+const COLUMNS: { key: KitchenProductionStatus; icon: LucideIcon; header: string; icon_tint: string }[] = [
+  { key: "PENDING", icon: Clock, header: "bg-secondary", icon_tint: "text-foreground" },
+  { key: "IN_PREPARATION", icon: ChefHat, header: "bg-tone-teal/10", icon_tint: "text-tone-teal" },
+  { key: "READY", icon: PackageCheck, header: "bg-info/10", icon_tint: "text-info" },
+  { key: "DELIVERED", icon: Truck, header: "bg-success/10", icon_tint: "text-success" },
 ];
 
 export default async function KitchenDashboardPage() {
@@ -34,25 +35,26 @@ export default async function KitchenDashboardPage() {
   await requirePermission({ kitchen: ["view"] }, organizationId);
 
   const [menuSelections, { daysBeforeEvent }] = await Promise.all([listKitchenProductionBoard(organizationId, locationId), getKitchenRules(organizationId)]);
-  const windowText = daysBeforeEvent === 0 ? "today" : `today through the next ${daysBeforeEvent} ${daysBeforeEvent === 1 ? "day" : "days"}`;
+  const [t, tKitchen] = await Promise.all([getTranslations("kitchenDashboard"), getTranslations("kitchenStage")]);
+  const windowText = daysBeforeEvent === 0 ? t("window.today") : t("window.days", { count: daysBeforeEvent });
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Kitchen Dashboard" }]} />
+      <PageBreadcrumb items={[{ label: t("board.breadcrumbDashboard"), href: "/dashboard" }, { label: t("board.title") }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Kitchen Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Confirmed menus in production from {windowText}, through to delivery.</p>
+          <h1 className="text-2xl font-semibold">{t("board.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("board.subtitle", { window: windowText })}</p>
         </div>
         <Button variant="outline" render={<Link href="/kitchen-dashboard/production" />} nativeButton={false}>
-          Production Planning
+          {t("board.productionPlanning")}
         </Button>
       </div>
       <Separator />
 
       {menuSelections.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted-foreground">
-          Nothing in production for {windowText} — confirmed menus show up here once the kitchen team approves them in Menu Approvals.
+          {t("board.empty", { window: windowText })}
         </p>
       ) : (
         <BoardView
@@ -66,14 +68,14 @@ export default async function KitchenDashboardPage() {
               <div key={column.key} data-stage={column.key} className="flex flex-col gap-3">
                 <div className={`flex items-center gap-2 rounded-xl px-4 py-3 ${column.header}`}>
                   <Icon className={`size-4.5 shrink-0 ${column.icon_tint}`} />
-                  <h2 className="font-semibold">{column.label}</h2>
+                  <h2 className="font-semibold">{tKitchen(column.key)}</h2>
                   <Badge variant="secondary" className="ml-auto">
                     {staged.length}
                   </Badge>
                 </div>
                 <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1">
                   {staged.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Nothing here.</p>
+                    <p className="text-xs text-muted-foreground">{t("board.nothingHere")}</p>
                   ) : (
                     staged.map((menuSelection) =>
                       column.key === "DELIVERED" ? (

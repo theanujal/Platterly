@@ -1604,5 +1604,104 @@
         "removeAria": "Remove the {amount} payment"
       }
     }
+  },
+  "kitchenDashboard": {
+    "meta": {
+      "board": "Kitchen Dashboard — Caterly",
+      "prep": "Preparation Sheet — Kitchen Dashboard — Caterly",
+      "production": "Production Planning — Caterly"
+    },
+    "window": {
+      "today": "today",
+      "days": "{count, plural, one {today through the next # day} other {today through the next # days}}"
+    },
+    "when": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "inDays": "In {count} days"
+    },
+    "menu": {
+      "none": "No menu assigned",
+      "multiple": "Multiple menus"
+    },
+    "board": {
+      "breadcrumbDashboard": "Dashboard",
+      "title": "Kitchen Dashboard",
+      "subtitle": "Confirmed menus in production from {window}, through to delivery.",
+      "productionPlanning": "Production Planning",
+      "empty": "Nothing in production for {window} — confirmed menus show up here once the kitchen team approves them in Menu Approvals.",
+      "nothingHere": "Nothing here.",
+      "guests": "{count} guests",
+      "viewDetails": "View Details",
+      "columns": {
+        "order": "Order",
+        "customer": "Customer",
+        "eventType": "Event type",
+        "menu": "Menu",
+        "guests": "Guests",
+        "date": "Date",
+        "when": "When",
+        "stage": "Stage",
+        "viewDetails": "View details"
+      },
+      "viewDetailsFor": "View details for {name}"
+    },
+    "prep": {
+      "previousMeal": "Previous meal",
+      "nextMeal": "Next meal",
+      "meals": "Meals",
+      "items": "{count, plural, one {# item} other {# items}}",
+      "toPrepare": "{items} to prepare",
+      "toPrepareWithMenu": "{items} to prepare · {menu}",
+      "mealPreparation": "{meal} preparation",
+      "cookFor": "Cook for {count} portions ({percent}% extra)",
+      "noDishesForMeal": "No dishes picked for this meal.",
+      "guestQty": "Guest Qty",
+      "cookQty": "Cook Qty ({percent}% extra)",
+      "notAssigned": "Not assigned",
+      "noDishesPlanned": "No dishes have been planned for this order yet.",
+      "notesAria": "Preparation notes",
+      "notesTitle": "Preparation Notes",
+      "updated": "Updated {when}",
+      "noNotes": "No preparation notes for this order. Anything the team adds under Kitchen Notes on the order shows up here.",
+      "print": "Print",
+      "downloadPdf": "Download PDF"
+    },
+    "errors": {
+      "invalidStage": "Pick a kitchen stage.",
+      "stageLocked": "This menu selection's kitchen stage can no longer be changed.",
+      "somethingWrong": "Something went wrong."
+    },
+    "production": {
+      "subtitle": "What the orders with the kitchen for {window} need from the store, worked out from each dish's recipe (guests plus {percent}% extra).",
+      "back": "Back to Kitchen Dashboard",
+      "empty": "No orders are with the kitchen for {window}.",
+      "shortfallTitle": "Shortfall",
+      "shortfallHelp": "Combined need of the orders whose stock is not taken yet, against what is in stock now.",
+      "noShortfall": "Stock covers everything that is still to be taken.",
+      "columns": {
+        "ingredient": "Ingredient",
+        "needed": "Needed",
+        "inStock": "In stock",
+        "shortBy": "Short by"
+      },
+      "createPo": "Create purchase order for the shortfall",
+      "noRecipe": "No recipe",
+      "noRecipeNote": "{dishes} (not counted)",
+      "draftRecipe": "Draft recipe",
+      "draftRecipeNote": "{dishes} (not approved for production, not counted)",
+      "orderLine": "{customer} · {date} · {guests} guests (cook for {servings})",
+      "stockTaken": "Stock taken",
+      "stockNotTaken": "Stock not taken yet",
+      "noNeeds": "No recipe-based needs.",
+      "noNeedsAddGuests": "No recipe-based needs (add the guest count).",
+      "returned": "{quantity} {unit} of {name} returned to stock."
+    }
+  },
+  "stageControl": {
+    "markAs": "Mark as {stage}",
+    "changeStage": "Change stage",
+    "stageSelect": "Kitchen production stage"
   }
 }

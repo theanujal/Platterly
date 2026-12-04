@@ -7,28 +7,43 @@ import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 import { StageSelect } from "./stage-select";
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
 import type { VariantProps } from "class-variance-authority";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 
-export function formatDate(date: Date) {
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+export function formatDate(date: Date, locale: Locale) {
+  return date.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" });
 }
 
 // Shared neutral/info/warning/success/danger legend (AJ, 2026-09-19) — Today
 // and Overdue used to both render "destructive" (same red for two different
 // urgency levels); Overdue is the one that's actually gone wrong.
-export function priority(eventDate: Date): { label: string; variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]> } {
-  const days = Math.ceil((eventDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  if (days < 0) return { label: "Overdue", variant: "danger" };
+export function priority(eventDate: Date): { code: "overdue" | "today" | "tomorrow" | "inDays"; days: number; variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]> } {
+  const days = Math.ceil((eventDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)); // time arithmetic, not display (#162)
+  if (days < 0) return { code: "overdue", days, variant: "danger" };
   // Same orange as "Today" on the Orders card (AJ, 2026-09-27).
-  if (days === 0) return { label: "Today", variant: "orange" };
-  if (days === 1) return { label: "Tomorrow", variant: "info" };
-  return { label: `In ${days} days`, variant: "neutral" };
+  if (days === 0) return { code: "today", days, variant: "orange" };
+  if (days === 1) return { code: "tomorrow", days, variant: "info" };
+  return { code: "inDays", days, variant: "neutral" };
+}
+
+/** The badge text for `priority`, in the person's language. */
+export function usePriorityLabel() {
+  const t = useTranslations("kitchenDashboard.when");
+  return (pr: ReturnType<typeof priority>) => t(pr.code, { count: pr.days });
 }
 
 /** The Menu(s) this Event Type is configured to offer — see menu-approval.ts's KITCHEN_PRODUCTION_INCLUDE comment for why this comes from the Event Type, not the individual selected items. */
-export function menuName(menus: { menu: { name: string } }[]): string {
+export function menuName(menus: { menu: { name: string } }[], labels: { none: string; multiple: string }): string {
   const names = [...new Set(menus.map((m) => m.menu.name))];
-  if (names.length === 0) return "No menu assigned";
-  return names.length === 1 ? names[0] : "Multiple menus";
+  if (names.length === 0) return labels.none;
+  return names.length === 1 ? names[0] : labels.multiple;
+}
+
+/** `menuName` with its two fixed labels in the person's language. */
+export function useMenuName() {
+  const t = useTranslations("kitchenDashboard.menu");
+  return (menus: { menu: { name: string } }[]) => menuName(menus, { none: t("none"), multiple: t("multiple") });
 }
 
 export interface ProductionCardMenuSelection {
@@ -58,8 +73,11 @@ function Field({ icon: Icon, children }: { icon: typeof Calendar; children: Reac
 }
 
 export function ProductionCard({ menuSelection }: { menuSelection: ProductionCardMenuSelection }) {
+  const t = useTranslations("kitchenDashboard.board");
+  const locale = useLocale() as Locale;
+  const priorityLabel = usePriorityLabel();
   const pr = priority(menuSelection.event.startDate);
-  const menu = menuName(menuSelection.event.eventType.menus);
+  const menu = useMenuName()(menuSelection.event.eventType.menus);
 
   return (
     // border + ring-0 (AJ, 2026-09-19) — Card's own default `ring-1
@@ -73,7 +91,7 @@ export function ProductionCard({ menuSelection }: { menuSelection: ProductionCar
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="font-semibold">{menuSelection.event.customer.name}</CardTitle>
-          <Badge variant={pr.variant}>{pr.label}</Badge>
+          <Badge variant={pr.variant}>{priorityLabel(pr)}</Badge>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
@@ -85,12 +103,12 @@ export function ProductionCard({ menuSelection }: { menuSelection: ProductionCar
         <div className="flex gap-4">
           <div className="flex flex-1 flex-col gap-2">
             <Field icon={Calendar}>{menuSelection.event.eventType.name}</Field>
-            <Field icon={Users}>{menuSelection.event.guestCount ?? 0} guests</Field>
+            <Field icon={Users}>{t("guests", { count: menuSelection.event.guestCount ?? 0 })}</Field>
           </div>
           <div className="w-px shrink-0 bg-border" />
           <div className="flex flex-1 flex-col gap-2">
             <Field icon={ConciergeBell}>{menu}</Field>
-            <Field icon={Calendar}>{formatDate(menuSelection.event.startDate)}</Field>
+            <Field icon={Calendar}>{formatDate(menuSelection.event.startDate, locale)}</Field>
           </div>
         </div>
         {menuSelection.event.assignedKitchen && (
@@ -118,7 +136,7 @@ export function ProductionCard({ menuSelection }: { menuSelection: ProductionCar
             render={<Link href={`/kitchen-dashboard/${menuSelection.id}`} />}
             nativeButton={false}
           >
-            View Details
+            {t("viewDetails")}
             <ArrowRight className="size-3.5" />
           </Button>
           <StageSelect menuSelectionId={menuSelection.id} currentStage={menuSelection.kitchenProductionStatus} />
@@ -131,13 +149,14 @@ export function ProductionCard({ menuSelection }: { menuSelection: ProductionCar
 /** Delivered column's small info card (AJ, 2026-09-30): order number, customer, guests and event type — no actions. */
 export function DeliveredCard({ menuSelection }: { menuSelection: ProductionCardMenuSelection & { event: { order: { orderNumber: string | null } | null } } }) {
   const { event } = menuSelection;
+  const t = useTranslations("kitchenDashboard.board");
   return (
     <Card size="sm" className="border border-border ring-0">
       <CardContent className="flex items-center justify-between gap-3 text-sm">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate font-semibold">{event.customer.name}</span>
           <span className="truncate text-xs text-muted-foreground">
-            {event.eventType.name} · {event.guestCount ?? 0} guests
+            {event.eventType.name} · {t("guests", { count: event.guestCount ?? 0 })}
           </span>
         </div>
         {event.order?.orderNumber && <Badge variant="neutral">{event.order.orderNumber}</Badge>}

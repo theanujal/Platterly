@@ -31,6 +31,7 @@ interface StageSelectProps {
 
 export function StageSelect({ menuSelectionId, currentStage }: StageSelectProps) {
   const tKitchen = useTranslations("kitchenStage");
+  const tControl = useTranslations("stageControl");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export function StageSelect({ menuSelectionId, currentStage }: StageSelectProps)
       >
         <SelectTrigger
           size="md"
-          aria-label="Kitchen production stage"
+          aria-label={tControl("stageSelect")}
           className={`border-transparent px-3 font-medium ${STAGE_STYLE[stage]}`}
         >
           <SelectValue />

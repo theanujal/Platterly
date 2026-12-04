@@ -1604,5 +1604,104 @@
         "removeAria": "{amount} ಪಾವತಿ ತೆಗೆದುಹಾಕಿ"
       }
     }
+  },
+  "kitchenDashboard": {
+    "meta": {
+      "board": "ಅಡುಗೆಮನೆ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ — Caterly",
+      "prep": "ತಯಾರಿ ಹಾಳೆ — ಅಡುಗೆಮನೆ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ — Caterly",
+      "production": "ಉತ್ಪಾದನಾ ಯೋಜನೆ — Caterly"
+    },
+    "window": {
+      "today": "ಇಂದು",
+      "days": "{count, plural, one {ಇಂದು ಮತ್ತು ಮುಂದಿನ # ದಿನ} other {ಇಂದು ಮತ್ತು ಮುಂದಿನ # ದಿನಗಳು}}"
+    },
+    "when": {
+      "overdue": "ಬಾಕಿ ಮೀರಿದೆ",
+      "today": "ಇಂದು",
+      "tomorrow": "ನಾಳೆ",
+      "inDays": "{count} ದಿನಗಳಲ್ಲಿ"
+    },
+    "menu": {
+      "none": "ಮೆನು ನಿಯೋಜಿಸಿಲ್ಲ",
+      "multiple": "ಹಲವು ಮೆನುಗಳು"
+    },
+    "board": {
+      "breadcrumbDashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+      "title": "ಅಡುಗೆಮನೆ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+      "subtitle": "ತಯಾರಿಯಲ್ಲಿರುವ ದೃಢೀಕರಿಸಿದ ಮೆನುಗಳು ({window}), ತಲುಪಿಸುವವರೆಗೆ.",
+      "productionPlanning": "ಉತ್ಪಾದನಾ ಯೋಜನೆ",
+      "empty": "ತಯಾರಿಯಲ್ಲಿ ಏನೂ ಇಲ್ಲ ({window}) — ಅಡುಗೆಮನೆ ತಂಡ ಮೆನು ಅನುಮೋದನೆಗಳಲ್ಲಿ ಅನುಮೋದಿಸಿದ ನಂತರ ದೃಢೀಕರಿಸಿದ ಮೆನುಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+      "nothingHere": "ಇಲ್ಲಿ ಏನೂ ಇಲ್ಲ.",
+      "guests": "{count} ಅತಿಥಿಗಳು",
+      "viewDetails": "ವಿವರಗಳನ್ನು ನೋಡಿ",
+      "columns": {
+        "order": "ಆರ್ಡರ್",
+        "customer": "ಗ್ರಾಹಕ",
+        "eventType": "ಈವೆಂಟ್ ಪ್ರಕಾರ",
+        "menu": "ಮೆನು",
+        "guests": "ಅತಿಥಿಗಳು",
+        "date": "ದಿನಾಂಕ",
+        "when": "ಯಾವಾಗ",
+        "stage": "ಹಂತ",
+        "viewDetails": "ವಿವರಗಳನ್ನು ನೋಡಿ"
+      },
+      "viewDetailsFor": "{name} ವಿವರಗಳನ್ನು ನೋಡಿ"
+    },
+    "prep": {
+      "previousMeal": "ಹಿಂದಿನ ಊಟ",
+      "nextMeal": "ಮುಂದಿನ ಊಟ",
+      "meals": "ಊಟಗಳು",
+      "items": "{count, plural, one {# ಐಟಂ} other {# ಐಟಂಗಳು}}",
+      "toPrepare": "ತಯಾರಿಸಬೇಕಾದವು: {items}",
+      "toPrepareWithMenu": "ತಯಾರಿಸಬೇಕಾದವು: {items} · {menu}",
+      "mealPreparation": "{meal} ತಯಾರಿ",
+      "cookFor": "{count} ಜನರಿಗೆ ಅಡುಗೆ ಮಾಡಿ ({percent}% ಹೆಚ್ಚುವರಿ)",
+      "noDishesForMeal": "ಈ ಊಟಕ್ಕೆ ಖಾದ್ಯಗಳನ್ನು ಆರಿಸಿಲ್ಲ.",
+      "guestQty": "ಅತಿಥಿ ಪ್ರಮಾಣ",
+      "cookQty": "ಅಡುಗೆ ಪ್ರಮಾಣ ({percent}% ಹೆಚ್ಚುವರಿ)",
+      "notAssigned": "ನಿಯೋಜಿಸಿಲ್ಲ",
+      "noDishesPlanned": "ಈ ಆರ್ಡರ್‌ಗೆ ಇನ್ನೂ ಯಾವುದೇ ಖಾದ್ಯಗಳನ್ನು ಯೋಜಿಸಿಲ್ಲ.",
+      "notesAria": "ತಯಾರಿ ಟಿಪ್ಪಣಿಗಳು",
+      "notesTitle": "ತಯಾರಿ ಟಿಪ್ಪಣಿಗಳು",
+      "updated": "ನವೀಕರಿಸಲಾಗಿದೆ: {when}",
+      "noNotes": "ಈ ಆರ್ಡರ್‌ಗೆ ತಯಾರಿ ಟಿಪ್ಪಣಿಗಳಿಲ್ಲ. ಆರ್ಡರ್‌ನ ಅಡುಗೆಮನೆ ಟಿಪ್ಪಣಿಗಳಲ್ಲಿ ತಂಡ ಸೇರಿಸುವುದು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.",
+      "print": "ಮುದ್ರಿಸಿ",
+      "downloadPdf": "PDF ಡೌನ್‌ಲೋಡ್"
+    },
+    "errors": {
+      "invalidStage": "ಅಡುಗೆಮನೆ ಹಂತವನ್ನು ಆರಿಸಿ.",
+      "stageLocked": "ಈ ಮೆನುವಿನ ಅಡುಗೆಮನೆ ಹಂತವನ್ನು ಇನ್ನು ಬದಲಾಯಿಸಲಾಗದು.",
+      "somethingWrong": "ಏನೋ ತಪ್ಪಾಗಿದೆ."
+    },
+    "production": {
+      "subtitle": "ಅಡುಗೆಮನೆಯಲ್ಲಿರುವ ಆರ್ಡರ್‌ಗಳಿಗೆ ({window}) ಸ್ಟೋರ್‌ನಿಂದ ಬೇಕಾದದ್ದು, ಪ್ರತಿ ಖಾದ್ಯದ ರೆಸಿಪಿಯಿಂದ ಲೆಕ್ಕ (ಅತಿಥಿಗಳು ಮತ್ತು {percent}% ಹೆಚ್ಚುವರಿ).",
+      "back": "ಅಡುಗೆಮನೆ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ",
+      "empty": "ಅಡುಗೆಮನೆಯಲ್ಲಿ ಯಾವುದೇ ಆರ್ಡರ್ ಇಲ್ಲ ({window}).",
+      "shortfallTitle": "ಕೊರತೆ",
+      "shortfallHelp": "ಇನ್ನೂ ಸ್ಟಾಕ್ ತೆಗೆದುಕೊಳ್ಳದ ಆರ್ಡರ್‌ಗಳ ಒಟ್ಟು ಅಗತ್ಯ, ಈಗಿನ ಸ್ಟಾಕ್‌ಗೆ ಹೋಲಿಸಿ.",
+      "noShortfall": "ತೆಗೆದುಕೊಳ್ಳಬೇಕಾದ ಎಲ್ಲವೂ ಸ್ಟಾಕ್‌ನಲ್ಲಿದೆ.",
+      "columns": {
+        "ingredient": "ಪದಾರ್ಥ",
+        "needed": "ಬೇಕಾದದ್ದು",
+        "inStock": "ಸ್ಟಾಕ್‌ನಲ್ಲಿ",
+        "shortBy": "ಕೊರತೆ"
+      },
+      "createPo": "ಕೊರತೆಗೆ ಖರೀದಿ ಆರ್ಡರ್ ರಚಿಸಿ",
+      "noRecipe": "ರೆಸಿಪಿ ಇಲ್ಲ",
+      "noRecipeNote": "{dishes} (ಎಣಿಸಿಲ್ಲ)",
+      "draftRecipe": "ಡ್ರಾಫ್ಟ್ ರೆಸಿಪಿ",
+      "draftRecipeNote": "{dishes} (ಉತ್ಪಾದನೆಗೆ ಅನುಮೋದಿಸಿಲ್ಲ, ಎಣಿಸಿಲ್ಲ)",
+      "orderLine": "{customer} · {date} · {guests} ಅತಿಥಿಗಳು ({servings} ಜನರಿಗೆ ಅಡುಗೆ)",
+      "stockTaken": "ಸ್ಟಾಕ್ ತೆಗೆದುಕೊಳ್ಳಲಾಗಿದೆ",
+      "stockNotTaken": "ಇನ್ನೂ ಸ್ಟಾಕ್ ತೆಗೆದುಕೊಂಡಿಲ್ಲ",
+      "noNeeds": "ರೆಸಿಪಿ ಆಧಾರಿತ ಅಗತ್ಯಗಳಿಲ್ಲ.",
+      "noNeedsAddGuests": "ರೆಸಿಪಿ ಆಧಾರಿತ ಅಗತ್ಯಗಳಿಲ್ಲ (ಅತಿಥಿಗಳ ಸಂಖ್ಯೆ ಸೇರಿಸಿ).",
+      "returned": "{quantity} {unit} {name} ಸ್ಟಾಕ್‌ಗೆ ಹಿಂತಿರುಗಿದೆ."
+    }
+  },
+  "stageControl": {
+    "markAs": "{stage} ಎಂದು ಗುರುತಿಸಿ",
+    "changeStage": "ಹಂತ ಬದಲಿಸಿ",
+    "stageSelect": "ಅಡುಗೆಮನೆ ಉತ್ಪಾದನಾ ಹಂತ"
   }
 }

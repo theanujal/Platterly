@@ -3,26 +3,33 @@ import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StageSelect } from "./stage-select";
-import { formatDate, menuName, priority, type ProductionCardMenuSelection } from "./production-card";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { formatDate, priority, useMenuName, usePriorityLabel, type ProductionCardMenuSelection } from "./production-card";
 
 const HEAD = "h-12 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
 /** The Kitchen Dashboard's list view: one row per confirmed menu, same data as the cards, stage changeable inline. */
 export function ProductionList({ menuSelections }: { menuSelections: (ProductionCardMenuSelection & { event: { order: { orderNumber: string | null } | null } })[] }) {
+  const t = useTranslations("kitchenDashboard.board");
+  const locale = useLocale() as Locale;
+  const priorityLabel = usePriorityLabel();
+  const menuName = useMenuName();
   return (
-    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    // overflow-x-auto, not hidden: a wider table (narrow screens, longer languages) scrolls inside the box instead of hiding the Stage column.
+    <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
       <Table>
         <TableHeader className="bg-muted">
           <TableRow>
-            <TableHead className={HEAD}>Order</TableHead>
-            <TableHead className={HEAD}>Customer</TableHead>
-            <TableHead className={HEAD}>Event type</TableHead>
-            <TableHead className={HEAD}>Menu</TableHead>
-            <TableHead className={HEAD}>Guests</TableHead>
-            <TableHead className={HEAD}>Date</TableHead>
-            <TableHead className={HEAD}>When</TableHead>
-            <TableHead className={HEAD}>Stage</TableHead>
-            <TableHead className={`${HEAD} w-12`}><span className="sr-only">View details</span></TableHead>
+            <TableHead className={HEAD}>{t("columns.order")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.customer")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.eventType")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.menu")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.guests")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.date")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.when")}</TableHead>
+            <TableHead className={HEAD}>{t("columns.stage")}</TableHead>
+            <TableHead className={`${HEAD} w-12`}><span className="sr-only">{t("columns.viewDetails")}</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -43,9 +50,9 @@ export function ProductionList({ menuSelections }: { menuSelections: (Production
                 <TableCell className="px-3 py-3 text-sm">{ms.event.eventType.name}</TableCell>
                 <TableCell className="px-3 py-3 text-sm">{menuName(ms.event.eventType.menus)}</TableCell>
                 <TableCell className="px-3 py-3 text-sm">{ms.event.guestCount ?? 0}</TableCell>
-                <TableCell className="px-3 py-3 text-sm text-muted-foreground">{formatDate(ms.event.startDate)}</TableCell>
+                <TableCell className="px-3 py-3 text-sm text-muted-foreground">{formatDate(ms.event.startDate, locale)}</TableCell>
                 <TableCell className="px-3 py-3">
-                  <Badge variant={pr.variant}>{pr.label}</Badge>
+                  <Badge variant={pr.variant}>{priorityLabel(pr)}</Badge>
                 </TableCell>
                 <TableCell className="px-3 py-3">
                   <StageSelect menuSelectionId={ms.id} currentStage={ms.kitchenProductionStatus} />
@@ -53,8 +60,8 @@ export function ProductionList({ menuSelections }: { menuSelections: (Production
                 <TableCell className="px-3 py-3 text-right">
                   <Link
                     href={`/kitchen-dashboard/${ms.id}`}
-                    aria-label={`View details for ${ms.event.customer.name}`}
-                    title="View details"
+                    aria-label={t("viewDetailsFor", { name: ms.event.customer.name })}
+                    title={t("columns.viewDetails")}
                     className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <ChevronRight className="size-5" />

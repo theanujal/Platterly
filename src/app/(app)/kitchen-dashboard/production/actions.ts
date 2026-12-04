@@ -5,6 +5,11 @@ import { userMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { returnOrderItem, sendOrderItems } from "@/modules/production/production";
+import { getTranslations } from "next-intl/server";
+import type { Translate } from "@/lib/errors";
+
+/** The person's translator over the whole catalog, loosely typed for the keys a ValidationError carries (Languages L2). */
+const translator = async () => (await getTranslations()) as unknown as Translate;
 
 export type SendItemsResult = { ok: true; shortages: { name: string; short: number }[] } | { ok: false; error: string };
 export type ReturnItemResult = { ok: true; message: string } | { ok: false; error: string };
@@ -26,7 +31,8 @@ export async function sendOrderItemsAction(orderId: string): Promise<SendItemsRe
     refresh(orderId);
     return { ok: true, shortages: result.shortages };
   } catch (error) {
-    return { ok: false, error: userMessage(error, "Something went wrong.") };
+    const t = await translator();
+    return { ok: false, error: userMessage(error, t("kitchenDashboard.errors.somethingWrong"), t) };
   }
 }
 
@@ -38,8 +44,10 @@ export async function returnOrderItemAction(orderId: string, inventoryId: string
   try {
     const result = await returnOrderItem(organizationId, orderId, inventoryId, session.user.id);
     refresh(orderId);
-    return { ok: true, message: `${result.quantity} ${result.unit} of ${result.name} returned to stock.` };
+    const t = await translator();
+    return { ok: true, message: t("kitchenDashboard.production.returned", { quantity: result.quantity, unit: result.unit, name: result.name }) };
   } catch (error) {
-    return { ok: false, error: userMessage(error, "Something went wrong.") };
+    const t = await translator();
+    return { ok: false, error: userMessage(error, t("kitchenDashboard.errors.somethingWrong"), t) };
   }
 }

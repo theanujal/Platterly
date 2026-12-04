@@ -5,10 +5,12 @@ import { ChevronLeft, ChevronRight, ImageOff, Users, UtensilsCrossed } from "luc
 import { Button } from "@/components/ui/button";
 import { cookQuantity } from "@/modules/menu-approvals/kitchen-production-status";
 import { cn } from "cn";
+import { useTranslations } from "next-intl";
+import type { MealType } from "@/generated/prisma/enums";
 
 export interface PrepMeal {
   key: string;
-  label: string;
+  mealType: MealType;
   dateLabel: string;
   menuName: string | null;
   categories: { name: string; items: { name: string; image: string | null; guestQuantity: number; cookQuantity: number }[] }[];
@@ -18,7 +20,6 @@ export interface PrepMeal {
 const CATEGORY_TINTS = ["bg-tone-orange/10", "bg-success/10", "bg-info/10", "bg-tone-violet/10", "bg-tone-teal/10"];
 
 const itemCount = (meal: PrepMeal) => meal.categories.reduce((n, c) => n + c.items.length, 0);
-const itemsLabel = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 /**
  * The selected meal's dishes, grouped by category with guest and cook quantities.
@@ -26,6 +27,9 @@ const itemsLabel = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
  * only once it has 3 or more meals to page through.
  */
 export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals: PrepMeal[]; guests: number; extraPercent: number; isMultiOrder: boolean }) {
+  const t = useTranslations("kitchenDashboard");
+  const tMeal = useTranslations("mealType");
+  const itemsLabel = (count: number) => t("prep.items", { count });
   const [selectedKey, setSelectedKey] = useState(meals[0]?.key);
   const selected = meals.find((m) => m.key === selectedKey) ?? meals[0];
   const selectedIndex = meals.indexOf(selected);
@@ -40,11 +44,11 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
       {isMultiOrder && (
       <div className="flex items-center gap-2">
         {showArrows && (
-          <Button variant="outline" size="icon" aria-label="Previous meal" disabled={selectedIndex === 0} onClick={() => step(-1)}>
+          <Button variant="outline" size="icon" aria-label={t("prep.previousMeal")} disabled={selectedIndex === 0} onClick={() => step(-1)}>
             <ChevronLeft />
           </Button>
         )}
-        <div role="tablist" aria-label="Meals" className="flex flex-1 gap-3 overflow-x-auto p-0.5">
+        <div role="tablist" aria-label={t("prep.meals")} className="flex flex-1 gap-3 overflow-x-auto p-0.5">
           {meals.map((meal) => (
             <button
               key={meal.key}
@@ -58,7 +62,7 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
               )}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{meal.label}</span>
+                <span className="font-semibold">{tMeal(meal.mealType)}</span>
                 <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">{itemsLabel(itemCount(meal))}</span>
               </span>
               <span className="text-xs text-muted-foreground">{meal.dateLabel}</span>
@@ -66,46 +70,46 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
           ))}
         </div>
         {showArrows && (
-          <Button variant="outline" size="icon" aria-label="Next meal" disabled={selectedIndex === meals.length - 1} onClick={() => step(1)}>
+          <Button variant="outline" size="icon" aria-label={t("prep.nextMeal")} disabled={selectedIndex === meals.length - 1} onClick={() => step(1)}>
             <ChevronRight />
           </Button>
         )}
       </div>
       )}
 
-      <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4" aria-label={`${selected.label} preparation`}>
+      <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4" aria-label={t("prep.mealPreparation", { meal: tMeal(selected.mealType) })}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <UtensilsCrossed className="size-6" />
             </span>
             <div>
-              <h2 className="text-lg font-semibold">{selected.label}</h2>
+              <h2 className="text-lg font-semibold">{tMeal(selected.mealType)}</h2>
               <p className="text-sm text-muted-foreground">
-                {itemsLabel(itemCount(selected))} to prepare{selected.menuName ? ` · ${selected.menuName}` : ""}
+                {selected.menuName ? t("prep.toPrepareWithMenu", { items: itemsLabel(itemCount(selected)), menu: selected.menuName }) : t("prep.toPrepare", { items: itemsLabel(itemCount(selected)) })}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-lg bg-secondary px-4 py-2 text-sm">
             <Users className="size-5 text-muted-foreground" />
             <div>
-              <p className="font-medium">{guests} guests</p>
+              <p className="font-medium">{t("board.guests", { count: guests })}</p>
               <p className="text-xs text-muted-foreground">
-                Cook for {cookGuests} portions ({extraPercent}% extra)
+                {t("prep.cookFor", { count: cookGuests, percent: extraPercent })}
               </p>
             </div>
           </div>
         </div>
 
-        {selected.categories.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No dishes picked for this meal.</p>}
+        {selected.categories.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("prep.noDishesForMeal")}</p>}
         {selected.categories.map((category, index) => (
           <div key={category.name} className="overflow-hidden rounded-lg border border-border">
             <div className={cn("grid grid-cols-[1fr_5rem_7rem] items-center gap-2 px-4 py-2.5 text-sm sm:grid-cols-[1fr_8rem_10rem]", CATEGORY_TINTS[index % CATEGORY_TINTS.length])}>
               <span className="font-semibold">
                 {category.name} <span className="font-normal text-muted-foreground">({itemsLabel(category.items.length)})</span>
               </span>
-              <span className="text-right text-xs text-muted-foreground">Guest Qty</span>
-              <span className="text-right text-xs text-muted-foreground">Cook Qty ({extraPercent}% extra)</span>
+              <span className="text-right text-xs text-muted-foreground">{t("prep.guestQty")}</span>
+              <span className="text-right text-xs text-muted-foreground">{t("prep.cookQty", { percent: extraPercent })}</span>
             </div>
             <ul className="divide-y divide-border">
               {category.items.map((item, i) => (

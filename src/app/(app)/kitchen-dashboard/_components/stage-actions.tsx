@@ -18,6 +18,7 @@ const STAGES: KitchenProductionStatus[] = ["PENDING", "IN_PREPARATION", "READY",
  */
 export function StageActions({ menuSelectionId, currentStage }: { menuSelectionId: string; currentStage: KitchenProductionStatus }) {
   const tKitchen = useTranslations("kitchenStage");
+  const tControl = useTranslations("stageControl");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -40,14 +41,14 @@ export function StageActions({ menuSelectionId, currentStage }: { menuSelectionI
       <div className="flex">
         {next && (
           <Button className="rounded-r-none" disabled={pending} onClick={() => move(next)}>
-            Mark as {tKitchen(next)}
+            {tControl("markAs", { stage: tKitchen(next) })}
           </Button>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button aria-label="Change stage" disabled={pending} className={next ? "rounded-l-none border-l-primary-foreground/30 px-2.5" : ""} />}
+            render={<Button aria-label={tControl("changeStage")} disabled={pending} className={next ? "rounded-l-none border-l-primary-foreground/30 px-2.5" : ""} />}
           >
-            {!next && "Delivered"}
+            {!next && tKitchen("DELIVERED")}
             <ChevronDown />
           </DropdownMenuTrigger>
           <DropdownMenuContent>

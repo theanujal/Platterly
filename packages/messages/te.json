@@ -1604,5 +1604,104 @@
         "removeAria": "{amount} చెల్లింపు తీసివేయండి"
       }
     }
+  },
+  "kitchenDashboard": {
+    "meta": {
+      "board": "కిచెన్ డాష్‌బోర్డ్ — Caterly",
+      "prep": "తయారీ షీట్ — కిచెన్ డాష్‌బోర్డ్ — Caterly",
+      "production": "ప్రొడక్షన్ ప్లానింగ్ — Caterly"
+    },
+    "window": {
+      "today": "ఈరోజు",
+      "days": "{count, plural, one {ఈరోజు, తర్వాతి # రోజు} other {ఈరోజు, తర్వాతి # రోజులు}}"
+    },
+    "when": {
+      "overdue": "గడువు దాటింది",
+      "today": "ఈరోజు",
+      "tomorrow": "రేపు",
+      "inDays": "{count} రోజుల్లో"
+    },
+    "menu": {
+      "none": "మెనూ కేటాయించలేదు",
+      "multiple": "పలు మెనూలు"
+    },
+    "board": {
+      "breadcrumbDashboard": "డాష్‌బోర్డ్",
+      "title": "కిచెన్ డాష్‌బోర్డ్",
+      "subtitle": "తయారీలో ఉన్న నిర్ధారించిన మెనూలు ({window}), డెలివరీ వరకు.",
+      "productionPlanning": "ప్రొడక్షన్ ప్లానింగ్",
+      "empty": "తయారీలో ఏమీ లేదు ({window}) — కిచెన్ టీమ్ మెనూ ఆమోదాల్లో ఆమోదించాక నిర్ధారించిన మెనూలు ఇక్కడ కనిపిస్తాయి.",
+      "nothingHere": "ఇక్కడ ఏమీ లేదు.",
+      "guests": "{count} అతిథులు",
+      "viewDetails": "వివరాలు చూడండి",
+      "columns": {
+        "order": "ఆర్డర్",
+        "customer": "కస్టమర్",
+        "eventType": "ఈవెంట్ రకం",
+        "menu": "మెనూ",
+        "guests": "అతిథులు",
+        "date": "తేదీ",
+        "when": "ఎప్పుడు",
+        "stage": "దశ",
+        "viewDetails": "వివరాలు చూడండి"
+      },
+      "viewDetailsFor": "{name} వివరాలు చూడండి"
+    },
+    "prep": {
+      "previousMeal": "మునుపటి భోజనం",
+      "nextMeal": "తదుపరి భోజనం",
+      "meals": "భోజనాలు",
+      "items": "{count, plural, one {# ఐటెమ్} other {# ఐటెమ్‌లు}}",
+      "toPrepare": "తయారు చేయాల్సినవి: {items}",
+      "toPrepareWithMenu": "తయారు చేయాల్సినవి: {items} · {menu}",
+      "mealPreparation": "{meal} తయారీ",
+      "cookFor": "{count} మందికి వండండి ({percent}% అదనం)",
+      "noDishesForMeal": "ఈ భోజనానికి వంటకాలు ఎంచుకోలేదు.",
+      "guestQty": "అతిథుల పరిమాణం",
+      "cookQty": "వండే పరిమాణం ({percent}% అదనం)",
+      "notAssigned": "కేటాయించలేదు",
+      "noDishesPlanned": "ఈ ఆర్డర్‌కు ఇంకా వంటకాలు ప్లాన్ చేయలేదు.",
+      "notesAria": "తయారీ నోట్స్",
+      "notesTitle": "తయారీ నోట్స్",
+      "updated": "అప్‌డేట్: {when}",
+      "noNotes": "ఈ ఆర్డర్‌కు తయారీ నోట్స్ లేవు. ఆర్డర్‌లోని కిచెన్ నోట్స్‌లో టీమ్ జోడించినవి ఇక్కడ కనిపిస్తాయి.",
+      "print": "ప్రింట్",
+      "downloadPdf": "PDF డౌన్‌లోడ్"
+    },
+    "errors": {
+      "invalidStage": "కిచెన్ దశను ఎంచుకోండి.",
+      "stageLocked": "ఈ మెనూ కిచెన్ దశను ఇక మార్చలేరు.",
+      "somethingWrong": "ఏదో తప్పు జరిగింది."
+    },
+    "production": {
+      "subtitle": "కిచెన్‌లో ఉన్న ఆర్డర్‌లకు ({window}) స్టోర్ నుండి కావాల్సినవి, ప్రతి వంటకం రెసిపీ ఆధారంగా (అతిథులు, {percent}% అదనం).",
+      "back": "కిచెన్ డాష్‌బోర్డ్‌కు వెనక్కి",
+      "empty": "కిచెన్‌లో ఆర్డర్‌లు లేవు ({window}).",
+      "shortfallTitle": "కొరత",
+      "shortfallHelp": "ఇంకా స్టాక్ తీసుకోని ఆర్డర్‌ల మొత్తం అవసరం, ఇప్పుడున్న స్టాక్‌తో పోల్చి.",
+      "noShortfall": "ఇంకా తీసుకోవాల్సినదంతా స్టాక్‌లో ఉంది.",
+      "columns": {
+        "ingredient": "పదార్థం",
+        "needed": "అవసరం",
+        "inStock": "స్టాక్‌లో",
+        "shortBy": "కొరత"
+      },
+      "createPo": "కొరతకు కొనుగోలు ఆర్డర్ సృష్టించండి",
+      "noRecipe": "రెసిపీ లేదు",
+      "noRecipeNote": "{dishes} (లెక్కలోకి రాలేదు)",
+      "draftRecipe": "డ్రాఫ్ట్ రెసిపీ",
+      "draftRecipeNote": "{dishes} (ప్రొడక్షన్‌కు ఆమోదం లేదు, లెక్కలోకి రాలేదు)",
+      "orderLine": "{customer} · {date} · {guests} అతిథులు ({servings} మందికి వండాలి)",
+      "stockTaken": "స్టాక్ తీసుకున్నారు",
+      "stockNotTaken": "ఇంకా స్టాక్ తీసుకోలేదు",
+      "noNeeds": "రెసిపీ ఆధారిత అవసరాలు లేవు.",
+      "noNeedsAddGuests": "రెసిపీ ఆధారిత అవసరాలు లేవు (అతిథుల సంఖ్య జోడించండి).",
+      "returned": "{quantity} {unit} {name} స్టాక్‌కు తిరిగి వచ్చింది."
+    }
+  },
+  "stageControl": {
+    "markAs": "{stage}గా గుర్తించండి",
+    "changeStage": "దశ మార్చండి",
+    "stageSelect": "కిచెన్ ప్రొడక్షన్ దశ"
   }
 }

@@ -10,57 +10,61 @@ import { Separator } from "@/components/ui/separator";
 import { ArrowLeft } from "lucide-react";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 
-export const metadata: Metadata = {
-  title: "Production Planning — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("kitchenDashboard.meta");
+  return { title: t("production"), robots: { index: false, follow: false } };
+}
 
-const formatDate = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const formatDate = (d: Date, locale: Locale) => d.toLocaleDateString(intlLocale(locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export default async function ProductionPlanningPage() {
   const { organizationId, session } = await requireActiveOrganization();
   const { locationId } = await getActiveLocation(organizationId, session.user.id);
   await requirePermission({ kitchen: ["view"] }, organizationId);
   const [plan, canBuy] = await Promise.all([getProductionPlan(organizationId, locationId), hasPermission({ inventory: ["create"] }, organizationId)]);
-  const windowText = plan.daysBeforeEvent === 0 ? "today" : `today through the next ${plan.daysBeforeEvent} ${plan.daysBeforeEvent === 1 ? "day" : "days"}`;
+  const [t, locale] = await Promise.all([getTranslations("kitchenDashboard"), getLocale() as Promise<Locale>]);
+  const windowText = plan.daysBeforeEvent === 0 ? t("window.today") : t("window.days", { count: plan.daysBeforeEvent });
   const buyLink = `/purchasing/new?items=${plan.shortfalls.map((s) => `${s.inventoryId}:${s.short}`).join(",")}`;
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Kitchen Dashboard", href: "/kitchen-dashboard" }, { label: "Production Planning" }]} />
+      <PageBreadcrumb items={[{ label: t("board.breadcrumbDashboard"), href: "/dashboard" }, { label: t("board.title"), href: "/kitchen-dashboard" }, { label: t("board.productionPlanning") }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Production Planning</h1>
-          <p className="text-sm text-muted-foreground">What the orders with the kitchen for {windowText} need from the store, worked out from each dish&apos;s recipe (guests plus {plan.extraPercent}% extra).</p>
+          <h1 className="text-2xl font-semibold">{t("board.productionPlanning")}</h1>
+          <p className="text-sm text-muted-foreground">{t("production.subtitle", { window: windowText, percent: plan.extraPercent })}</p>
         </div>
         <Button variant="outline" render={<Link href="/kitchen-dashboard" />} nativeButton={false}>
-          <ArrowLeft /> Back to Kitchen Dashboard
+          <ArrowLeft /> {t("production.back")}
         </Button>
       </div>
       <Separator />
 
       {plan.orders.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">No orders are with the kitchen for {windowText}.</p>
+        <p className="py-12 text-center text-sm text-muted-foreground">{t("production.empty", { window: windowText })}</p>
       ) : (
         <>
           <Card>
             <CardHeader>
-              <CardTitle>Shortfall</CardTitle>
-              <p className="text-sm text-muted-foreground">Combined need of the orders whose stock is not taken yet, against what is in stock now.</p>
+              <CardTitle>{t("production.shortfallTitle")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("production.shortfallHelp")}</p>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {plan.shortfalls.length === 0 ? (
-                <p className="text-sm text-muted-foreground" data-testid="no-shortfall">Stock covers everything that is still to be taken.</p>
+                <p className="text-sm text-muted-foreground" data-testid="no-shortfall">{t("production.noShortfall")}</p>
               ) : (
                 <>
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Ingredient</TableHead>
-                        <TableHead>Needed</TableHead>
-                        <TableHead>In stock</TableHead>
-                        <TableHead>Short by</TableHead>
+                        <TableHead>{t("production.columns.ingredient")}</TableHead>
+                        <TableHead>{t("production.columns.needed")}</TableHead>
+                        <TableHead>{t("production.columns.inStock")}</TableHead>
+                        <TableHead>{t("production.columns.shortBy")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -84,7 +88,7 @@ export default async function ProductionPlanningPage() {
                   </Table>
                   {canBuy && (
                     <Button className="self-start" render={<Link href={buyLink} />} nativeButton={false}>
-                      Create purchase order for the shortfall
+                      {t("production.createPo")}
                     </Button>
                   )}
                 </>
@@ -94,13 +98,13 @@ export default async function ProductionPlanningPage() {
 
           {plan.missingRecipe.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              <Badge variant="warning">No recipe</Badge> {plan.missingRecipe.join(", ")} (not counted)
+              <Badge variant="warning">{t("production.noRecipe")}</Badge> {t("production.noRecipeNote", { dishes: plan.missingRecipe.join(", ") })}
             </p>
           )}
 
           {plan.draftRecipes.length > 0 && (
             <p className="text-sm text-muted-foreground" data-testid="production-draft-recipes">
-              <Badge variant="warning">Draft recipe</Badge> {plan.draftRecipes.join(", ")} (not approved for production, not counted)
+              <Badge variant="warning">{t("production.draftRecipe")}</Badge> {t("production.draftRecipeNote", { dishes: plan.draftRecipes.join(", ") })}
             </p>
           )}
 
@@ -112,14 +116,14 @@ export default async function ProductionPlanningPage() {
                     {o.orderNumber}
                   </Link>
                   <span className="text-sm font-normal text-muted-foreground">
-                    {o.customer} · {formatDate(o.eventStartDate)} · {o.guests} guests (cook for {o.servings})
+                    {t("production.orderLine", { customer: o.customer, date: formatDate(o.eventStartDate, locale), guests: o.guests, servings: o.servings })}
                   </span>
-                  {o.taken ? <Badge variant="success">Stock taken</Badge> : <Badge variant="warning">Stock not taken yet</Badge>}
+                  {o.taken ? <Badge variant="success">{t("production.stockTaken")}</Badge> : <Badge variant="warning">{t("production.stockNotTaken")}</Badge>}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {o.lines.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No recipe-based needs{o.guests === 0 ? " (add the guest count)" : ""}.</p>
+                  <p className="text-sm text-muted-foreground">{o.guests === 0 ? t("production.noNeedsAddGuests") : t("production.noNeeds")}</p>
                 ) : (
                   <p className="text-sm">{o.lines.map((l) => `${l.name} ${l.needed} ${l.unit}`).join(" · ")}</p>
                 )}
