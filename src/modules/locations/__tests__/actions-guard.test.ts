@@ -10,6 +10,12 @@ vi.mock("@/lib/auth/require-session", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
+// The order actions' error text comes from the request's catalog: English here.
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const messages = (await import("../../../../packages/messages/en.json")).default;
+  return { getTranslations: async () => createTranslator({ locale: "en", messages }) };
+});
 
 import { prisma } from "@/lib/db";
 import { deleteOrderAction, updateEventOperationsAction, changeOrderStatusAction } from "@/app/(app)/orders/actions";

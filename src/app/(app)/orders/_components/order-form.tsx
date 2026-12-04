@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
+import { requiredFieldMessage } from "./required-text";
 import { ArrowLeft, CalendarDays, FileText, Info, Lock, TriangleAlert, ClipboardList, MapPin, Pencil, Plus, Tag, Trash2, User, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,7 +42,8 @@ import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } 
 import { toLocalIsoDate } from "@/lib/time/local-date";
 import { inrPlain } from "@/modules/invoices/invoice-format";
 import { percentOf } from "@/modules/orders/amount";
-import { orderBlockingField, orderMissingMessage } from "@/modules/orders/required-fields";
+import { orderBlockingField } from "@/modules/orders/required-fields";
+import { formatDateRange } from "@/modules/orders/order-card";
 import { ApprovalSidebarSlotProvider } from "@/modules/menu-approvals/_components/review/sidebar-slot";
 import { ApprovalSavePublisherProvider, UnsavedOrderEditsProvider, type ApprovalSaveState } from "@/modules/menu-approvals/_components/review/approval-save-slot";
 import { LiveOrderTotalProvider, OrderPriceLinesProvider, type OrderPriceLine } from "@/modules/orders/live-total";
@@ -297,6 +302,20 @@ export function OrderForm({
     if (initialTab) setActiveTab(tabFor(initialTab) ?? "details");
   }
   const [values, setValues] = useState<OrderFormValues>({ ...EMPTY_ORDER_VALUES, ...initialValues });
+  const t = useTranslations("orders.form");
+  const tAll = useTranslations();
+  const tCommon = useTranslations("common");
+  const tKind = useTranslations("orderKind");
+  const tVenue = useTranslations("venueType");
+  const tVehicle = useTranslations("vehicleAccess");
+  const tMeal = useTranslations("mealType");
+  const tCard = useTranslations("orders.card");
+  const locale = useLocale() as Locale;
+  const tf = (key: string) => t(`fields.${key}` as never);
+  const notSet = t("notSet");
+  const mealName = (mealType: string) => (MEAL_TYPES.some((m) => m.value === mealType) ? tMeal(mealType as never) : mealType);
+  const venueTypeOptions = VENUE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: tVenue(o.value) }));
+  const vehicleAccessOptions = VEHICLE_ACCESS_OPTIONS.map((o) => ({ value: o.value, label: tVehicle(o.value) }));
   // Edit mode's already-selected Customer, found once from the full list
   // passed down — CustomerCombobox only needs this single row to seed its
   // display text; it does its own server-side search for anything else.
@@ -412,6 +431,9 @@ export function OrderForm({
   const mealsSubtotal = pricedMeals.menuAmount;
   const childPricingMenuId = deriveStandardChildPricingMenuId(values.mealPlanEntries) ?? "";
   const childPricingMenu = menus.find((m) => m.id === childPricingMenuId);
+  // The menu's default child prices, as the pricing card shows them.
+  const below5PriceText = !childPricingMenu ? "" : childPricingMenu.childUnder5Chargeable ? t("pricing.pricePerPlate", { amount: inrPlain(childPricingMenu.childUnder5Price ?? 0) }) : t("pricing.complimentary");
+  const from5PriceText = !childPricingMenu ? "" : childPricingMenu.child5To10PricingType === "PERCENTAGE" ? t("pricing.percentOfPlate", { percent: childPricingMenu.child5To10PriceValue ?? 0 }) : t("pricing.pricePerPlate", { amount: inrPlain(childPricingMenu.child5To10PriceValue ?? 0) });
   // Same rule as the server (usesIndividualChildRates): the Individual Pricing switch or the method.
   const individualChildRates =
     values.pricingMethod === "INDIVIDUAL" ||
@@ -451,8 +473,8 @@ export function OrderForm({
   const slotMeals = [...new Map(values.mealPlanEntries.map((e) => [eventSlotKey(e.date, e.mealType), e])).values()].sort((a, b) => eventSlotKey(a.date, a.mealType).localeCompare(eventSlotKey(b.date, b.mealType)));
   const slotDates = [...new Set(slotMeals.map((e) => e.date))];
   const eventSlots: EventSlot[] = slotMeals.map((e) => {
-    const meal = MEAL_TYPES.find((m) => m.value === e.mealType)?.label ?? e.mealType;
-    return { key: eventSlotKey(e.date, e.mealType), date: e.date, title: slotDates.length > 1 ? `Day ${slotDates.indexOf(e.date) + 1} · ${meal}` : meal, menuName: menus.find((m) => m.id === e.menuId)?.name ?? "" };
+    const meal = mealName(e.mealType);
+    return { key: eventSlotKey(e.date, e.mealType), date: e.date, title: slotDates.length > 1 ? t("slotTitle", { day: slotDates.indexOf(e.date) + 1, meal }) : meal, menuName: menus.find((m) => m.id === e.menuId)?.name ?? "" };
   });
   const canDiffer = eventSlots.length > 1;
   const perEvent = canDiffer && values.venuePerEvent;
@@ -477,14 +499,14 @@ export function OrderForm({
   // What the Event Information card still needs (AJ, 2026-10-18): the event type and the venue details the customer gives on the final
   // confirmation (or the team adds here). Shown on a saved order only, so a new order's blank form is not scolded.
   const orderLevelMissing: string[] = [];
-  if (!values.venueType) orderLevelMissing.push("Venue Type");
-  if (!values.venue.trim()) orderLevelMissing.push("Venue / Building Name");
-  if (!values.eventAddress.trim()) orderLevelMissing.push("Complete Venue Address");
-  if (!values.venueContactName.trim()) orderLevelMissing.push("Venue Contact Person");
-  if (!values.venueContactPhone) orderLevelMissing.push("Contact Number");
+  if (!values.venueType) orderLevelMissing.push(tf("venueType"));
+  if (!values.venue.trim()) orderLevelMissing.push(tf("venue"));
+  if (!values.eventAddress.trim()) orderLevelMissing.push(tf("eventAddress"));
+  if (!values.venueContactName.trim()) orderLevelMissing.push(tf("venueContactName"));
+  if (!values.venueContactPhone) orderLevelMissing.push(tf("venueContactPhone"));
   const missingEventDetails: string[] = [
-    ...(values.eventTypeId ? [] : ["Event Type"]),
-    ...(perEvent ? eventSlots.flatMap((slot) => { const field = missingEventVenueField(venueOf(slot.key)); return field ? [`${slot.title}: ${field}`] : []; }) : orderLevelMissing),
+    ...(values.eventTypeId ? [] : [tf("eventType")]),
+    ...(perEvent ? eventSlots.flatMap((slot) => { const field = missingEventVenueField(venueOf(slot.key)); return field ? [`${slot.title}: ${tf(field)}`] : []; }) : orderLevelMissing),
   ];
   const missingNotice =
     !!initialValues && missingEventDetails.length > 0 ? (
@@ -492,10 +514,10 @@ export function OrderForm({
         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
         <div>
           <p className="font-semibold">
-            {missingEventDetails.length} event {missingEventDetails.length === 1 ? "detail is" : "details are"} still needed
+            {t("eventMissing.title", { count: missingEventDetails.length })}
           </p>
           <p>{missingEventDetails.join(" · ")}</p>
-          <p className="text-xs">The customer gives the venue on the final confirmation; you can also add it here.</p>
+          <p className="text-xs">{t("eventMissing.help")}</p>
         </div>
       </div>
     ) : null;
@@ -525,16 +547,16 @@ export function OrderForm({
   const customChargesNum = sumCustomCharges(customChargeLines);
   // Mirrors order.ts's server-side recalculateOrderTotals exactly.
   const total = subtotal - discountNum + transportationCostNum + otherChargesNum + customChargesNum;
-  const perHead = (charge: number, count: number) => `${count} × ${inrPlain(count > 0 ? charge / count : 0)}`;
+  const perHead = (charge: number, count: number) => t("summary.perHead", { count, amount: inrPlain(count > 0 ? charge / count : 0) });
   const priceLines: OrderPriceLine[] = [
-    { label: "Meals", amount: mealsSubtotal },
-    ...(mealItemsSubtotal > 0 ? [{ label: "Extra dishes & add-ons", amount: mealItemsSubtotal }] : []),
-    ...(below5Count > 0 ? [{ label: "Children (Under 5)", detail: childBelow5Charge > 0 ? perHead(childBelow5Charge, below5Count) : `${below5Count} · no charge`, amount: childBelow5Charge }] : []),
-    ...(child5To10Count > 0 ? [{ label: "Children (5–10)", detail: child5To10Charge > 0 ? perHead(child5To10Charge, child5To10Count) : `${child5To10Count} · no charge`, amount: child5To10Charge }] : []),
-    ...(transportationCostNum > 0 ? [{ label: "Transportation Cost", detail: values.transportationMode === "PERCENTAGE" ? `${values.transportationCost}% of subtotal` : undefined, amount: transportationCostNum }] : []),
-    ...(otherChargesNum > 0 ? [{ label: "Extra / Service Cost", detail: values.otherChargesMode === "PERCENTAGE" ? `${values.otherCharges}% of subtotal` : undefined, amount: otherChargesNum }] : []),
-    ...customChargeLines.map((c) => ({ label: c.label, detail: c.mode === "PERCENTAGE" ? `${c.rate}% of subtotal` : undefined, amount: c.amount })),
-    ...(discountNum > 0 ? [{ label: "Discount", detail: values.discountMode === "PERCENTAGE" ? `${values.discount}% of subtotal` : undefined, amount: discountNum, negative: true }] : []),
+    { label: t("summary.meals"), amount: mealsSubtotal },
+    ...(mealItemsSubtotal > 0 ? [{ label: t("summary.extras"), amount: mealItemsSubtotal }] : []),
+    ...(below5Count > 0 ? [{ label: tf("childBelow5"), detail: childBelow5Charge > 0 ? perHead(childBelow5Charge, below5Count) : t("summary.noCharge", { count: below5Count }), amount: childBelow5Charge }] : []),
+    ...(child5To10Count > 0 ? [{ label: tf("child5To10"), detail: child5To10Charge > 0 ? perHead(child5To10Charge, child5To10Count) : t("summary.noCharge", { count: child5To10Count }), amount: child5To10Charge }] : []),
+    ...(transportationCostNum > 0 ? [{ label: t("summary.transportation"), detail: values.transportationMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.transportationCost }) : undefined, amount: transportationCostNum }] : []),
+    ...(otherChargesNum > 0 ? [{ label: t("summary.otherCharges"), detail: values.otherChargesMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.otherCharges }) : undefined, amount: otherChargesNum }] : []),
+    ...customChargeLines.map((c) => ({ label: c.label, detail: c.mode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: String(c.rate) }) : undefined, amount: c.amount })),
+    ...(discountNum > 0 ? [{ label: t("summary.discount"), detail: values.discountMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.discount }) : undefined, amount: discountNum, negative: true }] : []),
   ];
 
   function buildFormData(): FormData {
@@ -623,11 +645,11 @@ export function OrderForm({
     if (locked) return;
     setError(null);
     if (!values.customerId) {
-      setError("A Customer is required.");
+      setError(t("errors.customerRequired"));
       return;
     }
     if (!values.eventStartDate || !values.eventEndDate) {
-      setError("Event Date is required.");
+      setError(t("errors.eventDateRequired"));
       return;
     }
     // The event type, venue location and guests can't be skipped on a new order, nor cleared on a saved one (the server checks them too).
@@ -636,23 +658,23 @@ export function OrderForm({
       initialValues ? { eventTypeId: initialValues.eventTypeId, eventStartDate: initialValues.eventStartDate, eventEndDate: initialValues.eventEndDate, venue: initialValues.venue, adultCount: initialValues.adultCount } : null,
     );
     if (blocking) {
-      setError(orderMissingMessage(blocking));
+      setError(requiredFieldMessage(blocking, tAll as never));
       return;
     }
     if (eventDatePast) {
-      setError("Event Date can't be in the past.");
+      setError(t("errors.dateInPast"));
       return;
     }
     if (perEvent) {
       const index = eventSlots.findIndex((slot) => missingEventVenueField(venueOf(slot.key)) !== null);
       if (index >= 0) {
         setActiveVenueKey(eventSlots[index].key);
-        setError(`Event ${index + 1}: ${missingEventVenueField(venueOf(eventSlots[index].key))} is required.`);
+        setError(t("errors.eventVenueField", { number: index + 1, field: tf(missingEventVenueField(venueOf(eventSlots[index].key)) ?? "venue") }));
         return;
       }
     }
     if (!initialValues && draftPayments.reduce((sum, p) => sum + p.amount, 0) > total + 0.005) {
-      setError("The payments added are more than the order total. Remove one, or raise the total.");
+      setError(t("errors.paymentsOverTotal"));
       return;
     }
     setPending(notifyWhatsApp ? "whatsapp" : "save");
@@ -672,16 +694,16 @@ export function OrderForm({
   const startsIn = startsInPreview(eventDaysUntil);
   const totalGuests = String(guestsComputed);
   const orderTypeOptions = [
-    { value: "SINGLE", label: "Single Order", hint: "One date, one meal type" },
-    { value: "MULTI", label: "Multi Order", hint: "Several meals, several dates, or both" },
+    { value: "SINGLE", label: tKind("SINGLE"), hint: tKind("hint.SINGLE") },
+    { value: "MULTI", label: tKind("MULTI"), hint: tKind("hint.MULTI") },
   ] as const;
-  const formatDay = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", opts);
+  const formatDay = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00`).toLocaleDateString(intlLocale(locale), opts);
   const eventDateText =
     values.eventStartDate && values.eventEndDate
       ? values.eventStartDate === values.eventEndDate
         ? formatDay(values.eventStartDate, { day: "numeric", month: "short", year: "numeric" })
-        : `${formatDay(values.eventStartDate, { day: "numeric", month: "short" })} – ${formatDay(values.eventEndDate, { day: "numeric", month: "short", year: "numeric" })}`
-      : "Not set";
+        : formatDateRange(new Date(`${values.eventStartDate}T00:00:00`), new Date(`${values.eventEndDate}T00:00:00`), locale)
+      : notSet;
   const eventTypeName = eventTypes.find((t) => t.id === values.eventTypeId)?.name;
 
   /** One switch drives both individual-pricing settings the order stores: the per-meal price and the child rates. */
@@ -710,23 +732,23 @@ export function OrderForm({
   const customerSection = customerReadOnly ? (
     <FormSection
       {...sec(1, User)}
-      title="Customer Details"
-      description="Who this order is for."
-      action={editButton("Edit", "Edit customer details", () => {
+      title={t("sections.customer.title")}
+      description={t("sections.customer.description")}
+      action={editButton(t("edit"), t("sections.customer.editAria"), () => {
         setCustomerBeforeEdit({ customerId: values.customerId, customer: selectedCustomer });
         setEditingCustomer(true);
       })}
     >
-      <SummaryRow label="Customer">
-        <span className="break-words">{selectedCustomer?.name ?? "Not selected"}</span>
+      <SummaryRow label={tf("customer")}>
+        <span className="break-words">{selectedCustomer?.name ?? t("notSelected")}</span>
       </SummaryRow>
-      <SummaryRow label="Email">
-        <span className="break-words">{selectedCustomer?.email || "Not set"}</span>
+      <SummaryRow label={tf("email")}>
+        <span className="break-words">{selectedCustomer?.email || notSet}</span>
       </SummaryRow>
-      <SummaryRow label="Phone">{selectedCustomer?.phone || "Not set"}</SummaryRow>
+      <SummaryRow label={tf("phone")}>{selectedCustomer?.phone || notSet}</SummaryRow>
     </FormSection>
   ) : (
-  <FormSection {...sec(1, User)} title="Customer Details" description="Who this order is for."
+  <FormSection {...sec(1, User)} title={t("sections.customer.title")} description={t("sections.customer.description")}
     action={
       detailView ? (
         <div className="flex items-center gap-2">
@@ -742,17 +764,17 @@ export function OrderForm({
               setEditingCustomer(false);
             }}
           >
-            Cancel
+            {tCommon("cancel")}
           </Button>
           <Button type="button" size="md" disabled={!values.customerId} onClick={() => setEditingCustomer(false)}>
-            Done
+            {t("done")}
           </Button>
         </div>
       ) : undefined
     }
   >
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="order-customer" required>Customer</Label>
+      <Label htmlFor="order-customer" required>{tf("customer")}</Label>
       <CustomerCombobox
         id="order-customer"
         initialCustomer={selectedCustomer}
@@ -770,51 +792,50 @@ export function OrderForm({
     </div>
     <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-customer-email">Email</Label>
-        <Input id="order-customer-email" readOnly tabIndex={-1} className="bg-muted" value={selectedCustomer?.email ?? ""} placeholder="Filled in from the customer" />
+        <Label htmlFor="order-customer-email">{tf("email")}</Label>
+        <Input id="order-customer-email" readOnly tabIndex={-1} className="bg-muted" value={selectedCustomer?.email ?? ""} placeholder={t("filledFromCustomer")} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-customer-phone">Phone</Label>
+        <Label htmlFor="order-customer-phone">{tf("phone")}</Label>
         <PhoneInput id="order-customer-phone" disabled value={selectedCustomer?.phone ?? ""} onChange={() => {}} />
       </div>
     </div>
   </FormSection>
   );
 
-  const optionLabel = (options: readonly { value: string; label: string }[], value: string) => options.find((o) => o.value === value)?.label ?? "Not set";
+  const optionLabel = (options: readonly { value: string; label: string }[], value: string) => options.find((o) => o.value === value)?.label ?? notSet;
   const eventReadOnly = detailView && !editingEvent;
   const eventViewFields: [string, React.ReactNode][] = [
-    ["Order Type", values.orderKind === "MULTI" ? "Multi Order" : "Single Order"],
-    ["Event Type", eventTypeName ?? "Not set"],
-    ["Event Date", eventDateText],
-    ["Venue Type", optionLabel(VENUE_TYPE_OPTIONS, values.venueType)],
-    ["Venue / Building Name", values.venue || "Not set"],
-    ["Complete Venue Address", values.eventAddress || "Not set"],
-    ["Door / Flat / House No.", values.venueDoorNumber || "Not set"],
-    ["Tower / Block", values.venueTower || "Not set"],
-    ["Floor", values.venueFloor || "Not set"],
-    ["Landmark", values.venueLandmark || "Not set"],
-    ["Venue Contact Person", values.venueContactName || "Not set"],
-    ["Contact Number", values.venueContactPhone || "Not set"],
-    ["Vehicle Access", optionLabel(VEHICLE_ACCESS_OPTIONS, values.vehicleAccess)],
-    ["Catering Access / Loading Instructions", values.venueAccessInstructions || "Not set"],
-    ["Delivery Instructions", values.deliveryInstructions || "Not set"],
-    ["Cooking Instructions", values.cookingInstructions || "Not set"],
-    ["Cooking / live counter facility", values.liveCounterAvailable ? "Available" : "Not available"],
-    ["Gas / electric connection at venue", values.gasElectricAvailable ? "Available" : "Not available"],
+    [tf("orderType"), tKind(values.orderKind === "MULTI" ? "MULTI" : "SINGLE")],
+    [tf("eventType"), eventTypeName ?? notSet],
+    [tf("eventDate"), eventDateText],
+    [tf("venueType"), optionLabel(venueTypeOptions, values.venueType)],
+    [tf("venue"), values.venue || notSet],
+    [tf("eventAddress"), values.eventAddress || notSet],
+    [tf("door"), values.venueDoorNumber || notSet],
+    [tf("tower"), values.venueTower || notSet],
+    [tf("floor"), values.venueFloor || notSet],
+    [tf("landmark"), values.venueLandmark || notSet],
+    [tf("venueContactName"), values.venueContactName || notSet],
+    [tf("venueContactPhone"), values.venueContactPhone || notSet],
+    [tf("vehicleAccess"), optionLabel(vehicleAccessOptions, values.vehicleAccess)],
+    [tf("accessInstructions"), values.venueAccessInstructions || notSet],
+    [tf("deliveryInstructions"), values.deliveryInstructions || notSet],
+    [tf("cookingInstructions"), values.cookingInstructions || notSet],
+    [tf("liveCounter"), values.liveCounterAvailable ? t("available") : t("notAvailable")],
+    [tf("gasElectric"), values.gasElectricAvailable ? t("available") : t("notAvailable")],
   ];
   // When the venue differs by event, each event's venue is listed on its own instead of one set of venue fields.
-  const PER_EVENT_VENUE_LABELS = new Set([
-    "Venue Type", "Venue / Building Name", "Complete Venue Address", "Door / Flat / House No.", "Tower / Block", "Floor", "Landmark", "Venue Contact Person",
-    "Contact Number", "Catering Access / Loading Instructions", "Cooking Instructions", "Cooking / live counter facility", "Gas / electric connection at venue",
-  ]);
+  const PER_EVENT_VENUE_LABELS = new Set(
+    ["venueType", "venue", "eventAddress", "door", "tower", "floor", "landmark", "venueContactName", "venueContactPhone", "accessInstructions", "cookingInstructions", "liveCounter", "gasElectric"].map(tf),
+  );
   const shownEventViewFields = perEvent ? eventViewFields.filter(([label]) => !PER_EVENT_VENUE_LABELS.has(label)) : eventViewFields;
   const eventSection = eventReadOnly ? (
   <FormSection
     {...sec(3, CalendarDays)}
-    title="Event Information"
-    description="The event, its date and where it takes place."
-    action={editButton("Edit", "Edit event information", () => {
+    title={t("sections.event.title")}
+    description={t("sections.event.description")}
+    action={editButton(t("edit"), t("sections.event.editAria"), () => {
       setEventBeforeEdit(Object.fromEntries(EVENT_FIELDS.map((key) => [key, values[key]])) as Pick<OrderFormValues, (typeof EVENT_FIELDS)[number]>);
       setEditingEvent(true);
     })}
@@ -823,12 +844,12 @@ export function OrderForm({
     <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
       {shownEventViewFields.map(([label, value]) => {
         // A detail the card still needs reads "Not set · needed" in warning colour.
-        const needed = (label === "Event Type" && !values.eventTypeId) || (!perEvent && orderLevelMissing.includes(label));
+        const needed = (label === tf("eventType") && !values.eventTypeId) || (!perEvent && orderLevelMissing.includes(label));
         return (
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className={cn("break-words font-medium", needed && "text-warning")} data-needed={needed || undefined}>
-              {needed ? "Not set · needed" : value}
+              {needed ? t("notSetNeeded") : value}
             </dd>
           </div>
         );
@@ -836,7 +857,7 @@ export function OrderForm({
     </dl>
     {perEvent && (
       <div className="mt-4 flex flex-col gap-3" data-testid="event-venues-view">
-        <p className="text-sm font-semibold">Venue by event</p>
+        <p className="text-sm font-semibold">{t("sections.event.venueByEvent")}</p>
         {eventSlots.map((slot) => {
           const venue = venueOf(slot.key);
           const place = eventPlace(venue);
@@ -850,20 +871,20 @@ export function OrderForm({
               <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
                 {(
                   [
-                    ["Venue", place ? `${place.name} (${optionLabel(VENUE_TYPE_OPTIONS, venue.venueType)})` : "Not set"],
-                    ["Complete Venue Address", venue.eventAddress || "Not set"],
-                    ...(address ? [["Door / Tower / Floor", address]] : []),
-                    ...(venue.venueLandmark ? [["Landmark", venue.venueLandmark]] : []),
-                    ["Venue Contact", [venue.venueContactName, venue.venueContactPhone].filter(Boolean).join(" · ") || "Not set"],
-                    ...(venue.venueAccessInstructions ? [["Loading / Access Instructions", venue.venueAccessInstructions]] : []),
-                    ...(venue.cookingInstructions ? [["Cooking Instructions", venue.cookingInstructions]] : []),
-                    ["Live counter / gas & electric", `${venue.liveCounterAvailable ? "Live counter" : "No live counter"} · ${venue.gasElectricAvailable ? "Gas / electric available" : "No gas / electric"}`],
+                    [tf("venueShort"), place ? `${place.name} (${optionLabel(venueTypeOptions, venue.venueType)})` : notSet],
+                    [tf("eventAddress"), venue.eventAddress || notSet],
+                    ...(address ? [[tf("doorTowerFloor"), address]] : []),
+                    ...(venue.venueLandmark ? [[tf("landmark"), venue.venueLandmark]] : []),
+                    [tf("venueContact"), [venue.venueContactName, venue.venueContactPhone].filter(Boolean).join(" · ") || notSet],
+                    ...(venue.venueAccessInstructions ? [[tf("loadingAccess"), venue.venueAccessInstructions]] : []),
+                    ...(venue.cookingInstructions ? [[tf("cookingInstructions"), venue.cookingInstructions]] : []),
+                    [tf("liveCounterGas"), `${venue.liveCounterAvailable ? t("liveCounterYes") : t("liveCounterNo")} · ${venue.gasElectricAvailable ? t("gasYes") : t("gasNo")}`],
                   ] as [string, string][]
                 ).map(([label, value]) => (
                   <div key={label} className="flex min-w-0 flex-col gap-0.5">
                     <dt className="text-muted-foreground">{label}</dt>
-                    <dd className={cn("break-words font-medium", value === "Not set" && "text-warning")} data-needed={value === "Not set" || undefined}>
-                      {value === "Not set" ? "Not set · needed" : value}
+                    <dd className={cn("break-words font-medium", value === notSet && "text-warning")} data-needed={value === notSet || undefined}>
+                      {value === notSet ? t("notSetNeeded") : value}
                     </dd>
                   </div>
                 ))}
@@ -877,8 +898,8 @@ export function OrderForm({
   ) : (
   <FormSection
     {...sec(3, CalendarDays)}
-    title="Event Information"
-    description="The event, its date and where it takes place."
+    title={t("sections.event.title")}
+    description={t("sections.event.description")}
     action={
       detailView ? (
         <div className="flex items-center gap-2">
@@ -893,10 +914,10 @@ export function OrderForm({
               setEditingEvent(false);
             }}
           >
-            Cancel
+            {tCommon("cancel")}
           </Button>
           <Button type="button" size="md" onClick={() => setEditingEvent(false)}>
-            Done
+            {t("done")}
           </Button>
         </div>
       ) : undefined
@@ -904,8 +925,8 @@ export function OrderForm({
   >
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {missingNotice}
-      <div className="flex flex-col gap-2 sm:col-span-2" role="group" aria-label="Order Type">
-        <Label>Order Type</Label>
+      <div className="flex flex-col gap-2 sm:col-span-2" role="group" aria-label={tf("orderType")}>
+        <Label>{tf("orderType")}</Label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {orderTypeOptions.map((option) => {
             const selected = values.orderKind === option.value;
@@ -933,17 +954,17 @@ export function OrderForm({
             );
           })}
         </div>
-        {singleBlocked && <p className="text-xs text-muted-foreground">The meals are with the customer or the kitchen. Recall the menu to switch to a Single Order.</p>}
+        {singleBlocked && <p className="text-xs text-muted-foreground">{t("singleBlocked")}</p>}
       </div>
       <div className={cn("flex flex-col gap-1.5", isMulti && "sm:col-span-2")}>
-        <Label htmlFor="order-event-type" required>Event Type</Label>
+        <Label htmlFor="order-event-type" required>{tf("eventType")}</Label>
         <Select
           items={Object.fromEntries(eventTypes.map((t) => [t.id, t.name]))}
           value={values.eventTypeId}
           onValueChange={(v) => setField("eventTypeId", v ?? values.eventTypeId)}
         >
           <SelectTrigger id="order-event-type" className="w-full">
-            <SelectValue placeholder="Not set" />
+            <SelectValue placeholder={notSet} />
           </SelectTrigger>
           <SelectContent>
             {eventTypes.map((t) => (
@@ -955,16 +976,16 @@ export function OrderForm({
         </Select>
       </div>
       <div className={cn("flex flex-col gap-1.5", isMulti && "sm:col-span-2")}>
-        <Label htmlFor={isMulti ? "order-event-start" : "order-event-date"} required>{isMulti ? "Event Dates" : "Event Date"}</Label>
+        <Label htmlFor={isMulti ? "order-event-start" : "order-event-date"} required>{isMulti ? tf("eventDates") : tf("eventDate")}</Label>
         <div className="flex items-stretch gap-2">
           {isMulti ? (
             <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">Event start date</span>
+                <span className="text-xs text-muted-foreground">{tf("eventStart")}</span>
                 <DateRangePicker
                   single
                   id="order-event-start"
-                  ariaLabel="Event start date"
+                  ariaLabel={tf("eventStart")}
                   startDate={values.eventStartDate}
                   endDate={values.eventStartDate}
                   onChange={(start) => setEventDateRange(start, values.eventEndDate && values.eventEndDate >= start ? values.eventEndDate : start)}
@@ -973,11 +994,11 @@ export function OrderForm({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">Event end date</span>
+                <span className="text-xs text-muted-foreground">{tf("eventEnd")}</span>
                 <DateRangePicker
                   single
                   id="order-event-end"
-                  ariaLabel="Event end date"
+                  ariaLabel={tf("eventEnd")}
                   startDate={values.eventEndDate}
                   endDate={values.eventEndDate}
                   onChange={(end) => setEventDateRange(values.eventStartDate || end, end)}
@@ -1001,14 +1022,14 @@ export function OrderForm({
           )}
           {startsIn && (
             <div className={cn("flex shrink-0 flex-col justify-center rounded-lg px-3 text-xs leading-tight", TONE_SURFACE[startsIn.tone])}>
-              <span>{startsIn.caption}</span>
-              <span className="text-sm font-semibold">{startsIn.label}</span>
+              <span>{eventDaysUntil === 0 ? tCard("countdown.event") : tCard("countdown.startsIn")}</span>
+              <span className="text-sm font-semibold">{eventDaysUntil === 0 ? tCard("countdown.today") : tCard("countdown.days", { count: eventDaysUntil ?? 0 })}</span>
             </div>
           )}
         </div>
         {eventDatePast && (
           <p className="text-xs text-destructive" role="alert">
-            Event Date can&apos;t be in the past.
+            {t("errors.dateInPast")}
           </p>
         )}
       </div>
@@ -1027,17 +1048,17 @@ export function OrderForm({
 
       {!perEvent && (<>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-venue-type">Venue Type</Label>
+        <Label htmlFor="order-venue-type">{tf("venueType")}</Label>
         <Select
-          items={Object.fromEntries(VENUE_TYPE_OPTIONS.map((o) => [o.value, o.label]))}
+          items={Object.fromEntries(venueTypeOptions.map((o) => [o.value, o.label]))}
           value={values.venueType}
           onValueChange={(v) => setField("venueType", v ?? "")}
         >
           <SelectTrigger id="order-venue-type" className="w-full">
-            <SelectValue placeholder="Select venue type" />
+            <SelectValue placeholder={t("selectVenueType")} />
           </SelectTrigger>
           <SelectContent>
-            {VENUE_TYPE_OPTIONS.map((o) => (
+            {venueTypeOptions.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
               </SelectItem>
@@ -1046,56 +1067,56 @@ export function OrderForm({
         </Select>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-venue" required>Venue / Building Name</Label>
+        <Label htmlFor="order-venue" required>{tf("venue")}</Label>
         <IconInput icon={MapPin} id="order-venue" value={values.venue} onChange={(e) => setField("venue", e.target.value)} />
       </div>
 
       <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label htmlFor="order-address">Complete Venue Address</Label>
+        <Label htmlFor="order-address">{tf("eventAddress")}</Label>
         <Textarea id="order-address" value={values.eventAddress} onChange={(e) => setField("eventAddress", e.target.value)} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="order-venue-door">Door / Flat / House No.</Label>
+          <Label htmlFor="order-venue-door">{tf("door")}</Label>
           <Input id="order-venue-door" value={values.venueDoorNumber} onChange={(e) => setField("venueDoorNumber", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="order-venue-tower">Tower / Block</Label>
+          <Label htmlFor="order-venue-tower">{tf("tower")}</Label>
           <Input id="order-venue-tower" value={values.venueTower} onChange={(e) => setField("venueTower", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="order-venue-floor">Floor</Label>
+          <Label htmlFor="order-venue-floor">{tf("floor")}</Label>
           <Input id="order-venue-floor" value={values.venueFloor} onChange={(e) => setField("venueFloor", e.target.value)} />
         </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-venue-landmark">Landmark</Label>
+        <Label htmlFor="order-venue-landmark">{tf("landmark")}</Label>
         <Input id="order-venue-landmark" value={values.venueLandmark} onChange={(e) => setField("venueLandmark", e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-venue-contact-name">Venue Contact Person</Label>
+        <Label htmlFor="order-venue-contact-name">{tf("venueContactName")}</Label>
         <Input id="order-venue-contact-name" value={values.venueContactName} onChange={(e) => setField("venueContactName", e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label htmlFor="order-venue-contact-phone">Contact Number</Label>
+        <Label htmlFor="order-venue-contact-phone">{tf("venueContactPhone")}</Label>
         <PhoneInput id="order-venue-contact-phone" value={values.venueContactPhone} onChange={(v) => setField("venueContactPhone", v)} />
       </div>
       </>)}
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-vehicle-access">Vehicle Access</Label>
+        <Label htmlFor="order-vehicle-access">{tf("vehicleAccess")}</Label>
         <Select
-          items={Object.fromEntries(VEHICLE_ACCESS_OPTIONS.map((o) => [o.value, o.label]))}
+          items={Object.fromEntries(vehicleAccessOptions.map((o) => [o.value, o.label]))}
           value={values.vehicleAccess}
           onValueChange={(v) => setField("vehicleAccess", v ?? values.vehicleAccess)}
         >
           <SelectTrigger id="order-vehicle-access" className="w-full">
-            <SelectValue placeholder="Not set" />
+            <SelectValue placeholder={notSet} />
           </SelectTrigger>
           <SelectContent>
-            {VEHICLE_ACCESS_OPTIONS.map((o) => (
+            {vehicleAccessOptions.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
               </SelectItem>
@@ -1105,18 +1126,18 @@ export function OrderForm({
       </div>
       {!perEvent && (
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-access-instructions">Catering Access / Loading Instructions</Label>
+        <Label htmlFor="order-access-instructions">{tf("accessInstructions")}</Label>
         <Textarea id="order-access-instructions" value={values.venueAccessInstructions} onChange={(e) => setField("venueAccessInstructions", e.target.value)} />
       </div>
       )}
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-delivery-instructions">Delivery Instructions</Label>
+        <Label htmlFor="order-delivery-instructions">{tf("deliveryInstructions")}</Label>
         <Textarea id="order-delivery-instructions" value={values.deliveryInstructions} onChange={(e) => setField("deliveryInstructions", e.target.value)} />
       </div>
       {!perEvent && (
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-cooking-instructions">Cooking Instructions</Label>
+        <Label htmlFor="order-cooking-instructions">{tf("cookingInstructions")}</Label>
         <Textarea id="order-cooking-instructions" value={values.cookingInstructions} onChange={(e) => setField("cookingInstructions", e.target.value)} />
       </div>
       )}
@@ -1128,7 +1149,7 @@ export function OrderForm({
           checked={values.liveCounterAvailable}
           onCheckedChange={(checked) => setField("liveCounterAvailable", checked === true)}
         />
-        <span className="text-sm font-medium">Cooking / live counter facility available?</span>
+        <span className="text-sm font-medium">{tf("liveCounterQuestion")}</span>
       </label>
       <label htmlFor="order-gas-electric" className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3">
         <Checkbox
@@ -1136,7 +1157,7 @@ export function OrderForm({
           checked={values.gasElectricAvailable}
           onCheckedChange={(checked) => setField("gasElectricAvailable", checked === true)}
         />
-        <span className="text-sm font-medium">Gas / electric connection available at venue?</span>
+        <span className="text-sm font-medium">{tf("gasElectricQuestion")}</span>
       </label>
       </>)}
     </div>
@@ -1147,19 +1168,19 @@ export function OrderForm({
   const guestSection = guestsReadOnly ? (
   <FormSection
     {...sec(4, Users)}
-    title="Guest Information"
-    description="Expected guests, used for every meal."
-    action={editButton("Edit", "Edit guest information", () => {
+    title={t("sections.guests.title")}
+    description={t("sections.guests.description")}
+    action={editButton(t("edit"), t("sections.guests.editAria"), () => {
       setGuestsBeforeEdit({ adultCount: values.adultCount, childBelow5Count: values.childBelow5Count, child5To10Count: values.child5To10Count });
       setEditingGuests(true);
     }, locked || priceFrozen)}
   >
     <dl className="grid grid-cols-2 gap-4 text-sm">
       {[
-        ["Adults", values.adultCount || "0"],
-        ["Children (Under 5)", values.childBelow5Count || "0"],
-        ["Children (5–10)", values.child5To10Count || "0"],
-        ["Total Guests", String(guestsComputed)],
+        [tf("adults"), values.adultCount || "0"],
+        [tf("childBelow5"), values.childBelow5Count || "0"],
+        [tf("child5To10"), values.child5To10Count || "0"],
+        [tf("totalGuests"), String(guestsComputed)],
       ].map(([label, value]) => (
         <div key={label} className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-muted-foreground">{label}</dt>
@@ -1171,8 +1192,8 @@ export function OrderForm({
   ) : (
   <FormSection
     {...sec(4, Users)}
-    title="Guest Information"
-    description="Expected guests, used for every meal."
+    title={t("sections.guests.title")}
+    description={t("sections.guests.description")}
     action={
       detailView ? (
         <div className="flex items-center gap-2">
@@ -1185,10 +1206,10 @@ export function OrderForm({
               setEditingGuests(false);
             }}
           >
-            Cancel
+            {tCommon("cancel")}
           </Button>
           <Button type="button" size="md" onClick={() => setEditingGuests(false)}>
-            Done
+            {t("done")}
           </Button>
         </div>
       ) : undefined
@@ -1196,11 +1217,11 @@ export function OrderForm({
   >
     <div className="grid grid-cols-2 gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-adults" required>Adults</Label>
+        <Label htmlFor="order-adults" required>{tf("adults")}</Label>
         <Input id="order-adults" type="number" min="0" value={values.adultCount} onChange={(e) => setField("adultCount", e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-child-below5">Children (Under 5)</Label>
+        <Label htmlFor="order-child-below5">{tf("childBelow5")}</Label>
         <Input
           id="order-child-below5"
           type="number"
@@ -1210,7 +1231,7 @@ export function OrderForm({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-child-5to10">Children (5–10)</Label>
+        <Label htmlFor="order-child-5to10">{tf("child5To10")}</Label>
         <Input
           id="order-child-5to10"
           type="number"
@@ -1220,7 +1241,7 @@ export function OrderForm({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-total-guests">Total Guests</Label>
+        <Label htmlFor="order-total-guests">{tf("totalGuests")}</Label>
         <Input id="order-total-guests" readOnly tabIndex={-1} className="bg-muted" value={String(guestsComputed)} />
       </div>
     </div>
@@ -1228,48 +1249,48 @@ export function OrderForm({
   );
 
   const additionalSection = (
-  <FormSection {...sec(6, ClipboardList)} title="Additional Details" description="Add any special notes or requirements.">
+  <FormSection {...sec(6, ClipboardList)} title={t("sections.additional.title")} description={t("sections.additional.description")}>
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-notes">Additional Notes</Label>
+        <Label htmlFor="order-notes">{tf("notes")}</Label>
         <Textarea id="order-notes" value={values.notes} onChange={(e) => setField("notes", e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-kitchen-notes">Kitchen Notes</Label>
+        <Label htmlFor="order-kitchen-notes">{tf("kitchenNotes")}</Label>
         <Textarea id="order-kitchen-notes" value={values.kitchenNotes} onChange={(e) => setField("kitchenNotes", e.target.value)} />
-        <p className="text-xs text-muted-foreground">Internal — visible to the kitchen team, not the customer.</p>
+        <p className="text-xs text-muted-foreground">{t("kitchenNotesHelp")}</p>
       </div>
       <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label htmlFor="order-staffing-notes">Staffing &amp; Logistics Notes</Label>
+        <Label htmlFor="order-staffing-notes">{tf("staffingNotes")}</Label>
         <Textarea id="order-staffing-notes" value={values.staffingNotes} onChange={(e) => setField("staffingNotes", e.target.value)} />
-        <p className="text-xs text-muted-foreground">Internal — anything about the crew, vehicles, timings or setup. The numbers per duty go in the Staffing &amp; Logistics tab.</p>
+        <p className="text-xs text-muted-foreground">{t("staffingNotesHelp")}</p>
       </div>
     </div>
   </FormSection>
   );
 
   const orderSummaryCard = (
-  <SummaryCard icon={User} title="Order Summary">
-    <SummaryRow icon={User} label="Customer">
-      <span className="break-words">{selectedCustomer?.name ?? "Not selected"}</span>
+  <SummaryCard icon={User} title={t("summary.title")}>
+    <SummaryRow icon={User} label={tf("customer")}>
+      <span className="break-words">{selectedCustomer?.name ?? t("notSelected")}</span>
     </SummaryRow>
-    <SummaryRow icon={Users} label="Order Type">
-      {values.orderKind === "MULTI" ? "Multi Order" : "Single Order"}
+    <SummaryRow icon={Users} label={tf("orderType")}>
+      {tKind(values.orderKind === "MULTI" ? "MULTI" : "SINGLE")}
     </SummaryRow>
-    <SummaryRow icon={Tag} label="Event Type">
-      {eventTypeName ?? "Not set"}
+    <SummaryRow icon={Tag} label={tf("eventType")}>
+      {eventTypeName ?? notSet}
     </SummaryRow>
-    <SummaryRow icon={CalendarDays} label="Event Date">
+    <SummaryRow icon={CalendarDays} label={tf("eventDate")}>
       <span>{eventDateText}</span>
       {startsIn && <span className={cn("text-xs", TONE_TEXT[startsIn.tone])}>{startsIn.caption} {startsIn.label}</span>}
     </SummaryRow>
-    <SummaryRow icon={MapPin} label="Venue">
-      <span className="break-words">{perEvent ? "Different for each event" : values.venue || "Not set"}</span>
+    <SummaryRow icon={MapPin} label={tf("venueShort")}>
+      <span className="break-words">{perEvent ? t("differentPerEvent") : values.venue || notSet}</span>
     </SummaryRow>
-    <SummaryRow icon={Users} label="Guests">
+    <SummaryRow icon={Users} label={tf("guests")}>
       <span>{totalGuests}</span>
       <span className="text-xs font-normal text-muted-foreground">
-        ({Number(values.adultCount) || 0} Adults, {Number(values.childBelow5Count) || 0} Children &lt;5, {Number(values.child5To10Count) || 0} Children 5–10)
+        ({tAll("orders.summary.guestBreakdown", { adults: Number(values.adultCount) || 0, below5: Number(values.childBelow5Count) || 0, from5to10: Number(values.child5To10Count) || 0 })})
       </span>
     </SummaryRow>
   </SummaryCard>
@@ -1280,12 +1301,12 @@ export function OrderForm({
     .sort((a, b) => a.date.localeCompare(b.date) || MEAL_TYPES.findIndex((m) => m.value === a.mealType) - MEAL_TYPES.findIndex((m) => m.value === b.mealType))
     .map((entry) => {
       const menu = menus.find((m) => m.id === entry.menuId);
-      const mealLabel = MEAL_TYPES.find((m) => m.value === entry.mealType)?.label ?? entry.mealType;
+      const mealLabel = mealName(entry.mealType);
       return {
         key: `${entry.date}|${entry.mealType}`,
         entry,
         title: `${formatDay(entry.date, { weekday: "short", day: "numeric", month: "short" })} · ${mealLabel}`,
-        menuName: menu?.name ?? "No menu",
+        menuName: menu?.name ?? t("noMenu"),
         menuPrice: menu?.price ?? 0,
       };
     });
@@ -1302,7 +1323,7 @@ export function OrderForm({
   const amountGroup = (opts: { label: string; mode: "FIXED" | "PERCENTAGE"; onMode: (mode: "FIXED" | "PERCENTAGE") => void; inputId?: string; inputLabel?: string; value: string; onValue: (value: string) => void }) => (
     <div className="flex items-center">
       <Select items={{ FIXED: "₹", PERCENTAGE: "%" }} value={opts.mode} onValueChange={(v) => opts.onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
-        <SelectTrigger aria-label={`${opts.label} type`} className="w-16 rounded-r-none border-r-0">
+        <SelectTrigger aria-label={t("pricing.typeAria", { label: opts.label })} className="w-16 rounded-r-none border-r-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -1325,30 +1346,30 @@ export function OrderForm({
   );
 
   const pricingEditorCard = (
-  <SummaryCard icon={FileText} title="Pricing Details" description="Set per-plate pricing, children charges and additional costs for this event.">
+  <SummaryCard icon={FileText} title={t("pricing.title")} description={t("pricing.description")}>
     <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
       <div className="min-w-0">
-        <p className="text-sm font-semibold">Individual / Custom Pricing</p>
+        <p className="text-sm font-semibold">{t("pricing.individual")}</p>
         <p className="text-sm text-muted-foreground">
-          {individualOn ? "On: set your own per-plate price for each meal and each child age band." : "Off: prices come from each meal's menu. Turn on to set your own."}
+          {individualOn ? t("pricing.individualOn") : t("pricing.individualOff")}
         </p>
       </div>
-      <Switch id="order-individual-pricing-tab" aria-label="Individual / Custom Pricing" checked={individualOn} onCheckedChange={setIndividualPricing} disabled={locked || priceFrozen} />
+      <Switch id="order-individual-pricing-tab" aria-label={t("pricing.individual")} checked={individualOn} onCheckedChange={setIndividualPricing} disabled={locked || priceFrozen} />
     </div>
 
     <div className="flex flex-col gap-3">
       <div>
-        <h3 className="text-base font-semibold">Per Plate Pricing</h3>
-        <p className="text-sm text-muted-foreground">{individualOn ? "Your price per plate for each meal." : "Each meal's per-plate price from its menu."}</p>
+        <h3 className="text-base font-semibold">{t("pricing.perPlate")}</h3>
+        <p className="text-sm text-muted-foreground">{individualOn ? t("pricing.perPlateOwn") : t("pricing.perPlateMenu")}</p>
       </div>
       {pricedMealRows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No meals yet. Build the menu in the Menu Approval tab, once the order is saved.</p>
+        <p className="text-sm text-muted-foreground">{t("pricing.noMeals")}</p>
       ) : (
         pricedMealRows.map((row) => (
           <div key={row.key} className="flex items-center justify-between gap-3 text-sm" data-testid="per-plate-row">
             <div className="min-w-0">
               <p className="font-medium">{row.title}</p>
-              <p className="text-xs text-muted-foreground">{row.menuName} · {Number(values.adultCount) || 0} adults</p>
+              <p className="text-xs text-muted-foreground">{t("pricing.menuAdults", { menu: row.menuName, count: String(Number(values.adultCount) || 0) })}</p>
             </div>
             {individualOn ? (
               <div className="flex shrink-0 flex-col items-end gap-1">
@@ -1358,7 +1379,7 @@ export function OrderForm({
                     ₹
                   </span>
                   <Input
-                    aria-label={`${row.title} price per plate`}
+                    aria-label={t("pricing.pricePerPlateAria", { meal: row.title })}
                     type="number"
                     min="0"
                     step="0.01"
@@ -1367,17 +1388,17 @@ export function OrderForm({
                     onChange={(e) => setField("mealPlanEntries", values.mealPlanEntries.map((m) => (m.date === row.entry.date && m.mealType === row.entry.mealType ? { ...m, price: e.target.value } : m)))}
                   />
                 </div>
-                <span className="text-xs text-muted-foreground">/ plate</span>
+                <span className="text-xs text-muted-foreground">{t("pricing.perPlateUnit")}</span>
               </div>
               {/* What the price was before: the menu's own price, so the team can see what they are changing. */}
-              {row.menuName !== "No menu" && (
+              {row.menuName !== t("noMenu") && (
                 <span className="text-xs text-muted-foreground" data-testid="default-plate-price">
-                  Menu price {inrPlain(row.menuPrice)} / plate
+                  {t("pricing.menuPrice", { amount: inrPlain(row.menuPrice) })}
                 </span>
               )}
               </div>
             ) : (
-              <span className="shrink-0 font-medium">{inrPlain(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">/ plate</span></span>
+              <span className="shrink-0 font-medium">{inrPlain(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">{t("pricing.perPlateUnit")}</span></span>
             )}
           </div>
         ))
@@ -1388,8 +1409,8 @@ export function OrderForm({
       <div className="flex flex-col gap-4">
         {(
           [
-            { id: "order-individual-below5", label: "Children (Under 5) price", hint: "Charge for children below 5 years.", rate: "individualChildBelow5Rate", type: "individualChildBelow5PricingType" },
-            { id: "order-individual-5to10", label: "Children (5–10) price", hint: "Charge for children between 5 and 10 years.", rate: "individualChild5To10Rate", type: "individualChild5To10PricingType" },
+            { id: "order-individual-below5", label: t("pricing.childBelow5Price"), hint: t("pricing.childBelow5Hint"), rate: "individualChildBelow5Rate", type: "individualChildBelow5PricingType" },
+            { id: "order-individual-5to10", label: t("pricing.child5To10Price"), hint: t("pricing.child5To10Hint"), rate: "individualChild5To10Rate", type: "individualChild5To10PricingType" },
           ] as const
         ).map((row) => (
           <div key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -1411,45 +1432,40 @@ export function OrderForm({
         ))}
         {childPricingMenu && (
           <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground" data-testid="menu-child-defaults">
-            <p className="font-medium text-foreground">Menu default ({childPricingMenu.name})</p>
-            <p>Children (Under 5): {childPricingMenu.childUnder5Chargeable ? `${inrPlain(childPricingMenu.childUnder5Price ?? 0)} per plate` : "Complimentary"}</p>
-            <p>
-              Children (5–10):{" "}
-              {childPricingMenu.child5To10PricingType === "PERCENTAGE" ? `${childPricingMenu.child5To10PriceValue ?? 0}% of the plate price` : `${inrPlain(childPricingMenu.child5To10PriceValue ?? 0)} per plate`}
-            </p>
+            <p className="font-medium text-foreground">{t("pricing.menuDefault", { menu: childPricingMenu.name })}</p>
+            <p>{t("pricing.childBelow5Line", { price: below5PriceText })}</p>
+            <p>{t("pricing.child5To10Line", { price: from5PriceText })}</p>
           </div>
         )}
       </div>
     )}
     {!individualOn && childPricingMenu && (
       <div className="flex flex-col gap-1.5 text-sm" data-testid="menu-child-rates">
-        <h3 className="text-base font-semibold">Children</h3>
+        <h3 className="text-base font-semibold">{t("pricing.children")}</h3>
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Children (Under 5)</span>
-          <span className="font-medium">{childPricingMenu.childUnder5Chargeable ? `${inrPlain(childPricingMenu.childUnder5Price ?? 0)} per plate` : "Complimentary"}</span>
+          <span className="text-muted-foreground">{tf("childBelow5")}</span>
+          <span className="font-medium">{below5PriceText}</span>
         </div>
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Children (5–10)</span>
-          <span className="font-medium">
-            {childPricingMenu.child5To10PricingType === "PERCENTAGE" ? `${childPricingMenu.child5To10PriceValue ?? 0}% of the plate price` : `${inrPlain(childPricingMenu.child5To10PriceValue ?? 0)} per plate`}
-          </span>
+          <span className="text-muted-foreground">{tf("child5To10")}</span>
+          <span className="font-medium">{from5PriceText}</span>
         </div>
       </div>
     )}
     <div className="flex flex-col gap-2.5 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground">Total Amount</span>
+        <span className="text-muted-foreground">{t("summary.totalAmount")}</span>
         <span className="text-base font-semibold">{inrPlain(mealItemsSubtotal + mealsSubtotal)}</span>
       </div>
       {carriedOverItemsSubtotal > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">Carried over from Quotation (not charged)</span>
+          <span className="text-muted-foreground">{t("summary.carriedOver")}</span>
           <span>{inrPlain(carriedOverItemsSubtotal)}</span>
         </div>
       )}
       {below5Count + child5To10Count > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">Children Charges</span>
+          <span className="text-muted-foreground">{t("summary.childrenCharges")}</span>
           <span>{inrPlain(childrenCharge)}</span>
         </div>
       )}
@@ -1460,23 +1476,23 @@ export function OrderForm({
         <span>
           {childPricingMenu
             ? individualOn
-              ? "No child rate is set. Enter the child prices above."
-              : `${childPricingMenu.name} has no child rate set, so children are not charged. Set it on the Menu, or turn on Individual Pricing.`
-            : "Children are priced from the first Menu in the order's menu. Build the menu in the Menu Approval tab to charge them."}
+              ? t("pricing.noChildRateIndividual")
+              : t("pricing.noChildRateMenu", { menu: childPricingMenu.name })
+            : t("pricing.childrenFromMenu")}
         </span>
       </p>
     )}
 
     <div className="flex flex-col gap-4 border-t border-border pt-5">
       <div>
-        <h3 className="text-base font-semibold">Additional Costs</h3>
-        <p className="text-sm text-muted-foreground">Add transport charges, service costs, discounts or any other charges.</p>
+        <h3 className="text-base font-semibold">{t("pricing.additional")}</h3>
+        <p className="text-sm text-muted-foreground">{t("pricing.additionalHelp")}</p>
       </div>
       {(
         [
-          { id: "order-transportation-cost", label: "Transportation Cost", hint: "Cost of getting the food and crew to the venue.", key: "transportationCost", modeKey: "transportationMode" },
-          { id: "order-other-charges", label: "Extra / Service Cost", hint: "Any extra service charge on top of the meals.", key: "otherCharges", modeKey: "otherChargesMode" },
-          { id: "order-discount", label: "Discount", hint: "Taken off the total. A percentage is of the meals and children charges.", key: "discount", modeKey: "discountMode" },
+          { id: "order-transportation-cost", label: t("summary.transportation"), hint: t("pricing.transportationHint"), key: "transportationCost", modeKey: "transportationMode" },
+          { id: "order-other-charges", label: t("summary.otherCharges"), hint: t("pricing.otherChargesHint"), key: "otherCharges", modeKey: "otherChargesMode" },
+          { id: "order-discount", label: t("summary.discount"), hint: t("pricing.discountHint"), key: "discount", modeKey: "discountMode" },
         ] as const
       ).map((row) => (
         <div key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -1501,25 +1517,25 @@ export function OrderForm({
     <div className="flex flex-col gap-3 border-t border-border pt-5">
       <div>
         <h3 className="text-base font-semibold">
-          Other Charges <span className="text-sm font-normal text-muted-foreground">(Optional)</span>
+          {t("pricing.otherCharges")} <span className="text-sm font-normal text-muted-foreground">{t("pricing.optional")}</span>
         </h3>
-        <p className="text-sm text-muted-foreground">Add custom charges such as generator, venue service, etc.</p>
+        <p className="text-sm text-muted-foreground">{t("pricing.otherChargesHelp")}</p>
       </div>
       {values.customCharges.map((row, index) => (
         <div key={index} className="flex flex-wrap items-center gap-2">
           <Input
-            aria-label={`Charge ${index + 1} label`}
-            placeholder="Label (e.g. Generator)"
+            aria-label={t("pricing.chargeLabelAria", { number: index + 1 })}
+            placeholder={t("pricing.chargeLabelPlaceholder")}
             maxLength={80}
             className="min-w-40 flex-1 basis-full sm:basis-0"
             value={row.label}
             onChange={(e) => setField("customCharges", values.customCharges.map((c, i) => (i === index ? { ...c, label: e.target.value } : c)))}
           />
           {amountGroup({
-            label: `Charge ${index + 1}`,
+            label: t("pricing.charge", { number: index + 1 }),
             mode: row.mode,
             onMode: (mode) => setField("customCharges", values.customCharges.map((c, i) => (i === index ? { ...c, mode } : c))),
-            inputLabel: `Charge ${index + 1} amount`,
+            inputLabel: t("pricing.chargeAmount", { number: index + 1 }),
             value: row.amount,
             onValue: (value) => setField("customCharges", values.customCharges.map((c, i) => (i === index ? { ...c, amount: value } : c))),
           })}
@@ -1527,7 +1543,7 @@ export function OrderForm({
             type="button"
             variant="outline"
             size="icon"
-            aria-label={`Remove charge ${index + 1}`}
+            aria-label={t("pricing.removeCharge", { number: index + 1 })}
             onClick={() => setField("customCharges", values.customCharges.filter((_, i) => i !== index))}
           >
             <Trash2 className="size-4" />
@@ -1542,14 +1558,14 @@ export function OrderForm({
           className="self-start"
           onClick={() => setField("customCharges", [...values.customCharges, { label: "", amount: "", mode: "FIXED" }])}
         >
-          <Plus className="size-4" /> Add charge
+          <Plus className="size-4" /> {t("pricing.addCharge")}
         </Button>
       )}
     </div>
     <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 text-accent-foreground">
       <span className="flex flex-col">
-        <span className="font-semibold">Grand Total</span>
-        <span className="text-xs font-normal">Including all charges and discounts</span>
+        <span className="font-semibold">{t("summary.grandTotal")}</span>
+        <span className="text-xs font-normal">{t("pricing.grandTotalHelp")}</span>
       </span>
       <span className="text-xl font-semibold">{inrPlain(total)}</span>
     </div>
@@ -1561,27 +1577,24 @@ export function OrderForm({
   <AlertDialog open={pendingKind !== null} onOpenChange={(open) => !open && setPendingKind(null)}>
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>Change this order to {pendingKind === "MULTI" ? "Multi Order" : "Single Order"}?</AlertDialogTitle>
+        <AlertDialogTitle>{t("kindDialog.title", { kind: tKind(pendingKind === "MULTI" ? "MULTI" : "SINGLE") })}</AlertDialogTitle>
         <AlertDialogDescription>
           {pendingKind === "MULTI"
-            ? "Multi Order is for several meals, several dates, or both. You can change it back before saving."
+            ? t("kindDialog.multi")
             : singleLoss.extraDates > 0 || singleLoss.removedMeals > 0
-              ? `Single Order keeps one date (${values.eventStartDate ? formatDay(values.eventStartDate, { day: "numeric", month: "short", year: "numeric" }) : "the start date"}) and one meal type. This removes ${[
-                  singleLoss.extraDates > 0 ? `${singleLoss.extraDates} extra ${singleLoss.extraDates === 1 ? "date" : "dates"}` : "",
-                  singleLoss.removedMeals > 0 ? `${singleLoss.removedMeals} planned ${singleLoss.removedMeals === 1 ? "meal" : "meals"}, with their menus and food items` : "",
-                ].filter(Boolean).join(" and ")}. Cancel to keep everything as it is.`
-              : "Single Order is for one date and one meal type. You can change it back before saving."}
+              ? t("kindDialog.singleLoss", { date: values.eventStartDate ? formatDay(values.eventStartDate, { day: "numeric", month: "short", year: "numeric" }) : t("kindDialog.theStartDate"), dates: singleLoss.extraDates, meals: singleLoss.removedMeals })
+              : t("kindDialog.single")}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>Keep {values.orderKind === "MULTI" ? "Multi Order" : "Single Order"}</AlertDialogCancel>
+        <AlertDialogCancel>{t("kindDialog.keep", { kind: tKind(values.orderKind === "MULTI" ? "MULTI" : "SINGLE") })}</AlertDialogCancel>
         <AlertDialogAction
           onClick={() => {
             if (pendingKind) applyOrderKind(pendingKind);
             setPendingKind(null);
           }}
         >
-          {pendingKind === "SINGLE" && (singleLoss.extraDates > 0 || singleLoss.removedMeals > 0) ? "Switch and remove" : "Change type"}
+          {pendingKind === "SINGLE" && (singleLoss.extraDates > 0 || singleLoss.removedMeals > 0) ? t("kindDialog.switchRemove") : t("kindDialog.change")}
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
@@ -1590,18 +1603,18 @@ export function OrderForm({
   <AlertDialog open={multiNotice !== null} onOpenChange={(open) => !open && setMultiNotice(null)}>
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>{multiNotice === "multiOff" ? "Order Type changed to Single Order" : "Order Type changed to Multi Order"}</AlertDialogTitle>
+        <AlertDialogTitle>{multiNotice === "multiOff" ? t("kindNotice.toSingle") : t("kindNotice.toMulti")}</AlertDialogTitle>
         <AlertDialogDescription>
           {multiNotice === "multiOn"
-            ? "This is now a Multi Order. Pick a start and end date (the same day for several meals on one day); The Menu Approval tab groups each date into its own event."
+            ? t("kindNotice.multiOn")
             : multiNotice === "multiOff"
-              ? "This is now a Single Order: one date and one meal type."
-              : "You picked more than one meal type, so this is now a Multi Order, even on a single day. The Menu Approval tab groups the meals into their own events."}{" "}
-          {multiNotice === "multiOff" ? "" : "Your meals, menus and food items are kept."}
+              ? t("kindNotice.multiOff")
+              : t("kindNotice.multiAuto")}{" "}
+          {multiNotice === "multiOff" ? "" : t("kindNotice.kept")}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogAction onClick={() => setMultiNotice(null)}>Got it</AlertDialogAction>
+        <AlertDialogAction onClick={() => setMultiNotice(null)}>{t("kindNotice.gotIt")}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
@@ -1609,15 +1622,15 @@ export function OrderForm({
   );
 
   const pricingSummaryCard = (
-    <SummaryCard icon={Wallet} title="Pricing Details">
+    <SummaryCard icon={Wallet} title={t("pricing.title")}>
       <div className="flex flex-col gap-3 text-sm">
         {[
-          { label: "Total Amount", amount: mealItemsSubtotal + mealsSubtotal },
-          ...(below5Count + child5To10Count > 0 ? [{ label: "Children Charges", amount: childrenCharge }] : []),
-          { label: "Transportation Cost", amount: transportationCostNum },
-          { label: "Extra / Service Cost", amount: otherChargesNum },
+          { label: t("summary.totalAmount"), amount: mealItemsSubtotal + mealsSubtotal },
+          ...(below5Count + child5To10Count > 0 ? [{ label: t("summary.childrenCharges"), amount: childrenCharge }] : []),
+          { label: t("summary.transportation"), amount: transportationCostNum },
+          { label: t("summary.otherCharges"), amount: otherChargesNum },
           ...customChargeLines,
-          { label: "Discount", amount: discountNum },
+          { label: t("summary.discount"), amount: discountNum },
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>
@@ -1626,7 +1639,7 @@ export function OrderForm({
         ))}
       </div>
       <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 font-semibold text-accent-foreground">
-        <span>Grand Total</span>
+        <span>{t("summary.grandTotal")}</span>
         <span className="text-lg">{inrPlain(total)}</span>
       </div>
     </SummaryCard>
@@ -1648,17 +1661,17 @@ export function OrderForm({
     onApprovalTab ? (
       approvalSave ? (
         <Button type="button" data-testid={testId} disabled={!(approvalSave.dirty || (dirty && !locked)) || approvalSave.saving || pending !== null} onClick={() => void saveAllUnsaved()}>
-          {approvalSave.saving || pending === "save" ? "Saving…" : "Save changes"}
+          {approvalSave.saving || pending === "save" ? t("saving") : t("saveChanges")}
         </Button>
       ) : null
     ) : locked ? null : (
       <Button type="submit" data-testid={testId} disabled={pending !== null || !dirty}>
-        {pending === "save" ? "Saving…" : submitLabel}
+        {pending === "save" ? t("saving") : submitLabel}
       </Button>
     );
 
   // What is unsaved, for the banner above the tabs: the order's own fields and/or the meal plan on the Menu Approval tab.
-  const unsavedParts = [dirty && !locked ? "the order details" : null, approvalSave?.dirty ? "the meal plan" : null].filter((part): part is string => part !== null);
+  const unsavedParts = [dirty && !locked ? t("unsavedOrder") : null, approvalSave?.dirty ? t("unsavedMealPlan") : null].filter((part): part is string => part !== null);
   async function saveAllUnsaved() {
     if (approvalSave?.dirty) await approvalSave.save();
     if (dirty && !locked) await handleSubmit(false);
@@ -1667,7 +1680,7 @@ export function OrderForm({
   const tabs: FormTab[] = [
     {
       id: "details",
-      label: "Order Details",
+      label: t("tabs.details"),
       // Customer and guests side by side, the event below them, then (before a menu approval exists) the menu planner, which is the only place to enter meals then.
       panel: (
         <>
@@ -1685,7 +1698,7 @@ export function OrderForm({
       ? [
           {
             id: "approval",
-            label: "Menu Approval",
+            label: t("tabs.approval"),
             // Its own fields (the price quote, the note box) act on the approval, not the order: Enter there must not submit the order form.
             panel: (
               <div
@@ -1703,7 +1716,7 @@ export function OrderForm({
       : []),
     ...(!showPrices ? [] : [{
       id: "pricing",
-      label: "Pricing & Payment",
+      label: t("tabs.pricing"),
       // Two columns on a wide screen: what the order costs on the left, what has been paid on the right.
       panel: (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
@@ -1724,7 +1737,7 @@ export function OrderForm({
       ? [
     {
       id: "inventory",
-      label: "Inventory",
+      label: t("tabs.inventory"),
       // Its own fields autosave — Enter there must commit the field, not submit the order.
       panel: (
         <div
@@ -1741,10 +1754,10 @@ export function OrderForm({
     },
         ]
       : []),
-    ...(expensesTab ? [{ id: "expenses", label: "Expenses", panel: freeze(expensesTab, completed) }] : []),
-    ...(staffingTab ? [{ id: "staffing", label: "Staffing & Logistics", panel: freeze(staffingTab, completed) }] : []),
+    ...(expensesTab ? [{ id: "expenses", label: t("tabs.expenses"), panel: freeze(expensesTab, completed) }] : []),
+    ...(staffingTab ? [{ id: "staffing", label: t("tabs.staffing"), panel: freeze(staffingTab, completed) }] : []),
     // Last tab (AJ, 2026-10-16).
-    { id: "additional", label: "Additional Details", panel: freeze(additionalSection) },
+    { id: "additional", label: t("tabs.additional"), panel: freeze(additionalSection) },
   ];
 
   return (
@@ -1768,16 +1781,16 @@ export function OrderForm({
             {/* Never just "Cancel" on an order: that reads as cancelling the order itself. */}
             <Button type="button" variant="outline" onClick={() => guard.requestLeave(cancelHref)}>
               {dirty ? (
-                "Discard changes"
+                t("discard")
               ) : (
                 <>
-                  <ArrowLeft /> Back to orders
+                  <ArrowLeft /> {t("backToOrders")}
                 </>
               )}
             </Button>
             {onSubmitAndNotify && !locked && (
               <Button type="button" variant="outline" disabled={pending !== null} onClick={() => void handleSubmit(true)}>
-                {pending === "whatsapp" ? "Sending…" : "Create & Send WhatsApp"}
+                {pending === "whatsapp" ? t("sending") : t("createSendWhatsApp")}
               </Button>
             )}
             {/* Save sits top right here and bottom right under the cards (AJ, 2026-10-16); the Menu Approval tab has its own Save Changes. */}
@@ -1788,9 +1801,9 @@ export function OrderForm({
           <div role="status" className="flex items-start gap-3 rounded-xl border border-info/30 bg-info/10 p-4 text-sm" data-testid="order-locked-banner">
             <Lock className="mt-0.5 size-4 shrink-0 text-info" />
             <div>
-              <p className="font-semibold">{completed ? "Completed: this order can't be changed any more." : "Sent to the kitchen: this order can't be changed any more."}</p>
+              <p className="font-semibold">{completed ? t("locked.completed") : t("locked.sent")}</p>
               <p className="text-muted-foreground">
-                {completed ? "You can still record payments and send invoices." : "You can still record payments and send invoices. If the send was a mistake, change the status with a reason first."}
+                {completed ? t("locked.completedHelp") : t("locked.sentHelp")}
               </p>
             </div>
           </div>
@@ -1800,9 +1813,9 @@ export function OrderForm({
           <div role="status" className="flex items-start gap-3 rounded-xl border border-info/30 bg-info/10 p-4 text-sm" data-testid="order-frozen-banner">
             <Lock className="mt-0.5 size-4 shrink-0 text-info" />
             <div>
-              <p className="font-semibold">{withCustomer ? "The menu is with the customer, so the order is read-only." : "The customer has approved the menu, so customer details, event information, guests and pricing are read-only."}</p>
+              <p className="font-semibold">{withCustomer ? t("frozen.withCustomer") : t("frozen.approved")}</p>
               <p className="text-muted-foreground">
-                Customer details, event information, guests and pricing can&apos;t be changed. Recall the menu in the Menu Approval tab to edit them; the customer then approves the new version.
+                {t("frozen.help")}
               </p>
             </div>
           </div>
@@ -1845,11 +1858,11 @@ export function OrderForm({
             <p className="flex min-w-0 items-start gap-2 text-sm font-medium text-warning">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               <span>
-                Unsaved changes in {unsavedParts.join(" and ")}. <span className="font-normal">Save them before you leave.</span>
+                {t("unsaved", { parts: unsavedParts.join(t("and")) })} <span className="font-normal">{t("unsavedHelp")}</span>
               </span>
             </p>
             <Button type="button" size="md" data-testid="unsaved-note-save" disabled={pending !== null || Boolean(approvalSave?.saving)} onClick={() => void saveAllUnsaved()}>
-              {pending === "save" || approvalSave?.saving ? "Saving…" : initialValues ? "Save changes" : submitLabel}
+              {pending === "save" || approvalSave?.saving ? t("saving") : initialValues ? t("saveChanges") : submitLabel}
             </Button>
           </div>
         )}

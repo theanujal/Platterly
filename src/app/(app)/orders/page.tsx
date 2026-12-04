@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getActiveLocation } from "@/modules/locations/active-location";
@@ -24,10 +25,10 @@ import { OrderListCells } from "./_components/order-list-row";
 import { ORDER_KIND_LABEL, STATUS_LABEL } from "./_components/order-display";
 import type { OrderStatus, OrderKind } from "@/generated/prisma/enums";
 
-export const metadata: Metadata = {
-  title: "Orders — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("orders.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 interface OrdersPageProps {
   searchParams: Promise<{ status?: string; orderKind?: string; eventType?: string; approval?: string; view?: string; from?: string; to?: string }>;
@@ -40,6 +41,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const { status, orderKind, eventType, approval, view, from, to } = await searchParams;
   const range = parseOptionalRange(from, to);
   const timeZone = await getTenantTimeZone(organizationId);
+  const [t, tNav, tRange] = await Promise.all([getTranslations("orders.list"), getTranslations("shell.nav"), getTranslations("common.dateRange")]);
   const ordersView = parseOrdersView(view);
   const approvalFilter = parseApprovalFilter(approval);
   const validStatus = status && status in STATUS_LABEL ? (status as OrderStatus) : undefined;
@@ -94,19 +96,19 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Orders" }]} />
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("orders") }]} />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Orders</h1>
-          <p className="text-sm text-muted-foreground">The commercial record of every catering sale — pricing, participants, and what&apos;s included.</p>
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("description")}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Filters by the event's dates; with no range every order is listed (AJ, 2026-10-16). */}
-          <DashboardRangePicker range={range} todayIso={dayKeyInZone(now, timeZone)} emptyLabel="All Dates" testId="orders-range" />
+          <DashboardRangePicker range={range} todayIso={dayKeyInZone(now, timeZone)} emptyLabel={tRange("allDates")} testId="orders-range" />
           {canCreate && (
             <Button render={<Link href="/orders/new" />} nativeButton={false}>
               <Plus className="size-4" />
-              Create Order
+              {t("createOrder")}
             </Button>
           )}
         </div>
@@ -118,15 +120,15 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
         addTile={
           canCreate ? (
             <Link key="orders-add-tile" href="/orders/new" className={CATALOG_ADD_TILE_CLASSNAME}>
-              <CatalogAddTileContent label="Create Order" description="Start a new catering sale" />
+              <CatalogAddTileContent label={t("createOrder")} description={t("addTileDescription")} />
             </Link>
           ) : undefined
         }
-        columns={["Order #", "Order Type", "Customer", "Event", "Guests", ...(showMoney ? ["Amount"] : []), "Status", "Menu Approval", "Open"]}
+        columns={[t("columns.orderNumber"), t("columns.orderType"), t("columns.customer"), t("columns.event"), t("columns.guests"), ...(showMoney ? [t("columns.amount")] : []), t("columns.status"), t("columns.menuApproval"), t("columns.open")]}
         richList
         defaultView="list"
-        searchPlaceholder="Search orders by customer, phone, or order #…"
-        emptyLabel={ordersView === "past" ? "No past orders with menu approval work outstanding." : "No orders yet."}
+        searchPlaceholder={t("searchPlaceholder")}
+        emptyLabel={ordersView === "past" ? t("emptyPast") : t("empty")}
         filters={<OrdersFilterBar key="orders-filters" eventTypes={eventTypes.map((t) => ({ id: t.id, name: t.name }))} />}
         // The design system's Order card (§09) switches from its stacked layout to
         // the wide one (status beside the order number, three stat cells, amount

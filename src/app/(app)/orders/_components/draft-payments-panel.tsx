@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CreditCard, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { PaymentRowView, PaymentSummaryCard, PaymentsListCard, RecordPaymentDialog, type StagedPaymentDraft } from "../../invoices/_components/payments-panel";
 
@@ -12,6 +13,7 @@ import { PaymentRowView, PaymentSummaryCard, PaymentsListCard, RecordPaymentDial
  * saved order, so it appears there.
  */
 export function DraftPaymentsPanel({ total, payments, onChange }: { total: number; payments: StagedPaymentDraft[]; onChange: (payments: StagedPaymentDraft[]) => void }) {
+  const t = useTranslations("orders.form.payments");
   const [open, setOpen] = useState(false);
   const paid = payments.reduce((sum, p) => sum + p.amount, 0);
   const balance = Math.max(Math.round((total - paid) * 100) / 100, 0);
@@ -22,16 +24,16 @@ export function DraftPaymentsPanel({ total, payments, onChange }: { total: numbe
       <PaymentSummaryCard total={total} paid={paid} balance={balance}>
         {over && (
           <p role="alert" className="text-sm text-destructive">
-            The payments are more than the order total. Remove one, or raise the total.
+            {t("overTotal")}
           </p>
         )}
         {balance > 0 && (
           <Button type="button" size="md" onClick={() => setOpen(true)}>
             <CreditCard />
-            Record Payment
+            {t("record")}
           </Button>
         )}
-        {payments.length > 0 && <p className="text-xs text-muted-foreground">Recorded, with receipts, when you save the order.</p>}
+        {payments.length > 0 && <p className="text-xs text-muted-foreground">{t("recordedOnSave")}</p>}
       </PaymentSummaryCard>
 
       <PaymentsListCard empty={payments.length === 0}>
@@ -46,7 +48,7 @@ export function DraftPaymentsPanel({ total, payments, onChange }: { total: numbe
             sourceText={payment.sendReceipt ? "receipt will be sent" : "recorded by the team"}
             reference={payment.reference || null}
             trailing={
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove the ${payment.amount} payment`} onClick={() => onChange(payments.filter((p) => p.key !== payment.key))}>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("removeAria", { amount: payment.amount })} onClick={() => onChange(payments.filter((p) => p.key !== payment.key))}>
                 <X className="size-4" />
               </Button>
             }

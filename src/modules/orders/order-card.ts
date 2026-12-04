@@ -46,6 +46,9 @@ export interface EventCountdown {
   caption: string;
   label: string;
   tone: Tone;
+  /** What the label says, for a page that words it in the person's language: "days" (with `days`), "today", "ongoing" or "ended". */
+  kind: "days" | "today" | "ongoing" | "ended";
+  days: number;
 }
 
 /** Within this many days an upcoming event turns from success to warning. */
@@ -61,11 +64,13 @@ export function getEventCountdown(start: Date, end: Date, orderStatus: OrderStat
       caption: "Starts in",
       label: `${daysUntil} ${daysUntil === 1 ? "day" : "days"}`,
       tone: daysUntil <= IMMINENT_DAYS ? "yellow" : "success",
+      kind: "days",
+      days: daysUntil,
     };
   }
-  if (daysUntil === 0) return { caption: "Event", label: "Today", tone: "orange" };
-  if (utcDay(end) >= today) return { caption: "Event", label: "Ongoing", tone: "info" };
-  return { caption: "Event", label: "Ended", tone: "neutral" };
+  if (daysUntil === 0) return { caption: "Event", label: "Today", tone: "orange", kind: "today", days: 0 };
+  if (utcDay(end) >= today) return { caption: "Event", label: "Ongoing", tone: "info", kind: "ongoing", days: 0 };
+  return { caption: "Event", label: "Ended", tone: "neutral", kind: "ended", days: 0 };
 }
 
 /**
@@ -83,6 +88,8 @@ export interface MenuApprovalSummary {
   title: string;
   detail: string;
   tone: Tone;
+  /** The status the title and detail describe, for a page that words them in the person's language. */
+  status: MenuSelectionStatus;
 }
 
 // Same tone mapping as the Menu Approvals page's own status badges
@@ -118,8 +125,7 @@ export function summarizeMenuApproval(
   const current = selections.reduce((least, s) =>
     MENU_APPROVAL_ORDER.indexOf(s.status) < MENU_APPROVAL_ORDER.indexOf(least.status) ? s : least,
   );
-  const copy = MENU_APPROVAL_COPY[current.status];
-  return copy;
+  return { ...MENU_APPROVAL_COPY[current.status], status: current.status };
 }
 
 export interface PaymentBreakdown {
@@ -127,6 +133,10 @@ export interface PaymentBreakdown {
   tone: Tone;
   /** One line under the badge, e.g. "₹60,000 paid · ₹61,558.14 pending". */
   summary: string;
+  /** The state and amounts behind label and summary, for a page that words them in the person's language. */
+  kind: OrderPaymentStatus | "OVERDUE";
+  paid: number;
+  pending: number;
 }
 
 /**
@@ -140,13 +150,13 @@ export function getPaymentBreakdown(
   now: Date,
   timeZone?: string,
 ): PaymentBreakdown {
-  if (order.paymentStatus === "PAID") return { label: "Paid", tone: "success", summary: "Paid in full" };
+  if (order.paymentStatus === "PAID") return { label: "Paid", tone: "success", summary: "Paid in full", kind: "PAID", paid: order.total, pending: 0 };
   const paid = order.paymentStatus === "UNPAID" ? 0 : Math.min(order.advance, order.total);
   const pending = Math.max(order.total - paid, 0);
   // Overdue is calculated, not stored (AJ, 2026-10-12): see isPaymentOverdue.
-  if (isPaymentOverdue(order, now, timeZone)) return { label: "Overdue", tone: "danger", summary: `${formatAmount(pending)} overdue` };
-  if (order.paymentStatus === "UNPAID") return { label: "Unpaid", tone: "danger", summary: `${formatAmount(order.total)} pending` };
-  return { label: "Partially Paid", tone: "info", summary: `${formatAmount(paid)} paid · ${formatAmount(pending)} pending` };
+  if (isPaymentOverdue(order, now, timeZone)) return { label: "Overdue", tone: "danger", summary: `${formatAmount(pending)} overdue`, kind: "OVERDUE", paid, pending };
+  if (order.paymentStatus === "UNPAID") return { label: "Unpaid", tone: "danger", summary: `${formatAmount(order.total)} pending`, kind: "UNPAID", paid, pending };
+  return { label: "Partially Paid", tone: "info", summary: `${formatAmount(paid)} paid · ${formatAmount(pending)} pending`, kind: "PARTIALLY_PAID", paid, pending };
 }
 
 /** Guests shown on the card: the explicit total, else the sum of the age-band counts, else null. */
@@ -171,8 +181,18 @@ function formatDay(date: Date, withYear = true, locale: Locale = "en") {
  */
 export function formatEventDates(start: Date, end: Date, locale: Locale = "en"): string {
   if (start.toDateString() === end.toDateString()) return formatDay(start, true, locale);
+  if (locale !== "en") return formatDateRange(start, end, locale);
   if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) return `${start.getDate()}–${formatDay(end, true, locale)}`;
   return `${formatDay(start, false, locale)} – ${formatDay(end, true, locale)}`;
+}
+
+/**
+ * "28 Nov – 2 Dec 2026" in English. Other languages let Intl order the range:
+ * gluing a start day onto a year-first end date gave "20–2026 ഡിസം 21" in kn/ml.
+ */
+export function formatDateRange(start: Date, end: Date, locale: Locale = "en"): string {
+  if (locale !== "en") return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" }).formatRange(start, end);
+  return `${formatDay(start, false)} – ${formatDay(end, true)}`;
 }
 
 /**
@@ -180,11 +200,11 @@ export function formatEventDates(start: Date, end: Date, locale: Locale = "en"):
  * one value, never both (AJ, 2026-09-26). A multi-day event already under way
  * keeps its range, since "Today" would hide that it started earlier.
  */
-export function formatEventWhen(start: Date, end: Date, now: Date = new Date(), timeZone?: string): string {
+export function formatEventWhen(start: Date, end: Date, now: Date = new Date(), timeZone?: string, locale: Locale = "en", words: { today: string; tomorrow: string } = { today: "Today", tomorrow: "Tomorrow" }): string {
   const daysUntil = utcDay(start) - todayDay(now, timeZone);
-  if (daysUntil === 0) return "Today";
-  if (daysUntil === 1) return "Tomorrow";
-  return formatEventDates(start, end);
+  if (daysUntil === 0) return words.today;
+  if (daysUntil === 1) return words.tomorrow;
+  return formatEventDates(start, end, locale);
 }
 
 /**

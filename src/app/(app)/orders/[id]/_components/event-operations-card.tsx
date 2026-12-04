@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { ChefHat } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ export function EventOperationsCard({
   event: { id: string; assignedKitchenId: string | null } | null;
   kitchens: { id: string; name: string }[];
 }) {
+  const t = useTranslations("orders.operations");
   const [kitchenId, setKitchenId] = useState(event?.assignedKitchenId ?? NO_KITCHEN);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -48,25 +50,25 @@ export function EventOperationsCard({
           <ChefHat className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">Assigned Kitchen</h2>
+          <h2 className="text-base font-semibold">{t("title")}</h2>
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Changes save automatically."}
+            {state === "saving" ? t("saving") : state === "saved" ? t("saved") : t("autoSave")}
           </p>
         </div>
       </div>
 
       {!event ? (
         <p className="text-sm text-muted-foreground">
-          Set an Event Type on this order and save it. The event is created for you, and its kitchen shows up here.
+          {t("needsEventType")}
         </p>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="event-kitchen" className="shrink-0 font-normal text-muted-foreground">
-              Assigned Kitchen
+              {t("title")}
             </Label>
             <Select
-              items={{ [NO_KITCHEN]: "Not assigned", ...Object.fromEntries(kitchens.map((k) => [k.id, k.name])) }}
+              items={{ [NO_KITCHEN]: t("notAssigned"), ...Object.fromEntries(kitchens.map((k) => [k.id, k.name])) }}
               value={kitchenId}
               onValueChange={(v) => {
                 const next = v ?? NO_KITCHEN;
@@ -78,7 +80,7 @@ export function EventOperationsCard({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NO_KITCHEN}>Not assigned</SelectItem>
+                <SelectItem value={NO_KITCHEN}>{t("notAssigned")}</SelectItem>
                 {kitchens.map((k) => (
                   <SelectItem key={k.id} value={k.id}>
                     {k.name}

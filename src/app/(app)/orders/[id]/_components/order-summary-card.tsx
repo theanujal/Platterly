@@ -1,10 +1,12 @@
 import { CalendarClock, CalendarDays, ChefHat, Hash, History, MapPin, ReceiptText, Tag, User, Users } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { SummaryCard, SummaryRow } from "../../_components/order-form-parts";
 import type { OrderStatus } from "@/generated/prisma/enums";
 
-const fmt = (d: Date) => d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+const fmt = (d: Date, locale: Locale) => d.toLocaleString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 /**
  * Sidebar summary on the Order detail page (AJ, 2026-09-30): number,
@@ -39,56 +41,59 @@ export function OrderSummaryCard({
   updatedAt: Date;
 }) {
   const tOrder = useTranslations("orderStatus");
+  const t = useTranslations("orders.summary");
+  const locale = useLocale() as Locale;
+  const notSet = t("notSet");
+  const notAssigned = t("notAssigned");
+  const breakdown = t("guestBreakdown", { adults: guests.adults, below5: guests.below5, from5to10: guests.from5to10 });
   const copyText = [
-    `Order Number: ${orderNumber ?? "—"}`,
-    `Status: ${tOrder(status)}`,
-    `Customer: ${customer}`,
-    `Order Type: ${orderType}`,
-    `Event Type: ${eventType ?? "Not set"}`,
-    `Event Date: ${eventDate}`,
-    `Venue: ${venue || "Not set"}`,
-    `Guests: ${guests.total} (${guests.adults} Adults, ${guests.below5} Children <5, ${guests.from5to10} Children 5–10)`,
-    ...(showKitchen ? [`Assigned Kitchen: ${assignedKitchen ?? "Not assigned"}`] : []),
-    `Created on: ${fmt(createdAt)}`,
-    `Last updated: ${fmt(updatedAt)}`,
+    t("copyLines.orderNumber", { value: orderNumber ?? "—" }),
+    t("copyLines.status", { value: tOrder(status) }),
+    t("copyLines.customer", { value: customer }),
+    t("copyLines.orderType", { value: orderType }),
+    t("copyLines.eventType", { value: eventType ?? notSet }),
+    t("copyLines.eventDate", { value: eventDate }),
+    t("copyLines.venue", { value: venue || notSet }),
+    t("copyLines.guests", { total: guests.total, breakdown }),
+    ...(showKitchen ? [t("copyLines.kitchen", { value: assignedKitchen ?? notAssigned })] : []),
+    t("copyLines.createdOn", { value: fmt(createdAt, locale) }),
+    t("copyLines.lastUpdated", { value: fmt(updatedAt, locale) }),
   ].join("\n");
 
   return (
-    <SummaryCard icon={ReceiptText} title="Order Summary" action={<CopyButton value={copyText} label="Copy order summary" iconOnly />}>
-      <SummaryRow icon={Hash} label="Order No.">
+    <SummaryCard icon={ReceiptText} title={t("title")} action={<CopyButton value={copyText} label={t("copy")} iconOnly />}>
+      <SummaryRow icon={Hash} label={t("orderNo")}>
         {orderNumber ?? "—"}
       </SummaryRow>
-      <SummaryRow icon={User} label="Customer">
+      <SummaryRow icon={User} label={t("customer")}>
         <span className="break-words">{customer}</span>
       </SummaryRow>
-      <SummaryRow icon={Users} label="Order Type">
+      <SummaryRow icon={Users} label={t("orderType")}>
         {orderType}
       </SummaryRow>
-      <SummaryRow icon={Tag} label="Event Type">
-        {eventType ?? "Not set"}
+      <SummaryRow icon={Tag} label={t("eventType")}>
+        {eventType ?? notSet}
       </SummaryRow>
-      <SummaryRow icon={CalendarDays} label="Event Date">
+      <SummaryRow icon={CalendarDays} label={t("eventDate")}>
         {eventDate}
       </SummaryRow>
-      <SummaryRow icon={MapPin} label="Venue">
-        <span className="break-words">{venue || "Not set"}</span>
+      <SummaryRow icon={MapPin} label={t("venue")}>
+        <span className="break-words">{venue || notSet}</span>
       </SummaryRow>
-      <SummaryRow icon={Users} label="Guests">
+      <SummaryRow icon={Users} label={t("guests")}>
         <span>{guests.total}</span>
-        <span className="text-xs font-normal text-muted-foreground">
-          ({guests.adults} Adults, {guests.below5} Children &lt;5, {guests.from5to10} Children 5–10)
-        </span>
+        <span className="text-xs font-normal text-muted-foreground">({breakdown})</span>
       </SummaryRow>
       {showKitchen && (
-        <SummaryRow icon={ChefHat} label="Kitchen">
-          <span className="break-words">{assignedKitchen ?? "Not assigned"}</span>
+        <SummaryRow icon={ChefHat} label={t("kitchen")}>
+          <span className="break-words">{assignedKitchen ?? notAssigned}</span>
         </SummaryRow>
       )}
-      <SummaryRow icon={CalendarClock} label="Created on">
-        {fmt(createdAt)}
+      <SummaryRow icon={CalendarClock} label={t("createdOn")}>
+        {fmt(createdAt, locale)}
       </SummaryRow>
-      <SummaryRow icon={History} label="Last update">
-        {fmt(updatedAt)}
+      <SummaryRow icon={History} label={t("lastUpdate")}>
+        {fmt(updatedAt, locale)}
       </SummaryRow>
     </SummaryCard>
   );

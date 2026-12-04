@@ -10,13 +10,14 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 /** The order's status in the sidebar on every tab but Menu Approval, laid out like Approval Status: the status, what it means and who changed it last, with the manual change (reason required) and the history in a drawer (AJ, 2026-10-16). */
 export function OrderStatusCard({ orderId, status, hint, history, canChange = true, extraBadges }: { extraBadges?: { label: string; tone: Tone }[]; orderId: string; status: OrderStatus; hint: string; history: StatusHistoryEntry[]; /** Changing it by hand needs `orders: edit`; the restricted approval view shows the history only. */ canChange?: boolean }) {
   const tOrder = useTranslations("orderStatus");
+  const t = useTranslations("orders.statusCard");
   return (
     <StatusPanel
       idPrefix="order-status"
       compact
-      title="Order Status"
+      title={t("title")}
       icon={ReceiptText}
-      currentLabel={`Order Status: ${tOrder(status)}`}
+      currentLabel={t("current", { status: tOrder(status) })}
       currentTone={ORDER_STATUS_TONE[status]}
       hint={hint}
       options={ORDER_STATUS_ORDER.map((value) => ({ value, label: tOrder(value) }))}

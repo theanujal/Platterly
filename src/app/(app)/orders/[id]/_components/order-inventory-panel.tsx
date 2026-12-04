@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Box, Boxes, CircleAlert, PackageCheck, Undo2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +61,8 @@ const num = (n: number) => String(Math.round(n * 1000) / 1000);
 /** `showCosts`: the viewer holds the supplier-costs right. Without it the server sends zero costs and the cost tile and columns are not drawn. */
 export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCosts = true }: { orderId: string; data: OrderInventoryData; canEdit: boolean; extrasSlot: React.ReactNode; showCosts?: boolean }) {
   const router = useRouter();
+  const t = useTranslations("orders.inventory");
+  const tCommon = useTranslations("common");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -79,7 +82,7 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
   );
   // One unit across everything sent reads as a quantity ("8.6 kg"); mixed units can only be counted.
   const sentUnits = new Set(sentLines.map((l) => l.unit));
-  const sentTotalText = sentUnits.size === 1 ? `${num(sentLines.reduce((sum, l) => sum + l.sent, 0))} ${[...sentUnits][0]}` : `${sentLines.length} item${sentLines.length === 1 ? "" : "s"}`;
+  const sentTotalText = sentUnits.size === 1 ? `${num(sentLines.reduce((sum, l) => sum + l.sent, 0))} ${[...sentUnits][0]}` : t("items", { count: sentLines.length });
 
   async function send() {
     setPending(true);
@@ -89,7 +92,7 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
     if (!result.ok) return setNotice({ ok: false, text: result.error });
     setNotice({
       ok: true,
-      text: result.shortages.length > 0 ? `Items sent. Short on: ${result.shortages.map((s) => `${s.name} (${s.short})`).join(", ")}. Order more with Purchasing.` : "Items sent and the inventory is updated.",
+      text: result.shortages.length > 0 ? t("sentShort", { items: result.shortages.map((s) => `${s.name} (${s.short})`).join(", ") }) : t("sentOk"),
     });
     router.refresh();
   }
@@ -113,14 +116,14 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Boxes className="size-4" />
                 </span>
-                <CardTitle className="text-lg">Required for this order</CardTitle>
+                <CardTitle className="text-lg">{t("requiredTitle")}</CardTitle>
               </div>
-              <span className="text-sm text-muted-foreground">{required.length} item{required.length === 1 ? "" : "s"}</span>
+              <span className="text-sm text-muted-foreground">{t("items", { count: required.length })}</span>
             </div>
             <p className="text-sm text-muted-foreground">
               {data.guests > 0
-                ? `${data.guests} guests plus ${data.extraPercent}% extra, so every dish is cooked for ${data.servings}. Quantities come from each dish's recipe, plus any extra items you add.`
-                : "Add the guest count to the order to see what its dishes need."}
+                ? t("guestsHelp", { guests: data.guests, extra: data.extraPercent, servings: data.servings })
+                : t("addGuests")}
             </p>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -134,8 +137,8 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
               <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning" data-testid="inventory-without-recipe">
                 <CircleAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  No recipe for {data.withoutRecipe.join(", ")}, so their ingredients are not counted.{" "}
-                  <Link href="/recipes" className="font-medium underline underline-offset-2">Add recipes</Link>
+                  {t("noRecipe", { dishes: data.withoutRecipe.join(", ") })}{" "}
+                  <Link href="/recipes" className="font-medium underline underline-offset-2">{t("addRecipes")}</Link>
                 </span>
               </p>
             )}
@@ -143,8 +146,8 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
               <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning" data-testid="inventory-draft-recipe">
                 <CircleAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  The recipe for {data.draftRecipe.join(", ")} is still a Draft, so its ingredients are not counted and none are sent.{" "}
-                  <Link href="/recipes" className="font-medium underline underline-offset-2">Activate it in Recipes</Link>
+                  {t("draftRecipe", { dishes: data.draftRecipe.join(", ") })}{" "}
+                  <Link href="/recipes" className="font-medium underline underline-offset-2">{t("activateRecipe")}</Link>
                 </span>
               </p>
             )}
@@ -152,33 +155,33 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
               <p className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive" data-testid="inventory-short-alert">
                 <CircleAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  Not enough in stock: {shortLines.map((l) => `${l.name} (short by ${num(l.short)} ${l.unit})`).join(", ")}.{" "}
-                  <Link href="/purchasing/new?from=low-stock" className="font-medium underline underline-offset-2">Order more</Link>
+                  {t("notEnough", { items: shortLines.map((l) => t("shortBy", { item: l.name, amount: num(l.short), unit: l.unit })).join(", ") })}{" "}
+                  <Link href="/purchasing/new?from=low-stock" className="font-medium underline underline-offset-2">{t("orderMore")}</Link>
                 </span>
               </p>
             )}
 
             {required.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border py-8 text-center text-sm text-muted-foreground">Nothing is required yet. Add recipes to the dishes, or add extra items below.</p>
+              <p className="rounded-lg border border-dashed border-border py-8 text-center text-sm text-muted-foreground">{t("nothingRequired")}</p>
             ) : (
               <>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <div className="min-w-0 flex-1">
-                    <IconInput icon={Search} aria-label="Search item or ingredient" placeholder="Search item or ingredient…" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full" />
+                    <IconInput icon={Search} aria-label={t("searchAria")} placeholder={t("searchPlaceholder")} value={query} onChange={(e) => setQuery(e.target.value)} className="w-full" />
                   </div>
                   <Select
-                    items={{ all: "All items", short: "Short", "to-send": "To send", sent: "Sent" }}
+                    items={{ all: t("filter.all"), short: t("filter.short"), "to-send": t("filter.toSend"), sent: t("filter.sent") }}
                     value={filter}
                     onValueChange={(v) => setFilter((v as typeof filter) ?? "all")}
                   >
-                    <SelectTrigger aria-label="Filter items" className="w-full sm:w-44">
+                    <SelectTrigger aria-label={t("filterAria")} className="w-full sm:w-44">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All items</SelectItem>
-                      <SelectItem value="short">Short</SelectItem>
-                      <SelectItem value="to-send">To send</SelectItem>
-                      <SelectItem value="sent">Sent</SelectItem>
+                      <SelectItem value="all">{t("filter.all")}</SelectItem>
+                      <SelectItem value="short">{t("filter.short")}</SelectItem>
+                      <SelectItem value="to-send">{t("filter.toSend")}</SelectItem>
+                      <SelectItem value="sent">{t("filter.sent")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -186,19 +189,19 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                   <Table>
                     <TableHeader className="bg-muted">
                       <TableRow>
-                        <TableHead className={HEAD}>Item</TableHead>
+                        <TableHead className={HEAD}>{t("columns.item")}</TableHead>
                         <TableHead className={HEAD}>
-                          Required Qty
-                          <span className="block text-[11px] font-normal normal-case">(for this order)</span>
+                          {t("columns.requiredQty")}
+                          <span className="block text-[11px] font-normal normal-case">{t("columns.forThisOrder")}</span>
                         </TableHead>
-                        <TableHead className={HEAD}>Current Stock</TableHead>
-                        <TableHead className={HEAD}>Status</TableHead>
+                        <TableHead className={HEAD}>{t("columns.currentStock")}</TableHead>
+                        <TableHead className={HEAD}>{t("columns.status")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {shown.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">No items match.</TableCell>
+                          <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">{t("noMatch")}</TableCell>
                         </TableRow>
                       )}
                       {shown.map((line) => {
@@ -214,8 +217,8 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                                   <span className="text-sm font-medium">{line.name}</span>
                                   <span className="text-xs text-muted-foreground">
                                     {line.unit}
-                                    {line.extra > 0 && " · extra item"}
-                                    {line.forDishes.length > 0 && ` · for ${line.forDishes.join(", ")}`}
+                                    {line.extra > 0 && ` · ${t("extraItem")}`}
+                                    {line.forDishes.length > 0 && ` · ${t("forDishes", { dishes: line.forDishes.join(", ") })}`}
                                   </span>
                                 </span>
                               </span>
@@ -224,11 +227,11 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                             <TableCell className="px-2.5 py-3 text-sm whitespace-nowrap">{num(line.inStock)} {line.unit}</TableCell>
                             <TableCell className="px-2.5 py-3">
                               {isShort ? (
-                                <Badge variant="danger" className="px-2 py-0.5 text-[11px]">Short {num(line.short)}</Badge>
+                                <Badge variant="danger" className="px-2 py-0.5 text-[11px]">{t("shortAmount", { amount: num(line.short) })}</Badge>
                               ) : line.remaining === 0 ? (
-                                <Badge variant="success" className="px-2 py-0.5 text-[11px]">Sent</Badge>
+                                <Badge variant="success" className="px-2 py-0.5 text-[11px]">{t("filter.sent")}</Badge>
                               ) : (
-                                <Badge variant="neutral" className="px-2 py-0.5 text-[11px]">To send</Badge>
+                                <Badge variant="neutral" className="px-2 py-0.5 text-[11px]">{t("filter.toSend")}</Badge>
                               )}
                             </TableCell>
                           </TableRow>
@@ -244,7 +247,7 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
               <div className="flex flex-col gap-2">
                 <Button type="button" size="lg" disabled={!data.canSend || pending} onClick={() => setConfirmOpen(true)} aria-describedby={data.blockedReason ? "send-items-why" : undefined}>
                   <PackageCheck />
-                  Send items to this order
+                  {t("sendButton")}
                 </Button>
                 {data.blockedReason && data.approved && (
                   <p id="send-items-why" className="text-center text-xs text-muted-foreground">
@@ -253,14 +256,14 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                 )}
                 {!data.approved && !data.closed && (
                   <p id="send-items-why" className="text-center text-xs text-muted-foreground">
-                    Available once the kitchen moves the order to In Preparation.
+                    {t("availableOnce")}
                   </p>
                 )}
               </div>
             )}
             {surplusLines.length > 0 && (
               <p className="rounded-lg bg-info/10 p-3 text-sm text-info" data-testid="inventory-surplus">
-                The menu changed: {surplusLines.map((l) => `${l.name} (${num(l.surplus)} ${l.unit} more than needed)`).join(", ")}. Return the extra with the undo arrow on the right.
+                {t("menuChanged", { items: surplusLines.map((l) => t("moreThanNeeded", { item: l.name, amount: num(l.surplus), unit: l.unit })).join(", ") })}
               </p>
             )}
           </CardContent>
@@ -273,11 +276,11 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Boxes className="size-4" />
                 </span>
-                <CardTitle className="text-lg">Sent to this order</CardTitle>
+                <CardTitle className="text-lg">{t("sentTitle")}</CardTitle>
               </div>
-              <span className="text-sm text-muted-foreground">{sentLines.length} item{sentLines.length === 1 ? "" : "s"} added</span>
+              <span className="text-sm text-muted-foreground">{t("itemsAdded", { count: sentLines.length })}</span>
             </div>
-            <p className="text-sm text-muted-foreground">Items taken from the shelf for this order, and what is available now.</p>
+            <p className="text-sm text-muted-foreground">{t("sentHelp")}</p>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {notice && (
@@ -287,14 +290,14 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
             )}
             <div className={cn("grid divide-x divide-border rounded-lg bg-muted p-4", showCosts ? "grid-cols-2" : "grid-cols-1")} data-testid="sent-summary">
               <div className="flex flex-col gap-1 pr-4">
-                <span className="text-xs text-muted-foreground">Total items sent</span>
+                <span className="text-xs text-muted-foreground">{t("totalSent")}</span>
                 <span className="text-2xl font-semibold" data-testid="sent-total">{sentLines.length === 0 ? "—" : sentTotalText}</span>
               </div>
               {showCosts && (
               <div className="flex flex-col gap-1 pl-4" data-testid="sent-cost">
-                <span className="text-xs text-muted-foreground">Total cost (batch cost)</span>
+                <span className="text-xs text-muted-foreground">{t("totalCostBatch")}</span>
                 <span className="text-2xl font-semibold">{sentLines.length === 0 ? "—" : formatRupees(sentLines.reduce((sum, l) => sum + l.sentCost, 0))}</span>
-                {sentLines.some((l) => l.sentCostUnknown > 0) && <span className="text-xs text-muted-foreground">Leaves out stock whose cost is not known.</span>}
+                {sentLines.some((l) => l.sentCostUnknown > 0) && <span className="text-xs text-muted-foreground">{t("leavesOutUnknown")}</span>}
               </div>
               )}
             </div>
@@ -303,11 +306,11 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                 <Table>
                   <TableHeader className="bg-muted">
                     <TableRow>
-                      <TableHead className={HEAD}>Item</TableHead>
-                      <TableHead className={HEAD}>Qty sent</TableHead>
-                      {showCosts && <TableHead className={HEAD}>Batch cost</TableHead>}
-                      {showCosts && <TableHead className={HEAD}>Total cost</TableHead>}
-                      <TableHead className={`${HEAD} w-12`}><span className="sr-only">Return to stock</span></TableHead>
+                      <TableHead className={HEAD}>{t("columns.item")}</TableHead>
+                      <TableHead className={HEAD}>{t("columns.qtySent")}</TableHead>
+                      {showCosts && <TableHead className={HEAD}>{t("columns.batchCost")}</TableHead>}
+                      {showCosts && <TableHead className={HEAD}>{t("columns.totalCost")}</TableHead>}
+                      <TableHead className={`${HEAD} w-12`}><span className="sr-only">{t("returnToStock")}</span></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -322,9 +325,9 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                               </span>
                               <span className="flex min-w-0 flex-col">
                                 <span className="text-sm font-medium">{line.name}</span>
-                                <span className="text-xs text-muted-foreground">{line.forDishes.length > 0 ? `for ${line.forDishes.join(", ")}` : line.extra > 0 ? "extra item" : ""}</span>
+                                <span className="text-xs text-muted-foreground">{line.forDishes.length > 0 ? t("forDishes", { dishes: line.forDishes.join(", ") }) : line.extra > 0 ? t("extraItem") : ""}</span>
                                 <span className={cn("text-xs font-medium", line.inStock > 0 ? "text-success" : "text-destructive")} data-testid="sent-available">
-                                  {num(line.inStock)} {line.unit} available
+                                  {t("available", { amount: num(line.inStock), unit: line.unit })}
                                 </span>
                               </span>
                             </span>
@@ -334,12 +337,12 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                           {showCosts && (
                             <TableCell className="px-2.5 py-3 text-sm font-semibold whitespace-nowrap">
                               {costed > 0 ? formatRupees(line.sentCost) : "—"}
-                              {line.sentCostUnknown > 0 && <span className="block text-xs font-normal text-muted-foreground">cost of {num(line.sentCostUnknown)} {line.unit} unknown</span>}
+                              {line.sentCostUnknown > 0 && <span className="block text-xs font-normal text-muted-foreground">{t("costUnknown", { amount: num(line.sentCostUnknown), unit: line.unit })}</span>}
                             </TableCell>
                           )}
                           <TableCell className="px-2.5 py-3 text-right">
                             {canEdit && data.canReturn && (
-                              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Return ${line.name} to stock`} title="Return to stock" disabled={busyId === line.inventoryId} onClick={() => giveBack(line)}>
+                              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("returnItem", { item: line.name })} title={t("returnToStock")} disabled={busyId === line.inventoryId} onClick={() => giveBack(line)}>
                                 <Undo2 className="size-4 text-info" />
                               </Button>
                             )}
@@ -355,8 +358,8 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
               <span className="mb-1 flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <Box className="size-6" />
               </span>
-              <p className="text-sm font-medium">{sentLines.length === 0 ? "Nothing has been sent to this order yet." : "No other items sent yet."}</p>
-              <p className="text-xs text-muted-foreground">Items will appear here once you mark them as sent to this order.</p>
+              <p className="text-sm font-medium">{sentLines.length === 0 ? t("nothingSent") : t("noOtherSent")}</p>
+              <p className="text-xs text-muted-foreground">{t("willAppear")}</p>
             </div>
           </CardContent>
         </Card>
@@ -367,10 +370,10 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Send these items to this order?</AlertDialogTitle>
+            <AlertDialogTitle>{t("confirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              The stock is taken now and the inventory is updated.
-              {shortLines.length > 0 ? ` ${shortLines.map((l) => l.name).join(", ")} ${shortLines.length === 1 ? "is" : "are"} short: what is on the shelf is taken and the rest is noted as short.` : ""}
+              {t("confirmBody")}
+              {shortLines.length > 0 ? t("confirmShort", { items: shortLines.map((l) => l.name).join(", "), count: shortLines.length }) : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto text-sm">
@@ -382,9 +385,9 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
             ))}
           </ul>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction disabled={pending} onClick={send}>
-              {pending ? "Sending…" : "Send items"}
+              {pending ? t("sending") : t("sendItems")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Undo2 } from "lucide-react";
@@ -11,6 +12,8 @@ export function RecallMenuButton({ menuSelectionId }: { menuSelectionId: string 
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const t = useTranslations("orders.menuTab");
 
   async function recall() {
     setPending(true);
@@ -24,7 +27,7 @@ export function RecallMenuButton({ menuSelectionId }: { menuSelectionId: string 
   return (
     <div className="flex flex-col items-end gap-1">
       <Button type="button" disabled={pending} onClick={recall}>
-        <Undo2 /> {pending ? "Recalling…" : "Recall to edit"}
+        <Undo2 /> {pending ? t("recalling") : t("recall")}
       </Button>
       {error && (
         <p role="alert" className="text-xs text-destructive">

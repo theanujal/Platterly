@@ -42,19 +42,21 @@ export interface ApprovalOnlyOrderData {
 /** `canApprove` false = a person who can only view orders (the Kitchen Team): the banner says so. `kitchenStage` is set when they may move the kitchen stage. */
 export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove = true, kitchenStage = null }: { order: ApprovalOnlyOrderData; approval: MenuApprovalReviewProps | null; notStarted: NotStartedInfo; canApprove?: boolean; kitchenStage?: { menuSelectionId: string; currentStage: KitchenProductionStatus } | null }) {
   const tKitchen = useTranslations("kitchenStage");
+  const t = useTranslations("orders.detail");
+  const tNav = useTranslations("shell.nav");
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8" data-testid="approval-only-order">
       <div className="flex flex-col gap-4">
-        <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, canApprove ? { label: "Menu Approvals", href: "/menu-approvals" } : { label: "Orders", href: "/orders" }, { label: order.orderNumber ?? "Order" }]} />
+        <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, canApprove ? { label: tNav("menuApprovals"), href: "/menu-approvals" } : { label: tNav("orders"), href: "/orders" }, { label: order.orderNumber ?? t("fallbackTitle") }]} />
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold">{order.orderNumber ?? "Order"}</h1>
+            <h1 className="text-2xl font-semibold">{order.orderNumber ?? t("fallbackTitle")}</h1>
             <Badge variant={order.multiOrder ? "info" : "neutral"}>
               {order.multiOrder ? <Layers data-icon="inline-start" /> : <Receipt data-icon="inline-start" />}
               {order.orderKindLabel}
             </Badge>
           </div>
-          <p className="text-base font-medium">Order for {order.customerName}</p>
+          <p className="text-base font-medium">{t("orderFor", { customer: order.customerName })}</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
             {order.eventTypeName && (
               <span className="flex items-center gap-1.5">
@@ -68,11 +70,11 @@ export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove 
             </span>
             <span className="flex items-center gap-1.5">
               <UtensilsCrossed className="size-4" />
-              {order.mealCount} {order.mealCount === 1 ? "Meal" : "Meals"}
+              {t("meals", { count: order.mealCount })}
             </span>
             <span className="flex items-center gap-1.5">
               <Users className="size-4" />
-              {order.guests.total} Guests
+              {t("guests", { count: order.guests.total })}
             </span>
           </div>
         </div>
@@ -82,17 +84,17 @@ export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove 
         <Info className="mt-0.5 size-4 shrink-0 text-info" />
         <p>
           {canApprove
-            ? "You can review and approve this order's menu. The rest of the order is view-only for your role."
+            ? t("approvalOnly.canApprove")
             : kitchenStage
-              ? "This order is view-only for your role. You can change its kitchen status below."
-              : "This order is view-only for your role."}
+              ? t("approvalOnly.kitchenStage")
+              : t("approvalOnly.viewOnly")}
         </p>
       </div>
 
       {kitchenStage && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4" data-testid="kitchen-stage-card">
           <div>
-            <p className="text-sm font-medium">Kitchen status</p>
+            <p className="text-sm font-medium">{t("approvalOnly.kitchenStatus")}</p>
             <p className="text-sm text-muted-foreground">{tKitchen(kitchenStage.currentStage)}</p>
           </div>
           <StageActions menuSelectionId={kitchenStage.menuSelectionId} currentStage={kitchenStage.currentStage} />

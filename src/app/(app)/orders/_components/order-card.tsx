@@ -8,8 +8,9 @@ import type { listOrders } from "@/modules/orders/order";
 import { formatAmount, formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown, getCardCountdown, summarizeMenuApproval } from "@/modules/orders/order-card";
 import { OrderCardMenu } from "./order-card-menu";
 import { isOrderLocked } from "@/modules/orders/order-lock";
-import { ORDER_KIND_ICON, ORDER_KIND_LABEL, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_SURFACE } from "./order-display";
-import { useTranslations } from "next-intl";
+import { ORDER_KIND_ICON, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_SURFACE, usePaymentText } from "./order-display";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
 
 // Badge pads its leading edge tighter when it sees this attribute on an icon child.
 const INLINE_START_ICON = { "data-icon": "inline-start" } as LucideProps;
@@ -50,6 +51,11 @@ interface OrderCardProps {
  */
 export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney = true, showPayment = true }: OrderCardProps) {
   const tOrder = useTranslations("orderStatus");
+  const tKind = useTranslations("orderKind");
+  const t = useTranslations("orders.card");
+  const tMenu = useTranslations("orders.cardMenu");
+  const locale = useLocale() as Locale;
+  const { label: paymentLabel, summary: paymentSummary } = usePaymentText();
   const StatusIcon = STATUS_ICON[order.status];
   const OrderKindIcon = ORDER_KIND_ICON[order.orderKind];
 
@@ -63,7 +69,7 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
   );
   const guests = getGuestCount(order);
   const location = getOrderLocation(order);
-  const orderLabel = order.orderNumber ?? "order";
+  const orderLabel = order.orderNumber ?? tMenu("fallbackOrder");
 
   return (
     <div data-testid="order-card" className="@container relative flex flex-1 flex-col gap-4 p-5">
@@ -104,7 +110,7 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant={ORDER_KIND_VARIANT[order.orderKind]}>
           <OrderKindIcon data-icon="inline-start" />
-          {ORDER_KIND_LABEL[order.orderKind]}
+          {tKind(order.orderKind)}
         </Badge>
         {order.eventType && (
           <Badge variant="outline">
@@ -122,19 +128,19 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
           countdown ? "@sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]" : "@sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]",
         )}
       >
-        <StatCell icon={CalendarDays} caption="Event Date" className="col-span-2 @sm:col-span-1">
-          <span className="text-sm font-semibold">{formatEventWhen(order.eventStartDate, order.eventEndDate, now, timeZone)}</span>
+        <StatCell icon={CalendarDays} caption={t("eventDate")} className="col-span-2 @sm:col-span-1">
+          <span className="text-sm font-semibold">{formatEventWhen(order.eventStartDate, order.eventEndDate, now, timeZone, locale, { today: t("today"), tomorrow: t("tomorrow") })}</span>
         </StatCell>
-        <StatCell icon={Users} caption="Guests">
+        <StatCell icon={Users} caption={t("guests")}>
           <span className="text-sm font-semibold">
             {guests ? guests : "—"}
             {/* The unit only shows when the card is wide enough — the caption already says "Guests". */}
-            {guests ? <span className="hidden @lg:inline"> {guests === 1 ? "Guest" : "Guests"}</span> : null}
+            {guests ? <span className="hidden @lg:inline"> {t("guestUnit", { count: guests })}</span> : null}
           </span>
         </StatCell>
         {countdown && (
-          <StatCell icon={Clock} caption={countdown.caption}>
-            <Badge variant={countdown.tone}>{countdown.label}</Badge>
+          <StatCell icon={Clock} caption={countdown.kind === "days" ? t("countdown.startsIn") : t("countdown.event")}>
+            <Badge variant={countdown.tone}>{countdown.kind === "days" ? t("countdown.days", { count: countdown.days }) : t(`countdown.${countdown.kind}`)}</Badge>
           </StatCell>
         )}
       </div>
@@ -143,8 +149,8 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
         <div className={cn("flex items-start gap-3 rounded-lg p-3", TONE_SURFACE[menuApproval.tone])}>
           <FileText className="mt-0.5 hidden size-5 shrink-0 @sm:block" />
           <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-semibold">{menuApproval.title}</span>
-            <span className="text-xs text-muted-foreground @sm:text-sm">{menuApproval.detail}</span>
+            <span className="text-sm font-semibold">{t(`menuApproval.${menuApproval.status}.title`)}</span>
+            <span className="text-xs text-muted-foreground @sm:text-sm">{t(`menuApproval.${menuApproval.status}.detail`)}</span>
           </div>
         </div>
       )}
@@ -153,16 +159,16 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
         {showMoney && (
           <>
             <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">Order Amount</span>
+              <span className="text-xs text-muted-foreground">{t("orderAmount")}</span>
               <span className="text-xl font-bold">{formatAmount(total)}</span>
             </div>
             {showPayment && (
               <div className="flex flex-col items-start gap-1.5 @sm:items-end @sm:text-right">
                 <Badge variant={payment.tone}>
                   <CreditCard data-icon="inline-start" />
-                  {payment.label}
+                  {paymentLabel(payment)}
                 </Badge>
-                <span className="text-xs text-muted-foreground">{payment.summary}</span>
+                <span className="text-xs text-muted-foreground">{paymentSummary(payment)}</span>
               </div>
             )}
           </>

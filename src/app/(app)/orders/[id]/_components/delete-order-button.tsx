@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -19,6 +20,8 @@ import { deleteOrderAction } from "../../actions";
 
 export function DeleteOrderButton({ orderId, name }: { orderId: string; name: string }) {
   const router = useRouter();
+  const t = useTranslations("orders.cardMenu");
+  const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,12 +43,12 @@ export function DeleteOrderButton({ orderId, name }: { orderId: string; name: st
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button type="button" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" />}>
         <Trash2 data-icon="inline-start" />
-        Delete Order
+        {t("delete")}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete this order for &quot;{name}&quot;?</AlertDialogTitle>
-          <AlertDialogDescription>Its items and meal plan will be permanently removed. A linked Event is unlinked, not deleted.</AlertDialogDescription>
+          <AlertDialogTitle>{t("confirmTitle", { customer: name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("confirmBody")}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -53,9 +56,9 @@ export function DeleteOrderButton({ orderId, name }: { orderId: string; name: st
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={pending} onClick={handleDelete}>
-            {pending ? "Deleting…" : "Delete"}
+            {pending ? t("deleting") : tCommon("delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

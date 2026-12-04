@@ -13,6 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { VENUE_TYPE_OPTIONS } from "@/modules/menu-approvals/venue-options";
 import type { VenueDetailsInput } from "@/modules/orders/event-venues";
 import { cn } from "cn";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 
 /**
  * One venue per event on Order Details: the same design as the customer's Venue & Delivery step (a list of the events on the
@@ -63,12 +66,12 @@ export interface EventSlot {
 }
 
 /** The first required field an event's venue is still missing, or null when it can be saved (the same ones the customer must give). */
-export function missingEventVenueField(venue: EventVenueValues): string | null {
-  if (!venue.venueType) return "Venue Type";
-  if (!venue.venue.trim()) return "Venue / Building Name";
-  if (!venue.eventAddress.trim()) return "Complete Venue Address";
-  if (!venue.venueContactName.trim()) return "Venue Contact Person";
-  if (!venue.venueContactPhone) return "Contact Number";
+export function missingEventVenueField(venue: EventVenueValues): "venueType" | "venue" | "eventAddress" | "venueContactName" | "venueContactPhone" | null {
+  if (!venue.venueType) return "venueType";
+  if (!venue.venue.trim()) return "venue";
+  if (!venue.eventAddress.trim()) return "eventAddress";
+  if (!venue.venueContactName.trim()) return "venueContactName";
+  if (!venue.venueContactPhone) return "venueContactPhone";
   return null;
 }
 
@@ -93,7 +96,8 @@ export function eventVenueToInput(venue: EventVenueValues): VenueDetailsInput {
 
 /** An event day as a small date tile: month over day. */
 export function DateTile({ date, active }: { date: string; active?: boolean }) {
-  const month = new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+  const locale = useLocale() as Locale;
+  const month = new Date(`${date}T00:00:00.000Z`).toLocaleDateString(intlLocale(locale), { month: "short", timeZone: "UTC" });
   const day = new Date(`${date}T00:00:00.000Z`).getUTCDate();
   return (
     <span className={cn("flex size-12 shrink-0 flex-col items-center justify-center rounded-lg leading-tight", active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
@@ -111,16 +115,17 @@ export function eventPlace(venue: EventVenueValues | undefined): { name: string;
 
 /** "Is the venue the same for all N events?": the question that opens the per-event view. */
 export function SameVenueQuestion({ events, sameForAll, onChange }: { events: number; sameForAll: boolean; onChange: (sameForAll: boolean) => void }) {
+  const t = useTranslations("orders.form.venueQuestion");
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:col-span-2" data-testid="venue-same-question">
       <div>
-        <h3 className="text-base font-semibold">Is the venue and delivery the same for all {events} events?</h3>
-        <p className="text-sm text-muted-foreground">Choose No if some events are at a different place, contact or delivery address.</p>
+        <h3 className="text-base font-semibold">{t("title", { events })}</h3>
+        <p className="text-sm text-muted-foreground">{t("help")}</p>
       </div>
-      <div role="radiogroup" aria-label="Venue for all events" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t("aria")} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {[
-          { value: true, title: "Yes, the same for all events", hint: "One venue and delivery address" },
-          { value: false, title: "No, it is different for each event", hint: "Add a venue for every event" },
+          { value: true, title: t("same"), hint: t("sameHint") },
+          { value: false, title: t("different"), hint: t("differentHint") },
         ].map((option) => (
           <button
             key={String(option.value)}
@@ -154,6 +159,8 @@ export function EventVenuesEditor({
   onChange: <K extends keyof EventVenueValues>(key: string, field: K, value: EventVenueValues[K]) => void;
   onCopy: (fromKey: string, toKey: string) => void;
 }) {
+  const t = useTranslations("orders.form");
+  const tVenue = useTranslations("venueType");
   const activeIndex = Math.max(0, slots.findIndex((slot) => slot.key === activeKey));
   const active = slots[activeIndex];
   const venue = venues[active.key] ?? EMPTY_EVENT_VENUE;
@@ -167,7 +174,7 @@ export function EventVenuesEditor({
         <p className="text-sm text-muted-foreground">
           {slots.length} events · {locations} location{locations === 1 ? "" : "s"}
         </p>
-        <nav aria-label="Events" className="flex gap-2 overflow-x-auto pb-1">
+        <nav aria-label={t("venueEditor.events")} className="flex gap-2 overflow-x-auto pb-1">
           {slots.map((slot) => {
             const place = eventPlace(venues[slot.key]);
             const isActive = slot.key === active.key;
@@ -190,7 +197,7 @@ export function EventVenuesEditor({
                         {place.address && `, ${place.address}`}
                       </span>
                     ) : (
-                      <span>Venue details pending</span>
+                      <span>{t("venueEditor.pending")}</span>
                     )}
                   </span>
                 </span>
@@ -213,7 +220,7 @@ export function EventVenuesEditor({
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button type="button" variant="outline" size="md" />}>
                   <Copy />
-                  <span className="max-sm:sr-only">Copy from another event</span>
+                  <span className="max-sm:sr-only">{t("venueEditor.copyFrom")}</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {slots.map((slot) =>
@@ -225,10 +232,10 @@ export function EventVenuesEditor({
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button type="button" variant="outline" size="icon" aria-label="Previous event" disabled={activeIndex === 0} onClick={() => onActiveKey(slots[activeIndex - 1].key)}>
+              <Button type="button" variant="outline" size="icon" aria-label={t("venueEditor.previous")} disabled={activeIndex === 0} onClick={() => onActiveKey(slots[activeIndex - 1].key)}>
                 <ChevronLeft />
               </Button>
-              <Button type="button" variant="outline" size="icon" aria-label="Next event" disabled={activeIndex === slots.length - 1} onClick={() => onActiveKey(slots[activeIndex + 1].key)}>
+              <Button type="button" variant="outline" size="icon" aria-label={t("venueEditor.next")} disabled={activeIndex === slots.length - 1} onClick={() => onActiveKey(slots[activeIndex + 1].key)}>
                 <ChevronRight />
               </Button>
             </div>
@@ -237,69 +244,69 @@ export function EventVenuesEditor({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id("type")}>Venue Type</Label>
-            <Select items={Object.fromEntries(VENUE_TYPE_OPTIONS.map((o) => [o.value, o.label]))} value={venue.venueType} onValueChange={(v) => set("venueType", v ?? "")}>
-              <SelectTrigger id={id("type")} className="w-full" aria-label="Venue Type">
-                <SelectValue placeholder="Select venue type" />
+            <Label htmlFor={id("type")}>{t("fields.venueType")}</Label>
+            <Select items={Object.fromEntries(VENUE_TYPE_OPTIONS.map((o) => [o.value, tVenue(o.value)]))} value={venue.venueType} onValueChange={(v) => set("venueType", v ?? "")}>
+              <SelectTrigger id={id("type")} className="w-full" aria-label={t("fields.venueType")}>
+                <SelectValue placeholder={t("selectVenueType")} />
               </SelectTrigger>
               <SelectContent>
                 {VENUE_TYPE_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {tVenue(o.value)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id("building")}>Venue / Building Name</Label>
+            <Label htmlFor={id("building")}>{t("fields.venue")}</Label>
             <IconInput icon={MapPin} id={id("building")} value={venue.venue} onChange={(e) => set("venue", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor={id("address")}>Complete Venue Address</Label>
+            <Label htmlFor={id("address")}>{t("fields.eventAddress")}</Label>
             <Textarea id={id("address")} value={venue.eventAddress} onChange={(e) => set("eventAddress", e.target.value)} />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={id("door")}>Door / Flat / House No.</Label>
+              <Label htmlFor={id("door")}>{t("fields.door")}</Label>
               <Input id={id("door")} value={venue.venueDoorNumber} onChange={(e) => set("venueDoorNumber", e.target.value)} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={id("tower")}>Tower / Block</Label>
+              <Label htmlFor={id("tower")}>{t("fields.tower")}</Label>
               <Input id={id("tower")} value={venue.venueTower} onChange={(e) => set("venueTower", e.target.value)} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={id("floor")}>Floor</Label>
+              <Label htmlFor={id("floor")}>{t("fields.floor")}</Label>
               <Input id={id("floor")} value={venue.venueFloor} onChange={(e) => set("venueFloor", e.target.value)} />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id("landmark")}>Landmark</Label>
+            <Label htmlFor={id("landmark")}>{t("fields.landmark")}</Label>
             <Input id={id("landmark")} value={venue.venueLandmark} onChange={(e) => set("venueLandmark", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id("contact-name")}>Venue Contact Person</Label>
+            <Label htmlFor={id("contact-name")}>{t("fields.venueContactName")}</Label>
             <Input id={id("contact-name")} value={venue.venueContactName} onChange={(e) => set("venueContactName", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor={id("contact-phone")}>Contact Number</Label>
+            <Label htmlFor={id("contact-phone")}>{t("fields.venueContactPhone")}</Label>
             <PhoneInput id={id("contact-phone")} value={venue.venueContactPhone} onChange={(v) => set("venueContactPhone", v)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id("access")}>Catering Access / Loading Instructions</Label>
+            <Label htmlFor={id("access")}>{t("fields.accessInstructions")}</Label>
             <Textarea id={id("access")} value={venue.venueAccessInstructions} onChange={(e) => set("venueAccessInstructions", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id("cooking")}>Cooking Instructions</Label>
+            <Label htmlFor={id("cooking")}>{t("fields.cookingInstructions")}</Label>
             <Textarea id={id("cooking")} value={venue.cookingInstructions} onChange={(e) => set("cookingInstructions", e.target.value)} />
           </div>
           <label htmlFor={id("live-counter")} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3">
             <Checkbox id={id("live-counter")} checked={venue.liveCounterAvailable} onCheckedChange={(checked) => set("liveCounterAvailable", checked === true)} />
-            <span className="text-sm font-medium">Cooking / live counter facility available?</span>
+            <span className="text-sm font-medium">{t("fields.liveCounterQuestion")}</span>
           </label>
           <label htmlFor={id("gas-electric")} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3">
             <Checkbox id={id("gas-electric")} checked={venue.gasElectricAvailable} onCheckedChange={(checked) => set("gasElectricAvailable", checked === true)} />
-            <span className="text-sm font-medium">Gas / electric connection available at venue?</span>
+            <span className="text-sm font-medium">{t("fields.gasElectricQuestion")}</span>
           </label>
         </div>
       </div>

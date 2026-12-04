@@ -155,3 +155,12 @@ export function getOrderStatusHint(status: OrderStatus, kitchenStages: KitchenPr
   }
   return ORDER_STATUS_HINT[status];
 }
+
+/** Where {@link getOrderStatusHint}'s text lives in the message catalog (under `orders.statusHint`), for a page that words it in the person's language. */
+export function getOrderStatusHintKey(status: OrderStatus, kitchenStages: KitchenProductionStatus[] = []): `order.${OrderStatus}` | `kitchen.${KitchenProductionStatus}` {
+  if (status === "SENT_TO_KITCHEN" && kitchenStages.length > 0) {
+    const current = kitchenStages.reduce((least, s) => (KITCHEN_STAGE_ORDER.indexOf(s) < KITCHEN_STAGE_ORDER.indexOf(least) ? s : least));
+    return `kitchen.${current}`;
+  }
+  return `order.${status}`;
+}

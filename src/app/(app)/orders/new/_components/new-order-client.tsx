@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { OrderForm } from "../../_components/order-form";
 import { createOrderAction, createOrderAndNotifyAction } from "../../actions";
 
@@ -24,6 +25,7 @@ interface NewOrderClientProps {
 
 export function NewOrderClient({ customers, eventTypes, menus, header, showPrices }: NewOrderClientProps) {
   const router = useRouter();
+  const t = useTranslations("orders.new");
 
   return (
     <OrderForm
@@ -32,7 +34,7 @@ export function NewOrderClient({ customers, eventTypes, menus, header, showPrice
       eventTypes={eventTypes}
       menus={menus}
       showPrices={showPrices}
-      submitLabel="Save Order"
+      submitLabel={t("save")}
       onSubmit={createOrderAction}
       onSubmitAndNotify={createOrderAndNotifyAction}
       onSuccess={() => router.push("/orders")}

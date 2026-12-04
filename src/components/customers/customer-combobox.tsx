@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Search, Loader2, UserPlus, X, User, Mail } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { IconInput } from "@/components/ui/icon-input";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -59,6 +60,7 @@ interface CustomerComboboxProps {
  */
 export function CustomerCombobox({ id = "customer", initialCustomer, onSelect, onClear, onSearch, onCreate }: CustomerComboboxProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const t = useTranslations("common.customerPicker");
   const [query, setQuery] = useState(initialCustomer ? initialCustomer.name : "");
   const [confirmed, setConfirmed] = useState(Boolean(initialCustomer));
   const [results, setResults] = useState<CustomerSearchResult[]>([]);
@@ -130,11 +132,11 @@ export function CustomerCombobox({ id = "customer", initialCustomer, onSelect, o
   async function handleCreate() {
     setCreateError(null);
     if (!newName.trim()) {
-      setCreateError("Customer name is required.");
+      setCreateError(t("nameRequired"));
       return;
     }
     if (!newPhone.trim()) {
-      setCreateError("Phone is required.");
+      setCreateError(t("phoneRequired"));
       return;
     }
     setCreating(true);
@@ -163,7 +165,7 @@ export function CustomerCombobox({ id = "customer", initialCustomer, onSelect, o
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
           onFocus={() => !confirmed && results.length > 0 && setOpen(true)}
-          placeholder="Search customer..."
+          placeholder={t("search")}
           className="w-full pl-9"
           autoComplete="off"
           required
@@ -198,7 +200,7 @@ export function CustomerCombobox({ id = "customer", initialCustomer, onSelect, o
             className="flex w-full items-center gap-2 border-t border-border px-3 py-2.5 text-left text-sm font-medium text-primary hover:bg-muted"
           >
             <UserPlus className="size-4" />
-            {results.length === 0 ? `Create new customer "${trimmedQuery}"` : "Customer not listed? Create new"}
+            {results.length === 0 ? t("createNamed", { name: trimmedQuery }) : t("notListed")}
           </button>
         </div>
       )}
@@ -206,22 +208,22 @@ export function CustomerCombobox({ id = "customer", initialCustomer, onSelect, o
       {showCreateForm && (
         <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">New Customer</span>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Cancel new customer" onClick={() => setShowCreateForm(false)}>
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("newCustomer")}</span>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("cancelNew")} onClick={() => setShowCreateForm(false)}>
               <X className="size-4" />
             </Button>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-new-name`} required>Customer Name</Label>
+              <Label htmlFor={`${id}-new-name`} required>{t("name")}</Label>
               <IconInput icon={User} id={`${id}-new-name`} value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-new-phone`} required>Phone</Label>
+              <Label htmlFor={`${id}-new-phone`} required>{t("phone")}</Label>
               <PhoneInput id={`${id}-new-phone`} value={newPhone} onChange={setNewPhone} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-new-email`}>Email</Label>
+              <Label htmlFor={`${id}-new-email`}>{t("email")}</Label>
               <IconInput icon={Mail} id={`${id}-new-email`} type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
             </div>
           </div>
@@ -231,7 +233,7 @@ export function CustomerCombobox({ id = "customer", initialCustomer, onSelect, o
             </p>
           )}
           <Button type="button" size="md" disabled={creating} onClick={handleCreate} className="self-start">
-            {creating ? "Creating…" : "Create & Select Customer"}
+            {creating ? t("creating") : t("createSelect")}
           </Button>
         </div>
       )}

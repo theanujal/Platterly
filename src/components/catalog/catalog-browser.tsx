@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Search, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { ViewToggle } from "@/components/catalog/view-toggle";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -191,7 +192,7 @@ export function CatalogBrowser({
   entries,
   columns,
   addTile,
-  searchPlaceholder = "Search…",
+  searchPlaceholder,
   emptyLabel,
   filterOptions,
   filters,
@@ -201,6 +202,7 @@ export function CatalogBrowser({
   gridColumnsClassName = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
   richList = false,
 }: CatalogBrowserProps) {
+  const t = useTranslations("common.catalog");
   const [view, setView] = useState<"grid" | "list">(defaultView);
   const [query, setQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
@@ -261,9 +263,9 @@ export function CatalogBrowser({
               setQuery(e.target.value);
               resetPage();
             }}
-            placeholder={searchPlaceholder}
+            placeholder={searchPlaceholder ?? t("searchPlaceholder")}
             className="pl-8"
-            aria-label="Search"
+            aria-label={t("search")}
           />
         </div>
 
@@ -281,7 +283,7 @@ export function CatalogBrowser({
                 collides with an identically-labeled form field inside an
                 Add/Edit dialog open on the same page (a real, not
                 hypothetical, strict-mode failure caught via the E2E suite). */}
-            <SelectTrigger aria-label={`Filter by ${filter.allLabel}`} className={filter.className ?? "w-40"}>
+            <SelectTrigger aria-label={t("filterBy", { label: filter.allLabel })} className={filter.className ?? "w-40"}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -308,7 +310,7 @@ export function CatalogBrowser({
                 resetPage();
               }}
             >
-              <SelectTrigger aria-label="Sort by" className="w-40">
+              <SelectTrigger aria-label={t("sortBy")} className="w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -341,7 +343,7 @@ export function CatalogBrowser({
             ),
           )}
           {filtered.length === 0 && entries.length > 0 && (
-            <p className="col-span-full py-8 text-center text-sm text-muted-foreground">No matches for &quot;{query}&quot;.</p>
+            <p className="col-span-full py-8 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>
           )}
         </div>
       ) : (
@@ -389,7 +391,7 @@ export function CatalogBrowser({
           </div>
           {entries.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{emptyLabel}</p>}
           {entries.length > 0 && filtered.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">No matches for &quot;{query}&quot;.</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>
           )}
         </>
       )}
@@ -398,17 +400,17 @@ export function CatalogBrowser({
       {sorted.length > PAGE_SIZE_OPTIONS[0] && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm text-muted-foreground" data-testid="catalog-paging">
           <span>
-            Showing {(currentPage - 1) * pageSize + 1}–{(currentPage - 1) * pageSize + paged.length} of {sorted.length.toLocaleString("en-IN")}
+            {t("showing", { from: (currentPage - 1) * pageSize + 1, to: (currentPage - 1) * pageSize + paged.length, total: sorted.length.toLocaleString("en-IN") })}
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <span>Rows per page</span>
+              <span>{t("rowsPerPage")}</span>
               <Select
                 items={Object.fromEntries(PAGE_SIZE_OPTIONS.map((n) => [String(n), String(n)]))}
                 value={String(pageSize)}
                 onValueChange={(v) => changePageSize(Number(v) as PageSizeOption)}
               >
-                <SelectTrigger size="md" aria-label="Rows per page" className="w-20">
+                <SelectTrigger size="md" aria-label={t("rowsPerPage")} className="w-20">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -422,14 +424,14 @@ export function CatalogBrowser({
             </div>
             {totalPages > 1 && (
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="md" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-                  <ChevronLeft className="size-4" aria-hidden /> Previous
+                <Button type="button" variant="outline" size="md" aria-label={t("previousPage")} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+                  <ChevronLeft className="size-4" aria-hidden /> {t("previous")}
                 </Button>
                 <span>
-                  Page {currentPage} of {totalPages}
+                  {t("page", { page: currentPage, pages: totalPages })}
                 </span>
-                <Button type="button" variant="outline" size="md" aria-label="Next page" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>
-                  Next <ChevronRight className="size-4" aria-hidden />
+                <Button type="button" variant="outline" size="md" aria-label={t("nextPage")} disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>
+                  {t("next")} <ChevronRight className="size-4" aria-hidden />
                 </Button>
               </div>
             )}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
-import { DashboardIntl } from "./_components/dashboard-intl";
+import { AreaIntl } from "@/i18n/area-intl";
 import { requireActiveOrganization, hasPermission, sensitiveAccess } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/modules/tenants/slug";
@@ -81,7 +81,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   };
 
   return (
-    <DashboardIntl>
+    <AreaIntl namespaces={["dashboard"]}>
     <main className="flex flex-1 flex-col gap-6 p-6 md:p-8 [&_[data-slot=card]]:[--card-spacing:--spacing(5)]">
       <DashboardHeader
         name={`${firstName} ${lastName}`.trim()}
@@ -169,6 +169,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <CustomLinkDialog suggestedSlug={suggestedSlug} defaultOpen={canClaimLink && organization.slugChangeCount === 0} />
     </main>
-    </DashboardIntl>
+    </AreaIntl>
   );
 }

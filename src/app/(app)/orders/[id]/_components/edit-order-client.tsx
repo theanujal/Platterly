@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { OrderForm, type OrderFormValues } from "../../_components/order-form";
 import { updateOrderAction, updateOrderAndNotifyAction } from "../../actions";
 
@@ -73,6 +74,7 @@ export function EditOrderClient({
   completed,
 }: EditOrderClientProps) {
   const router = useRouter();
+  const t = useTranslations("orders.form");
 
   return (
     <OrderForm
@@ -100,7 +102,7 @@ export function EditOrderClient({
       carriedOverItemsSubtotal={carriedOverItemsSubtotal}
       showPrices={showPrices}
       initialValues={initialValues}
-      submitLabel="Save changes"
+      submitLabel={t("saveChanges")}
       onSubmit={(formData) => updateOrderAction(orderId, formData)}
       onSubmitAndNotify={(formData) => updateOrderAndNotifyAction(orderId, formData)}
       cancelHref="/orders"

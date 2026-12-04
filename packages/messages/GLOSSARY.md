@@ -128,3 +128,41 @@ Reviewer flags: the greetings (`dashboard.header.good*`; hi afternoon uses न�
 Shortened already so nothing cuts at 1280 px: kpi `awaitingResponse` (te, ta, ml), kpi `notDateFiltered` (ta), `publicMenu.set` (ta, ml), `eventInsights.title` (ta, ml). Still tight in the Orders Calendar card header at 1280 px: the month and year after the long title in ta ("ஆர்டர் காலெண்டர்" + "டிசு. 2026"). At 375 px the whole dashboard scrolls sideways in English too (#157), so 375 px widths are not judged here.
 
 Not translated yet (other areas): the public-link field text inside the custom-link dialog (`SlugField`, settings area), the preview phone in that dialog (storefront, L2b), and the WhatsApp text the kitchen shares with customers (stays English, like emails).
+
+## Order terms (languages plan L2, area 2, 2026-12-03)
+
+Drafts by Claude for `orders.*`, `statusHistory.*`, `orderKind`, `venueType`, `vehicleAccess`, `common.catalog`, `common.customerPicker` and `common.sections`; native review needed like every row above. The rows above win: Order, Customer, Quotation, Event, Guests, Inventory, Delivery, Advance, Profit and the status words are reused as they are.
+
+| Term | te | kn | ta | ml | hi |
+|---|---|---|---|---|---|
+| Single Order | సింగిల్ ఆర్డర్ | ಸಿಂಗಲ್ ಆರ್ಡರ್ | ஒற்றை ஆர்டர் | സിംഗിൾ ഓർഡർ | सिंगल ऑर्डर |
+| Multi Order | మల్టీ ఆర్డర్ | ಮಲ್ಟಿ ಆರ್ಡರ್ | பல ஆர்டர் | മൾട്ടി ഓർഡർ | मल्टी ऑर्डर |
+| Venue | వేదిక | ಸ್ಥಳ | இடம் | വേദി | वेन्यू |
+| Vehicle access | వాహన ప్రవేశం | ವಾಹನ ಪ್ರವೇಶ | வாகன அணுகல் | വാഹന പ്രവേശനം | गाड़ी की पहुँच |
+| Per plate | ఒక్కో ప్లేట్‌కు | ಪ್ರತಿ ಪ್ಲೇಟ್‌ಗೆ | ஒரு தட்டுக்கு | ഒരു പ്ലേറ്റിന് | प्रति प्लेट |
+| Transportation cost | రవాణా ఖర్చు | ಸಾಗಣೆ ವೆಚ್ಚ | போக்குவரத்துச் செலவு | ഗതാഗത ചെലവ് | ट्रांसपोर्ट खर्च |
+| Service cost | సర్వీస్ ఖర్చు | ಸೇವಾ ವೆಚ್ಚ | சேவைச் செலவு | സർവീസ് ചെലവ് | सर्विस खर्च |
+| Discount | డిస్కౌంట్ | ರಿಯಾಯಿತಿ | தள்ளுபடி | ഡിസ്കൗണ്ട് | छूट |
+| Expense | ఖర్చు | ವೆಚ್ಚ | செலவு | ചെലവ് | खर्च |
+| Loss | నష్టం | ನಷ್ಟ | நஷ்டம் | നഷ്ടം | घाटा |
+| Status history | స్టేటస్ చరిత్ర | ಸ್ಥಿತಿ ಇತಿಹಾಸ | நிலை வரலாறு | സ്റ്റാറ്റസ് ചരിത്രം | स्टेटस इतिहास |
+| Manual (status change) | మాన్యువల్ | ಕೈಯಾರೆ | கைமுறை | മാനുവൽ | मैनुअल |
+| Automatic | ఆటోమేటిక్ | ಸ್ವಯಂಚಾಲಿತ | தானியங்கி | ഓട്ടോമാറ്റിക് | ऑटोमैटिक |
+| Recall (the menu) | వెనక్కి తీసుకోండి | ಹಿಂಪಡೆಯಿರಿ | திரும்பப் பெறு | തിരിച്ചെടുക്കുക | वापस लें |
+| Stock | స్టాక్ | ಸ್ಟಾಕ್ | இருப்பு | സ്റ്റോക്ക് | स्टॉक |
+| Recipe | రెసిపీ | ರೆಸಿಪಿ | சமையல் குறிப்பு | പാചകക്കുറിപ്പ് | रेसिपी |
+
+Reviewer flags: hi Revenue is राजस्व on the web (Dashboard) and आमदनी in the app; the order page follows the web. ta uses இருப்பு for both Stock and Inventory, like the Dashboard. Venue in hi is the loanword वेन्यू that event teams say (स्थान reads as "place" in general). `orders.form.kindDialog.singleLoss` keeps the English ICU structure (plural branches) with the words reordered per language; te, ta and ml join the two counts with a comma, kn and hi with "and"; hi verb agreement (हट जाएँगे for every case) needs a native check.
+
+### Order text that is long for its space (for the reviewer)
+
+Seen in the browser at 1280 and 375 px on 2026-12-04 (Task 8, all six languages). Fixed in code, not wording: kn and ml date ranges (now ordered by the browser, e.g. ml "2026 ഡിസം 20 – 21"), and ta/ml summary labels that ran into their values (the label now grows to its longest word). Still tight, for shorter wording:
+
+| Key | ta | ml | Where |
+|---|---|---|---|
+| `orders.inventory.sendButton` | பொருட்களை இந்த ஆர்டருக்கு அனுப்பு | ഇനങ്ങൾ ഈ ഓർഡറിലേക്ക് അയയ്ക്കുക | Inventory tab button, text cut at the card edge at 375 px |
+| `orders.form.sections.customer.title` | வாடிக்கையாளர் விவரங்கள் | — | Card title clipped under the Edit button at 375 px |
+| `orders.expenses.title` | செலவுகள் & லாபம் | ചെലവുകളും ലാഭക്ഷമതയും | Expenses card: the description wraps one word per line beside the Add button at 375 px (English squeezes too, less) |
+| `orders.list.filters.allEventTypes` | — | — | List filter selects truncated at 375 px in ta |
+
+Also at 375 px in ta and ml: order status badges cut at the card edge, and wrapped field labels (e.g. the children-count labels) sit tight line to line. The tab row scrolls sideways in every language; at 375 px the orders pages scroll sideways in English too (#157). The Telugu, Kannada and Hindi sheets (read 2026-12-03) flagged nothing else apart from the kn date ranges, now fixed.

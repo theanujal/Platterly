@@ -81,7 +81,8 @@ export function SummaryRow({ icon: Icon, label, className, labelClassName, child
           <Icon className="size-4" />
         </span>
       )}
-      <span className={cn("w-20 shrink-0 pt-1 text-muted-foreground", labelClassName)}>{label}</span>
+      {/* min-w-min: an 80 px label grows to its longest word, so a long ta/ml word never runs into the value */}
+      <span className={cn("w-20 min-w-min shrink-0 pt-1 text-muted-foreground", labelClassName)}>{label}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1 font-medium">{children}</div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Pencil, Plus, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,13 +54,15 @@ export function ExpensesCard({
   const [removing, setRemoving] = useState<ExpenseRowData | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const router = useRouter();
+  const t = useTranslations("orders.expenses");
+  const tCommon = useTranslations("common");
   const loss = profitability ? profitability.profit < 0 : false;
 
   async function confirmRemove() {
     if (!removing) return;
     const result = await deleteExpenseAction(orderId, removing.id);
     setRemoving(null);
-    setNotice(result.ok ? "Expense deleted." : result.error);
+    setNotice(result.ok ? t("deleted") : result.error);
     router.refresh();
   }
 
@@ -68,13 +71,13 @@ export function ExpensesCard({
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">{loss ? <TrendingDown className="size-5" /> : <TrendingUp className="size-5" />}</span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">Expenses &amp; Profitability</h2>
-          <p className="text-xs text-muted-foreground">What this event cost to run, against the order total.</p>
+          <h2 className="text-base font-semibold">{t("title")}</h2>
+          <p className="text-xs text-muted-foreground">{t("description")}</p>
         </div>
         {canCreate && (
           <Button type="button" size="md" onClick={() => setDialog({ mode: "add" })}>
             <Plus />
-            Add Expense
+            {t("add")}
           </Button>
         )}
       </div>
@@ -82,15 +85,15 @@ export function ExpensesCard({
       {profitability && (
       <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Tile label="Revenue (order total)" value={inr(profitability.revenue)} testId="profit-revenue" />
-        <Tile label="Total cost" value={inr(profitability.totalCost)} testId="profit-cost" />
-        <Tile label={loss ? "Loss" : "Profit"} value={inr(profitability.profit)} tone={loss ? "danger" : "success"} testId="profit-profit" />
-        <Tile label="Profit margin" value={percent(profitability.marginPercent)} testId="profit-margin" />
-        <Tile label="Food cost" value={percent(profitability.foodCostPercent)} testId="profit-food" />
+        <Tile label={t("revenue")} value={inr(profitability.revenue)} testId="profit-revenue" />
+        <Tile label={t("totalCost")} value={inr(profitability.totalCost)} testId="profit-cost" />
+        <Tile label={loss ? t("loss") : t("profit")} value={inr(profitability.profit)} tone={loss ? "danger" : "success"} testId="profit-profit" />
+        <Tile label={t("margin")} value={percent(profitability.marginPercent)} testId="profit-margin" />
+        <Tile label={t("foodCost")} value={percent(profitability.foodCostPercent)} testId="profit-food" />
       </div>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">Expense breakdown</h3>
+        <h3 className="text-sm font-semibold">{t("breakdown")}</h3>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm tabular-nums sm:grid-cols-3">
           {EXPENSE_CATEGORIES.map((c) => (
             <div key={c} className="flex justify-between gap-3">
@@ -102,8 +105,8 @@ export function ExpensesCard({
           ))}
         </dl>
         <p className="text-xs text-muted-foreground" data-testid="food-from-inventory">
-          Food includes {inr(profitability.inventoryFoodCost)} for the inventory sent to this order (from the batches it was taken from), plus any Food expense recorded below.
-          {inventoryUnknownQuantity > 0 && " Some stock sent has no confirmed cost yet, so it is not counted."}
+          {t("foodIncludes", { amount: inr(profitability.inventoryFoodCost) })}
+          {inventoryUnknownQuantity > 0 && t("unknownCost")}
         </p>
       </div>
       </>
@@ -116,19 +119,19 @@ export function ExpensesCard({
       )}
 
       {expenses.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No expenses recorded for this order yet.</p>
+        <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Supplier</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead>Files</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
+                <TableHead>{t("columns.date")}</TableHead>
+                <TableHead>{t("columns.category")}</TableHead>
+                <TableHead>{t("columns.supplier")}</TableHead>
+                <TableHead>{t("columns.method")}</TableHead>
+                <TableHead>{t("columns.notes")}</TableHead>
+                <TableHead>{t("columns.files")}</TableHead>
+                <TableHead className="text-right">{t("columns.amount")}</TableHead>
                 {(canEdit || canDelete) && <TableHead className="w-24" />}
               </TableRow>
             </TableHeader>
@@ -148,12 +151,12 @@ export function ExpensesCard({
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         {canEdit && (
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit ${EXPENSE_CATEGORY_LABEL[row.category]} expense`} onClick={() => setDialog({ mode: "edit", row })}>
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("editAria", { category: EXPENSE_CATEGORY_LABEL[row.category] })} onClick={() => setDialog({ mode: "edit", row })}>
                             <Pencil />
                           </Button>
                         )}
                         {canDelete && (
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${EXPENSE_CATEGORY_LABEL[row.category]} expense`} onClick={() => setRemoving(row)}>
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("deleteAria", { category: EXPENSE_CATEGORY_LABEL[row.category] })} onClick={() => setRemoving(row)}>
                             <Trash2 />
                           </Button>
                         )}
@@ -172,12 +175,12 @@ export function ExpensesCard({
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this expense?</AlertDialogTitle>
-            <AlertDialogDescription>{removing ? `${EXPENSE_CATEGORY_LABEL[removing.category]} · ${inr(removing.amount)} will be removed and the profit recalculated.` : ""}</AlertDialogDescription>
+            <AlertDialogTitle>{t("confirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{removing ? t("confirmBody", { category: EXPENSE_CATEGORY_LABEL[removing.category], amount: inr(removing.amount) }) : ""}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void confirmRemove()}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void confirmRemove()}>{tCommon("delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

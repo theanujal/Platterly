@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { NUMBER_LOCALE } from "@/lib/format/locale";
 import { ClipboardCheck, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +46,7 @@ function StaleLinkNotice({ menuSelectionId, freshness, unsavedOrderEdits }: { me
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslations("orders.menuTab");
   const priceDiffers = Math.abs(freshness.sentTotal - freshness.currentTotal) >= 0.005;
   async function resend() {
     if (unsavedOrderEdits) return setError(UNSAVED_ORDER_EDITS_MESSAGE);
@@ -60,14 +63,11 @@ function StaleLinkNotice({ menuSelectionId, freshness, unsavedOrderEdits }: { me
         <p className="flex min-w-0 flex-1 items-start gap-2">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            {priceDiffers
-              ? `The customer is seeing an older price (₹${freshness.sentTotal.toLocaleString("en-IN", { maximumFractionDigits: 2 })}). `
-              : "The customer is seeing an older version of this order. "}
-            Send the menu again to update it.
+            {priceDiffers ? t("olderPrice", { amount: `₹${freshness.sentTotal.toLocaleString(NUMBER_LOCALE, { maximumFractionDigits: 2 })}` }) : t("olderVersion")}
           </span>
         </p>
         <Button type="button" size="md" disabled={pending} onClick={() => void resend()}>
-          {pending ? "Sending…" : "Resend updated menu"}
+          {pending ? t("sending") : t("resend")}
         </Button>
       </div>
       <ul className="flex list-disc flex-col gap-0.5 pl-9 text-xs">
@@ -88,6 +88,7 @@ function Review({ data }: { data: MenuApprovalReviewProps }) {
   const router = useRouter();
   const pathname = usePathname();
   const unsavedOrderEdits = useUnsavedOrderEdits();
+  const t = useTranslations("orders.menuTab");
   const c = useApprovalController({
     data,
     // Sending uses what is saved: with unsaved edits on the order (guests, price, venue) it would leave them out without a word.
@@ -117,12 +118,12 @@ function Review({ data }: { data: MenuApprovalReviewProps }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl font-semibold">Menu Approval</h2>
+              <h2 className="text-xl font-semibold">{t("title")}</h2>
               <Badge variant={MENU_SELECTION_STATUS_TONE[data.status]} data-testid="approval-tab-status">
                 {data.statusLabel}
               </Badge>
-              <span className="text-sm text-muted-foreground">Version {data.currentVersion}</span>
-              {!data.capabilities.canAct && <Badge variant="neutral">View only</Badge>}
+              <span className="text-sm text-muted-foreground">{t("version", { number: data.currentVersion })}</span>
+              {!data.capabilities.canAct && <Badge variant="neutral">{t("viewOnly")}</Badge>}
             </div>
             <p className="text-sm text-muted-foreground">{MENU_SELECTION_STATUS_HINT[data.status]}</p>
           </div>
@@ -151,6 +152,7 @@ function Review({ data }: { data: MenuApprovalReviewProps }) {
 
 function NotStarted({ info }: { info: NotStartedInfo }) {
   const router = useRouter();
+  const t = useTranslations("orders.menuTab");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -170,10 +172,10 @@ function NotStarted({ info }: { info: NotStartedInfo }) {
           <ClipboardCheck className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">Menu approval not started</h2>
-          <p className="text-sm text-muted-foreground">Nothing has been sent to the customer. Starting it opens the menu for review; it is not sent until you send it.</p>
+          <h2 className="text-base font-semibold">{t("notStartedTitle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("notStartedBody")}</p>
         </div>
-        <Badge variant="neutral">Not started</Badge>
+        <Badge variant="neutral">{t("notStarted")}</Badge>
       </div>
       {info.reason && <p className="text-sm text-muted-foreground">{info.reason}</p>}
       {error && (
@@ -184,7 +186,7 @@ function NotStarted({ info }: { info: NotStartedInfo }) {
       {info.canStart && (
         <div>
           <Button type="button" disabled={pending} onClick={start}>
-            {pending ? "Starting…" : "Start menu approval"}
+            {pending ? t("starting") : t("start")}
           </Button>
         </div>
       )}

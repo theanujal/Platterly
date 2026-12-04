@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
 
 interface OrderApprovalPanelProps {
@@ -26,8 +28,7 @@ interface OrderApprovalPanelProps {
   tabHref: string;
 }
 
-const fmt = (d: Date | null) =>
-  d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+const fmt = (d: Date, locale: Locale) => new Date(d).toLocaleString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 /**
  * The Order page's read-only view of the menu approval: the latest two versions
@@ -36,6 +37,8 @@ const fmt = (d: Date | null) =>
  */
 export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprovalPanelProps) {
   const tMenu = useTranslations("menuApprovalStatus");
+  const t = useTranslations("orders.approvalPanel");
+  const locale = useLocale() as Locale;
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const status = approval?.status ?? null;
@@ -52,7 +55,7 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
           note: v.note,
           badge:
             i === 0 && v.supersededAt
-              ? { variant: "neutral" as const, label: "Replaced" }
+              ? { variant: "neutral" as const, label: t("replaced") }
               : { variant: MENU_SELECTION_STATUS_TONE[statusOf(v)], label: tMenu(statusOf(v)) },
         }))
       : [
@@ -62,7 +65,7 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
             note: null,
             badge: status
               ? { variant: MENU_SELECTION_STATUS_TONE[status], label: tMenu(status) }
-              : { variant: "neutral" as const, label: "Not sent" },
+              : { variant: "neutral" as const, label: t("notSent") },
           },
         ];
   // An order with an approval always links to its tab; one without links there only for someone who can start it.
@@ -74,15 +77,15 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <ShoppingBasket className="size-5" />
         </span>
-        <h2 className="min-w-0 flex-1 text-base font-semibold">Menu History</h2>
+        <h2 className="min-w-0 flex-1 text-base font-semibold">{t("title")}</h2>
         {sentVersions.length > 0 && (
           <Button type="button" variant="link" size="sm" className="px-0 text-info" onClick={() => setHistoryOpen(true)}>
-            View History
+            {t("viewHistory")}
           </Button>
         )}
       </div>
 
-      <ol className="flex flex-col" aria-label="Menu version history">
+      <ol className="flex flex-col" aria-label={t("versionHistory")}>
         {steps.map((step, index) => {
           const isLatest = index === 0;
           const isLast = index === steps.length - 1;
@@ -95,10 +98,10 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
               </div>
               <div className={`flex min-w-0 flex-1 flex-col gap-0.5 ${isLast ? "" : "pb-4"}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">Version {step.versionNumber}</span>
+                  <span className="font-semibold">{t("version", { number: step.versionNumber })}</span>
                   {isLatest && <Badge variant={step.badge.variant}>{step.badge.label}</Badge>}
                 </div>
-                <span className="text-muted-foreground">{step.sentAt ? `Sent on ${fmt(step.sentAt)}` : "Not sent to the customer yet"}</span>
+                <span className="text-muted-foreground">{step.sentAt ? t("sentOn", { when: fmt(step.sentAt, locale) }) : t("notSentYet")}</span>
                 {step.note && <span className="text-xs text-muted-foreground">{step.note}</span>}
               </div>
             </li>
@@ -108,23 +111,23 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
 
       {(status === "CUSTOMER_APPROVED" || status === "FINAL_LOCKED") && (
         <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="venue-details-status">
-          <span className="font-medium">Venue details:</span>
-          {approval?.venueDetailsSubmittedAt ? <Badge variant="success">Received {fmt(approval.venueDetailsSubmittedAt)}</Badge> : <Badge variant="warning">Waiting for the customer</Badge>}
+          <span className="font-medium">{t("venueDetails")}</span>
+          {approval?.venueDetailsSubmittedAt ? <Badge variant="success">{t("received", { when: fmt(approval.venueDetailsSubmittedAt, locale) })}</Badge> : <Badge variant="warning">{t("waitingForCustomer")}</Badge>}
         </p>
       )}
 
       {showLink && (
         <Button size="md" variant="outline" className="w-fit" render={<Link href={tabHref} />} nativeButton={false}>
-          {tabHref ? "Open the Menu Approval tab" : "Open in Menu Approvals"}
+          {tabHref ? t("openTab") : t("openInMenuApprovals")}
         </Button>
       )}
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Menu version history</DialogTitle>
+            <DialogTitle>{t("versionHistory")}</DialogTitle>
             <DialogDescription>
-              Every time the menu is sent to the customer, that version is saved as it was sent. Only the latest version can be approved.
+              {t("versionHistoryHelp")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
@@ -134,18 +137,18 @@ export function OrderApprovalPanel({ approval, canManage, tabHref }: OrderApprov
                 <div key={version.versionNumber} className="flex flex-col gap-1.5 rounded-lg border border-border p-3" data-testid="menu-version-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold">
-                      Version {version.versionNumber}
-                      {isCurrent && <span className="ml-2 text-xs font-normal text-muted-foreground">Current</span>}
+                      {t("version", { number: version.versionNumber })}
+                      {isCurrent && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("current")}</span>}
                     </span>
                     {version.supersededAt ? (
-                      <Badge variant="neutral">Replaced</Badge>
+                      <Badge variant="neutral">{t("replaced")}</Badge>
                     ) : (
                       <Badge variant={MENU_SELECTION_STATUS_TONE[statusOf(version)]}>{tMenu(statusOf(version))}</Badge>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {version.sentAt ? `Sent ${fmt(version.sentAt)}` : "Not sent"}
-                    {version.supersededAt ? ` · Replaced ${fmt(version.supersededAt)}` : ""}
+                    {version.sentAt ? t("sent", { when: fmt(version.sentAt, locale) }) : t("notSent")}
+                    {version.supersededAt ? t("replacedOn", { when: fmt(version.supersededAt, locale) }) : ""}
                   </p>
                   {version.note && <p className="text-sm">{version.note}</p>}
                 </div>

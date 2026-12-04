@@ -822,7 +822,40 @@
       "twoToThree": "2-3 orders",
       "fourToSix": "4-6 orders",
       "sevenPlus": "7+ orders"
-    }
+    },
+    "catalog": {
+      "searchPlaceholder": "Search…",
+      "search": "Search",
+      "filterBy": "Filter by {label}",
+      "sortBy": "Sort by",
+      "noMatches": "No matches for \"{query}\".",
+      "showing": "Showing {from}–{to} of {total}",
+      "rowsPerPage": "Rows per page",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "page": "Page {page} of {pages}",
+      "grid": "Grid",
+      "list": "List",
+      "gridView": "Grid view",
+      "listView": "List view",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "customerPicker": {
+      "search": "Search customer...",
+      "nameRequired": "Customer name is required.",
+      "phoneRequired": "Phone is required.",
+      "createNamed": "Create new customer \"{name}\"",
+      "notListed": "Customer not listed? Create new",
+      "newCustomer": "New Customer",
+      "cancelNew": "Cancel new customer",
+      "name": "Customer Name",
+      "phone": "Phone",
+      "email": "Email",
+      "creating": "Creating…",
+      "createSelect": "Create & Select Customer"
+    },
+    "sections": "Sections"
   },
   "pages": {
     "forbidden": {
@@ -972,6 +1005,604 @@
       "manage": "Manage your link in Settings",
       "headline1": "Create Your",
       "headline2": "own Custom link"
+    }
+  },
+  "orderKind": {
+    "SINGLE": "Single Order",
+    "MULTI": "Multi Order",
+    "hint": {
+      "SINGLE": "One date, one meal type",
+      "MULTI": "Several meals, several dates, or both"
+    }
+  },
+  "statusHistory": {
+    "manual": "Manual",
+    "automatic": "Automatic",
+    "someone": "Someone",
+    "reasonRequired": "Write a reason for the change (at least a few words).",
+    "lastUpdated": "Last updated {when}",
+    "viewHistory": "View {name, select, approval {approval} other {status}} history",
+    "historyTitle": "{name, select, approval {approval} other {status}} history",
+    "historyDescription": "Every automatic and manual status change, newest first.",
+    "historyDescriptionWithVersions": "Every automatic and manual status change, newest first, and the menu versions sent to the customer.",
+    "changeManually": "Change status manually",
+    "changeStatus": "Change status",
+    "changeTo": "Change status to {target}?",
+    "changeHelp": "Say why you are changing it by hand. The reason is saved in the status history for the whole team.",
+    "reason": "Reason",
+    "saving": "Saving…",
+    "statusHistory": "Status history",
+    "statusHistoryHeading": "Status History",
+    "empty": "No changes recorded yet.",
+    "viewAll": "View all",
+    "edit": "Edit",
+    "editStatus": "Edit order status",
+    "cancelChange": "Cancel status change",
+    "reasonPlaceholder": "e.g. Confirmed everything with the customer over a call"
+  },
+  "venueType": {
+    "CLUBHOUSE": "Clubhouse",
+    "HOTEL": "Hotel",
+    "BANQUET_HALL": "Banquet Hall",
+    "RESORT": "Resort",
+    "HOME": "Home",
+    "OFFICE": "Office",
+    "OTHER": "Other"
+  },
+  "vehicleAccess": {
+    "VEHICLE_AND_PARKING": "Vehicle can enter venue & parking available",
+    "VEHICLE_NO_PARKING": "Vehicle can enter but no parking",
+    "NO_VEHICLE_ACCESS": "Vehicle cannot enter venue",
+    "MANUAL_LOADING_REQUIRED": "Manual loading required"
+  },
+  "orders": {
+    "meta": {
+      "list": "Orders — Caterly",
+      "detail": "Order — Caterly",
+      "new": "New Order — Caterly"
+    },
+    "list": {
+      "title": "Orders",
+      "description": "The commercial record of every catering sale — pricing, participants, and what's included.",
+      "createOrder": "Create Order",
+      "addTileDescription": "Start a new catering sale",
+      "searchPlaceholder": "Search orders by customer, phone, or order #…",
+      "empty": "No orders yet.",
+      "emptyPast": "No past orders with menu approval work outstanding.",
+      "columns": {
+        "orderNumber": "Order #",
+        "orderType": "Order Type",
+        "customer": "Customer",
+        "event": "Event",
+        "guests": "Guests",
+        "amount": "Amount",
+        "status": "Status",
+        "menuApproval": "Menu Approval",
+        "open": "Open"
+      },
+      "filters": {
+        "allStatus": "All Status",
+        "allEventTypes": "All Event Types",
+        "allTypes": "All Types",
+        "statusAria": "Order status filter",
+        "eventTypeAria": "Event type filter",
+        "orderTypeAria": "Order type filter"
+      }
+    },
+    "card": {
+      "eventDate": "Event Date",
+      "guests": "Guests",
+      "guestUnit": "{count, plural, one {Guest} other {Guests}}",
+      "orderAmount": "Order Amount",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "notStarted": "Not Started",
+      "countdown": {
+        "startsIn": "Starts in",
+        "event": "Event",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "today": "Today",
+        "ongoing": "Ongoing",
+        "ended": "Ended"
+      },
+      "payment": {
+        "overdue": "Overdue",
+        "paidInFull": "Paid in full",
+        "overdueAmount": "{amount} overdue",
+        "pendingAmount": "{amount} pending",
+        "partial": "{paid} paid · {pending} pending"
+      },
+      "menuApproval": {
+        "DRAFT": {
+          "title": "Needs review",
+          "detail": "Check the menu, then send it to the customer for approval."
+        },
+        "SENT_TO_CUSTOMER": {
+          "title": "Menu sent",
+          "detail": "Waiting for customer approval."
+        },
+        "CUSTOMER_REVIEWING": {
+          "title": "Updated menu sent",
+          "detail": "Waiting for the customer to review it."
+        },
+        "CHANGES_REQUESTED": {
+          "title": "Customer requested changes",
+          "detail": "Update the menu and send it again."
+        },
+        "CUSTOMER_APPROVED": {
+          "title": "Customer approved the menu",
+          "detail": "Send it to the kitchen when everything is ready."
+        },
+        "FINAL_LOCKED": {
+          "title": "Sent to the kitchen",
+          "detail": "The menu is final."
+        }
+      }
+    },
+    "cardMenu": {
+      "actionsFor": "Actions for {order}",
+      "fallbackOrder": "order",
+      "viewEdit": "View / Edit Order",
+      "delete": "Delete Order",
+      "confirmTitle": "Delete this order for \"{customer}\"?",
+      "confirmBody": "Its items and meal plan will be permanently removed. A linked Event is unlinked, not deleted.",
+      "deleting": "Deleting…"
+    },
+    "statusHint": {
+      "order": {
+        "PENDING_REVIEW": "Team to review menu & items.",
+        "AWAITING_CUSTOMER_APPROVAL": "Menu sent to customer.",
+        "APPROVED": "Customer approved. Team to send it to the kitchen.",
+        "SENT_TO_KITCHEN": "Order sent to kitchen team.",
+        "COMPLETED": "Event completed successfully.",
+        "CANCELLED": "Order will not proceed."
+      },
+      "kitchen": {
+        "PENDING": "Waiting for the kitchen to start.",
+        "IN_PREPARATION": "Kitchen is preparing the order.",
+        "READY": "Ready to leave the kitchen.",
+        "DELIVERED": "Delivered.",
+        "CANCELLED": "Kitchen will not fulfil it."
+      }
+    },
+    "summary": {
+      "title": "Order Summary",
+      "copy": "Copy order summary",
+      "orderNo": "Order No.",
+      "customer": "Customer",
+      "orderType": "Order Type",
+      "eventType": "Event Type",
+      "eventDate": "Event Date",
+      "venue": "Venue",
+      "guests": "Guests",
+      "kitchen": "Kitchen",
+      "createdOn": "Created on",
+      "lastUpdate": "Last update",
+      "notSet": "Not set",
+      "notAssigned": "Not assigned",
+      "guestBreakdown": "{adults} Adults, {below5} Children <5, {from5to10} Children 5–10",
+      "copyLines": {
+        "orderNumber": "Order Number: {value}",
+        "status": "Status: {value}",
+        "customer": "Customer: {value}",
+        "orderType": "Order Type: {value}",
+        "eventType": "Event Type: {value}",
+        "eventDate": "Event Date: {value}",
+        "venue": "Venue: {value}",
+        "guests": "Guests: {total} ({breakdown})",
+        "kitchen": "Assigned Kitchen: {value}",
+        "createdOn": "Created on: {value}",
+        "lastUpdated": "Last updated: {value}"
+      }
+    },
+    "detail": {
+      "fallbackTitle": "Order",
+      "orderFor": "Order for {customer}",
+      "meals": "{count, plural, one {# Meal} other {# Meals}}",
+      "guests": "{count} Guests",
+      "menuStatus": "Menu Status: {status}",
+      "kitchenStatus": "Kitchen Status: {status}",
+      "carriedOver": "Carried over from the original Quotation",
+      "staffingNeedsEventType": "Choose an event type on the order to create its event. Staff, tasks and logistics belong to the event.",
+      "approvalOnly": {
+        "canApprove": "You can review and approve this order's menu. The rest of the order is view-only for your role.",
+        "kitchenStage": "This order is view-only for your role. You can change its kitchen status below.",
+        "viewOnly": "This order is view-only for your role.",
+        "kitchenStatus": "Kitchen status"
+      }
+    },
+    "statusCard": {
+      "title": "Order Status",
+      "current": "Order Status: {status}"
+    },
+    "menuTab": {
+      "recall": "Recall to edit",
+      "recalling": "Recalling…",
+      "olderPrice": "The customer is seeing an older price ({amount}). Send the menu again to update it.",
+      "olderVersion": "The customer is seeing an older version of this order. Send the menu again to update it.",
+      "sending": "Sending…",
+      "resend": "Resend updated menu",
+      "title": "Menu Approval",
+      "version": "Version {number}",
+      "viewOnly": "View only",
+      "notStartedTitle": "Menu approval not started",
+      "notStartedBody": "Nothing has been sent to the customer. Starting it opens the menu for review; it is not sent until you send it.",
+      "notStarted": "Not started",
+      "starting": "Starting…",
+      "start": "Start menu approval"
+    },
+    "operations": {
+      "title": "Assigned Kitchen",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "autoSave": "Changes save automatically.",
+      "needsEventType": "Set an Event Type on this order and save it. The event is created for you, and its kitchen shows up here.",
+      "notAssigned": "Not assigned"
+    },
+    "extraItems": {
+      "title": "Extra items",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "help": "Items with no recipe that this order also needs (gas, disposables, crockery). Changes save automatically.",
+      "needsEventType": "Set an Event Type on this order and save it. Its event is created for you, and you can list the inventory it needs here.",
+      "noInventory": "No inventory items yet.",
+      "addAria": "Add an extra item",
+      "searchPlaceholder": "Search inventory items to add…",
+      "typeName": "Type an item name…",
+      "noMatch": "No matching inventory item.",
+      "quantityOf": "Quantity of {item}",
+      "remove": "Remove {item}"
+    },
+    "approvalPanel": {
+      "title": "Menu History",
+      "viewHistory": "View History",
+      "versionHistory": "Menu version history",
+      "version": "Version {number}",
+      "sentOn": "Sent on {when}",
+      "notSentYet": "Not sent to the customer yet",
+      "venueDetails": "Venue details:",
+      "received": "Received {when}",
+      "waitingForCustomer": "Waiting for the customer",
+      "openTab": "Open the Menu Approval tab",
+      "openInMenuApprovals": "Open in Menu Approvals",
+      "versionHistoryHelp": "Every time the menu is sent to the customer, that version is saved as it was sent. Only the latest version can be approved.",
+      "current": "Current",
+      "replaced": "Replaced",
+      "notSent": "Not sent",
+      "sent": "Sent {when}",
+      "replacedOn": " · Replaced {when}"
+    },
+    "expenses": {
+      "deleted": "Expense deleted.",
+      "title": "Expenses & Profitability",
+      "description": "What this event cost to run, against the order total.",
+      "add": "Add Expense",
+      "revenue": "Revenue (order total)",
+      "totalCost": "Total cost",
+      "loss": "Loss",
+      "profit": "Profit",
+      "margin": "Profit margin",
+      "foodCost": "Food cost",
+      "breakdown": "Expense breakdown",
+      "foodIncludes": "Food includes {amount} for the inventory sent to this order (from the batches it was taken from), plus any Food expense recorded below.",
+      "unknownCost": " Some stock sent has no confirmed cost yet, so it is not counted.",
+      "empty": "No expenses recorded for this order yet.",
+      "columns": {
+        "date": "Date",
+        "category": "Category",
+        "supplier": "Supplier",
+        "method": "Method",
+        "notes": "Notes",
+        "files": "Files",
+        "amount": "Amount"
+      },
+      "editAria": "Edit {category} expense",
+      "deleteAria": "Delete {category} expense",
+      "confirmTitle": "Delete this expense?",
+      "confirmBody": "{category} · {amount} will be removed and the profit recalculated."
+    },
+    "inventory": {
+      "items": "{count, plural, one {# item} other {# items}}",
+      "itemsAdded": "{count, plural, one {# item} other {# items}} added",
+      "sentShort": "Items sent. Short on: {items}. Order more with Purchasing.",
+      "sentOk": "Items sent and the inventory is updated.",
+      "requiredTitle": "Required for this order",
+      "guestsHelp": "{guests} guests plus {extra}% extra, so every dish is cooked for {servings}. Quantities come from each dish's recipe, plus any extra items you add.",
+      "addGuests": "Add the guest count to the order to see what its dishes need.",
+      "noRecipe": "No recipe for {dishes}, so their ingredients are not counted.",
+      "addRecipes": "Add recipes",
+      "draftRecipe": "The recipe for {dishes} is still a Draft, so its ingredients are not counted and none are sent.",
+      "activateRecipe": "Activate it in Recipes",
+      "notEnough": "Not enough in stock: {items}.",
+      "shortBy": "{item} (short by {amount} {unit})",
+      "orderMore": "Order more",
+      "nothingRequired": "Nothing is required yet. Add recipes to the dishes, or add extra items below.",
+      "searchAria": "Search item or ingredient",
+      "searchPlaceholder": "Search item or ingredient…",
+      "filter": {
+        "all": "All items",
+        "short": "Short",
+        "toSend": "To send",
+        "sent": "Sent"
+      },
+      "columns": {
+        "item": "Item",
+        "requiredQty": "Required Qty",
+        "forThisOrder": "(for this order)",
+        "currentStock": "Current Stock",
+        "status": "Status",
+        "qtySent": "Qty sent",
+        "batchCost": "Batch cost",
+        "totalCost": "Total cost"
+      },
+      "noMatch": "No items match.",
+      "extraItem": "extra item",
+      "forDishes": "for {dishes}",
+      "shortAmount": "Short {amount}",
+      "sendButton": "Send items to this order",
+      "availableOnce": "Available once the kitchen moves the order to In Preparation.",
+      "menuChanged": "The menu changed: {items}. Return the extra with the undo arrow on the right.",
+      "moreThanNeeded": "{item} ({amount} {unit} more than needed)",
+      "sentTitle": "Sent to this order",
+      "sentHelp": "Items taken from the shelf for this order, and what is available now.",
+      "totalSent": "Total items sent",
+      "totalCostBatch": "Total cost (batch cost)",
+      "leavesOutUnknown": "Leaves out stock whose cost is not known.",
+      "returnToStock": "Return to stock",
+      "returnItem": "Return {item} to stock",
+      "available": "{amount} {unit} available",
+      "costUnknown": "cost of {amount} {unit} unknown",
+      "nothingSent": "Nothing has been sent to this order yet.",
+      "noOtherSent": "No other items sent yet.",
+      "willAppear": "Items will appear here once you mark them as sent to this order.",
+      "confirmTitle": "Send these items to this order?",
+      "confirmBody": "The stock is taken now and the inventory is updated.",
+      "confirmShort": " {items} {count, plural, one {is} other {are}} short: what is on the shelf is taken and the rest is noted as short.",
+      "sending": "Sending…",
+      "sendItems": "Send items",
+      "filterAria": "Filter items"
+    },
+    "errors": {
+      "missingField": "{field} is required.",
+      "adultsRequired": "Adults: enter at least 1 guest.",
+      "startDateRequired": "A valid Event Start Date is required.",
+      "endDateRequired": "A valid Event End Date is required.",
+      "endBeforeStart": "Event End Date can't be before Start Date.",
+      "eventNotFound": "Event not found.",
+      "somethingWrong": "Something went wrong.",
+      "paymentNotRecorded": "The order was saved, but a payment could not be recorded: {reason} Record it from the order's Pricing & Payment tab."
+    },
+    "new": {
+      "title": "Create Order",
+      "description": "Add all the details for the new catering order. You can edit and update this anytime.",
+      "save": "Save Order"
+    },
+    "form": {
+      "fields": {
+        "customer": "Customer",
+        "email": "Email",
+        "phone": "Phone",
+        "orderType": "Order Type",
+        "eventType": "Event Type",
+        "eventDate": "Event Date",
+        "eventDates": "Event Dates",
+        "venueType": "Venue Type",
+        "venue": "Venue / Building Name",
+        "eventAddress": "Complete Venue Address",
+        "door": "Door / Flat / House No.",
+        "tower": "Tower / Block",
+        "floor": "Floor",
+        "landmark": "Landmark",
+        "venueContactName": "Venue Contact Person",
+        "venueContactPhone": "Contact Number",
+        "vehicleAccess": "Vehicle Access",
+        "accessInstructions": "Catering Access / Loading Instructions",
+        "deliveryInstructions": "Delivery Instructions",
+        "cookingInstructions": "Cooking Instructions",
+        "liveCounter": "Cooking / live counter facility",
+        "gasElectric": "Gas / electric connection at venue",
+        "liveCounterQuestion": "Cooking / live counter facility available?",
+        "gasElectricQuestion": "Gas / electric connection available at venue?",
+        "adults": "Adults",
+        "childBelow5": "Children (Under 5)",
+        "child5To10": "Children (5–10)",
+        "totalGuests": "Total Guests",
+        "notes": "Additional Notes",
+        "kitchenNotes": "Kitchen Notes",
+        "staffingNotes": "Staffing & Logistics Notes",
+        "venueShort": "Venue",
+        "guests": "Guests",
+        "venueContact": "Venue Contact",
+        "doorTowerFloor": "Door / Tower / Floor",
+        "loadingAccess": "Loading / Access Instructions",
+        "liveCounterGas": "Live counter / gas & electric",
+        "eventStart": "Event start date",
+        "eventEnd": "Event end date"
+      },
+      "notSet": "Not set",
+      "notSetNeeded": "Not set · needed",
+      "notSelected": "Not selected",
+      "available": "Available",
+      "notAvailable": "Not available",
+      "edit": "Edit",
+      "done": "Done",
+      "selectVenueType": "Select venue type",
+      "filledFromCustomer": "Filled in from the customer",
+      "differentPerEvent": "Different for each event",
+      "noMenu": "No menu",
+      "liveCounterYes": "Live counter",
+      "liveCounterNo": "No live counter",
+      "gasYes": "Gas / electric available",
+      "gasNo": "No gas / electric",
+      "slotTitle": "Day {day} · {meal}",
+      "sections": {
+        "customer": {
+          "title": "Customer Details",
+          "description": "Who this order is for.",
+          "editAria": "Edit customer details"
+        },
+        "event": {
+          "title": "Event Information",
+          "description": "The event, its date and where it takes place.",
+          "editAria": "Edit event information",
+          "venueByEvent": "Venue by event"
+        },
+        "guests": {
+          "title": "Guest Information",
+          "description": "Expected guests, used for every meal.",
+          "editAria": "Edit guest information"
+        },
+        "additional": {
+          "title": "Additional Details",
+          "description": "Add any special notes or requirements."
+        }
+      },
+      "kitchenNotesHelp": "Internal — visible to the kitchen team, not the customer.",
+      "staffingNotesHelp": "Internal — anything about the crew, vehicles, timings or setup. The numbers per duty go in the Staffing & Logistics tab.",
+      "singleBlocked": "The meals are with the customer or the kitchen. Recall the menu to switch to a Single Order.",
+      "eventMissing": {
+        "title": "{count, plural, one {# event detail is} other {# event details are}} still needed",
+        "help": "The customer gives the venue on the final confirmation; you can also add it here."
+      },
+      "errors": {
+        "customerRequired": "A Customer is required.",
+        "eventDateRequired": "Event Date is required.",
+        "dateInPast": "Event Date can't be in the past.",
+        "eventVenueField": "Event {number}: {field} is required.",
+        "paymentsOverTotal": "The payments added are more than the order total. Remove one, or raise the total."
+      },
+      "venueQuestion": {
+        "title": "Is the venue and delivery the same for all {events} events?",
+        "help": "Choose No if some events are at a different place, contact or delivery address.",
+        "aria": "Venue for all events",
+        "same": "Yes, the same for all events",
+        "sameHint": "One venue and delivery address",
+        "different": "No, it is different for each event",
+        "differentHint": "Add a venue for every event"
+      },
+      "venueEditor": {
+        "events": "Events",
+        "pending": "Venue details pending",
+        "copyFrom": "Copy from another event",
+        "previous": "Previous event",
+        "next": "Next event"
+      },
+      "summary": {
+        "title": "Order Summary",
+        "meals": "Meals",
+        "extras": "Extra dishes & add-ons",
+        "transportation": "Transportation Cost",
+        "otherCharges": "Extra / Service Cost",
+        "discount": "Discount",
+        "noCharge": "{count} · no charge",
+        "percentOfSubtotal": "{percent}% of subtotal",
+        "perHead": "{count} × {amount}",
+        "totalAmount": "Total Amount",
+        "childrenCharges": "Children Charges",
+        "grandTotal": "Grand Total",
+        "carriedOver": "Carried over from Quotation (not charged)"
+      },
+      "pricing": {
+        "title": "Pricing Details",
+        "description": "Set per-plate pricing, children charges and additional costs for this event.",
+        "individual": "Individual / Custom Pricing",
+        "individualOn": "On: set your own per-plate price for each meal and each child age band.",
+        "individualOff": "Off: prices come from each meal's menu. Turn on to set your own.",
+        "perPlate": "Per Plate Pricing",
+        "perPlateOwn": "Your price per plate for each meal.",
+        "perPlateMenu": "Each meal's per-plate price from its menu.",
+        "noMeals": "No meals yet. Build the menu in the Menu Approval tab, once the order is saved.",
+        "pricePerPlateAria": "{meal} price per plate",
+        "perPlateUnit": "/ plate",
+        "typeAria": "{label} type",
+        "childBelow5Price": "Children (Under 5) price",
+        "childBelow5Hint": "Charge for children below 5 years.",
+        "child5To10Price": "Children (5–10) price",
+        "child5To10Hint": "Charge for children between 5 and 10 years.",
+        "childBelow5Line": "Children (Under 5): {price}",
+        "child5To10Line": "Children (5–10): {price}",
+        "pricePerPlate": "{amount} per plate",
+        "complimentary": "Complimentary",
+        "percentOfPlate": "{percent}% of the plate price",
+        "children": "Children",
+        "noChildRateIndividual": "No child rate is set. Enter the child prices above.",
+        "noChildRateMenu": "{menu} has no child rate set, so children are not charged. Set it on the Menu, or turn on Individual Pricing.",
+        "childrenFromMenu": "Children are priced from the first Menu in the order's menu. Build the menu in the Menu Approval tab to charge them.",
+        "additional": "Additional Costs",
+        "additionalHelp": "Add transport charges, service costs, discounts or any other charges.",
+        "transportationHint": "Cost of getting the food and crew to the venue.",
+        "otherChargesHint": "Any extra service charge on top of the meals.",
+        "discountHint": "Taken off the total. A percentage is of the meals and children charges.",
+        "otherCharges": "Other Charges",
+        "optional": "(Optional)",
+        "otherChargesHelp": "Add custom charges such as generator, venue service, etc.",
+        "chargeLabelAria": "Charge {number} label",
+        "chargeLabelPlaceholder": "Label (e.g. Generator)",
+        "charge": "Charge {number}",
+        "chargeAmount": "Charge {number} amount",
+        "removeCharge": "Remove charge {number}",
+        "addCharge": "Add charge",
+        "grandTotalHelp": "Including all charges and discounts",
+        "menuDefault": "Menu default ({menu})",
+        "menuPrice": "Menu price {amount} / plate",
+        "menuAdults": "{menu} · {count} adults"
+      },
+      "kindDialog": {
+        "title": "Change this order to {kind}?",
+        "multi": "Multi Order is for several meals, several dates, or both. You can change it back before saving.",
+        "single": "Single Order is for one date and one meal type. You can change it back before saving.",
+        "singleLoss": "Single Order keeps one date ({date}) and one meal type. This removes {dates, plural, =0 {} one {# extra date} other {# extra dates}}{dates, plural, =0 {} other {{meals, plural, =0 {} other { and }}}}{meals, plural, =0 {} one {# planned meal, with their menus and food items} other {# planned meals, with their menus and food items}}. Cancel to keep everything as it is.",
+        "theStartDate": "the start date",
+        "keep": "Keep {kind}",
+        "switchRemove": "Switch and remove",
+        "change": "Change type"
+      },
+      "kindNotice": {
+        "toSingle": "Order Type changed to Single Order",
+        "toMulti": "Order Type changed to Multi Order",
+        "multiOn": "This is now a Multi Order. Pick a start and end date (the same day for several meals on one day); The Menu Approval tab groups each date into its own event.",
+        "multiOff": "This is now a Single Order: one date and one meal type.",
+        "multiAuto": "You picked more than one meal type, so this is now a Multi Order, even on a single day. The Menu Approval tab groups the meals into their own events.",
+        "kept": "Your meals, menus and food items are kept.",
+        "gotIt": "Got it"
+      },
+      "saving": "Saving…",
+      "saveChanges": "Save changes",
+      "discard": "Discard changes",
+      "backToOrders": "Back to orders",
+      "sending": "Sending…",
+      "createSendWhatsApp": "Create & Send WhatsApp",
+      "tabs": {
+        "details": "Order Details",
+        "approval": "Menu Approval",
+        "pricing": "Pricing & Payment",
+        "inventory": "Inventory",
+        "expenses": "Expenses",
+        "staffing": "Staffing & Logistics",
+        "additional": "Additional Details"
+      },
+      "locked": {
+        "completed": "Completed: this order can't be changed any more.",
+        "sent": "Sent to the kitchen: this order can't be changed any more.",
+        "completedHelp": "You can still record payments and send invoices.",
+        "sentHelp": "You can still record payments and send invoices. If the send was a mistake, change the status with a reason first."
+      },
+      "frozen": {
+        "withCustomer": "The menu is with the customer, so the order is read-only.",
+        "approved": "The customer has approved the menu, so customer details, event information, guests and pricing are read-only.",
+        "help": "Customer details, event information, guests and pricing can't be changed. Recall the menu in the Menu Approval tab to edit them; the customer then approves the new version."
+      },
+      "unsaved": "Unsaved changes in {parts}.",
+      "unsavedHelp": "Save them before you leave.",
+      "unsavedOrder": "the order details",
+      "unsavedMealPlan": "the meal plan",
+      "and": " and ",
+      "payments": {
+        "overTotal": "The payments are more than the order total. Remove one, or raise the total.",
+        "record": "Record Payment",
+        "recordedOnSave": "Recorded, with receipts, when you save the order.",
+        "removeAria": "Remove the {amount} payment"
+      }
     }
   }
 }

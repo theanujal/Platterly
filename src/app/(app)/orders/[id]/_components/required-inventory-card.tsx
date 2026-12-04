@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Boxes, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -30,6 +31,7 @@ export function RequiredInventoryCard({
   inventoryItems: { id: string; name: string; unit: string }[];
 }) {
   const router = useRouter();
+  const t = useTranslations("orders.extraItems");
   const [rows, setRows] = useState<Row[]>(() => (event?.requiredInventory ?? []).map((r) => ({ inventoryId: r.inventoryId, quantity: String(r.quantity) })));
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -72,33 +74,33 @@ export function RequiredInventoryCard({
           <Boxes className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">Extra items</h2>
+          <h2 className="text-base font-semibold">{t("title")}</h2>
           <p className="text-xs text-muted-foreground" aria-live="polite">
             {state === "saving"
-              ? "Saving…"
+              ? t("saving")
               : state === "saved"
-                ? "Saved"
-                : "Items with no recipe that this order also needs (gas, disposables, crockery). Changes save automatically."}
+                ? t("saved")
+                : t("help")}
           </p>
         </div>
       </div>
 
       {!event ? (
         <p className="text-sm text-muted-foreground">
-          Set an Event Type on this order and save it. Its event is created for you, and you can list the inventory it needs here.
+          {t("needsEventType")}
         </p>
       ) : inventoryItems.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No inventory items yet.</p>
+        <p className="text-sm text-muted-foreground">{t("noInventory")}</p>
       ) : (
         <>
           <SearchableSelect
-            aria-label="Add an extra item"
+            aria-label={t("addAria")}
             options={available}
             value=""
             onValueChange={add}
-            placeholder="Search inventory items to add…"
-            searchPlaceholder="Type an item name…"
-            emptyLabel="No matching inventory item."
+            placeholder={t("searchPlaceholder")}
+            searchPlaceholder={t("typeName")}
+            emptyLabel={t("noMatch")}
           />
           {rows.length > 0 && (
             <div className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-2">
@@ -113,14 +115,14 @@ export function RequiredInventoryCard({
                         type="number"
                         min="0"
                         step="any"
-                        aria-label={`Quantity of ${item.name}`}
+                        aria-label={t("quantityOf", { item: item.name })}
                         className="w-24"
                         value={row.quantity}
                         onChange={(e) => setRows((prev) => prev.map((r) => (r.inventoryId === row.inventoryId ? { ...r, quantity: e.target.value } : r)))}
                         onBlur={() => void save(rows)}
                       />
                       <span className="w-10 text-xs text-muted-foreground">{item.unit}</span>
-                      <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${item.name}`} onClick={() => remove(row.inventoryId)}>
+                      <Button type="button" variant="ghost" size="icon" aria-label={t("remove", { item: item.name })} onClick={() => remove(row.inventoryId)}>
                         <X className="size-4" />
                       </Button>
                     </div>

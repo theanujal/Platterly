@@ -5,13 +5,16 @@ import { requireActiveOrganization, requirePermission, hasPermission, sensitiveA
 import { menuOptionsFor } from "@/modules/roles/redact";
 import { assertOrderAtMyLocation, getActiveLocation } from "@/modules/locations/active-location";
 import { getOrder } from "@/modules/orders/order";
+import { formatDateRange } from "@/modules/orders/order-card";
 import { getOrderMenuApproval } from "@/modules/menu-approvals/approval-link";
 import { getMenuSelection } from "@/modules/menu-approvals/menu-approval";
 import { loadMenuApprovalReviewData } from "@/modules/menu-approvals/review-data";
 import { approvalCapabilities, notStartedState, orderPageMode, parseOrderTab, priceIsFrozen, menuIsWithCustomer } from "@/modules/menu-approvals/page-access";
 import { listStatusChanges } from "@/modules/menu-approvals/status-history";
-import { getOrderStatusHint, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
-import { getTranslations } from "next-intl/server";
+import { getOrderStatusHintKey, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
@@ -52,16 +55,11 @@ import type { OrderKind } from "@/generated/prisma/enums";
 import type { LucideIcon } from "lucide-react";
 import { inrPlain } from "@/modules/invoices/invoice-format";
 
-export const metadata: Metadata = {
-  title: "Order — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("orders.meta");
+  return { title: t("detail"), robots: { index: false, follow: false } };
+}
 
-
-const ORDER_KIND_LABEL: Record<OrderKind, string> = {
-  SINGLE: "Single Order",
-  MULTI: "Multi Order",
-};
 
 // Kept in sync with the same legend in ../page.tsx (AJ, 2026-09-19).
 const ORDER_KIND_VARIANT: Record<OrderKind, "neutral" | "info"> = {
@@ -78,9 +76,9 @@ function toDateInputValue(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function formatEventDates(start: Date, end: Date) {
-  const day = (d: Date, withYear: boolean) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
-  return start.getTime() === end.getTime() ? day(start, true) : `${day(start, false)} – ${day(end, true)}`;
+function formatEventDates(start: Date, end: Date, locale: Locale) {
+  const day = (d: Date, withYear: boolean) => d.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  return start.getTime() === end.getTime() ? day(start, true) : formatDateRange(start, end, locale);
 }
 
 export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; version?: string }> }) {
@@ -88,7 +86,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const { tab, version } = await searchParams;
   const viewVersion = version && /^\d+$/.test(version) ? Number(version) : null;
   const { organizationId, session } = await requireActiveOrganization();
-  const [tMenu, tKitchen] = await Promise.all([getTranslations("menuApprovalStatus"), getTranslations("kitchenStage")]);
+  const [tMenu, tKitchen, t, tKind, tHint, tNav, locale] = await Promise.all([getTranslations("menuApprovalStatus"), getTranslations("kitchenStage"), getTranslations("orders.detail"), getTranslations("orderKind"), getTranslations("orders.statusHint"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
   const [canEditOrders, canApproveMenus, canViewOrders] = await Promise.all([
     hasPermission({ orders: ["edit"] }, organizationId),
     hasPermission({ menus: ["approve"] }, organizationId),
@@ -259,16 +257,16 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         initialValues={initialValues}
         header={
           <div key="header" className="flex flex-col gap-4">
-            <PageBreadcrumb items={[{ label: "Orders", href: "/orders" }, { label: order.orderNumber ?? "Order" }]} />
+            <PageBreadcrumb items={[{ label: tNav("orders"), href: "/orders" }, { label: order.orderNumber ?? t("fallbackTitle") }]} />
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-semibold">{order.orderNumber ?? "Order"}</h1>
+                <h1 className="text-2xl font-semibold">{order.orderNumber ?? t("fallbackTitle")}</h1>
                 <Badge variant={ORDER_KIND_VARIANT[order.orderKind]}>
                   <OrderKindIcon data-icon="inline-start" />
-                  {ORDER_KIND_LABEL[order.orderKind]}
+                  {tKind(order.orderKind)}
                 </Badge>
               </div>
-              <p className="text-base font-medium">Order for {order.customer.name}</p>
+              <p className="text-base font-medium">{t("orderFor", { customer: order.customer.name })}</p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
                 {order.eventType && (
                   <span className="flex items-center gap-1.5">
@@ -278,15 +276,15 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                 )}
                 <span className="flex items-center gap-1.5">
                   <CalendarDays className="size-4" />
-                  {order.eventStartDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                  {order.eventStartDate.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" })}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <UtensilsCrossed className="size-4" />
-                  {order.mealPlanEntries.length} {order.mealPlanEntries.length === 1 ? "Meal" : "Meals"}
+                  {t("meals", { count: order.mealPlanEntries.length })}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Users className="size-4" />
-                  {order.totalParticipants ?? 0} Guests
+                  {t("guests", { count: order.totalParticipants ?? 0 })}
                 </span>
               </div>
             </div>
@@ -301,14 +299,14 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               extraBadges={
                 menuApproval
                   ? [
-                      { label: `Menu Status: ${tMenu(menuApproval.status)}`, tone: MENU_SELECTION_STATUS_TONE[menuApproval.status] },
+                      { label: t("menuStatus", { status: tMenu(menuApproval.status) }), tone: MENU_SELECTION_STATUS_TONE[menuApproval.status] },
                       ...(menuApproval.status === "FINAL_LOCKED"
-                        ? [{ label: `Kitchen Status: ${tKitchen(menuApproval.kitchenProductionStatus)}`, tone: KITCHEN_STATUS_TONE[menuApproval.kitchenProductionStatus] }]
+                        ? [{ label: t("kitchenStatus", { status: tKitchen(menuApproval.kitchenProductionStatus) }), tone: KITCHEN_STATUS_TONE[menuApproval.kitchenProductionStatus] }]
                         : []),
                     ]
                   : undefined
               }
-              hint={getOrderStatusHint(order.status, menuApproval ? [menuApproval.kitchenProductionStatus] : [])}
+              hint={tHint(getOrderStatusHintKey(order.status, menuApproval ? [menuApproval.kitchenProductionStatus] : []))}
               history={statusHistory.map((c) => ({
                 id: c.id,
                 subject: c.subject,
@@ -346,9 +344,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               createdAt={order.createdAt}
               updatedAt={order.updatedAt}
               customer={order.customer.name}
-              orderType={ORDER_KIND_LABEL[order.orderKind]}
+              orderType={tKind(order.orderKind)}
               eventType={order.eventType?.name ?? null}
-              eventDate={formatEventDates(order.eventStartDate, order.eventEndDate)}
+              eventDate={formatEventDates(order.eventStartDate, order.eventEndDate, locale)}
               venue={order.venue}
               guests={{
                 total: order.totalParticipants ?? 0,
@@ -391,7 +389,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
             {/* Whole-order items only exist on an Order converted from an accepted Quotation (convertQuotationToOrder copies the Quotation's frozen item snapshots); the order form has no picker for them, so this read-only recap is where they show. */}
             {showPrices && order.items.length > 0 && (
               <section className="flex flex-col gap-2 rounded-lg border border-border p-4">
-                <h2 className="text-sm font-semibold">Carried over from the original Quotation</h2>
+                <h2 className="text-sm font-semibold">{t("carriedOver")}</h2>
                 <div className="flex flex-col gap-1.5">
                   {order.items.map((item) => (
                     <div key={item.id} className="flex items-center justify-between gap-2 text-sm">
@@ -446,7 +444,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
             />
           ) : undefined
         }
-        staffingTab={canViewStaffing && event ? <EventOps key="staffing" organizationId={organizationId} eventId={event.id} orderId={order.id} /> : canViewStaffing ? <p key="staffing" className="text-sm text-muted-foreground">Choose an event type on the order to create its event. Staff, tasks and logistics belong to the event.</p> : undefined}
+        staffingTab={canViewStaffing && event ? <EventOps key="staffing" organizationId={organizationId} eventId={event.id} orderId={order.id} /> : canViewStaffing ? <p key="staffing" className="text-sm text-muted-foreground">{t("staffingNeedsEventType")}</p> : undefined}
         inventoryTab={
           orderInventory ? (
             <OrderInventoryPanel
@@ -474,18 +472,19 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   );
 }
 
-const ORDER_KIND_LABEL_TEXT: Record<OrderKind, string> = { SINGLE: "Single Order", MULTI: "Multi Order" };
-
 /**
  * The restricted view for a person with menus: approve and no orders: edit (Decision 6). It reads only what the view shows (see
  * ApprovalOnlyOrderView) and none of the payments, invoice, expense, staffing, inventory or customer-list loads of the full page.
  * The caller has already checked the permission, the business (every read below is scoped by it) and the location.
  */
 async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVersion, can, canMoveKitchenStage, showPrices }: { organizationId: string; orderId: string; activeEnabled: boolean; viewVersion: number | null; can: { editOrders: boolean; approveMenus: boolean }; canMoveKitchenStage: boolean; showPrices: boolean }) {
-  const [order, menuApproval, statusHistory] = await Promise.all([
+  const [order, menuApproval, statusHistory, tKind, tHint, locale] = await Promise.all([
     getOrder(organizationId, orderId),
     getOrderMenuApproval(organizationId, orderId),
     listStatusChanges(organizationId, orderId, { subject: "ORDER" }),
+    getTranslations("orderKind"),
+    getTranslations("orders.statusHint"),
+    getLocale() as Promise<Locale>,
   ]);
   if (!order) notFound();
   const selection = menuApproval ? await getMenuSelection(organizationId, menuApproval.menuSelectionId) : null;
@@ -498,11 +497,11 @@ async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVe
         orderNumber: order.orderNumber,
         status: order.status,
         customerName: order.customer.name,
-        orderKindLabel: ORDER_KIND_LABEL_TEXT[order.orderKind],
+        orderKindLabel: tKind(order.orderKind),
         multiOrder: order.orderKind === "MULTI",
         eventTypeName: order.eventType?.name ?? null,
-        eventDateText: formatEventDates(order.eventStartDate, order.eventEndDate),
-        startDateText: order.eventStartDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+        eventDateText: formatEventDates(order.eventStartDate, order.eventEndDate, locale),
+        startDateText: order.eventStartDate.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" }),
         venue: order.venue,
         mealCount: order.mealPlanEntries.length,
         guests: {
@@ -515,7 +514,7 @@ async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVe
         showKitchen: activeEnabled,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
-        statusHint: getOrderStatusHint(order.status, menuApproval ? [menuApproval.kitchenProductionStatus] : []),
+        statusHint: tHint(getOrderStatusHintKey(order.status, menuApproval ? [menuApproval.kitchenProductionStatus] : [])),
         statusHistory: statusHistory.map((c) => ({
           id: c.id,
           subject: c.subject,

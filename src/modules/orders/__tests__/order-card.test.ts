@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE, ORDER_STATUS_TONE } from "@/modules/orders/order-status";
 import {
   formatAmountExact,
+  formatDateRange,
   formatEventDates,
   formatEventWhen,
   getEventCountdown,
@@ -18,11 +19,11 @@ const NOW = new Date("2026-09-26T09:30:00.000Z");
 
 describe("getEventCountdown", () => {
   it("counts whole days to a future event and stays success while it's comfortably ahead", () => {
-    expect(getEventCountdown(day("2026-10-13"), day("2026-10-13"), "AWAITING_CUSTOMER_APPROVAL", NOW)).toEqual({ caption: "Starts in", label: "17 days", tone: "success" });
+    expect(getEventCountdown(day("2026-10-13"), day("2026-10-13"), "AWAITING_CUSTOMER_APPROVAL", NOW)).toEqual({ caption: "Starts in", label: "17 days", tone: "success", kind: "days", days: 17 });
   });
 
   it("singularizes 1 day and turns warning once the event is within 2 days", () => {
-    expect(getEventCountdown(day("2026-09-27"), day("2026-09-27"), "AWAITING_CUSTOMER_APPROVAL", NOW)).toEqual({ caption: "Starts in", label: "1 day", tone: "yellow" });
+    expect(getEventCountdown(day("2026-09-27"), day("2026-09-27"), "AWAITING_CUSTOMER_APPROVAL", NOW)).toEqual({ caption: "Starts in", label: "1 day", tone: "yellow", kind: "days", days: 1 });
     expect(getEventCountdown(day("2026-09-28"), day("2026-09-28"), "AWAITING_CUSTOMER_APPROVAL", NOW)?.tone).toBe("yellow");
     expect(getEventCountdown(day("2026-09-29"), day("2026-09-29"), "AWAITING_CUSTOMER_APPROVAL", NOW)?.tone).toBe("success");
   });
@@ -55,6 +56,7 @@ describe("summarizeMenuApproval", () => {
       title: "Updated menu sent",
       detail: "Waiting for the customer to review it.",
       tone: "info",
+      status: "CUSTOMER_REVIEWING",
     });
     expect(summarizeMenuApproval([sel("SENT_TO_CUSTOMER", 1)], "AWAITING_CUSTOMER_APPROVAL")?.title).toBe("Menu sent");
   });
@@ -86,7 +88,7 @@ const FUTURE = new Date("2026-12-31T00:00:00Z");
 describe("getPaymentBreakdown", () => {
   it("shows Overdue (calculated) once the event is over and money is still owed", () => {
     const past = new Date("2026-09-25T00:00:00Z"); // NOW is 26 Sep 2026
-    expect(getPaymentBreakdown({ total: 5000, advance: 0, paymentStatus: "UNPAID", status: "COMPLETED", eventEndDate: past }, NOW)).toEqual({ label: "Overdue", tone: "danger", summary: "₹5,000 overdue" });
+    expect(getPaymentBreakdown({ total: 5000, advance: 0, paymentStatus: "UNPAID", status: "COMPLETED", eventEndDate: past }, NOW)).toEqual({ label: "Overdue", tone: "danger", summary: "₹5,000 overdue", kind: "OVERDUE", paid: 0, pending: 5000 });
     expect(getPaymentBreakdown({ total: 5000, advance: 2000, paymentStatus: "PARTIALLY_PAID", status: "APPROVED", eventEndDate: past }, NOW).summary).toBe("₹3,000 overdue");
   });
 
@@ -102,15 +104,18 @@ describe("getPaymentBreakdown", () => {
       label: "Partially Paid",
       tone: "info",
       summary: "₹60,000 paid · ₹61,558.14 pending",
+      kind: "PARTIALLY_PAID",
+      paid: 60000,
+      pending: 61558.14,
     });
   });
 
   it("treats PAID as fully collected even when advance was never entered", () => {
-    expect(getPaymentBreakdown({ total: 5000, advance: 0, paymentStatus: "PAID", status: "APPROVED", eventEndDate: FUTURE }, NOW)).toEqual({ label: "Paid", tone: "success", summary: "Paid in full" });
+    expect(getPaymentBreakdown({ total: 5000, advance: 0, paymentStatus: "PAID", status: "APPROVED", eventEndDate: FUTURE }, NOW)).toEqual({ label: "Paid", tone: "success", summary: "Paid in full", kind: "PAID", paid: 5000, pending: 0 });
   });
 
   it("shows the whole total as pending when unpaid", () => {
-    expect(getPaymentBreakdown({ total: 5000, advance: 0, paymentStatus: "UNPAID", status: "APPROVED", eventEndDate: FUTURE }, NOW)).toEqual({ label: "Unpaid", tone: "danger", summary: "₹5,000 pending" });
+    expect(getPaymentBreakdown({ total: 5000, advance: 0, paymentStatus: "UNPAID", status: "APPROVED", eventEndDate: FUTURE }, NOW)).toEqual({ label: "Unpaid", tone: "danger", summary: "₹5,000 pending", kind: "UNPAID", paid: 0, pending: 5000 });
   });
 
   it("never reports a negative pending amount if the advance exceeds the total", () => {
@@ -142,6 +147,18 @@ describe("list view helpers", () => {
     expect(formatEventDates(day("2026-12-05"), day("2026-12-05"))).toMatch(/5 Dec(?:t)? 2026|5 Dec 2026/);
     expect(formatEventDates(day("2026-12-05"), day("2026-12-06"))).toMatch(/^5–6 Dec 2026$/);
     expect(formatEventDates(day("2026-11-28"), day("2026-12-02"))).toMatch(/^28 Nov – 2 Dec 2026$/);
+  });
+
+  it("lets Intl order a range outside English, so the year never lands between the two days", () => {
+    const intlRange = (tag: string, a: string, b: string) =>
+      new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric" }).formatRange(day(a), day(b));
+    for (const locale of ["hi", "te", "kn", "ta", "ml"] as const) {
+      expect(formatEventDates(day("2026-12-20"), day("2026-12-21"), locale)).toBe(intlRange(`${locale}-IN`, "2026-12-20", "2026-12-21"));
+      expect(formatEventDates(day("2026-11-28"), day("2026-12-02"), locale)).toBe(intlRange(`${locale}-IN`, "2026-11-28", "2026-12-02"));
+      expect(formatDateRange(day("2026-11-28"), day("2026-12-02"), locale)).toBe(intlRange(`${locale}-IN`, "2026-11-28", "2026-12-02"));
+    }
+    // The bug this guards: "20–2026 ഡിസം 21" (start day glued onto a year-first end date).
+    expect(formatEventDates(day("2026-12-20"), day("2026-12-21"), "ml")).not.toMatch(/^20–2026/);
   });
 
   it("uses only the Venue / Building Name for the location — never the address", () => {

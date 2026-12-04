@@ -1,6 +1,7 @@
 "use client";
 
 import { LayoutGrid, List as ListIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
  * the chosen one filled with the primary color. Shared so the public "Choose Your Menu" step uses the very same one.
  */
 export function ViewToggle({ view, onChange }: { view: "grid" | "list"; onChange: (view: "grid" | "list") => void }) {
+  const t = useTranslations("common.catalog");
   return (
     <div className="flex shrink-0 gap-1 rounded-lg border border-input p-0.5">
       <Button
@@ -16,11 +18,11 @@ export function ViewToggle({ view, onChange }: { view: "grid" | "list"; onChange
         size="sm"
         className="h-10 gap-1.5 px-3 text-sm"
         aria-pressed={view === "grid"}
-        aria-label="Grid view"
+        aria-label={t("gridView")}
         onClick={() => onChange("grid")}
       >
         <LayoutGrid className="size-4" />
-        Grid
+        {t("grid")}
       </Button>
       <Button
         type="button"
@@ -28,11 +30,11 @@ export function ViewToggle({ view, onChange }: { view: "grid" | "list"; onChange
         size="sm"
         className="h-10 gap-1.5 px-3 text-sm"
         aria-pressed={view === "list"}
-        aria-label="List view"
+        aria-label={t("listView")}
         onClick={() => onChange("list")}
       >
         <ListIcon className="size-4" />
-        List
+        {t("list")}
       </Button>
     </div>
   );

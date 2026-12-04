@@ -1,7 +1,9 @@
 "use server";
 
 import { assertEventAtMyLocationById, assertMayMoveEventTo, assertOrderAtMyLocation, myHeldLocation } from "@/modules/locations/active-location";
-import { userMessage } from "@/lib/errors";
+import { userMessage, ValidationError, type Translate } from "@/lib/errors";
+import { getTranslations } from "next-intl/server";
+import { requiredFieldKey } from "./_components/required-text";
 import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission, canSee } from "@/lib/auth/require-session";
 import { DEFAULT_PRICING, savedMealPrices, savedPricing, withSavedMealPrices } from "@/modules/roles/keep-pricing";
@@ -30,7 +32,7 @@ import { getMenuPickerData, type MenuPickerData, type MenuPickerAddOn } from "@/
 import { getOrderCountsByDay } from "@/modules/orders/calendar";
 import { isBackdated } from "@/modules/orders/event-date-rule";
 import type { OrderStatus, OrderPaymentStatus, MealType, OrderKind, FoodType, PricingMethod, ChildPricingType, VenueType, VehicleAccessType } from "@/generated/prisma/enums";
-import { numberField, stringField, toErrorResult } from "@/lib/form-data";
+import { numberField, stringField } from "@/lib/form-data";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -80,19 +82,25 @@ function parseEventVenues(raw: string | undefined): EventVenueInput[] {
 }
 
 /** A new order needs its event type, venue location and guests; a saved one can't have them cleared (AJ, 2026-10-18). */
-function assertRequiredFields(input: OrderInput, saved?: { eventTypeId: string | null; eventStartDate: Date; eventEndDate: Date; venue: string | null; adultCount: number | null } | null) {
+function assertRequiredFields(t: Translate, input: OrderInput, saved?: { eventTypeId: string | null; eventStartDate: Date; eventEndDate: Date; venue: string | null; adultCount: number | null } | null) {
   const field = orderBlockingField(input, saved);
-  if (field) throw new Error(orderMissingMessage(field));
+  if (field) throw new ValidationError(orderMissingMessage(field), requiredFieldKey(field, t));
 }
+
+/** The person's translator over the whole catalog, loosely typed for keys built at run time (the action errors, Languages L2). */
+const translator = async () => (await getTranslations()) as unknown as Translate;
+
+/** A failed action's result in the person's language: our own errors by their key, anything internal as the plain fallback. */
+const failure = (error: unknown, t: Translate) => ({ ok: false as const, error: userMessage(error, t("orders.errors.somethingWrong"), t) });
 
 function buildInput(formData: FormData): OrderInput {
   const customerId = stringField(formData, "customerId");
-  if (!customerId) throw new Error("A Customer is required.");
+  if (!customerId) throw new ValidationError("A Customer is required.", { key: "orders.form.errors.customerRequired" });
   const eventStartDate = dateField(formData, "eventStartDate");
-  if (!eventStartDate) throw new Error("A valid Event Start Date is required.");
+  if (!eventStartDate) throw new ValidationError("A valid Event Start Date is required.", { key: "orders.errors.startDateRequired" });
   const eventEndDate = dateField(formData, "eventEndDate");
-  if (!eventEndDate) throw new Error("A valid Event End Date is required.");
-  if (eventEndDate < eventStartDate) throw new Error("Event End Date can't be before Start Date.");
+  if (!eventEndDate) throw new ValidationError("A valid Event End Date is required.", { key: "orders.errors.endDateRequired" });
+  if (eventEndDate < eventStartDate) throw new ValidationError("Event End Date can't be before Start Date.", { key: "orders.errors.endBeforeStart" });
 
   return {
     customerId,
@@ -154,7 +162,7 @@ function buildInput(formData: FormData): OrderInput {
 
 /** No backdated orders (AJ, 2026-09-27) — the server-side copy of order-form.tsx's own check; see modules/orders/event-date-rule.ts. */
 function assertEventDateAllowed(eventStartDate: Date, unchangedFrom?: Date) {
-  if (isBackdated(eventStartDate, unchangedFrom)) throw new Error("Event Date can't be in the past.");
+  if (isBackdated(eventStartDate, unchangedFrom)) throw new ValidationError("Event Date can't be in the past.", { key: "orders.form.errors.dateInPast" });
 }
 
 /**
@@ -173,7 +181,7 @@ async function withAuthorizedPricing(organizationId: string, input: OrderInput, 
   return { ...input, ...pricing, mealPlanEntries: input.mealPlanEntries ? withSavedMealPrices(input.mealPlanEntries, saved) : undefined };
 }
 
-async function recordPaymentsFromForm(organizationId: string, orderId: string, formData: FormData, actorUserId: string): Promise<string | null> {
+async function recordPaymentsFromForm(t: Translate, organizationId: string, orderId: string, formData: FormData, actorUserId: string): Promise<string | null> {
   // Payments typed on the new-order form need the payment-details right; without it nothing is recorded (the form does not show the section).
   if (!(await canSee("paymentDetails", organizationId))) return null;
   try {
@@ -182,28 +190,29 @@ async function recordPaymentsFromForm(organizationId: string, orderId: string, f
     for (const row of recorded) if (row.sendReceipt) await sendReceiptForPayment(organizationId, row.paymentId, actorUserId);
     return null;
   } catch (error) {
-    return error instanceof PaymentError ? error.message : "Something went wrong.";
+    return error instanceof PaymentError ? error.message : t("orders.errors.somethingWrong");
   }
 }
 
 export async function createOrderAction(formData: FormData): Promise<ActionResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["create"] }, organizationId);
+  const t = await translator();
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData));
-    assertRequiredFields(input);
+    assertRequiredFields(t, input);
     assertEventDateAllowed(input.eventStartDate);
     // Payments are recorded below as real payments, not stored as a bare number.
     const order = await createOrder(organizationId, { ...input, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
     await syncOrderEvent(organizationId, order.id, session.user.id, await myHeldLocation(organizationId, session.user.id));
     await ensureOrderMenuSelection(organizationId, order.id, session.user.id);
-    const paymentError = await recordPaymentsFromForm(organizationId, order.id, formData, session.user.id);
+    const paymentError = await recordPaymentsFromForm(t, organizationId, order.id, formData, session.user.id);
     if (paymentError) {
       revalidatePath("/orders");
-      return { ok: false, error: `The order was saved, but a payment could not be recorded: ${paymentError} Record it from the order's Pricing & Payment tab.` };
+      return { ok: false, error: t("orders.errors.paymentNotRecorded", { reason: paymentError }) };
     }
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath("/orders");
   return { ok: true };
@@ -212,21 +221,22 @@ export async function createOrderAction(formData: FormData): Promise<ActionResul
 export async function createOrderAndNotifyAction(formData: FormData): Promise<ActionResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["create"] }, organizationId);
+  const t = await translator();
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData));
-    assertRequiredFields(input);
+    assertRequiredFields(t, input);
     assertEventDateAllowed(input.eventStartDate);
     const order = await createOrder(organizationId, { ...input, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
     await syncOrderEvent(organizationId, order.id, session.user.id, await myHeldLocation(organizationId, session.user.id));
     await ensureOrderMenuSelection(organizationId, order.id, session.user.id);
-    const paymentError = await recordPaymentsFromForm(organizationId, order.id, formData, session.user.id);
+    const paymentError = await recordPaymentsFromForm(t, organizationId, order.id, formData, session.user.id);
     if (paymentError) {
       revalidatePath("/orders");
-      return { ok: false, error: `The order was saved, but a payment could not be recorded: ${paymentError} Record it from the order's Pricing & Payment tab.` };
+      return { ok: false, error: t("orders.errors.paymentNotRecorded", { reason: paymentError }) };
     }
     await sendOrderWhatsApp(organizationId, order.id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath("/orders");
   return { ok: true };
@@ -236,17 +246,18 @@ export async function updateOrderAction(id: string, formData: FormData): Promise
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["edit"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, id);
+  const t = await translator();
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData), id);
     const saved = await getOrder(organizationId, id);
-    assertRequiredFields(input, saved);
+    assertRequiredFields(t, input, saved);
     assertEventDateAllowed(input.eventStartDate, saved?.eventStartDate);
     // The money is owned by the Payment summary (Record Payment); saving the order never touches it.
     await saveOrderWithMeals(organizationId, id, { ...input, advance: undefined, paymentStatus: undefined, status: undefined }, session.user.id);
     await syncOrderEvent(organizationId, id, session.user.id, await myHeldLocation(organizationId, session.user.id));
     await ensureOrderMenuSelection(organizationId, id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath("/orders");
   revalidatePath(`/orders/${id}`);
@@ -257,10 +268,11 @@ export async function updateOrderAndNotifyAction(id: string, formData: FormData)
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["edit"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, id);
+  const t = await translator();
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData), id);
     const saved = await getOrder(organizationId, id);
-    assertRequiredFields(input, saved);
+    assertRequiredFields(t, input, saved);
     assertEventDateAllowed(input.eventStartDate, saved?.eventStartDate);
     // The money is owned by the Payment summary (Record Payment); saving the order never touches it.
     await saveOrderWithMeals(organizationId, id, { ...input, advance: undefined, paymentStatus: undefined, status: undefined }, session.user.id);
@@ -268,7 +280,7 @@ export async function updateOrderAndNotifyAction(id: string, formData: FormData)
     await ensureOrderMenuSelection(organizationId, id, session.user.id);
     await sendOrderWhatsApp(organizationId, id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath("/orders");
   revalidatePath(`/orders/${id}`);
@@ -279,10 +291,11 @@ export async function deleteOrderAction(id: string): Promise<ActionResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["delete"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, id);
+  const t = await translator();
   try {
     await deleteOrder(organizationId, id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath("/orders");
   return { ok: true };
@@ -303,12 +316,13 @@ export async function updateEventOperationsAction(
   await assertOrderAtMyLocation(organizationId, session.user.id, orderId);
   await assertEventAtMyLocationById(organizationId, session.user.id, eventId);
   await assertMayMoveEventTo(organizationId, session.user.id, patch.assignedKitchenId);
+  const t = await translator();
   try {
     const event = await getEvent(organizationId, eventId);
-    if (!event || event.orderId !== orderId) throw new Error("Event not found.");
+    if (!event || event.orderId !== orderId) throw new ValidationError("Event not found.", { key: "orders.errors.eventNotFound" });
     await updateEventOperations(organizationId, eventId, patch, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath(`/orders/${orderId}`);
   return { ok: true };
@@ -350,15 +364,16 @@ export type CreateCustomerForOrderResult =
 export async function createCustomerForOrderAction(formData: FormData): Promise<CreateCustomerForOrderResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ customers: ["create"] }, organizationId);
+  const t = await translator();
   const name = stringField(formData, "name");
-  if (!name) return { ok: false, error: "Customer name is required." };
+  if (!name) return { ok: false, error: t("common.customerPicker.nameRequired") };
   const phone = stringField(formData, "phone");
-  if (!phone) return { ok: false, error: "Phone is required." };
+  if (!phone) return { ok: false, error: t("common.customerPicker.phoneRequired") };
   try {
     const customer = await createCustomer(organizationId, { name, phone, email: stringField(formData, "email") }, session.user.id);
     return { ok: true, customer: { id: customer.id, name: customer.name, phone: customer.phone } };
   } catch (error) {
-    return { ok: false, error: userMessage(error, "Something went wrong.") };
+    return failure(error, t);
   }
 }
 
@@ -404,11 +419,12 @@ export async function changeOrderStatusAction(orderId: string, status: OrderStat
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["edit"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, orderId);
+  const t = await translator();
   try {
     await changeStatusManually(organizationId, { orderId, target: { kind: "ORDER", status }, reason, actorUserId: session.user.id });
   } catch (error) {
     if (error instanceof ManualStatusChangeError) return { ok: false, error: error.message };
-    return toErrorResult(error);
+    return failure(error, t);
   }
   revalidatePath("/orders");
   revalidatePath(`/orders/${orderId}`);

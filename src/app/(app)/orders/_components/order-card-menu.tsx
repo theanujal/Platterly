@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -34,6 +35,8 @@ interface OrderCardMenuProps {
  */
 export function OrderCardMenu({ orderId, orderLabel, customerName, canEdit, canDelete }: OrderCardMenuProps) {
   const router = useRouter();
+  const t = useTranslations("orders.cardMenu");
+  const tCommon = useTranslations("common");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +60,7 @@ export function OrderCardMenu({ orderId, orderLabel, customerName, canEdit, canD
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" className="bg-muted text-muted-foreground hover:bg-muted/70" aria-label={`Actions for ${orderLabel}`} />}
+          render={<Button variant="ghost" size="icon-sm" className="bg-muted text-muted-foreground hover:bg-muted/70" aria-label={t("actionsFor", { order: orderLabel })} />}
         >
           <MoreVertical className="size-4" />
         </DropdownMenuTrigger>
@@ -65,7 +68,7 @@ export function OrderCardMenu({ orderId, orderLabel, customerName, canEdit, canD
           {canEdit && (
             <DropdownMenuLinkItem render={<Link href={`/orders/${orderId}`} />}>
               <Pencil />
-              View / Edit Order
+              {t("viewEdit")}
             </DropdownMenuLinkItem>
           )}
           {canDelete && (
@@ -77,7 +80,7 @@ export function OrderCardMenu({ orderId, orderLabel, customerName, canEdit, canD
               }}
             >
               <Trash2 />
-              Delete Order
+              {t("delete")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -86,8 +89,8 @@ export function OrderCardMenu({ orderId, orderLabel, customerName, canEdit, canD
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this order for &quot;{customerName}&quot;?</AlertDialogTitle>
-            <AlertDialogDescription>Its items and meal plan will be permanently removed. A linked Event is unlinked, not deleted.</AlertDialogDescription>
+            <AlertDialogTitle>{t("confirmTitle", { customer: customerName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("confirmBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -95,9 +98,9 @@ export function OrderCardMenu({ orderId, orderLabel, customerName, canEdit, canD
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={pending} onClick={handleDelete}>
-              {pending ? "Deleting…" : "Delete"}
+              {pending ? t("deleting") : tCommon("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

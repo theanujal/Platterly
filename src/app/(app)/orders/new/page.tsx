@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { requireActiveOrganization, requirePermission, canSee } from "@/lib/auth/require-session";
 import { menuOptionsFor } from "@/modules/roles/redact";
 import { listCustomers } from "@/modules/customers/customer";
@@ -7,15 +8,16 @@ import { listMenus } from "@/modules/menus/menu";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { NewOrderClient } from "./_components/new-order-client";
 
-export const metadata: Metadata = {
-  title: "New Order — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("orders.meta");
+  return { title: t("new"), robots: { index: false, follow: false } };
+}
 
 
 export default async function NewOrderPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["create"] }, organizationId);
+  const [t, tNav] = await Promise.all([getTranslations("orders.new"), getTranslations("shell.nav")]);
   const [customers, eventTypes, menus, showPrices] = await Promise.all([
     listCustomers(organizationId),
     listEventTypes(organizationId),
@@ -28,10 +30,10 @@ export default async function NewOrderPage() {
       <NewOrderClient
         header={
           <div className="flex flex-col gap-4">
-            <PageBreadcrumb items={[{ label: "Orders", href: "/orders" }, { label: "Create Order" }]} />
+            <PageBreadcrumb items={[{ label: tNav("orders"), href: "/orders" }, { label: t("title") }]} />
             <div>
-              <h1 className="text-2xl font-semibold">Create Order</h1>
-              <p className="text-sm text-muted-foreground">Add all the details for the new catering order. You can edit and update this anytime.</p>
+              <h1 className="text-2xl font-semibold">{t("title")}</h1>
+              <p className="text-sm text-muted-foreground">{t("description")}</p>
             </div>
           </div>
         }
