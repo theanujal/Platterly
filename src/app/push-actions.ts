@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth/require-session";
-import { answerPrompt, getPushState, removePushSubscription, savePushSubscription, sendPushToUser, setPushEnabled, type BrowserSubscription } from "@/modules/notifications/push";
+import { answerPrompt, removePushSubscription, savePushSubscription, sendPushToUser, setPushEnabled, type BrowserSubscription } from "@/modules/notifications/push";
 import type { PromptAnswer } from "@/modules/notifications/push-prompt";
 
 /**
@@ -42,9 +42,4 @@ export async function sendTestPushAction(): Promise<{ ok: boolean; message: stri
   const result = await sendPushToUser(session.user.id, { title: "Caterly test", body: "Push notifications are working on this device.", url: "/dashboard" });
   if (result.status === "sent") return { ok: true, message: `Sent to ${result.devices} device(s).` };
   return { ok: false, message: result.reason };
-}
-
-export async function getMyPushState() {
-  const session = await requireSession();
-  return getPushState(session.user.id);
 }

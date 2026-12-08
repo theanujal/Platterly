@@ -4,7 +4,7 @@ import { userMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireActiveOrganization, requirePermission, canSee } from "@/lib/auth/require-session";
-import { duplicateMenu, setMenuActive, createMenu, updateMenu, deleteMenu, reorderMenuCategoryAssignments, reorderMenus, type MenuInput } from "@/modules/menus/menu";
+import { duplicateMenu, setMenuActive, createMenu, updateMenu, deleteMenu, reorderMenus, type MenuInput } from "@/modules/menus/menu";
 import { catalogImageFromForm } from "@/lib/storage/catalog-image";
 import type { FoodType, ChildPricingType } from "@/generated/prisma/enums";
 import { stringField, toErrorResult } from "@/lib/form-data";
@@ -133,18 +133,6 @@ export async function deleteMenuAction(id: string): Promise<ActionResult> {
   await requirePermission({ menus: ["delete"] }, organizationId);
   try {
     await deleteMenu(organizationId, id, session.user.id);
-  } catch (error) {
-    return toErrorResult(error);
-  }
-  revalidatePath("/menu-catalog/menus");
-  return { ok: true };
-}
-
-export async function reorderMenuCategoriesAction(menuId: string, orderedCategoryIds: string[]): Promise<ActionResult> {
-  const { session, organizationId } = await requireActiveOrganization();
-  await requirePermission({ menus: ["edit"] }, organizationId);
-  try {
-    await reorderMenuCategoryAssignments(organizationId, menuId, orderedCategoryIds, session.user.id);
   } catch (error) {
     return toErrorResult(error);
   }

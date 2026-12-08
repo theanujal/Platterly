@@ -20,7 +20,7 @@ vi.mock("@/modules/menu-approvals/storefront-draft", () => ({
   StorefrontDraftError: class StorefrontDraftError extends Error {},
 }));
 
-const { saveDetailsAction, saveMenuChoiceAction, saveItemsAction, saveAddOnsAction, saveBuildMenuAction, estimateQuoteAction } = await import("../actions");
+const { saveDetailsAction, saveItemsAction, saveAddOnsAction, saveBuildMenuAction, estimateQuoteAction } = await import("../actions");
 
 const choice = { type: "MENU", menuId: "menu_1" } as never;
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `id_${i}`);
@@ -35,7 +35,6 @@ describe("storefront step limits (#160)", () => {
     limited.mockResolvedValue(true);
     const results = [
       await saveDetailsAction("kitchen", "d1", new FormData()),
-      await saveMenuChoiceAction("kitchen", "d1", "LUNCH", choice),
       await saveItemsAction("kitchen", "d1", "LUNCH", ids(1)),
       await saveAddOnsAction("kitchen", "d1", "LUNCH", ids(1)),
       await saveBuildMenuAction("kitchen", "d1", "LUNCH", { choice, itemIds: ids(1), addOnIds: [] }),

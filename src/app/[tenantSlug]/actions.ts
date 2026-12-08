@@ -108,17 +108,6 @@ export async function saveDetailsAction(tenantSlug: string, draftId: string, for
   }
 }
 
-export async function saveMenuChoiceAction(tenantSlug: string, draftId: string, mealType: MealType, choice: MenuChoice): Promise<StepResult> {
-  try {
-    const organization = await resolveOrganization(tenantSlug);
-    if (await stepLimited()) return TOO_MANY;
-    await saveDraftMenuChoice(organization.id, draftId, choice, mealType);
-    return { ok: true };
-  } catch (error) {
-    return fail(error);
-  }
-}
-
 export async function saveItemsAction(tenantSlug: string, draftId: string, mealType: MealType, itemIds: string[]): Promise<StepResult> {
   try {
     const organization = await resolveOrganization(tenantSlug);

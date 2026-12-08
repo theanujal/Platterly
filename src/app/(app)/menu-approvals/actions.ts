@@ -7,13 +7,11 @@ import { requireActiveOrganization, requirePermission, requireSensitive, canSee 
 import { savedMealPrices } from "@/modules/roles/keep-pricing";
 import { pickerWithoutPrices } from "@/modules/roles/redact";
 import {
-  setMenuSelectionItems,
   setCustomMenuPricePerPlate,
   approveAndSendToKitchen,
   updateMenuApprovalMealPlan,
   addNoteToOpenOrder,
   InvalidMenuSelectionTransitionError,
-  type MenuSelectionItemInput,
 } from "@/modules/menu-approvals/menu-approval";
 import { getMenuPickerData, type MenuPickerData } from "@/modules/menus/menu";
 import { prisma } from "@/lib/db";
@@ -33,19 +31,6 @@ function toErrorResult(error: unknown): ActionResult {
 function revalidate(id: string) {
   revalidatePath("/menu-approvals");
   revalidatePath(`/menu-approvals/${id}`);
-}
-
-export async function updateMenuApprovalItemsAction(id: string, items: MenuSelectionItemInput[]): Promise<ActionResult> {
-  const { session, organizationId } = await requireActiveOrganization();
-  await requirePermission({ menus: ["approve"] }, organizationId);
-  await assertMenuSelectionAtMyLocation(organizationId, session.user.id, id);
-  try {
-    await setMenuSelectionItems(organizationId, id, items, session.user.id);
-  } catch (error) {
-    return toErrorResult(error);
-  }
-  revalidate(id);
-  return { ok: true };
 }
 
 /** "Approve & Send to Kitchen": the team's own click once the customer has approved; it locks the menu for the kitchen. */

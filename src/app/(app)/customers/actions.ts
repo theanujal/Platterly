@@ -3,7 +3,7 @@
 import { addCustomerNote, updateCustomerNote, deleteCustomerNote } from "@/modules/customers/customer-notes";
 import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
-import { createCustomer, updateCustomer, updateCustomerNotes, deleteCustomer, type CustomerInput } from "@/modules/customers/customer";
+import { createCustomer, updateCustomer, deleteCustomer, type CustomerInput } from "@/modules/customers/customer";
 import type { EnquiryLeadSource } from "@/generated/prisma/enums";
 import { stringField, toErrorResult } from "@/lib/form-data";
 
@@ -62,18 +62,6 @@ export async function deleteCustomerAction(id: string): Promise<ActionResult> {
     return toErrorResult(error);
   }
   revalidatePath("/customers");
-  return { ok: true };
-}
-
-export async function updateCustomerNotesAction(id: string, notes: string): Promise<ActionResult> {
-  const { session, organizationId } = await requireActiveOrganization();
-  await requirePermission({ customers: ["edit"] }, organizationId);
-  try {
-    await updateCustomerNotes(organizationId, id, notes, session.user.id);
-  } catch (error) {
-    return toErrorResult(error);
-  }
-  revalidatePath(`/customers/${id}`);
   return { ok: true };
 }
 
