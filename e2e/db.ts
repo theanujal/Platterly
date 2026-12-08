@@ -21,32 +21,39 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
  * handles anything left (`node scripts/clean-test-people.mjs --apply`, only for @auth.test addresses).
  */
 let identityPool: Pool | null = null;
-async function removeFromIdentity(email: string): Promise<void> {
-  if (!process.env.IDENTITY_DATABASE_URL) return;
+/** Returns the removed central ids: they are the `subject` of the person's platform_pending_member rows. */
+async function removeFromIdentity(email: string): Promise<string[]> {
+  if (!process.env.IDENTITY_DATABASE_URL) return [];
   identityPool ??= new Pool({ connectionString: process.env.IDENTITY_DATABASE_URL, max: 1 });
-  await identityPool.query('DELETE FROM "user" WHERE email = $1', [email]).catch(() => undefined);
+  const result = await identityPool.query<{ id: string }>('DELETE FROM "user" WHERE email = $1 RETURNING id', [email]).catch(() => null);
+  return result?.rows.map((row) => row.id) ?? [];
 }
 
 export async function cleanupOnboardingTestUser(email: string): Promise<void> {
-  await removeFromIdentity(email);
+  const centralIds = await removeFromIdentity(email);
   const { rows: userRows } = await pool.query<{ id: string }>('SELECT id FROM "user" WHERE email = $1', [email]);
   const user = userRows[0];
-  if (!user) return;
+  // A kitchen the Platform made at sign-up (`organisation.link`) has no member until the person joins it: the person is parked in
+  // platform_pending_member by their central subject. Tests often end before that, which left member-less kitchens behind (2026-12-05).
+  // The subject comes from the Caterly link (`account`) and from the identity row: a refused sign-in never makes the link (2026-12-08).
+  const { rows: linkRows } = user
+    ? await pool.query<{ accountId: string }>(`SELECT "accountId" FROM account WHERE "providerId" = 'platterly' AND "userId" = $1`, [user.id])
+    : { rows: [] };
+  const subjects = [...new Set([...centralIds, ...linkRows.map((row) => row.accountId)])];
+  const { rows: pendingRows } = await pool.query<{ organizationId: string }>(
+    `SELECT o.id AS "organizationId" FROM platform_pending_member p JOIN organization o ON o."businessId" = p."businessId" WHERE p.subject = ANY($1) AND p.role = 'owner'`,
+    [subjects],
+  );
+  await pool.query("DELETE FROM platform_pending_member WHERE subject = ANY($1)", [subjects]);
+  if (!user) {
+    await deleteOrganizations(pendingRows.map((row) => row.organizationId));
+    return;
+  }
 
   const { rows: memberRows } = await pool.query<{ organizationId: string }>(
     'SELECT "organizationId" FROM member WHERE "userId" = $1',
     [user.id],
   );
-  // A kitchen the Platform made at sign-up (`organisation.link`) has no member until the person joins it: the person is parked in
-  // platform_pending_member by their central subject. Tests often end before that, which left member-less kitchens behind (2026-12-05).
-  const { rows: pendingRows } = await pool.query<{ organizationId: string }>(
-    `SELECT o.id AS "organizationId" FROM platform_pending_member p
-     JOIN account a ON a."accountId" = p.subject AND a."providerId" = 'platterly'
-     JOIN organization o ON o."businessId" = p."businessId"
-     WHERE a."userId" = $1`,
-    [user.id],
-  );
-  await pool.query(`DELETE FROM platform_pending_member WHERE subject IN (SELECT "accountId" FROM account WHERE "providerId" = 'platterly' AND "userId" = $1)`, [user.id]);
   await deleteOrganizations([...new Set([...memberRows, ...pendingRows].map((row) => row.organizationId))]);
   await pool.query('DELETE FROM session WHERE "userId" = $1', [user.id]);
   await pool.query('DELETE FROM account WHERE "userId" = $1', [user.id]);

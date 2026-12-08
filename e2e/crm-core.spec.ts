@@ -125,8 +125,12 @@ test("Lead -> Customer (auto, via Order) -> Event, with required inventory and t
   await page.getByLabel("Event Type").click();
   await page.getByRole("option", { name: eventTypeName }).click();
   // Event Date is a single range-picker (DateRangePicker), defaulting to the
-  // current month — navigate to December 2026 before picking, then click
-  // the two end days to commit a two-day range.
+  // current month — navigate to next month before picking (past days are disabled; a fixed
+  // December 2026 broke on 2026-12-02), then click the two end days to commit a two-day range.
+  const next = new Date();
+  next.setDate(1);
+  next.setMonth(next.getMonth() + 1);
+  const nextMonth = next.toLocaleString("en-US", { month: "long", year: "numeric" });
   await page.getByRole("button", { name: /^Multi Order/ }).click();
   // Choosing Multi Order says so (AJ, 2026-10-16). This test isn't about Order Type, so just acknowledge it.
   await page.getByRole("alertdialog").getByRole("button", { name: "Got it" }).click();
@@ -134,7 +138,7 @@ test("Lead -> Customer (auto, via Order) -> Event, with required inventory and t
   for (const [label, day] of [["Event start date", "1"], ["Event end date", "2"]] as const) {
     await page.getByLabel(label, { exact: true }).click();
     await expect(datePopover).toBeVisible();
-    while ((await datePopover.locator("span.font-medium").textContent()) !== "December 2026") {
+    while ((await datePopover.locator("span.font-medium").textContent()) !== nextMonth) {
       await datePopover.getByRole("button", { name: "Next month" }).click();
     }
     await datePopover.getByRole("button", { name: day, exact: true }).click();
