@@ -9,7 +9,10 @@ import { StoreNotice, StoreUnavailable } from "@/components/store/unavailable";
 import { fetchOpsProductBillingProfiles } from "@/modules/store/ops-catalogue";
 import { pendingBuyerFor } from "@/modules/store/pending-buyer";
 import { opsKeyFor } from "@/modules/store/keys";
-import { buyerFromProfile } from "@/modules/store/profile-ready";
+import { billingComplete, buyerFromProfile } from "@/modules/store/profile-ready";
+import { findSubjectForUser } from "@/modules/users/subject";
+import { getProfile } from "@/modules/account/profile";
+import { identityPool } from "@/modules/auth/identity-db";
 import { SAMPLE_BILLING_PROFILE } from "@/modules/store/sample-catalogue";
 import { loadStoreProducts } from "@/modules/store/products";
 import { loadAccountProductCards } from "@/modules/account/product-cards";
@@ -65,6 +68,13 @@ export default async function ManagePage({ params, searchParams }: { params: Pro
     if (list.ok) profile = list.profiles.find((p) => p.productKey === opsKeyFor(key)) ?? null;
     else if (list.reason !== "not_found") profileState = "unavailable";
   }
+  // No complete billing details yet (#169): the Store asks for them on the confirm step, its contact fields started from the Admin's Account and the name from the business.
+  let detailsStart: { name: string; contactName: string; contactEmail: string; contactPhone: string } | null = null;
+  if (data.source === "ops" && data.business.state === "ok" && !collectDetails && profileState === "ok" && !billingComplete(profile)) {
+    const subject = session ? await findSubjectForUser(prisma, session.userId).catch(() => null) : null;
+    const me = subject ? await getProfile(identityPool(), subject).catch(() => null) : null;
+    detailsStart = { name: data.business.name, contactName: me?.name ?? "", contactEmail: me?.email ?? "", contactPhone: me?.phone ?? "" };
+  }
   // After paying, a paid-plan sign-up goes on to the product's own sign-in (already signed in, so no form), which lands in its onboarding.
   const integration = initialChoice ? await getIntegration(prisma, key).catch(() => null) : null;
   const continueUrl = integration ? `${integration.baseUrl}/api/platform/sso/start` : null;
@@ -72,7 +82,7 @@ export default async function ManagePage({ params, searchParams }: { params: Pro
   const hasLogo = cards.status === "ok" && Boolean(cards.cards.find((c) => c.accountKey === key)?.logoUrl);
   return (
     <StoreFrame>
-      <ManageFlow product={product} hasLogo={hasLogo} profile={profile} profileState={profileState} collectDetails={collectDetails} editUrl={`${originFor("account")}/billing-details/${encodeURIComponent(opsKeyFor(key))}`} live={data.source === "ops"} savedBuyer={savedBuyer} accountUrl={originFor("account")} initialChoice={initialChoice} continueUrl={continueUrl} />
+      <ManageFlow product={product} hasLogo={hasLogo} profile={profile} profileState={profileState} collectDetails={collectDetails} detailsStart={detailsStart} editUrl={`${originFor("account")}/billing-details/${encodeURIComponent(opsKeyFor(key))}`} live={data.source === "ops"} savedBuyer={savedBuyer} accountUrl={originFor("account")} initialChoice={initialChoice} continueUrl={continueUrl} />
     </StoreFrame>
   );
 }

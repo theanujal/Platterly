@@ -1,5 +1,5 @@
 import "server-only";
-import { checkBillingProfile, checkOrderNumbering, type Buyer, isProductKey, parseProductBillingProfileRequest, type ProductBillingProfileChange, type ProductBillingProfileRecord, type ProductBillingProfileRequest } from "@platterly/contract";
+import { checkBillingProfile, checkOrderNumbering, type Buyer, isProductKey, parseProductBillingProfileRequest, PROFILE_TEXT_FIELDS, type ProductBillingProfileChange, type ProductBillingProfileRecord, type ProductBillingProfileRequest } from "@platterly/contract";
 import type { Session } from "@/lib/session";
 import { removeReplacedLogo } from "@/modules/account/business-logo";
 import { markLogoSaved } from "@/modules/account/logo-sweep";
@@ -63,6 +63,27 @@ export async function saveMyProductBillingProfile(session: Session | null, produ
     await removeReplacedLogo(old?.logoUrl, got.answer.profile.logoUrl, before.profiles.filter((p) => p.productKey !== productKey).map((p) => p.logoUrl)).catch(() => undefined);
   }
   return { ok: true, profile: got.answer.profile };
+}
+
+/** The fields the Store's Confirm payment form asks for when a product has no complete billing details (#169). */
+export const STORE_PROFILE_FIELDS = ["name", "addressLine1", "addressLine2", "city", "state", "postalCode", "gstin", "contactName", "contactEmail", "contactPhone"] as const;
+
+/** What a Store save sends: the typed fields over the saved profile, so the fields the Store does not show (logo, brand, order numbering, links) stay as they are. */
+export function storeProfileFields(saved: ProductBillingProfileRecord | null, typed: unknown): Record<string, string | null> {
+  const t = (typed && typeof typed === "object" ? typed : {}) as Record<string, unknown>;
+  const out: Record<string, string | null> = {};
+  for (const key of PROFILE_TEXT_FIELDS) out[key] = saved?.[key] ?? null;
+  for (const key of STORE_PROFILE_FIELDS) out[key] = typeof t[key] === "string" ? (t[key] as string) : null;
+  out.country ??= "India";
+  return out;
+}
+
+/** The Store's save (#169): the signed-in Admin's own business, with the same checks and history as an Account save, based on the version saved now. */
+export async function saveStoreBillingDetails(session: Session | null, productKey: string, typed: unknown): Promise<ProductProfileSaveResult> {
+  const current = await loadMyProductBillingProfiles(session);
+  if (!current.ok) return current;
+  const saved = current.profiles.find((p) => p.productKey === productKey) ?? null;
+  return saveMyProductBillingProfile(session, productKey, { baseVersion: saved?.version ?? null, fields: storeProfileFields(saved, typed) });
 }
 
 /** What the Account page shows: the business's products, each product's saved profile (if any), and the business's older single record as a starting point for a product with none. */

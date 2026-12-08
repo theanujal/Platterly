@@ -15,7 +15,8 @@ import "./store.css";
 
 type Step = "plans" | "confirm" | "done";
 const EMPTY: Buyer = { name: "", addressLine1: "", addressLine2: "", city: "", state: "", postalCode: "", country: "India", gstin: "" };
-const FIELDS: { key: keyof Buyer; label: string; optional?: boolean; autoComplete?: string; hint?: string }[] = [
+type Field = { key: string; label: string; optional?: boolean; autoComplete?: string; hint?: string; type?: string };
+const FIELDS: Field[] = [
   { key: "name", label: "Business name", autoComplete: "organization" },
   { key: "addressLine1", label: "Address line 1", autoComplete: "address-line1" },
   { key: "addressLine2", label: "Address line 2", optional: true, autoComplete: "address-line2" },
@@ -24,6 +25,13 @@ const FIELDS: { key: keyof Buyer; label: string; optional?: boolean; autoComplet
   { key: "postalCode", label: "PIN code", autoComplete: "postal-code" },
   { key: "gstin", label: "GSTIN", optional: true, hint: "Optional. 15 characters, for a GST invoice in your business name." },
 ];
+// A saved billing profile also needs a contact (billingComplete), so the Store's own form asks for it too (#169).
+const PROFILE_FIELDS: Field[] = [
+  ...FIELDS,
+  { key: "contactName", label: "Billing contact name", autoComplete: "name" },
+  { key: "contactEmail", label: "Billing email", autoComplete: "email", type: "email" },
+  { key: "contactPhone", label: "Billing phone", autoComplete: "tel", type: "tel" },
+];
 const BUTTON: Record<ChangeKind, string> = { current: "Current plan", upgrade: "Upgrade", downgrade: "Downgrade", new: "Subscribe" };
 const TONE = { good: "success", info: "info", warn: "warning", bad: "warning", none: "neutral" } as const;
 
@@ -31,7 +39,7 @@ const TONE = { good: "success", info: "info", warn: "warning", bad: "warning", n
 /** A paid-plan sign-up arrives with the plan it chose (and, after paying, where to go back to the product). */
 export type InitialChoice = { planCode: string; interval: "MONTHLY" | "ANNUAL" };
 
-export function ManageFlow({ product, live = false, savedBuyer = null, accountUrl = null, initialChoice = null, continueUrl = null, hasLogo = false, profile = null, profileState = "ok", collectDetails = false, editUrl = null }: { product: SampleProduct; live?: boolean; savedBuyer?: Buyer | null; accountUrl?: string | null; initialChoice?: InitialChoice | null; continueUrl?: string | null; hasLogo?: boolean; profile?: ProductBillingProfileRecord | null; profileState?: "ok" | "unavailable"; collectDetails?: boolean; editUrl?: string | null }) {
+export function ManageFlow({ product, live = false, savedBuyer = null, accountUrl = null, initialChoice = null, continueUrl = null, hasLogo = false, profile = null, profileState = "ok", collectDetails = false, detailsStart = null, editUrl = null }: { product: SampleProduct; live?: boolean; savedBuyer?: Buyer | null; accountUrl?: string | null; initialChoice?: InitialChoice | null; continueUrl?: string | null; hasLogo?: boolean; profile?: ProductBillingProfileRecord | null; profileState?: "ok" | "unavailable"; collectDetails?: boolean; detailsStart?: Record<string, string> | null; editUrl?: string | null }) {
   const sub = product.subscription;
   const currentPlan = sub ? product.plans.find((p) => p.id === sub.planId) ?? null : null;
   // A paid-plan sign-up arrives with its plan chosen, so the page opens on the confirm step (its price is fetched once, below).
@@ -40,7 +48,9 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
   const [interval, setInterval] = useState<Interval>(startPlan && initialChoice ? initialChoice.interval : sub?.interval ?? "MONTHLY");
   const [chosen, setChosen] = useState<{ plan: PlanOffer; interval: Interval; kind: ChangeKind } | null>(startPlan && initialChoice ? { plan: startPlan, interval: initialChoice.interval, kind: changeKind(product, startPlan) } : null);
   const [buyer, setBuyer] = useState<Buyer>(savedBuyer ?? EMPTY);
-  const [errors, setErrors] = useState<Partial<Record<BuyerField, string>>>({});
+  // The billing details a kitchen without a complete profile types here (#169): what is saved first, then what the page started with (Account contact, business name).
+  const [details, setDetails] = useState<Record<string, string>>(() => Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, (profile as Record<string, string | null> | null)?.[f.key] || detailsStart?.[f.key] || ""])));
+  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [cancelling, setCancelling] = useState<"ask" | "done" | null>(null);
   // Real payment (live mode): `paying` while Ops and Razorpay are being talked to; `payError` is plain text for the person; `invoice` comes back from Ops.
   const [paying, setPaying] = useState(false);
@@ -63,7 +73,9 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
 
   const kind = chosen?.kind;
   // The invoice goes to the saved billing profile. A payment needs it complete; a downgrade charges nothing today, so it can go ahead without it.
-  const profileReady = collectDetails || billingComplete(profile);
+  // A payment without complete details asks for them on this page and saves them before paying (#169).
+  const askDetails = live && !collectDetails && detailsStart !== null && kind !== "downgrade";
+  const profileReady = collectDetails || billingComplete(profile) || askDetails;
   const blockedByProfile = kind !== "downgrade" && !profileReady;
   const price = chosen && (chosen.interval === "ANNUAL" ? chosen.plan.annual : chosen.plan.monthly);
 
@@ -160,6 +172,17 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
     setPaying(true);
     setPayError(null);
     try {
+      if (askDetails) {
+        // The details become the product's billing profile (as an Account save would); the checkout then reads them from Ops like any saved profile.
+        const saved = await fetch("/api/store/billing-profile", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ productKey: product.key, fields: details }) });
+        const answer = (await saved.json().catch(() => ({}))) as { message?: string; fields?: Record<string, string> };
+        setErrors(answer.fields ?? {});
+        if (!saved.ok) {
+          setPayError(answer.message ?? (answer.fields ? "Please check the billing details marked above." : "We could not save your billing details just now. Please try again in a few minutes."));
+          return;
+        }
+        router.refresh();
+      }
       const started = await fetch("/api/store/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ productKey: product.key, planId: chosen.plan.id, interval: chosen.interval, ...(collectDetails ? { buyer } : {}), ...(couponApplied ? { couponCode: couponApplied } : {}) }) });
       const answer = (await started.json().catch(() => ({}))) as (Partial<RazorpayOrder> & Partial<RazorpaySubscription> & { kind?: string }) & { error?: string; message?: string; fields?: Partial<Record<BuyerField, string>> };
       if (!started.ok) {
@@ -245,7 +268,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
       <header className="ps-head">
         <h1>Manage your {product.name} subscription</h1>
         <p className="ps-lede">{step === "plans" ? "View your current plan, explore other plans and make changes as needed." : step === "done" ? (kind === "downgrade" ? "Your plan change has been scheduled successfully." : "Your plan change is complete.") : "Review and confirm your plan change."}</p>
-        {!live ? <p className="ps-note" role="note">Prototype with sample data. Nothing is saved or charged.</p> : step !== "plans" ? <p className="ps-note" role="note">Plans and prices are live from Platterly. Yearly plans are one payment and monthly plans renew automatically (auto-pay), both through Razorpay (test mode until launch). A downgrade starts when your paid days end.</p> : null}
+        {!live ? <p className="ps-note" role="note">Prototype with sample data. Nothing is saved or charged.</p> : step !== "plans" ? <p className="ps-note" role="note">Plans and prices are live from Platterly. Yearly plans are one payment and monthly plans renew automatically (auto-pay), both through Razorpay. A downgrade starts when your paid days end.</p> : null}
       </header>
 
       {step === "plans" && (
@@ -319,8 +342,8 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                     {plan.description && <p className="pm-muted">{plan.description}</p>}
                     {p ? (
                       <div className="ps-price">
-                        <p className="ps-total"><span data-testid="total">{inr(p.total)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"}</span></p>
-                        <p className="ps-gst">{inr(p.amount)} + {p.gstPercent}% GST ({inr(p.gstAmount)})</p>
+                        <p className="ps-total"><span>{inr(p.amount)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"} + GST</span></p>
+                        <p className="ps-gst"><span data-testid="total">{inr(p.total)}</span> with {p.gstPercent}% GST ({inr(p.gstAmount)})</p>
                       </div>
                     ) : (
                       <div className="ps-price">
@@ -441,17 +464,18 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                     </dl>
                   )}
 
-                  {collectDetails && (
+                  {(collectDetails || askDetails) && (
                     <>
-                      <p className="pm-muted">Enter your billing details once. They appear on your first invoice, and you can change them later in your Account.</p>
+                      <p className="pm-muted">{collectDetails ? "Enter your billing details once. They appear on your first invoice, and you can change them later in your Account." : `Add the billing details for ${product.name} to pay. They go on your invoices and are saved to your Account, where you can change them later.`}</p>
                       <div className="pm-fields">
-                        {FIELDS.map((field) => {
+                        {(collectDetails ? FIELDS : PROFILE_FIELDS).map((field) => {
                           const id = `buyer-${field.key}`;
-                          const error = errors[field.key as BuyerField];
+                          const error = errors[field.key];
+                          const values = (collectDetails ? buyer : details) as Record<string, string | null>;
                           return (
                             <div key={field.key} className={`ps-field${["name", "addressLine1", "addressLine2"].includes(field.key) ? " pm-wide" : ""}`}>
                               <label htmlFor={id}>{field.label}{field.optional && <span className="ps-optional"> (optional)</span>}</label>
-                              <input id={id} value={buyer[field.key] ?? ""} autoComplete={field.autoComplete} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : field.hint ? `${id}-hint` : undefined} onChange={(event) => setBuyer({ ...buyer, [field.key]: event.target.value })} />
+                              <input id={id} type={field.type} value={values[field.key] ?? ""} autoComplete={field.autoComplete} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : field.hint ? `${id}-hint` : undefined} onChange={(event) => (collectDetails ? setBuyer({ ...buyer, [field.key]: event.target.value }) : setDetails({ ...details, [field.key]: event.target.value }))} />
                               {field.hint && !error && <p id={`${id}-hint`} className="ps-hint">{field.hint}</p>}
                               {error && <p id={`${id}-error`} className="ps-error" role="alert">{error}</p>}
                             </div>
@@ -482,7 +506,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                   )}
                   {kind !== "downgrade" && (
                     <div className="ps-payblock" role="group" aria-label="Payment">
-                      {live ? <p className="ps-hint">You pay once, by card, UPI or net banking, through Razorpay. Your plan starts as soon as the payment is confirmed.</p> : <p className="ps-sample-pay" role="note">Sample payment. No card or UPI is used and no money moves. Real Razorpay checkout comes in a later step.</p>}
+                      {live ? <p className="ps-hint">{chosen.interval === "ANNUAL" ? "You pay once for the year, by card, UPI or net banking, through Razorpay." : "You set up auto-pay through Razorpay, by card, UPI or bank mandate: you pay today, then it renews every month until you cancel."} Your plan starts as soon as the payment is confirmed.</p> : <p className="ps-sample-pay" role="note">Sample payment. No card or UPI is used and no money moves. Real Razorpay checkout comes in a later step.</p>}
                       <p>Amount to pay today: <strong>{live && quote ? inr(quote.total) : live ? "Working out your price..." : inr(price.total)}</strong></p>
                       {quoteError && <p className="ps-error" role="alert">{quoteError}</p>}
                     </div>
@@ -511,10 +535,10 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                     </>
                   ) : (
                     <p className="ps-warn" role="alert">
-                      {kind === "downgrade" ? `This product has no complete billing details yet. Your downgrade can go ahead, but add them before ${longDate(sub?.nextRenewal ?? "")} so your next invoice can be issued.` : "This product has no complete billing details yet. Add them in your Account before you pay, so the invoice can be issued."}
+                      {kind === "downgrade" ? `This product has no complete billing details yet. Your downgrade can go ahead, but add them before ${longDate(sub?.nextRenewal ?? "")} so your next invoice can be issued.` : askDetails ? "This product has no complete billing details yet. Add them on this page before you pay, so the invoice can be issued." : "This product has no complete billing details yet. Add them in your Account before you pay, so the invoice can be issued."}
                     </p>
                   )}
-                  {editUrl && profileState !== "unavailable" && (
+                  {editUrl && profileState !== "unavailable" && !askDetails && (
                     <a className="pm-edit" href={editUrl} target="_blank" rel="noopener noreferrer">{profile && billingComplete(profile) ? "Edit billing details" : "Set up billing details"} <Icon name="externalLink" size={16} /></a>
                   )}
                 </section>
@@ -627,8 +651,8 @@ function PlanMini({ logo, tag, tagTone = "blue", name, price, interval }: { logo
       <div className="pm-mini-id">{logo}<h3>{name}</h3></div>
       {price ? (
         <>
-          <p className="ps-total"><span>{inr(price.total)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"}</span></p>
-          <p className="ps-gst">{inr(price.amount)} + {price.gstPercent}% GST</p>
+          <p className="ps-total"><span>{inr(price.amount)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"} + GST</span></p>
+          <p className="ps-gst">{inr(price.total)} with {price.gstPercent}% GST</p>
         </>
       ) : null}
     </div>
