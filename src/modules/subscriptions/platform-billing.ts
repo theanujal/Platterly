@@ -30,7 +30,6 @@ export interface PlatformBillingInput {
 export async function getPlatformBillingProfile() {
   return prisma.platformBillingProfile.upsert({ where: { id: ID }, create: { id: ID }, update: {} });
 }
-export type PlatformBillingProfileRow = Awaited<ReturnType<typeof getPlatformBillingProfile>>;
 
 // No audit row: the audit log is per kitchen, and this is Platterly's own record.
 export async function savePlatformBillingProfile(input: PlatformBillingInput) {

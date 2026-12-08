@@ -327,19 +327,6 @@ export async function listTenants(filter?: { status?: TenantStatus }) {
   });
 }
 
-export async function getTenant(id: string) {
-  return prisma.organization.findUnique({
-    where: { id },
-    include: {
-      subscriptions: {
-        where: { endDate: null },
-        include: { subscriptionPlan: true },
-        take: 1,
-      },
-    },
-  });
-}
-
 /**
  * Chunk 8 Group 8.3 — the public storefront's tenant lookup. "Published"
  * means the same thing the rest of the app already uses to gate the

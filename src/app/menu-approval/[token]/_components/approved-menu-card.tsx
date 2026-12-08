@@ -16,11 +16,6 @@ export function guestDetail(view: ApprovalView) {
     .join(" · ");
 }
 
-export function guestsText(view: ApprovalView) {
-  const detail = guestDetail(view);
-  return `${view.guests} Guests${detail ? ` (${detail})` : ""}`;
-}
-
 /**
  * The "Event & Menu" card (the Venue & Delivery and Confirmation screens): every menu with its picture and per-plate price, then the
  * event type, date and guests, each with its details underneath (AJ, 2026-10-17).
