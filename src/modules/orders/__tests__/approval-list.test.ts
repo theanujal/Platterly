@@ -1,10 +1,13 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { listOrders } from "@/modules/orders/order";
 import { approvalColumnStatus, parseApprovalFilter, parseOrdersView } from "@/modules/orders/approval-list";
 import { cleanupWorlds, newBusiness } from "@/modules/menu-approvals/__tests__/phase2-world";
 import type { MenuSelectionStatus, OrderStatus } from "@/generated/prisma/enums";
 
+// #165: the fixture's events are on 2026-12-05, so "today" is pinned before them (only Date: Prisma keeps its real timers).
+beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-03T06:00:00Z"), toFake: ["Date"] }));
+afterEach(() => vi.useRealTimers());
 afterEach(cleanupWorlds);
 
 const PAST = new Date("2026-09-01");
