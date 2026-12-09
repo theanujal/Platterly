@@ -36,6 +36,8 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
   const format = useFormatter();
   const day = (iso: string, withYear = false) => format.dateTime(new Date(iso), { weekday: "short", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
   const facts = [sheet.orderNumber, sheet.eventTypeName, sheet.isMultiOrder ? t("multiOrder") : null].filter(Boolean).join(" · ");
+  // At 0% extra the cook quantity is the guest quantity: show only that, as the web does (#132).
+  const showCook = sheet.extraPercent > 0;
   return (
     <>
       <Card>
@@ -49,7 +51,7 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
       <Card title={t("notes")}>
         {sheet.notes.length === 0 ? <Text style={styles.label}>{t("noNotes")}</Text> : sheet.notes.map((n, i) => <Text key={i} style={styles.detail}>{n}</Text>)}
       </Card>
-      {sheet.meals.length === 0 ? <Text style={styles.detail}>{t("noDishes")}</Text> : <Text style={styles.label}>{t("extra", { percent: sheet.extraPercent })}</Text>}
+      {sheet.meals.length === 0 ? <Text style={styles.detail}>{t("noDishes")}</Text> : showCook ? <Text style={styles.label}>{t("extra", { percent: sheet.extraPercent })}</Text> : null}
       {sheet.meals.map((m, i) => (
         <Card key={`${m.date}-${m.mealType}-${i}`} title={`${meal(m.mealType as never)} · ${day(m.date)}`}>
           {m.menuName ? <Text style={styles.label}>{m.menuName}</Text> : null}
@@ -58,14 +60,14 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
               <View style={styles.row}>
                 <Text style={[styles.label, { fontWeight: "600" }]}>{c.name}</Text>
                 <Text style={styles.label}>
-                  {t("forGuests")} / {t("cook")}
+                  {showCook ? `${t("forGuests")} / ${t("cook")}` : t("forGuests")}
                 </Text>
               </View>
               {c.items.map((item, j) => (
                 <View key={`${item.name}-${j}`} style={[styles.row, { alignItems: "flex-start" }]}>
                   <Text style={[styles.detail, { flexShrink: 1, color: "#0f172a" }]}>{item.name}</Text>
                   <Text style={styles.strong}>
-                    {item.guestQuantity} / {item.cookQuantity}
+                    {showCook ? `${item.guestQuantity} / ${item.cookQuantity}` : item.guestQuantity}
                   </Text>
                 </View>
               ))}
