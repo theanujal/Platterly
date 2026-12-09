@@ -4,6 +4,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { normalizePhone } from "@/lib/phone";
+import { ValidationError } from "@/lib/errors";
 import type { EnquiryLeadSource } from "@/generated/prisma/enums";
 
 export type CustomerStatus = "LEAD" | "CUSTOMER";
@@ -18,9 +19,16 @@ export interface CustomerInput {
   leadSource?: EnquiryLeadSource | null;
 }
 
+/** One phone per customer in a kitchen (unique in the database): say who has it, instead of the database's "Something went wrong". */
+async function assertPhoneFree(organizationId: string, phone: string, ownId?: string) {
+  const holder = await findCustomerByPhone(organizationId, phone);
+  if (holder && holder.id !== ownId) throw new ValidationError(`${holder.name} already has this phone number.`);
+}
+
 export async function createCustomer(organizationId: string, input: CustomerInput, actorUserId?: string) {
   await assertWithinPlanLimit(organizationId, "maxCustomers");
   validateInput(input, RULES.customer);
+  await assertPhoneFree(organizationId, input.phone);
   const customer = await prisma.customer.create({
     data: {
       organizationId,
@@ -55,6 +63,7 @@ export async function createCustomer(organizationId: string, input: CustomerInpu
 export async function updateCustomer(organizationId: string, id: string, input: CustomerInput, actorUserId?: string) {
   validateInput(input, RULES.customer);
   const before = await prisma.customer.findFirstOrThrow({ where: { id, organizationId } });
+  await assertPhoneFree(organizationId, input.phone, id);
   const isEnquiry = input.isEnquiry ?? before.isEnquiry;
 
   const after = await prisma.customer.update({

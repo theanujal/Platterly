@@ -76,6 +76,18 @@ describe("Customer CRUD (Chunk 9 Group 9.2, merged with Lead/Enquiry 2026-09-17)
     expect(log).not.toBeNull();
   });
 
+  it("a phone number that already belongs to another customer is refused with a plain message, on create and on edit", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    await createCustomer(org.id, { name: "Asha Rao", phone: "9876543210" }, actor.id);
+    const other = await createCustomer(org.id, { name: "Ravi Kumar", phone: "9000000000" }, actor.id);
+
+    await expect(createCustomer(org.id, { name: "Asha Again", phone: "+91 98765 43210" }, actor.id)).rejects.toThrow("Asha Rao already has this phone number.");
+    await expect(updateCustomer(org.id, other.id, { name: "Ravi Kumar", phone: "9876543210" }, actor.id)).rejects.toThrow("Asha Rao already has this phone number.");
+    // Saving a customer with their own number is not a clash.
+    await expect(updateCustomer(org.id, other.id, { name: "Ravi K", phone: "9000000000" }, actor.id)).resolves.toMatchObject({ name: "Ravi K" });
+  });
+
   it("updateCustomer clears leadSource when isEnquiry is turned back off", async () => {
     const org = await makeOrg();
     const actor = await makeActor();
