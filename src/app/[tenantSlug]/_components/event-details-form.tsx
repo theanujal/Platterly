@@ -68,16 +68,18 @@ interface EventDetailsFormProps {
   eventTypes: { id: string; name: string; minGuests: number | null }[];
   /** Present when stepping back to edit an existing draft — contact fields are then read-only. */
   draft?: { id: string; values: FormValues };
+  /** A "Send Menu on WhatsApp" link's customer: their details start filled in (and stay editable). Phone in E.164. */
+  prefill?: { name: string; email: string; phone: string };
   /** Set when the form sits in the Build Your Menu side panel: it saves, then calls this instead of moving to the next step. */
   onSaved?: () => void;
 }
 
 export type { FormValues as EventDetailsFormValues };
 
-export function EventDetailsForm({ tenantSlug, businessName, eventTypes, draft, onSaved }: EventDetailsFormProps) {
+export function EventDetailsForm({ tenantSlug, businessName, eventTypes, draft, prefill, onSaved }: EventDetailsFormProps) {
   const inPanel = !!onSaved;
   const router = useRouter();
-  const [values, setValues] = useState<FormValues>(draft ? { ...draft.values, orderType: draft.values.eventMealTypes.length > 1 || (draft.values.eventEndDate ?? draft.values.eventDate) > draft.values.eventDate ? "MULTI" : "SINGLE" } : EMPTY_VALUES);
+  const [values, setValues] = useState<FormValues>(draft ? { ...draft.values, orderType: draft.values.eventMealTypes.length > 1 || (draft.values.eventEndDate ?? draft.values.eventDate) > draft.values.eventDate ? "MULTI" : "SINGLE" } : { ...EMPTY_VALUES, ...prefill });
   const [consent, setConsent] = useState(MARKETING_CONSENT_DEFAULT_CHECKED);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

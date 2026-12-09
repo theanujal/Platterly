@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { requireActiveOrganization, requirePermission, hasPermission, canSee } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
 import { canonicalUrl } from "@/lib/seo/canonical";
+import { prefillMenuUrl } from "@/modules/customers/prefill-link";
 import { getCustomer } from "@/modules/customers/customer";
 import { listAbandonedOrders } from "@/modules/menu-approvals/storefront-draft";
 import { stepLabel } from "@/modules/menu-approvals/storefront-draft-constants";
@@ -131,7 +132,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     leadSource: customer.leadSource ?? "MANUAL_ENTRY",
   };
   const menuUrl = organization.slugChangeCount > 0 ? canonicalUrl(`/${organization.slug}`) : null;
-  const menuHref = buildMenuMessageHref(customer, organization.name, menuUrl);
+  const menuHref = buildMenuMessageHref(customer, organization.name, menuUrl && prefillMenuUrl(menuUrl, customer.id));
 
   const orderRows: FilterableRow[] = orders.map((order) => {
     const StatusIcon = ORDER_STATUS_ICON[order.status];

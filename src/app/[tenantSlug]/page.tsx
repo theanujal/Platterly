@@ -9,9 +9,12 @@ import { PublicShell } from "@/components/public/public-shell";
 import { StorefrontContact } from "./_components/storefront-contact";
 import { VisitBeacon } from "./_components/visit-beacon";
 import { VISIT_RETENTION_DAYS } from "@/modules/storefront-visits/visits";
+import { customerIdFromPrefillToken } from "@/modules/customers/prefill-link";
+import { prisma } from "@/lib/db";
 
 interface StorefrontPageProps {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<{ c?: string | string[] }>;
 }
 
 // `cover` lets the bottom bar sit clear of a phone's home indicator (it pads by the safe-area inset).
@@ -46,12 +49,18 @@ export async function generateMetadata({ params }: StorefrontPageProps): Promise
 // Menu Link opens straight into step 1 of the multi-step order flow (Event
 // Details). Submitting it saves the visitor as a Lead and continues at
 // /{slug}/plan/{draftId} (menu -> items -> venue -> review).
-export default async function TenantStorefrontPage({ params }: StorefrontPageProps) {
+export default async function TenantStorefrontPage({ params, searchParams }: StorefrontPageProps) {
   const { tenantSlug } = await params;
   const organization = await getPublishedTenantBySlug(tenantSlug);
   if (!organization) notFound();
 
   const eventTypes = (await listEventTypes(organization.id)).filter((et) => et.isActive);
+
+  // "Send Menu on WhatsApp" links carry a signed code (?c=) that fills in that customer's details; only this kitchen's customers.
+  const { c } = await searchParams;
+  const prefillId = typeof c === "string" ? customerIdFromPrefillToken(c) : null;
+  const known = prefillId ? await prisma.customer.findFirst({ where: { id: prefillId, organizationId: organization.id }, select: { name: true, email: true, phone: true } }) : null;
+  const prefill = known ? { name: known.name, email: known.email ?? "", phone: known.phone } : undefined;
 
   const url = canonicalUrl(`/${organization.slug}`);
   const jsonLd = buildRestaurantJsonLd({
@@ -85,6 +94,7 @@ export default async function TenantStorefrontPage({ params }: StorefrontPagePro
         tenantSlug={tenantSlug}
         businessName={organization.name}
         eventTypes={eventTypes.map((et) => ({ id: et.id, name: et.name, minGuests: et.minGuests }))}
+        prefill={prefill}
       />
       <p className="text-center text-xs text-muted-foreground" data-testid="visit-notice">
         To help {organization.name} understand where its customers come from, we record your visit: your IP address, device and the site or link you came from. This is deleted after {VISIT_RETENTION_DAYS} days.

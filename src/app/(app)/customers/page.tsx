@@ -3,6 +3,7 @@ import { requireActiveOrganization, requirePermission } from "@/lib/auth/require
 import { listCustomers } from "@/modules/customers/customer";
 import { prisma } from "@/lib/db";
 import { canonicalUrl } from "@/lib/seo/canonical";
+import { prefillMenuUrl } from "@/modules/customers/prefill-link";
 import { Separator } from "@/components/ui/separator";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { CatalogBrowser, type CatalogEntry, type CatalogFilterOption, type CatalogSortOption } from "@/components/catalog/catalog-browser";
@@ -46,7 +47,7 @@ export default async function CustomersPage() {
       orderCount: customer.orderCount,
       lastOrderAt: customer.lastOrderAt,
     };
-    const menuHref = buildMenuMessageHref(customer, organization.name, menuUrl);
+    const menuHref = buildMenuMessageHref(customer, organization.name, menuUrl && prefillMenuUrl(menuUrl, customer.id));
     const editAction = <EditCustomerDialog customerId={customer.id} name={customer.name} initialValues={initialValues} />;
 
     return {
