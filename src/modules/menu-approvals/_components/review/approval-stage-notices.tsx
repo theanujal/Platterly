@@ -2,9 +2,25 @@
 
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
+import { approvalWhatsAppUrl } from "../../approval-whatsapp";
 import { BANNER_CLASS, formatDateTime, stageBanner } from "./approval-format";
+
+type WhatsAppTo = { phone: string | null; customerName: string; kitchenName: string };
+
+/** "Send on WhatsApp" beside Copy link, as on the quotation page (#127); nothing when the customer has no usable number. */
+function WhatsAppLink({ to, link, purpose }: { to: WhatsAppTo; link: string; purpose: "approval" | "venue" }) {
+  const href = approvalWhatsAppUrl({ ...to, link, purpose });
+  if (!href) return null;
+  return (
+    <Button variant="outline" size="md" render={<a href={href} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
+      <WhatsAppIcon className="size-4 text-[#128C4A]" /> Send on WhatsApp
+    </Button>
+  );
+}
 
 /**
  * What the team sees under the header while the live menu is on screen: the stage banner, the customer link with Copy link, the
@@ -16,6 +32,7 @@ export function ApprovalStageNotices({
   currentVersion,
   withCustomer,
   liveUrl,
+  whatsapp,
   venueDetailsSubmittedAt,
   lockedAt,
 }: {
@@ -24,6 +41,7 @@ export function ApprovalStageNotices({
   currentVersion: number;
   withCustomer: boolean;
   liveUrl: string | null;
+  whatsapp: WhatsAppTo;
   /** ISO time the customer sent the Venue & Delivery details, or null. */
   venueDetailsSubmittedAt: string | null;
   lockedAt: Date | null;
@@ -50,6 +68,7 @@ export function ApprovalStageNotices({
           <span className="text-muted-foreground">Customer link:</span>
           <code className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">{liveUrl}</code>
           <CopyButton value={liveUrl} label="Copy link" size="md" />
+          <WhatsAppLink to={whatsapp} link={liveUrl} purpose="approval" />
         </div>
       )}
       {(status === "CUSTOMER_APPROVED" || status === "FINAL_LOCKED") && (
@@ -64,6 +83,7 @@ export function ApprovalStageNotices({
                 <>
                   <code className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">{liveUrl}</code>
                   <CopyButton value={liveUrl} label="Copy link" size="md" />
+                  <WhatsAppLink to={whatsapp} link={liveUrl} purpose="venue" />
                 </>
               )}
             </>

@@ -1,4 +1,5 @@
 import "server-only";
+import { prisma } from "@/lib/db";
 import { getMenuSelection, listMenuApprovalNotes } from "./menu-approval";
 import { listStatusChanges } from "./status-history";
 import { getActiveApprovalUrl, getApprovalFreshness } from "./approval-link";
@@ -84,13 +85,14 @@ export async function loadMenuApprovalReviewData(
   const showPrices = options.showPrices ?? false;
   const orderId = menuSelection.event.orderId;
   if (!orderId) return null;
-  const [order, menus, notes, statusChanges, approvalUrl, freshness] = await Promise.all([
+  const [order, menus, notes, statusChanges, approvalUrl, freshness, business] = await Promise.all([
     getOrder(organizationId, orderId),
     listMenus(organizationId),
     listMenuApprovalNotes(organizationId, menuSelection.id),
     listStatusChanges(organizationId, orderId, { subject: "MENU_APPROVAL" }),
     getActiveApprovalUrl(organizationId, menuSelection.id),
     options.viewVersion ? Promise.resolve(null) : getApprovalFreshness(organizationId, menuSelection.id),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } }),
   ]);
   if (!order) return null;
 
@@ -149,6 +151,8 @@ export async function loadMenuApprovalReviewData(
       eventDate: eventDateText,
       guests: totalGuests,
       kitchen: menuSelection.event.assignedKitchen?.name ?? null,
+      customerPhone: order.customer.phone || null,
+      businessName: business.name,
     },
     pricing: !showPrices ? NO_PRICING(order.individualPricingEnabled, menuGuestCount(order), totalGuests) : {
       individualPricingEnabled: order.individualPricingEnabled,

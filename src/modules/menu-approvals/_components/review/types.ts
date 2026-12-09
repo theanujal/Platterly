@@ -33,6 +33,9 @@ export interface ReviewHeaderData {
   eventDate: string;
   guests: number;
   kitchen: string | null;
+  /** For the "Send on WhatsApp" link beside Copy link (#127): the customer's phone and the business name the message signs with. */
+  customerPhone: string | null;
+  businessName: string;
 }
 
 export interface ReviewPricing {
