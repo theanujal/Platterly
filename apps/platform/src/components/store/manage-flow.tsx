@@ -511,6 +511,13 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                       {quoteError && <p className="ps-error" role="alert">{quoteError}</p>}
                     </div>
                   )}
+                  <div className="pm-bar">
+                    <Link href="/" className="pm-cancel-link">Cancel</Link>
+                    <div className="pm-bar-actions">
+                      <button type="button" className="ps-secondary" onClick={() => setStep("plans")} disabled={paying}>Back</button>
+                      <button type="submit" className="ps-cta" disabled={paying || changing || blockedByProfile || (live && kind !== "downgrade" && !quote)}>{kind === "downgrade" ? (changing ? "Please wait..." : "Schedule downgrade") : paying ? "Please wait..." : live ? (quote ? `Pay ${inr(quote.total)}` : "Pay") : "Simulate successful payment"}</button>
+                    </div>
+                  </div>
                   {(payError ?? changeError) && <p className="ps-error" role="alert">{payError ?? changeError}</p>}
                 </section>
               )}
@@ -552,16 +559,6 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
               </section>
             </aside>
           </div>
-
-          {step === "confirm" && (
-            <div className="pm-bar">
-              <Link href="/" className="pm-cancel-link">Cancel</Link>
-              <div className="pm-bar-actions">
-                <button type="button" className="ps-secondary" onClick={() => setStep("plans")} disabled={paying}>Back</button>
-                <button type="submit" className="ps-cta" disabled={paying || changing || blockedByProfile || (live && kind !== "downgrade" && !quote)}>{kind === "downgrade" ? (changing ? "Please wait..." : "Schedule downgrade") : paying ? "Please wait..." : live ? (quote ? `Pay ${inr(quote.total)}` : "Pay") : "Simulate successful payment"}</button>
-              </div>
-            </div>
-          )}
         </form>
       )}
 
