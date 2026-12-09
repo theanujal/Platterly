@@ -211,7 +211,7 @@ interface OrderFormProps {
   pricingExtra?: React.ReactNode;
   /** Order detail only: the payment summary and the payments list, shown beside the pricing editor in the Pricing & Payment tab. */
   billingPanel?: React.ReactNode;
-  /** Order detail only: the Create / Open Invoice button, shown in the sidebar above Order Status while the Pricing & Payment tab is open (AJ, 2026-10-10). */
+  /** Order detail only: the Create / Open Invoice button, shown in the sidebar above Order Status on every tab (AJ, 2026-10-10; every tab since #139). */
   sidebarInvoiceAction?: React.ReactNode;
   /**
    * Edit page: when the planner is editable (the menu is still a draft, 2026-10-10) the meals are sent only if they
@@ -1856,7 +1856,8 @@ export function OrderForm({
 
           {/* ---------------- Summary column ---------------- */}
           <aside className={cn("flex min-w-0 flex-col gap-4", onApprovalTab ? "lg:self-start" : "lg:self-stretch")}>
-            {showPrices && activeTab === "pricing" && sidebarInvoiceAction}
+            {/* On every tab, so the invoice can be found or made without opening Pricing & Payment first (#139). */}
+            {showPrices && sidebarInvoiceAction}
             {/* The Menu Approval tab puts its Menu Status, Notes, history and pricing cards here (order-menu-approval-tab.tsx). */}
             {menuApprovalTab && <div ref={setApprovalSlot} id="order-approval-sidebar" className={activeTab === "approval" ? "flex min-w-0 flex-col gap-4" : "hidden"} />}
             {/* The Menu Approval tab has its own four cards and its own Save Changes, so the order's summary, pricing and Save card step aside there. */}
