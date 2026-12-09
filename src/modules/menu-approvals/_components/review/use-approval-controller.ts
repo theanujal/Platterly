@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/ui/toaster";
 import type { MealSelection } from "@/components/catalog/menu-planning-section";
 import { priceMeals } from "@/modules/orders/meal-pricing";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
@@ -133,7 +134,9 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
     setPending("save");
     const ok = await savePlan();
     setPending(null);
-    if (ok) router.refresh();
+    if (!ok) return;
+    toast.success("Menu saved."); // #128: the button alone gave no sign the save worked
+    router.refresh();
   }
 
   async function handleSend() {

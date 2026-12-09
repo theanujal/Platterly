@@ -50,6 +50,7 @@ import { LiveOrderTotalProvider, OrderPriceLinesProvider, type OrderPriceLine } 
 import { MAX_CUSTOM_CHARGES, parseCustomCharges } from "@/modules/orders/custom-charges";
 import { TONE_SURFACE, TONE_TEXT } from "./order-display";
 import { getOrderCountsByDayAction, searchCustomersAction, createCustomerForOrderAction, type ActionResult } from "../actions";
+import { toast } from "@/components/ui/toaster";
 
 // Mirrors the customer-facing intake form's own VENUE_TYPE_OPTIONS
 // (event-details-form.tsx) exactly — same Order.venueType enum, same labels.
@@ -694,6 +695,8 @@ export function OrderForm({
       return;
     }
     setSavedSnapshot(submitted); // saved: leaving now loses nothing
+    // A new order moves to its own page; an edit stays here, so say it saved (#128).
+    if (initialValues) toast.success(t("changesSaved"));
     onSuccess();
   }
 
