@@ -19,7 +19,7 @@ export async function EventOps({ organizationId, eventId, orderId }: { organizat
   const canEdit = await hasPermission({ staffing: ["edit"] }, organizationId);
   const [counts, event, suggestions, rows, address, { orderStatus, slots }, picks, people] = await Promise.all([
     getStaffCounts(organizationId, eventId),
-    prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { eventManagerName: true } }),
+    prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { eventManagerName: true, startDate: true } }),
     listManagerSuggestions(organizationId),
     listLogistics(organizationId, eventId),
     getDeliveryAddress(organizationId, orderId),
@@ -63,6 +63,8 @@ export async function EventOps({ organizationId, eventId, orderId }: { organizat
         // Logistics opens once the order is sent to the kitchen; an event with no order is not held to it.
         state={orderStatus === null || orderStatus === "SENT_TO_KITCHEN" ? "open" : orderStatus === "COMPLETED" ? "completed" : "notYet"}
         slots={slots.map((slot) => ({ key: slot.key, date: slot.date, title: slot.title }))}
+        // Event dates are stored as UTC midnight: the ISO day is the event's own day (#138).
+        eventDate={event.startDate.toISOString().slice(0, 10)}
         entries={entries}
         address={address}
       />

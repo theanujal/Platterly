@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { dateOfValue, joinSlotTime, timeOfValue } from "@/modules/logistics/slot-time";
 import { ChevronLeft, ChevronRight, Copy, Lock, MapPin, Truck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -33,6 +35,7 @@ export interface LogisticsAddress extends Venue {
   days: (Venue & { key: string; date: string; meal: string })[];
 }
 
+const dayText = (isoDay: string) => new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const place = (v: Venue) => [v.venue, v.address].filter(Boolean).join(", ");
 
@@ -46,6 +49,7 @@ export function LogisticsCard({
   eventId,
   entries,
   slots,
+  eventDate,
   address,
   canEdit,
   state,
@@ -54,6 +58,8 @@ export function LogisticsCard({
   eventId: string;
   entries: Record<string, LogisticsEntry>;
   slots: { key: string; date: string; title: string }[];
+  /** The event's own day (ISO), what "Leaves at" and "Setup time" are picked on when there is one record (#138). */
+  eventDate: string | null;
   address: LogisticsAddress | null;
   canEdit: boolean;
   state: "open" | "notYet" | "completed";
@@ -70,6 +76,8 @@ export function LogisticsCard({
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // "Different day" ticked by hand, per event and field: food that leaves the night before (#138).
+  const [otherDay, setOtherDay] = useState<Record<string, boolean>>({});
 
   const active = keys.includes(activeKey) ? activeKey : keys[0];
   const activeIndex = keys.indexOf(active);
@@ -98,6 +106,42 @@ export function LogisticsCard({
       <Input id={id} disabled={!editable} value={form[key]} onChange={(e) => set(key, e.target.value)} {...props} />
     </div>
   );
+
+  /**
+   * "Leaves at" and "Setup time": only the time, on the event's own date (#138). "Different day" brings back the full date and time; it starts
+   * ticked when a saved time is on another day, and unticking it moves the time back onto the event's date.
+   */
+  const timeField = (id: string, label: string, key: "dispatchPlannedAt" | "setupTime") => {
+    const day = slot?.date ?? eventDate;
+    const value = form[key];
+    const flag = `${active}:${key}`;
+    const other = !day || (otherDay[flag] ?? (value !== "" && dateOfValue(value) !== day));
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        {other ? (
+          <Input id={id} type="datetime-local" disabled={!editable} value={value} onChange={(e) => set(key, e.target.value)} />
+        ) : (
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 text-sm text-muted-foreground">{dayText(day)}</span>
+            <Input id={id} type="time" disabled={!editable} value={timeOfValue(value)} onChange={(e) => set(key, joinSlotTime(day, e.target.value))} />
+          </div>
+        )}
+        {day && editable && (
+          <Label className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+            <Checkbox
+              checked={other}
+              onCheckedChange={(checked) => {
+                setOtherDay((prev) => ({ ...prev, [flag]: checked === true }));
+                if (checked !== true && value) set(key, joinSlotTime(day, timeOfValue(value)));
+              }}
+            />
+            Different day
+          </Label>
+        )}
+      </div>
+    );
+  };
 
   const vehicleOptions = VEHICLE_TYPES.includes(form.vehicleType) || !form.vehicleType ? VEHICLE_TYPES : [form.vehicleType, ...VEHICLE_TYPES];
   // Half-width sections (Vehicle | Driver) stack their fields; the full-width Schedule & Status runs two across.
@@ -261,10 +305,10 @@ export function LogisticsCard({
         {section(
           "Schedule & Status",
           <>
-            {field("lg-planned", "Leaves at", "dispatchPlannedAt", { type: "datetime-local" })}
+            {timeField("lg-planned", "Leaves at", "dispatchPlannedAt")}
             {status("lg-dispatch", "Dispatch status", "dispatchStatus", DISPATCH_STATUS_LABEL, DISPATCH_STATUSES)}
             {status("lg-setup", "Setup status", "setupStatus", SETUP_STATUS_LABEL, SETUP_STATUSES)}
-            {field("lg-setup-time", "Setup time", "setupTime", { type: "datetime-local" })}
+            {timeField("lg-setup-time", "Setup time", "setupTime")}
           </>,
           true,
         )}
