@@ -44,6 +44,13 @@ const input = (meals: KitchenSheetMeal[], extra: Partial<KitchenSheetInput> = {}
 const text = (doc: ReturnType<typeof buildKitchenSheetPdf>) => Buffer.from(doc.output("arraybuffer")).toString("latin1");
 
 describe("kitchen sheet PDF", () => {
+  it("leaves out Cook for when the kitchen wants 0% extra (#132)", () => {
+    expect(text(buildKitchenSheetPdf(input([meal("Lunch", { cookFor: 60, extraPercent: 0 })])))).not.toContain("Cook for");
+    const withExtra = text(buildKitchenSheetPdf(input([meal("Lunch", { cookFor: 66, extraPercent: 10 })])));
+    expect(withExtra).toContain("Cook for");
+    expect(withExtra).toContain("66 portions");
+  });
+
   it("makes one A4 page per meal, in the kitchen's sheet format", () => {
     const doc = buildKitchenSheetPdf(input([meal("Lunch"), meal("Dinner", { dayLabel: "Day 2" })]));
     expect(doc.getNumberOfPages()).toBe(2);

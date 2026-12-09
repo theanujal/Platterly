@@ -211,7 +211,8 @@ export function buildKitchenSheetPdf(input: KitchenSheetInput): jsPDF {
       { label: "Food Pickup from Kitchen", value: meal.pickup ?? " ", color: DANGER },
       { label: "Type Of Event", value: [input.eventType, meal.title].filter(Boolean).join(" · ") },
       { label: "Total Guests", value: String(meal.totalGuests), sub: guestDetail },
-      { label: "Cook for", value: `${meal.cookFor} portions`, sub: `${meal.extraPercent}% extra on the guest count` },
+      // A kitchen that wants no extra gets no "Cook for" line (#132).
+      ...(meal.extraPercent > 0 ? [{ label: "Cook for", value: `${meal.cookFor} portions`, sub: `${meal.extraPercent}% extra on the guest count` }] : []),
       { label: "Name", value: input.customerName },
       { label: "Selected Menu", value: meal.menuName ?? "-" },
       ...staffRows,

@@ -38,6 +38,9 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
   const step = (delta: number) => setSelectedKey(meals[Math.min(meals.length - 1, Math.max(0, selectedIndex + delta))].key);
   const cookGuests = cookQuantity(guests, extraPercent);
   const showArrows = meals.length >= 3;
+  // At 0% extra the cook quantity is the guest quantity: show only that (#132).
+  const showCook = extraPercent > 0;
+  const columns = showCook ? "grid-cols-[1fr_5rem_7rem] sm:grid-cols-[1fr_8rem_10rem]" : "grid-cols-[1fr_5rem] sm:grid-cols-[1fr_8rem]";
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,9 +97,7 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
             <Users className="size-5 text-muted-foreground" />
             <div>
               <p className="font-medium">{t("board.guests", { count: guests })}</p>
-              <p className="text-xs text-muted-foreground">
-                {t("prep.cookFor", { count: cookGuests, percent: extraPercent })}
-              </p>
+              {showCook && <p className="text-xs text-muted-foreground">{t("prep.cookFor", { count: cookGuests, percent: extraPercent })}</p>}
             </div>
           </div>
         </div>
@@ -104,16 +105,16 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
         {selected.categories.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("prep.noDishesForMeal")}</p>}
         {selected.categories.map((category, index) => (
           <div key={category.name} className="overflow-hidden rounded-lg border border-border">
-            <div className={cn("grid grid-cols-[1fr_5rem_7rem] items-center gap-2 px-4 py-2.5 text-sm sm:grid-cols-[1fr_8rem_10rem]", CATEGORY_TINTS[index % CATEGORY_TINTS.length])}>
+            <div className={cn("grid items-center gap-2 px-4 py-2.5 text-sm", columns, CATEGORY_TINTS[index % CATEGORY_TINTS.length])}>
               <span className="font-semibold">
                 {category.name} <span className="font-normal text-muted-foreground">({itemsLabel(category.items.length)})</span>
               </span>
               <span className="text-right text-xs text-muted-foreground">{t("prep.guestQty")}</span>
-              <span className="text-right text-xs text-muted-foreground">{t("prep.cookQty", { percent: extraPercent })}</span>
+              {showCook && <span className="text-right text-xs text-muted-foreground">{t("prep.cookQty", { percent: extraPercent })}</span>}
             </div>
             <ul className="divide-y divide-border">
               {category.items.map((item, i) => (
-                <li key={`${item.name}-${i}`} className="grid grid-cols-[1fr_5rem_7rem] items-center gap-2 px-4 py-2 text-sm sm:grid-cols-[1fr_8rem_10rem]">
+                <li key={`${item.name}-${i}`} className={cn("grid items-center gap-2 px-4 py-2 text-sm", columns)}>
                   <span className="flex min-w-0 items-center gap-3">
                     {item.image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- catalog uploads are plain /uploads files, same as the rest of the app
@@ -126,7 +127,7 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
                     <span className="truncate">{item.name}</span>
                   </span>
                   <span className="text-right">{item.guestQuantity}</span>
-                  <span className="text-right font-medium">{item.cookQuantity}</span>
+                  {showCook && <span className="text-right font-medium">{item.cookQuantity}</span>}
                 </li>
               ))}
             </ul>
