@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth/auth";
 import { setSetting } from "@/lib/settings/settings";
 import { MULTI_LOCATION_KEY } from "@/modules/locations/locations";
+import { todayDate } from "@/modules/inventory/batches";
 import { GET as listRoute, POST as createRoute } from "../purchasing/route";
 import { GET as formRoute } from "../purchasing/form/route";
 import { GET as orderRoute, PUT as editRoute, DELETE as deleteRoute } from "../purchasing/[id]/route";
@@ -77,7 +78,8 @@ const call = (route: Route, token: string, path: string, id = "", init: { method
   return route(request, { params: Promise.resolve({ id }) });
 };
 const post = (route: Route, token: string, path: string, id: string, body: unknown = {}) => call(route, token, path, id, { method: "POST", body });
-const today = () => new Date().toISOString().slice(0, 10);
+// The app's own "today" (the local calendar day). A UTC date here was a day behind between 00:00 and 05:30 IST, so the receipt was refused as before the order.
+const today = () => todayDate().toISOString().slice(0, 10);
 
 describe("purchase orders in the app", () => {
   it("the whole flow: create, edit, send, receive (expiry and cost), then the order page and the supplier's balance and payments", async () => {
