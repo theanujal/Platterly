@@ -220,7 +220,7 @@ interface OrderFormProps {
   menuPlanOnlyIfChanged?: boolean;
   /** Sent to the kitchen or completed: nothing on the order can be changed any more (AJ, 2026-10-14). Payments and the kitchen's own cards still work. */
   locked?: boolean;
-  /** Completed: closed completely, so the inventory, expenses and staffing tabs are read-only too (payments still work). */
+  /** Completed: closed completely, so the inventory and staffing tabs are read-only too. Payments and expenses still work: bills come in after the event (#140). */
   completed?: boolean;
   /** Order detail only: the Menu Approval tab's content. */
   menuApprovalTab?: React.ReactNode;
@@ -1760,7 +1760,22 @@ export function OrderForm({
     },
         ]
       : []),
-    ...(expensesTab ? [{ id: "expenses", label: t("tabs.expenses"), panel: freeze(expensesTab, completed) }] : []),
+    ...(expensesTab
+      ? [
+          {
+            id: "expenses",
+            label: t("tabs.expenses"),
+            panel: completed ? (
+              <div className="flex flex-col gap-3">
+                <p role="note" className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">{t("expensesCompletedNote")}</p>
+                {expensesTab}
+              </div>
+            ) : (
+              expensesTab
+            ),
+          },
+        ]
+      : []),
     ...(staffingTab ? [{ id: "staffing", label: t("tabs.staffing"), panel: freeze(staffingTab, completed) }] : []),
     // Last tab (AJ, 2026-10-16).
     { id: "additional", label: t("tabs.additional"), panel: freeze(additionalSection) },

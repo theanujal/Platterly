@@ -121,7 +121,7 @@ describe("Order CRUD (Chunk 10 Groups 10.2/10.3)", () => {
     expect(after.venue).toBe("Still editable"); // nothing from the refused saves reached the order
   });
 
-  it("a completed order is closed: no expenses, no manual status change; an approved one allows both", async () => {
+  it("a completed order is closed to status changes, but late bills can still be added, edited and deleted (#140)", async () => {
     const org = await makeOrg();
     const actor = await makeActor();
     const customer = await makeCustomer(org.id, actor.id);
@@ -132,12 +132,12 @@ describe("Order CRUD (Chunk 10 Groups 10.2/10.3)", () => {
     const created = await createExpense(org.id, order.id, expense, actor.id);
 
     await prisma.order.update({ where: { id: order.id }, data: { status: "COMPLETED" } });
-    await expect(createExpense(org.id, order.id, expense, actor.id)).rejects.toThrow(/completed, so it can't be changed/);
-    await expect(updateExpense(org.id, created.id, { ...expense, amount: 5 }, actor.id)).rejects.toThrow(/completed/);
-    await expect(deleteExpense(org.id, created.id, actor.id)).rejects.toThrow(/completed/);
+    const late = await createExpense(org.id, order.id, { ...expense, category: "TRANSPORT" as const, amount: 250 }, actor.id);
+    expect(Number((await updateExpense(org.id, late.id, { ...expense, category: "TRANSPORT" as const, amount: 300 }, actor.id)).amount)).toBe(300);
+    await deleteExpense(org.id, created.id, actor.id);
     await expect(changeStatusManually(org.id, { orderId: order.id, target: { kind: "ORDER", status: "APPROVED" }, reason: "Customer asked to reopen", actorUserId: actor.id })).rejects.toThrow(/completed/);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("COMPLETED");
-    expect(await prisma.expense.count({ where: { orderId: order.id } })).toBe(1);
+    expect((await prisma.expense.findMany({ where: { orderId: order.id }, select: { id: true } })).map((e) => e.id)).toEqual([late.id]);
   });
 
   it("the kitchen notes timestamp moves only when the notes actually change", async () => {

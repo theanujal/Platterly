@@ -1357,6 +1357,7 @@
       "save": "Save Order"
     },
     "form": {
+      "expensesCompletedNote": "Event completed. Expenses can still be added.",
       "fields": {
         "customer": "Customer",
         "email": "Email",
