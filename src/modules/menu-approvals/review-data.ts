@@ -80,7 +80,12 @@ function enumerateDays(start: Date, end: Date): string[] {
 export async function loadMenuApprovalReviewData(
   organizationId: string,
   menuSelection: LoadedMenuSelection,
-  options: { viewVersion?: number | null; /** false = the viewer lacks the order-prices right: no price, total or charge is built (default true: callers pass it). */ showPrices?: boolean } = {},
+  options: {
+    viewVersion?: number | null;
+    /** false = the viewer lacks the order-prices right: no price, total or charge is built (default true: callers pass it). */ showPrices?: boolean;
+    /** true = the viewer may see the customer's phone (the full order page), for "Send on WhatsApp"; the approval-only view loads none (Decision 6). */
+    customerPhone?: boolean;
+  } = {},
 ): Promise<MenuApprovalReviewData | null> {
   const showPrices = options.showPrices ?? false;
   const orderId = menuSelection.event.orderId;
@@ -151,7 +156,7 @@ export async function loadMenuApprovalReviewData(
       eventDate: eventDateText,
       guests: totalGuests,
       kitchen: menuSelection.event.assignedKitchen?.name ?? null,
-      customerPhone: order.customer.phone || null,
+      customerPhone: options.customerPhone ? order.customer.phone || null : null,
       businessName: business.name,
     },
     pricing: !showPrices ? NO_PRICING(order.individualPricingEnabled, menuGuestCount(order), totalGuests) : {

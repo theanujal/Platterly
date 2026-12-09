@@ -86,6 +86,13 @@ describe("loadMenuApprovalReviewData", () => {
     expect(data.venueDetailsSubmittedAt).toBeNull();
   });
 
+  it("gives the customer's phone only to a caller that allows it: the approval-only view loads none (Decision 6, #127)", async () => {
+    const { org, selection } = await business("Phone");
+    const loaded = (await getMenuSelection(org.id, selection.id))!;
+    expect((await loadMenuApprovalReviewData(org.id, loaded))!.header.customerPhone).toBeNull();
+    expect((await loadMenuApprovalReviewData(org.id, loaded, { customerPhone: true }))!.header.customerPhone).toMatch(/^\+9198\d{8}$/);
+  });
+
   it("includes sent versions, the live customer link, notes and the version being viewed", async () => {
     const { org, actor, selection } = await business("Beta");
     await sendMenuForApproval(org.id, { menuSelectionId: selection.id }, actor.id);

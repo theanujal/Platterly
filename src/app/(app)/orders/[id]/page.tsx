@@ -115,7 +115,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   if (!order) notFound();
   // The Menu Approval tab (where /menu-approvals/[id] redirects), for the viewer's capabilities (read-only without menus: approve).
   const approvalSelection = menuApproval ? await getMenuSelection(organizationId, menuApproval.menuSelectionId) : null;
-  const reviewData = approvalSelection ? await loadMenuApprovalReviewData(organizationId, approvalSelection, { viewVersion, showPrices: prices.orderPrices }) : null;
+  const reviewData = approvalSelection ? await loadMenuApprovalReviewData(organizationId, approvalSelection, { viewVersion, showPrices: prices.orderPrices, customerPhone: true }) : null;
 
   const [orderPayments, confirmedPaid, activeInvoice, billingOrg, canCreateInvoice, canRecordPayment, canManagePayment, gstDefaults] = await Promise.all([
     listOrderPayments(organizationId, id),
