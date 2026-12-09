@@ -10,6 +10,7 @@ import {
   buildDraftQuote,
   allMealsComplete,
   getDraft,
+  draftContact,
   listAbandonedOrders,
   StorefrontDraftError,
   type StartDraftInput,
@@ -142,6 +143,25 @@ describe("startDraft (step 1 — saves the visitor as a Lead)", () => {
     const second = await startDraft(t.org.id, t.details({ marketingConsent: false }));
     expect(second.customer.id).toBe(first.customer.id);
     expect(second.customer.marketingConsent).toBe(false);
+  });
+
+  it("a returning phone leaves the stored Customer untouched and the request shows what was typed, never the stored name or email", async () => {
+    const t = await setup();
+    const first = await startDraft(t.org.id, t.details());
+    const second = await startDraft(t.org.id, t.details({ name: "Someone Else", email: "else@example.test" }));
+
+    const stored = await prisma.customer.findUniqueOrThrow({ where: { id: first.customer.id } });
+    expect(stored).toMatchObject({ name: "Asha Rao", email: "asha@example.test" });
+    const draft = (await getDraft(t.org.id, second.draft.id))!;
+    expect(draftContact(draft)).toEqual({ name: "Someone Else", email: "else@example.test" });
+  });
+
+  it("a request saved before the typed contact was kept falls back to the Customer's name and email", async () => {
+    const t = await setup();
+    const { draft } = await startDraft(t.org.id, t.details());
+    const { contact: _dropped, ...older } = draft.data as Record<string, unknown>;
+    await prisma.storefrontDraft.update({ where: { id: draft.id }, data: { data: older as never } });
+    expect(draftContact((await getDraft(t.org.id, draft.id))!)).toEqual({ name: "Asha Rao", email: "asha@example.test" });
   });
 
   it("accepts a valid non-Indian number as-is (E.164) and rejects one that's the wrong length for its country", async () => {

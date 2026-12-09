@@ -5,7 +5,7 @@ import { getPublishedTenantBySlug } from "@/modules/tenants/tenant";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listAddOns } from "@/modules/addons/addon";
 import { listStorefrontMenus, listCustomMenuSections, listMenus } from "@/modules/menus/menu";
-import { getDraft, getDraftOrderNumber, buildDraftQuote, allMealsComplete, isMealComplete, draftDays, StorefrontDraftError } from "@/modules/menu-approvals/storefront-draft";
+import { getDraft, getDraftOrderNumber, buildDraftQuote, allMealsComplete, isMealComplete, draftDays, draftContact, StorefrontDraftError } from "@/modules/menu-approvals/storefront-draft";
 import { WIZARD_STEPS, isDraftExpired, type WizardStepKey } from "@/modules/menu-approvals/storefront-draft-constants";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { PublicShell } from "@/components/public/public-shell";
@@ -54,6 +54,8 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
   const draft = await getDraft(organization.id, draftId);
   if (!draft) notFound();
   const data = draft.data;
+  // What this visitor typed: a known phone's stored name and email are never shown on the public page.
+  const contact = draftContact(draft);
 
   if (draft.status === "COMPLETED") {
     const orderNumber = await getDraftOrderNumber(organization.id, draft.orderId);
@@ -123,8 +125,8 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
     businessName: organization.name,
     eventTypes: types.filter((et) => et.isActive).map((et) => ({ id: et.id, name: et.name, minGuests: et.minGuests })),
     values: {
-      name: draft.customer.name,
-      email: draft.customer.email ?? "",
+      name: contact.name,
+      email: contact.email,
       phone: formatPhoneDisplay(draft.customer.phone),
       eventTypeId: data.eventTypeId,
       eventDate: data.eventDate,
@@ -150,8 +152,8 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
         draft={{
           id: draft.id,
           values: {
-            name: draft.customer.name,
-            email: draft.customer.email ?? "",
+            name: contact.name,
+            email: contact.email,
             phone: formatPhoneDisplay(draft.customer.phone),
             eventTypeId: data.eventTypeId,
             eventDate: data.eventDate,
@@ -265,7 +267,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
         quote={quote}
         editDetails={buildEditDetails(eventTypes)}
         summary={{
-          customerName: draft.customer.name,
+          customerName: contact.name,
           phone: formatPhoneDisplay(draft.customer.phone),
           eventTypeName: eventTypes.find((e) => e.id === data.eventTypeId)?.name ?? "—",
           eventDate: eventDateText(data, "long"),

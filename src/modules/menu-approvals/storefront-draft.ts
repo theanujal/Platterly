@@ -76,6 +76,13 @@ export interface DraftData extends EventDetailsInput {
   /** Per meal; a meal with nothing picked yet has no entry. Drafts saved before 2026-10-12 held one set of picks for every meal. */
   meals: Partial<Record<MealType, MealSelection>>;
   venue?: LegacyDraftVenue;
+  /** The name and email typed on step 1 (since 2026-12-10). A known phone keeps its stored Customer, so the form shows these instead of the stored details. */
+  contact?: { name: string; email: string };
+}
+
+/** The name and email the public form shows for a request: what was typed, or (requests saved before 2026-12-10) the Customer's. */
+export function draftContact(draft: { data: DraftData; customer: { name: string; email: string | null } }): { name: string; email: string } {
+  return draft.data.contact ?? { name: draft.customer.name, email: draft.customer.email ?? "" };
 }
 
 /** Whether a meal has a menu and every required dish: the same rule the server re-checks when it is saved. */
@@ -187,8 +194,9 @@ async function saveDraft(draftId: string, data: DraftData, reachedStep: number, 
 /**
  * Step 1's submit: validates, saves the visitor as a Lead (Customer, matched
  * by normalized phone — an existing customer keeps their stored name/email),
- * records their consent choice, and opens the draft. Someone who leaves
- * before this step has left no contact details, so there is nothing to keep.
+ * records their consent choice, and opens the draft. The draft keeps the typed
+ * name/email, so a visitor who types a known phone never sees the stored ones.
+ * Someone who leaves before this step has left no contact details, so there is nothing to keep.
  */
 export async function startDraft(organizationId: string, input: StartDraftInput) {
   const name = requireText(input.name, "Your Name", 2);
@@ -213,7 +221,7 @@ export async function startDraft(organizationId: string, input: StartDraftInput)
 
   await purgeExpiredDrafts(organizationId);
   const draft = await prisma.storefrontDraft.create({
-    data: { organizationId, customerId: customer.id, currentStep: 2, data: details as unknown as Prisma.InputJsonValue, visitId: await ownVisitId(organizationId, input.visitId) },
+    data: { organizationId, customerId: customer.id, currentStep: 2, data: { ...details, contact: { name, email } } as unknown as Prisma.InputJsonValue, visitId: await ownVisitId(organizationId, input.visitId) },
   });
   if (isNewLead) await onNewLead(organizationId, customer.id);
   return { draft, customer };
