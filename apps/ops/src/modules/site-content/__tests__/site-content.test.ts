@@ -91,6 +91,7 @@ describe("scripts", () => {
     expect(cleanScript(script()).cookies).toBe("_ga, _gid");
     expect(cleanScript(script({ code: `${GTM_HEAD}\n${GTM_BODY}`, placement: "body" })).placement).toBe("body");
     expect(cleanScript(script({ kind: "marketing", placement: "footer", code: "<style>.x{color:red}</style>", cookies: "" })).kind).toBe("marketing");
+    expect(cleanScript(script({ name: "Google Tag Manager", kind: "tagmanager", code: GTM_HEAD, cookies: "_ga, _gid, _fbp, _fbc" })).kind).toBe("tagmanager");
   });
 
   it("refuses anything that is not a script, noscript or style block, and code that never runs", () => {
@@ -103,7 +104,7 @@ describe("scripts", () => {
   });
 
   it("checks the kind, the place, the name and the cookie list", () => {
-    expect(() => cleanScript(script({ kind: "ads" as never }))).toThrow(/Essential, Analytics or Marketing/);
+    expect(() => cleanScript(script({ kind: "ads" as never }))).toThrow(/Essential, Analytics, Marketing or Tag manager/);
     expect(() => cleanScript(script({ placement: "middle" as never }))).toThrow(/Head, Start of body or Footer/);
     expect(() => cleanScript(script({ name: " " }))).toThrow(/Name is required/);
     expect(() => cleanScript(script({ cookies: "_ga; document.cookie" }))).toThrow(/Cookie names/);

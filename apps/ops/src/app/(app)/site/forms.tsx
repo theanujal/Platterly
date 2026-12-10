@@ -133,8 +133,8 @@ export function ScriptForm({ values, isNew, compact = false }: { values: ScriptV
       <Card>
         <div className={`grid gap-4 ${two}`}>
           <Field label="Name" htmlFor={`name-${k}`} hint="Shown in the cookie notice, such as Google Analytics."><input id={`name-${k}`} name="name" maxLength={SITE_LIMITS.scriptName} defaultValue={values.name} className={inputClass} /></Field>
-          <Field label="Kind" htmlFor={`kind-${k}`} hint="Analytics and Marketing run only after a visitor accepts that kind. Essential runs for everyone, so use it only for what the site needs.">
-            <select id={`kind-${k}`} name="kind" defaultValue={values.kind} className={inputClass}><option value="analytics">Analytics</option><option value="marketing">Marketing</option><option value="essential">Essential</option></select>
+          <Field label="Kind" htmlFor={`kind-${k}`} hint="Analytics and Marketing run only after a visitor accepts that kind. Tag manager (Google Tag Manager) runs on every visit, and Google Consent Mode tells its tags what the visitor chose. Essential runs for everyone, so use it only for what the site needs.">
+            <select id={`kind-${k}`} name="kind" defaultValue={values.kind} className={inputClass}><option value="analytics">Analytics</option><option value="marketing">Marketing</option><option value="tagmanager">Tag manager</option><option value="essential">Essential</option></select>
           </Field>
           <Field label="Where on the page" htmlFor={`placement-${k}`} hint="Head is inside <head>. Start of body is right after <body> opens. Footer is the very end of the page.">
             <select id={`placement-${k}`} name="placement" defaultValue={values.placement} className={inputClass}><option value="head">Head</option><option value="body">Start of body</option><option value="footer">Footer</option></select>

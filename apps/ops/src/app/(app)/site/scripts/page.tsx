@@ -7,8 +7,8 @@ import { ScriptSwitch } from "./script-switch";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Scripts" };
 
-const KIND_LABEL = { essential: "Essential", analytics: "Analytics", marketing: "Marketing" } as const;
-const KIND_TONE = { essential: "neutral", analytics: "info", marketing: "warning" } as const;
+const KIND_LABEL = { essential: "Essential", analytics: "Analytics", marketing: "Marketing", tagmanager: "Tag manager" } as const;
+const KIND_TONE = { essential: "neutral", analytics: "info", marketing: "warning", tagmanager: "success" } as const;
 const PLACE_LABEL = { head: "Head", body: "Start of body", footer: "Footer" } as const;
 
 export default async function ScriptsPage() {
@@ -16,7 +16,7 @@ export default async function ScriptsPage() {
   return (
     <div className="grid gap-6">
       <p className="max-w-2xl text-sm text-muted-foreground">
-        Tags for platterly.in only, never the products: Google Analytics, Tag Manager, Microsoft Clarity, a Meta Pixel and the like. Analytics and Marketing scripts run only after a visitor accepts that kind in the cookie notice, which lists them by name; with none of those on there is no notice. Changes go live on Publish.
+        Tags for platterly.in only, never the products: Google Analytics, Tag Manager, Microsoft Clarity, a Meta Pixel and the like. Analytics and Marketing scripts run only after a visitor accepts that kind in the cookie notice, which lists them by name; with none of those on there is no notice. A Tag manager script runs on every visit with Google Consent Mode set to denied, so it can count every visitor without cookies; its tags get the visitor&apos;s choice. Changes go live on Publish.
       </p>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section>

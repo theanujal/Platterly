@@ -145,7 +145,7 @@ const COOKIE_NAME = /^[A-Za-z0-9_.-]{1,40}$/;
 
 export function cleanScript(input: ScriptInput & { enabled: boolean }): SiteScript {
   const name = required(input.name, "Name", SITE_LIMITS.scriptName);
-  if (!(SCRIPT_KINDS as readonly string[]).includes(input.kind)) throw new SiteContentError("Choose Essential, Analytics or Marketing.");
+  if (!(SCRIPT_KINDS as readonly string[]).includes(input.kind)) throw new SiteContentError("Choose Essential, Analytics, Marketing or Tag manager.");
   if (!(SCRIPT_PLACEMENTS as readonly string[]).includes(input.placement)) throw new SiteContentError("Choose Head, Start of body or Footer.");
   const code = required(input.code, "Code", SITE_LIMITS.scriptCode);
   const withoutComments = code.replace(/<!--[\s\S]*?-->/g, "").trim();

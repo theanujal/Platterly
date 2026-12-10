@@ -525,5 +525,26 @@ test("with no analytics script from Ops, there is no cookie notice and no Cookie
     await page.goto(path);
     await expect(page.getByTestId("cookie-notice")).toHaveCount(0);
     await expect(page.getByTestId("cookie-settings")).toHaveCount(0);
+    await expect(page.getByTestId("cookie-do-not-sell")).toHaveCount(0);
   }
+});
+
+test("the privacy policy covers India, the EU and California, and names the grievance officer; the cookie policy names the ad tools", async ({ page }) => {
+  await page.goto("/privacy/");
+  await expect(page.getByText("Digital Personal Data Protection Act, 2023").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /European Economic Area/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /California/ })).toBeVisible();
+  await expect(page.getByText("Grievance Officer: Anoop Jalota, Founder")).toBeVisible();
+  await expect(page.getByText(/Global Privacy Control/).first()).toBeVisible();
+  await page.goto("/cookie-policy/");
+  await expect(page.getByText(/Google Tag Manager loads on every visit/).first()).toBeVisible();
+  await expect(page.getByText(/Meta Pixel/).first()).toBeVisible();
+  await expect(page.getByText("We do not use third-party advertising networks")).toHaveCount(0);
+});
+
+test("the WhatsApp button uses the phone number when there is no WhatsApp number", async ({ page }) => {
+  await page.goto("/");
+  const link = page.getByRole("link", { name: "Chat with Platterly on WhatsApp" });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", /^https:\/\/wa\.me\/917624964646\?text=/);
 });

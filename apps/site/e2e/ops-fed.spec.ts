@@ -80,7 +80,7 @@ test("the blog and What's new come from the Ops content too", async ({ page }) =
 });
 
 test.describe("scripts: what Ops saved runs by kind, in its place, and only after the visitor chooses", () => {
-  type W = { __fixtureAnalytics?: number; __fixtureMarketing?: number; __fixtureOff?: number; __where?: string[] };
+  type W = { __fixtureAnalytics?: number; __fixtureMarketing?: number; __fixtureOff?: number; __fixtureTm?: number; __where?: string[] };
   const read = <K extends keyof W>(page: import("@playwright/test").Page, key: K) => page.evaluate((k) => (window as unknown as W)[k as keyof W] ?? 0, key);
   const cookie = (page: import("@playwright/test").Page, name: string) => page.evaluate((n) => document.cookie.includes(`${n}=1`), name);
 
@@ -167,7 +167,172 @@ test.describe("scripts: what Ops saved runs by kind, in its place, and only afte
     const row = (name: string) => page.getByRole("row", { name });
     await expect(row(/Fixture Analytics.*Analytics.*counts visits.*_ga/)).toBeVisible();
     await expect(row(/Fixture Pixel.*Marketing.*measures our adverts.*_fbp/)).toBeVisible();
+    await expect(row(/Fixture Tag Manager.*Tag manager.*loads our tags.*_tm/)).toBeVisible();
     await expect(page.getByRole("cell", { name: "Fixture Off" })).toHaveCount(0);
     await expect(page.getByRole("cell", { name: "Fixture head" })).toHaveCount(0);
+  });
+});
+
+test.describe("tag manager: runs on every visit, and Google Consent Mode tells it what the visitor chose", () => {
+  type Entry = unknown[] | Record<string, unknown>;
+  type W = { __fixtureTm?: number; __fixtureAnalytics?: number; __fixtureMarketing?: number; __tmSeen?: Entry[]; dataLayer?: unknown[]; __mark?: number };
+  const tm = (page: import("@playwright/test").Page) => page.evaluate(() => (window as unknown as W).__fixtureTm ?? 0);
+  /** What the tag manager found in the dataLayer when it ran: gtag() calls as ["args", ...], events as objects. */
+  const seen = (page: import("@playwright/test").Page) => page.evaluate(() => (window as unknown as W).__tmSeen ?? []);
+  /** The dataLayer now, in the same form. */
+  const layer = (page: import("@playwright/test").Page) =>
+    page.evaluate(() => ((window as unknown as W).dataLayer ?? []).map((e) => (Object.prototype.toString.call(e) === "[object Arguments]" ? ["args", ...Array.from(e as ArrayLike<unknown>)] : e)));
+  const denied = { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied" };
+
+  test("before any choice it runs once, after a Consent Mode default that denies everything, and the notice names it under both kinds", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("cookie-notice")).toBeVisible();
+    await expect.poll(() => tm(page)).toBe(1);
+    // gtag() pushes `arguments`, never a plain array: Tag Manager ignores consent commands in any other form.
+    expect((await seen(page))[0]).toEqual(["args", "consent", "default", denied]);
+    expect((await seen(page)).some((e) => Array.isArray(e) && e[2] === "update")).toBe(false);
+    expect(await page.getByTestId("cookie-notice").getByText(/Fixture Tag Manager \(loads our tags\)/).count()).toBe(2);
+    await expect(page.getByTestId("cookie-notice")).toContainText("Only Fixture Tag Manager loads on every visit, to count visits without cookies.");
+  });
+
+  test("accepting analytics only: analytics granted, ads denied, then the consent event, without running the tag manager again", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => tm(page)).toBe(1);
+    await page.getByTestId("cookie-analytics").check();
+    await page.getByTestId("cookie-save").click();
+    await expect(page.getByTestId("cookie-notice")).toHaveCount(0);
+    await expect.poll(() => layer(page)).toContainEqual(["args", "consent", "update", { ...denied, analytics_storage: "granted" }]);
+    expect(await layer(page)).toContainEqual({ event: "platterly_consent", analytics: true, marketing: false });
+    expect(await tm(page)).toBe(1);
+  });
+
+  test("a returning visitor's choice reaches the tag manager before it loads", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("cookie-accept").click();
+    await page.goto("/about/");
+    await expect.poll(() => tm(page)).toBe(1);
+    const granted = { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted", analytics_storage: "granted" };
+    expect(await seen(page)).toEqual(expect.arrayContaining([["args", "consent", "default", denied], ["args", "consent", "update", granted], { event: "platterly_consent", analytics: true, marketing: true }]));
+  });
+
+  test("declining on a first visit does not reload the page", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => tm(page)).toBe(1);
+    await page.evaluate(() => { (window as unknown as W).__mark = 1; });
+    await page.getByTestId("cookie-decline").click();
+    await expect(page.getByTestId("cookie-notice")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as W).__mark)).toBe(1);
+    expect(await layer(page)).toContainEqual({ event: "platterly_consent", analytics: false, marketing: false });
+  });
+
+  test("Global Privacy Control: the notice says so, Accept all keeps Marketing off, and ticking Marketing still opts in", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true }));
+    await page.goto("/");
+    await expect(page.getByTestId("cookie-gpc")).toContainText("Your browser asked us not to share your data");
+    await page.getByTestId("cookie-accept").click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as W).__fixtureAnalytics ?? 0)).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as W).__fixtureMarketing ?? 0)).toBe(0);
+    await page.getByTestId("cookie-settings").click();
+    await page.getByTestId("cookie-marketing").check();
+    await page.getByTestId("cookie-save").click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as W).__fixtureMarketing ?? 0)).toBe(1);
+  });
+
+  test("without Global Privacy Control there is no such line", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("cookie-notice")).toBeVisible();
+    await expect(page.getByTestId("cookie-gpc")).toHaveCount(0);
+  });
+
+  test("the choice is asked again after 12 months, when a tool is added, and for a choice saved before dates were kept", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("cookie-accept").click();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("platterly-consent") ?? "{}"));
+    expect(saved).toMatchObject({ analytics: true, marketing: true, v: expect.any(String), at: expect.any(String) });
+
+    const store = (value: object) => page.evaluate((v) => localStorage.setItem("platterly-consent", JSON.stringify(v)), value);
+    const asksAgain = async () => {
+      await page.goto("/about/");
+      await expect(page.getByTestId("cookie-notice")).toBeVisible();
+      expect(await page.evaluate(() => (window as unknown as W).__fixtureAnalytics ?? 0)).toBe(0);
+    };
+    await store({ ...saved, at: new Date(Date.now() - 396 * 24 * 60 * 60 * 1000).toISOString() });
+    await asksAgain();
+    await store({ ...saved, v: "an-older-list" });
+    await asksAgain();
+    await store({ analytics: true, marketing: true });
+    await asksAgain();
+
+    await store(saved);
+    await page.goto("/about/");
+    await expect.poll(() => page.evaluate(() => (window as unknown as W).__fixtureAnalytics ?? 0)).toBe(1);
+    await expect(page.getByTestId("cookie-notice")).toHaveCount(0);
+  });
+
+  test("the footer's Do Not Sell or Share link opens the choice again", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("cookie-decline").click();
+    await expect(page.getByTestId("cookie-notice")).toHaveCount(0);
+    await page.getByTestId("cookie-do-not-sell").click();
+    await expect(page.getByTestId("cookie-notice")).toBeVisible();
+    await expect(page.getByTestId("cookie-do-not-sell")).toHaveText("Do Not Sell or Share My Personal Information");
+  });
+});
+
+test.describe("WhatsApp button: bottom right, to the Contact WhatsApp number, with a pre-written message", () => {
+  const link = (page: import("@playwright/test").Page) => page.getByRole("link", { name: "Chat with Platterly on WhatsApp" });
+  const message = async (page: import("@playwright/test").Page) => {
+    const href = (await link(page).getAttribute("href")) ?? "";
+    expect(href).toMatch(/^https:\/\/wa\.me\/919800000002\?text=/);
+    return decodeURIComponent(href.split("?text=")[1]);
+  };
+
+  test("hidden while the cookie notice is open, then fixed at the bottom right, naming the page the visitor is on", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("cookie-notice")).toBeVisible();
+    await expect(link(page)).toHaveCount(0);
+    await page.getByTestId("cookie-decline").click();
+    await expect(link(page)).toBeVisible();
+    expect(await message(page)).toBe("Hi Platterly! I'm on your website and I'd like to know how Caterly can help my catering business.");
+    const box = (await link(page).boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(view.width - (box.x + box.width)).toBeLessThan(40);
+    expect(view.height - (box.y + box.height)).toBeLessThan(40);
+
+    await page.goto("/about/");
+    const title = (await page.title()).split(" | ")[0];
+    expect(await message(page)).toBe(`Hi Platterly! I'm on your "${title}" page and I'd like to know how Caterly can help my catering business.`);
+    // It stays put while the page scrolls.
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(async () => (await link(page).boundingBox())?.y).toBe(box.y);
+  });
+
+  test("a greeting pops up after a few seconds, closes, and stays closed for the visit", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await page.getByTestId("cookie-decline").click();
+    const bubble = page.getByTestId("whatsapp-bubble");
+    await expect(bubble).toHaveCount(0);
+    await page.clock.runFor(4500);
+    await expect(bubble).toContainText("Want a quick Caterly demo?");
+    await page.getByRole("button", { name: "Close message" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(bubble).toHaveCount(0);
+    await expect(link(page)).toBeFocused();
+    await page.goto("/contact/");
+    await page.clock.runFor(10_000);
+    await expect(link(page)).toBeVisible();
+    await expect(bubble).toHaveCount(0);
+  });
+
+  test("a click tells the tag manager, and opens WhatsApp in a new tab", async ({ page, context }) => {
+    await context.route("https://wa.me/**", (route) => route.fulfill({ body: "whatsapp" }));
+    await page.goto("/");
+    await page.getByTestId("cookie-decline").click();
+    const tab = context.waitForEvent("page");
+    await link(page).click();
+    expect((await tab).url()).toMatch(/^https:\/\/wa\.me\/919800000002\?text=/);
+    const events = await page.evaluate(() => ((window as unknown as { dataLayer?: unknown[] }).dataLayer ?? []).filter((e) => (e as { event?: string }).event === "whatsapp_click"));
+    expect(events).toEqual([{ event: "whatsapp_click", page: "/" }]);
   });
 });

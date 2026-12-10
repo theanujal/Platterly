@@ -22,8 +22,9 @@ export const SITE_LIMITS = {
 
 export const COLOURWAYS = ["sunrise", "blossom", "citrus", "dusk"] as const;
 export const RELEASE_KINDS = ["new", "improved"] as const;
-/** Essential runs at once; Analytics and Marketing wait for the visitor to accept that kind. */
-export const SCRIPT_KINDS = ["essential", "analytics", "marketing"] as const;
+/** Essential runs at once; Analytics and Marketing wait for the visitor to accept that kind. A tag manager also runs at once, after
+ * Google Consent Mode says everything is denied, and its own tags follow the visitor's choice (both kinds are asked about). */
+export const SCRIPT_KINDS = ["essential", "analytics", "marketing", "tagmanager"] as const;
 export const SCRIPT_PLACEMENTS = ["head", "body", "footer"] as const;
 export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 export type ScriptPlacement = (typeof SCRIPT_PLACEMENTS)[number];

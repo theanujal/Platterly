@@ -21,7 +21,7 @@ const POSTS_DIR = join(process.cwd(), "src", "content", "posts");
 export interface SiteScript {
   id: string;
   name: string;
-  kind: "essential" | "analytics" | "marketing";
+  kind: "essential" | "analytics" | "marketing" | "tagmanager";
   placement: "head" | "body" | "footer";
   enabled: boolean;
   code: string;

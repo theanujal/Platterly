@@ -22,7 +22,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** Calendly's footer: one big dark rounded panel inset from the page edge, the sign-off line and logo on the left, grouped links on the right, a rule, then the legal row. */
-export function Footer({ cookieSettings = false }: { cookieSettings?: boolean }) {
+export function Footer({ cookieSettings = false, doNotSell = false }: { cookieSettings?: boolean; doNotSell?: boolean }) {
   return (
     <footer className="px-3 pb-3 pt-20 sm:px-6 md:pt-28">
       <div className="rounded-[28px] bg-ink-navy text-cloud sm:rounded-[40px]">
@@ -98,6 +98,8 @@ export function Footer({ cookieSettings = false }: { cookieSettings?: boolean })
                 </Link>
               ))}
               {cookieSettings && <CookieSettingsButton />}
+              {/* California's opt-out link, shown while a marketing tool (or a tag manager carrying one) can run. */}
+              {doNotSell && <CookieSettingsButton label="Do Not Sell or Share My Personal Information" testId="cookie-do-not-sell" />}
             </nav>
             <p>
               © {new Date().getFullYear()} Platterly, a product of {COMPANY.legalName}. All rights reserved.
