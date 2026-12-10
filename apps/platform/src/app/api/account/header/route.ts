@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/db";
 import { hostKind, requestHost } from "@/lib/routing/hosts";
 import { getSessionRef } from "@/lib/session";
+import { headerCards } from "@/modules/account/header-cards";
 import { buildHeaderSummary } from "@/modules/account/header-summary";
 import { loadAccountOverview } from "@/modules/account/overview";
-import { loadAccountProductCards } from "@/modules/account/product-cards";
 import { getProfile } from "@/modules/account/profile";
 import { corsHeaders } from "@/modules/account/site-origins";
 import { accountOrigin } from "@/modules/auth/config";
@@ -23,9 +23,9 @@ export async function GET(request: Request) {
     const overview = result.overview;
     const profile = await getProfile(identityPool(), ref.sub).catch(() => null);
     if (profile?.name) overview.user.name = profile.name;
-    const cards = await loadAccountProductCards().catch(() => ({ status: "unavailable" as const }));
+    const cards = await headerCards();
     const photoUrl = profile?.photoVersion ? `${accountOrigin()}/api/account/photo?v=${profile.photoVersion}` : null;
-    return Response.json(buildHeaderSummary({ overview, cards: cards.status === "ok" ? cards.cards : [], photoUrl, accountUrl: `${accountOrigin()}/` }), { headers });
+    return Response.json(buildHeaderSummary({ overview, cards, photoUrl, accountUrl: `${accountOrigin()}/` }), { headers });
   } catch {
     return Response.json({ status: "signed_out" }, { headers });
   }
