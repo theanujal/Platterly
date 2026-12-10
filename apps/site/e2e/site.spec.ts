@@ -542,6 +542,23 @@ test("the privacy policy covers India, the EU and California, and names the grie
   await expect(page.getByText("We do not use third-party advertising networks")).toHaveCount(0);
 });
 
+test("long policy texts are readable on phones and desktops after scrolling to the end (#172)", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const path of ["/privacy/", "/terms/", "/cookie-policy/"]) {
+      await page.goto(path);
+      await page.evaluate(async () => {
+        for (let y = 0; y <= document.documentElement.scrollHeight; y += 300) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      });
+      // toBeVisible ignores opacity, so read it: a fade-in waiting for 15% of a very tall article never fired
+      await expect.poll(() => page.locator("article.prose-legal").evaluate((el) => getComputedStyle(el).opacity), { message: `${path} at ${width}` }).toBe("1");
+    }
+  }
+});
+
 test("the WhatsApp button uses the phone number when there is no WhatsApp number", async ({ page }) => {
   await page.goto("/");
   const link = page.getByRole("link", { name: "Chat with Platterly on WhatsApp" });

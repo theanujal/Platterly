@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Markdown } from "@/components/markdown";
 import { PageHero } from "@/components/page-hero";
-import { Reveal } from "@/components/reveal";
 import { ButtonLink } from "@/components/ui";
 import type { PageDoc } from "@/content/types";
 import { formatDate } from "@/lib/content";
@@ -37,9 +36,10 @@ export function ContentPage({ page }: { page: PageDoc }) {
             </div>
           </nav>
         )}
-        <Reveal as="article" className={`prose-legal ${toc.length > 2 ? "" : "lg:col-span-2 lg:mx-auto lg:max-w-3xl"}`}>
+        {/* no fade-in: a fade waiting for a share of a very tall article never fires on phones (#172) */}
+        <article className={`prose-legal ${toc.length > 2 ? "" : "lg:col-span-2 lg:mx-auto lg:max-w-3xl"}`}>
           <Markdown>{page.body}</Markdown>
-        </Reveal>
+        </article>
       </div>
       <section aria-label="Questions" className="mx-auto w-full max-w-[1100px] px-5 pb-24 sm:px-8 md:pb-32">
         <div className="flex flex-col items-start justify-between gap-6 rounded-[28px] bg-badge-fill ring-1 ring-brand/10 p-8 sm:flex-row sm:items-center sm:p-10">
