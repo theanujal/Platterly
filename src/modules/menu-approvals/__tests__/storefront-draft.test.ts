@@ -22,6 +22,8 @@ import { createMenu } from "@/modules/menus/menu";
 import { createCategory } from "@/modules/menus/category";
 import { createMenuItem } from "@/modules/menus/item";
 import { createAddOn } from "@/modules/addons/addon";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { addDaysIso, dayKeyInZone } from "@/lib/time/date-range";
 
 // Lets one test make the last submit step fail once (issue 77). Off by default, so every other test runs the real thing.
 const failMirror = vi.hoisted(() => ({ once: false }));
@@ -180,11 +182,9 @@ describe("startDraft (step 1 — saves the visitor as a Lead)", () => {
 
   it("needs 2 days' notice from a customer: today and tomorrow are refused, the day after is fine (AJ, 2026-09-27)", async () => {
     const t = await setup();
-    const iso = (offsetDays: number) => {
-      const d = new Date();
-      d.setDate(d.getDate() + offsetDays);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
+    // The kitchen's own today, as the rule uses (#159). The runner's day was a day behind between 00:00 and 05:30 IST (#173).
+    const today = dayKeyInZone(new Date(), await getTenantTimeZone(t.org.id));
+    const iso = (offsetDays: number) => addDaysIso(today, offsetDays);
     await expect(startDraft(t.org.id, t.details({ eventDate: iso(0) }))).rejects.toThrow(/at least 2 days/);
     await expect(startDraft(t.org.id, t.details({ eventDate: iso(1) }))).rejects.toThrow(/at least 2 days/);
     await expect(startDraft(t.org.id, t.details({ eventDate: iso(-1) }))).rejects.toThrow(/past/);
