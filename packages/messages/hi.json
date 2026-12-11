@@ -1690,5 +1690,56 @@
     "markAs": "{stage} मार्क करें",
     "changeStage": "स्टेज बदलें",
     "stageSelect": "किचन प्रोडक्शन स्टेज"
+  },
+  "expenseCategory": {
+    "FOOD": "खाना",
+    "LABOUR": "मज़दूरी",
+    "TRANSPORT": "ट्रांसपोर्ट",
+    "EQUIPMENT": "उपकरण",
+    "VENUE": "वेन्यू",
+    "MISC": "विविध",
+    "RENT": "किराया",
+    "SALARIES": "वेतन",
+    "UTILITIES": "बिजली-पानी",
+    "MARKETING": "मार्केटिंग",
+    "MAINTENANCE": "रखरखाव",
+    "LICENCES_FEES": "लाइसेंस और फ़ीस"
+  },
+  "receivableBucket": {
+    "notDue": "अभी देय नहीं",
+    "late1to30": "1–30 दिन देर",
+    "late31to60": "31–60 दिन देर",
+    "lateOver60": "60 दिन से ज़्यादा देर"
+  },
+  "payableBucket": {
+    "age0to30": "0–30 दिन",
+    "age31to60": "31–60 दिन",
+    "age61to90": "61–90 दिन",
+    "ageOver90": "90 दिन से ज़्यादा"
+  },
+  "visitSource": {
+    "GOOGLE": "Google",
+    "OTHER_SEARCH": "दूसरा सर्च इंजन",
+    "WHATSAPP": "WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "FACEBOOK": "Facebook",
+    "QR": "QR कोड",
+    "EMAIL": "ईमेल",
+    "EMBED": "वेबसाइट में लगाया गया",
+    "REFERRAL": "दूसरी वेबसाइट",
+    "CAMPAIGN": "आपका अपना लिंक टैग",
+    "DIRECT": "सीधे या अज्ञात",
+    "BEFORE_TRACKING": "ट्रैकिंग से पहले",
+    "UNKNOWN_WEBSITE": "अज्ञात वेबसाइट"
+  },
+  "visitDevice": {
+    "MOBILE": "फ़ोन",
+    "TABLET": "टैबलेट",
+    "DESKTOP": "कंप्यूटर"
+  },
+  "orderChannel": {
+    "STOREFRONT": "पब्लिक स्टोरफ़्रंट",
+    "QUOTATION": "मंज़ूर कोटेशन",
+    "TEAM": "आपकी टीम ने बनाया"
   }
 }

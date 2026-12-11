@@ -143,6 +143,11 @@ describe("Storefront report", () => {
     expect(r.storefront.funnel.find((f) => f.label === "Google")).toMatchObject({ submitted: 0 });
     expect(r.channels.find((c) => c.channel === "STOREFRONT")).toMatchObject({ orders: 1, revenue: 4000 });
     expect(r.recent.map((v) => v.ipAddress).sort()).toEqual(["203.0.113.1", "203.0.113.2"]);
+    // Codes next to the English names, so the app can show them in the person's language.
+    for (const v of r.recent) {
+      expect(["GOOGLE", "WHATSAPP"]).toContain(v.source);
+      expect(v.deviceCode && { MOBILE: "Phone", TABLET: "Tablet", DESKTOP: "Computer" }[v.deviceCode]).toBe(v.device);
+    }
   });
   it("without the recent flag no IP address is loaded at all", async () => {
     expect((await loadStorefrontReport({ organizationId: a.org }, none)).recent).toEqual([]);

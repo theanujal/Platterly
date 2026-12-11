@@ -15,7 +15,7 @@ export type Dashboard = {
   orders?: { active: number; needsReview: number; awaitingApproval: number; upcomingEvents: number };
   today?: { count: number; rows: DashboardOrderRow[] };
   money?: { outstanding: number; outstandingOrders: number; overdue: { count: number; amount: number } };
-  kitchenWorkload?: { meal: string; guests: number }[];
+  kitchenWorkload?: { meal: string; mealType: string; guests: number }[];
   inventory?: { lowStock: number; expiringSoon: number; expired: number };
 };
 
@@ -202,14 +202,14 @@ export type SalesData = {
   quotationValue: number;
   quotationsSent: number;
   acceptedQuotationValue: number;
-  revenueByMonth: { label: string; revenue: number; count: number }[];
+  revenueByMonth: { month: string; label: string; revenue: number; count: number }[];
 };
 export type EventsData = {
   events: number;
   guests: number;
   averageGuests: number | null;
   revenue: number;
-  byMonth: { label: string; count: number; guests: number; revenue: number }[];
+  byMonth: { month: string; label: string; count: number; guests: number; revenue: number }[];
   byType: { name: string; count: number; guests: number; revenue: number }[];
   topEvents: { id: string; orderNumber: string | null; customerName: string; eventStartDate: string; eventType: string | null; guests: number | null; total: number }[];
 };
@@ -234,9 +234,9 @@ export type InventoryData = {
   purchases: { orderedValue: number; orders: number; receivedValue: number; stillToReceive: number; bySupplier: { supplierName: string; orders: number; orderedValue: number; receivedValue: number }[] };
 };
 export type FinanceData = {
-  finance: { revenue: number; expenses: number; profit: number; marginPercent: number | null; months: { month: string; label: string; revenue: number; expenses: number; profit: number }[]; expensesByCategory: { label: string; amount: number }[] };
-  receivables: { total: number; orders: number; buckets: { label: string; amount: number; orders: number }[]; biggest: { id: string; orderNumber: string | null; customerName: string; eventDate: string; balance: number }[] };
-  payables: { total: number; buckets: { label: string; amount: number }[]; suppliers: { supplierName: string; oldestDays: number; outstanding: number }[] };
+  finance: { revenue: number; expenses: number; profit: number; marginPercent: number | null; months: { month: string; label: string; revenue: number; expenses: number; profit: number }[]; expensesByCategory: { category: string; label: string; amount: number }[] };
+  receivables: { total: number; orders: number; buckets: { key?: string; label: string; amount: number; orders: number }[]; biggest: { id: string; orderNumber: string | null; customerName: string; eventDate: string; balance: number }[] };
+  payables: { total: number; buckets: { key?: string; label: string; amount: number }[]; suppliers: { supplierName: string; oldestDays: number; outstanding: number }[] };
 };
 export type StorefrontData = {
   storefront: {
@@ -245,20 +245,20 @@ export type StorefrontData = {
     started: number;
     submitted: number;
     conversionPercent: number | null;
-    bySource: { label: string; visits: number; visitors: number; sharePercent: number }[];
+    bySource: { source: string; label: string; visits: number; visitors: number; sharePercent: number }[];
     seriesUnit: "day" | "month";
-    series: { label: string; visits: number }[];
-    funnel: { label: string; visits: number; started: number; reachedReview: number; submitted: number; conversionPercent: number | null }[];
-    devices: Labelled[];
+    series: { key?: string; label: string; visits: number }[];
+    funnel: { source?: string | null; label: string; visits: number; started: number; reachedReview: number; submitted: number; conversionPercent: number | null }[];
+    devices: (Labelled & { code?: string })[];
     browsers: Labelled[];
     countries: Labelled[];
     cities: Labelled[];
-    embedSites: Labelled[];
+    embedSites: (Labelled & { unknown?: true })[];
     referralSites: Labelled[];
     campaignTags: Labelled[];
   };
-  channels: { label: string; orders: number; sharePercent: number; avgOrder: number; revenue: number }[];
-  recent: { visitedAt: string; sourceLabel: string; sourceDetail: string | null; device: string; browser: string | null; place: string | null; ipAddress: string | null }[] | null;
+  channels: { channel: string; label: string; orders: number; sharePercent: number; avgOrder: number; revenue: number }[];
+  recent: { visitedAt: string; source?: string; sourceLabel: string; sourceDetail: string | null; deviceCode?: string; device: string; browser: string | null; place: string | null; ipAddress: string | null }[] | null;
 };
 export type ReportTab = "sales" | "events" | "menu" | "inventory" | "finance" | "storefront";
 export type ReportAnswer<T> = { range: RangeEcho; tab: ReportTab; location: string | null; can: { openOrders: boolean }; data: T };

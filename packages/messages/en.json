@@ -1692,5 +1692,56 @@
     "markAs": "Mark as {stage}",
     "changeStage": "Change stage",
     "stageSelect": "Kitchen production stage"
+  },
+  "expenseCategory": {
+    "FOOD": "Food",
+    "LABOUR": "Labour",
+    "TRANSPORT": "Transport",
+    "EQUIPMENT": "Equipment",
+    "VENUE": "Venue",
+    "MISC": "Miscellaneous",
+    "RENT": "Rent",
+    "SALARIES": "Salaries",
+    "UTILITIES": "Utilities",
+    "MARKETING": "Marketing",
+    "MAINTENANCE": "Maintenance",
+    "LICENCES_FEES": "Licences & fees"
+  },
+  "receivableBucket": {
+    "notDue": "Not yet due",
+    "late1to30": "1–30 days late",
+    "late31to60": "31–60 days late",
+    "lateOver60": "Over 60 days late"
+  },
+  "payableBucket": {
+    "age0to30": "0–30 days",
+    "age31to60": "31–60 days",
+    "age61to90": "61–90 days",
+    "ageOver90": "Over 90 days"
+  },
+  "visitSource": {
+    "GOOGLE": "Google",
+    "OTHER_SEARCH": "Other search engine",
+    "WHATSAPP": "WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "FACEBOOK": "Facebook",
+    "QR": "QR code",
+    "EMAIL": "Email",
+    "EMBED": "Embedded on a website",
+    "REFERRAL": "Another website",
+    "CAMPAIGN": "Your own link tag",
+    "DIRECT": "Direct or unknown",
+    "BEFORE_TRACKING": "Before tracking",
+    "UNKNOWN_WEBSITE": "Unknown website"
+  },
+  "visitDevice": {
+    "MOBILE": "Phone",
+    "TABLET": "Tablet",
+    "DESKTOP": "Computer"
+  },
+  "orderChannel": {
+    "STOREFRONT": "Public storefront",
+    "QUOTATION": "Accepted quotation",
+    "TEAM": "Created by your team"
   }
 }

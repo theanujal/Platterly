@@ -8,7 +8,9 @@ import { ExpenseCard, Figure, GREEN, RED, Tiles, useMoney } from "@/components/f
 import { Card, Chips, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { filterExpenses } from "@/lib/expense-filter";
 import { rangeParams, type RangeQuery } from "@/lib/range";
+import { useServerLabels } from "@/lib/use-server-labels";
 import type { ExpenseList, ProfitabilityList, ProfitRow } from "@/lib/types";
 
 const SORTS = ["newest", "profitHigh", "profitLow", "customer"] as const;
@@ -139,13 +141,8 @@ function Expenses({ data }: { data: ExpenseList }) {
   const { inr } = useMoney();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("ALL");
-  const q = search.trim().toLowerCase();
-  const rows = data.expenses.filter((r) => {
-    if (kind === "ORDER" && !r.orderId) return false;
-    if (kind === "COMPANY" && r.orderId) return false;
-    const order = r.orderNumber ? `${r.orderNumber} ${r.customerName ?? ""}` : null;
-    return !q || [r.categoryLabel, r.supplierName, r.notes, order].some((v) => v?.toLowerCase().includes(q));
-  });
+  const labels = useServerLabels();
+  const rows = filterExpenses(data.expenses, kind, search, (code) => labels.expenseCategory(code, ""));
   return (
     <>
       <Text style={styles.detail}>{t("onWeb")}</Text>

@@ -1690,5 +1690,56 @@
     "markAs": "{stage}గా గుర్తించండి",
     "changeStage": "దశ మార్చండి",
     "stageSelect": "కిచెన్ ప్రొడక్షన్ దశ"
+  },
+  "expenseCategory": {
+    "FOOD": "ఆహారం",
+    "LABOUR": "కూలీ",
+    "TRANSPORT": "రవాణా",
+    "EQUIPMENT": "సామగ్రి",
+    "VENUE": "వేదిక",
+    "MISC": "ఇతరాలు",
+    "RENT": "అద్దె",
+    "SALARIES": "జీతాలు",
+    "UTILITIES": "యుటిలిటీ బిల్లులు",
+    "MARKETING": "మార్కెటింగ్",
+    "MAINTENANCE": "మరమ్మతులు",
+    "LICENCES_FEES": "లైసెన్సులు & ఫీజులు"
+  },
+  "receivableBucket": {
+    "notDue": "ఇంకా గడువు రాలేదు",
+    "late1to30": "1–30 రోజులు ఆలస్యం",
+    "late31to60": "31–60 రోజులు ఆలస్యం",
+    "lateOver60": "60 రోజులకు పైగా ఆలస్యం"
+  },
+  "payableBucket": {
+    "age0to30": "0–30 రోజులు",
+    "age31to60": "31–60 రోజులు",
+    "age61to90": "61–90 రోజులు",
+    "ageOver90": "90 రోజులకు పైగా"
+  },
+  "visitSource": {
+    "GOOGLE": "Google",
+    "OTHER_SEARCH": "ఇతర సెర్చ్ ఇంజిన్",
+    "WHATSAPP": "WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "FACEBOOK": "Facebook",
+    "QR": "QR కోడ్",
+    "EMAIL": "ఈమెయిల్",
+    "EMBED": "వెబ్‌సైట్‌లో పొందుపరిచినది",
+    "REFERRAL": "మరో వెబ్‌సైట్",
+    "CAMPAIGN": "మీ స్వంత లింక్ ట్యాగ్",
+    "DIRECT": "నేరుగా లేదా తెలియదు",
+    "BEFORE_TRACKING": "ట్రాకింగ్‌కు ముందు",
+    "UNKNOWN_WEBSITE": "తెలియని వెబ్‌సైట్"
+  },
+  "visitDevice": {
+    "MOBILE": "ఫోన్",
+    "TABLET": "టాబ్లెట్",
+    "DESKTOP": "కంప్యూటర్"
+  },
+  "orderChannel": {
+    "STOREFRONT": "పబ్లిక్ స్టోర్‌ఫ్రంట్",
+    "QUOTATION": "ఆమోదించిన కొటేషన్",
+    "TEAM": "మీ బృందం సృష్టించింది"
   }
 }

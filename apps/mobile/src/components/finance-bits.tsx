@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { useFormatter } from "@/lib/format";
 import { Card, styles } from "@/components/ui";
 import type { ExpenseRow } from "@/lib/types";
+import { useServerLabels } from "@/lib/use-server-labels";
 
 export const GREEN = "#15803d";
 export const RED = "#b91c1c";
@@ -40,15 +41,16 @@ export function Figure({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ExpenseCard({ row }: { row: Pick<ExpenseRow, "categoryLabel" | "amount" | "spentAt" | "paymentMethod" | "supplierName" | "notes"> & Partial<ExpenseRow> }) {
+export function ExpenseCard({ row }: { row: Pick<ExpenseRow, "category" | "categoryLabel" | "amount" | "spentAt" | "paymentMethod" | "supplierName" | "notes"> & Partial<ExpenseRow> }) {
   const t = useTranslations("mobile.finance");
   const method = useTranslations("paymentMethod");
+  const labels = useServerLabels();
   const { inr, day } = useMoney();
   const order = row.orderNumber ? [row.orderNumber, row.customerName].filter(Boolean).join(" · ") : row.orderId === null ? t("company") : null;
   return (
     <Card>
       <View style={styles.row}>
-        <Text style={styles.strong}>{row.categoryLabel}</Text>
+        <Text style={styles.strong}>{labels.expenseCategory(row.category, row.categoryLabel)}</Text>
         <Text style={styles.strong}>{inr(row.amount)}</Text>
       </View>
       <Text style={styles.detail}>{[day(row.spentAt), row.paymentMethod ? (method.has(row.paymentMethod as never) ? method(row.paymentMethod as never) : row.paymentMethod) : null, row.supplierName].filter(Boolean).join(" · ")}</Text>

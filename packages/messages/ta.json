@@ -1690,5 +1690,56 @@
     "markAs": "{stage} எனக் குறி",
     "changeStage": "நிலையை மாற்று",
     "stageSelect": "சமையலறை உற்பத்தி நிலை"
+  },
+  "expenseCategory": {
+    "FOOD": "உணவு",
+    "LABOUR": "கூலி",
+    "TRANSPORT": "போக்குவரத்து",
+    "EQUIPMENT": "உபகரணங்கள்",
+    "VENUE": "இடம்",
+    "MISC": "இதர",
+    "RENT": "வாடகை",
+    "SALARIES": "சம்பளம்",
+    "UTILITIES": "பயன்பாட்டுக் கட்டணங்கள்",
+    "MARKETING": "மார்க்கெட்டிங்",
+    "MAINTENANCE": "பராமரிப்பு",
+    "LICENCES_FEES": "உரிமங்கள் & கட்டணங்கள்"
+  },
+  "receivableBucket": {
+    "notDue": "இன்னும் கெடு வரவில்லை",
+    "late1to30": "1–30 நாட்கள் தாமதம்",
+    "late31to60": "31–60 நாட்கள் தாமதம்",
+    "lateOver60": "60 நாட்களுக்கு மேல் தாமதம்"
+  },
+  "payableBucket": {
+    "age0to30": "0–30 நாட்கள்",
+    "age31to60": "31–60 நாட்கள்",
+    "age61to90": "61–90 நாட்கள்",
+    "ageOver90": "90 நாட்களுக்கு மேல்"
+  },
+  "visitSource": {
+    "GOOGLE": "Google",
+    "OTHER_SEARCH": "பிற தேடுபொறி",
+    "WHATSAPP": "WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "FACEBOOK": "Facebook",
+    "QR": "QR குறியீடு",
+    "EMAIL": "மின்னஞ்சல்",
+    "EMBED": "இணையதளத்தில் உட்பொதிக்கப்பட்டது",
+    "REFERRAL": "வேறு இணையதளம்",
+    "CAMPAIGN": "உங்கள் சொந்த இணைப்புக் குறிச்சொல்",
+    "DIRECT": "நேரடி அல்லது தெரியாதது",
+    "BEFORE_TRACKING": "கண்காணிப்புக்கு முன்",
+    "UNKNOWN_WEBSITE": "தெரியாத இணையதளம்"
+  },
+  "visitDevice": {
+    "MOBILE": "போன்",
+    "TABLET": "டேப்லெட்",
+    "DESKTOP": "கணினி"
+  },
+  "orderChannel": {
+    "STOREFRONT": "பொது இணையக் கடை",
+    "QUOTATION": "ஏற்கப்பட்ட விலைப்புள்ளி",
+    "TEAM": "உங்கள் குழு உருவாக்கியது"
   }
 }

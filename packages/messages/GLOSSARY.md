@@ -199,3 +199,23 @@ Seen in the browser at 1280 and 375 px on 2026-12-04 (Task 6, all six languages)
 | `kitchenDashboard.production.createPo`, the shortfall table | ta | Production Planning at 375 px: button and last column run past the card (English scrolls sideways there too) |
 
 Also seen, other areas: the order page's inventory table (orders area) cuts its last column in ta at 1280; the prep sheet's dish names are unreadable at 375 px in every language including English (issue #163, layout, not wording).
+
+## Server-built labels (languages Part 2, 2026-12-11)
+
+The mobile API sends codes next to the English labels it builds; the app shows these catalogs (`expenseCategory`, `receivableBucket`, `payableBucket`, `visitSource`, `visitDevice`, `orderChannel`). English is the server's text word for word (`src/modules/reports/__tests__/label-catalogs.test.ts`). The web Reports and Finance pages reuse them in L2 area 9. Every row is a draft by Claude and needs native review.
+
+| Term | te | kn | ta | ml | hi |
+|---|---|---|---|---|---|
+| Labour (expense) | కూలీ | ಕೂಲಿ | கூலி | കൂലി | मज़दूरी |
+| Rent | అద్దె | ಬಾಡಿಗೆ | வாடகை | വാടക | किराया |
+| Salaries | జీతాలు | ಸಂಬಳ | சம்பளம் | ശമ്പളം | वेतन |
+| Utilities | యుటిలిటీ బిల్లులు | ಯುಟಿಲಿಟಿ ಬಿಲ್‌ಗಳು | பயன்பாட்டுக் கட்டணங்கள் | യൂട്ടിലിറ്റി ബില്ലുകൾ | बिजली-पानी |
+| Maintenance | మరమ్మతులు | ನಿರ್ವಹಣೆ | பராமரிப்பு | അറ്റകുറ്റപ്പണി | रखरखाव |
+| Licences & fees | లైసెన్సులు & ఫీజులు | ಪರವಾನಗಿ & ಶುಲ್ಕ | உரிமங்கள் & கட்டணங்கள் | ലൈസൻസുകളും ഫീസുകളും | लाइसेंस और फ़ीस |
+| Not yet due | ఇంకా గడువు రాలేదు | ಇನ್ನೂ ಗಡುವು ಬಂದಿಲ್ಲ | இன்னும் கெடு வரவில்லை | ഇനിയും കാലാവധി ആയിട്ടില്ല | अभी देय नहीं |
+| N days late | N రోజులు ఆలస్యం | N ದಿನ ತಡ | N நாட்கள் தாமதம் | N ദിവസം വൈകി | N दिन देर |
+| Phone / Tablet / Computer (device) | ఫోన్ / టాబ్లెట్ / కంప్యూటర్ | ಫೋನ್ / ಟ್ಯಾಬ್ಲೆಟ್ / ಕಂಪ್ಯೂಟರ್ | போன் / டேப்லெட் / கணினி | ഫോൺ / ടാബ്‌ലെറ്റ് / കമ്പ്യൂട്ടർ | फ़ोन / टैबलेट / कंप्यूटर |
+| Website | వెబ్‌సైట్ | ವೆಬ್‌ಸೈಟ್ | இணையதளம் | വെബ്സൈറ്റ് | वेबसाइट |
+| Storefront | స్టోర్‌ఫ్రంట్ | ಸ್ಟೋರ್‌ಫ್ರಂಟ್ | இணையக் கடை | സ്റ്റോർഫ്രണ്ട് | स्टोरफ़्रंट |
+
+Google, WhatsApp, Instagram, Facebook and QR stay in Latin script. Reviewer flags: hi "बिजली-पानी" for Utilities is narrower than the English (gas and internet too); ta "கெடு" (deadline) for "due"; the ta, ml source names are long in the Storefront rows at 375 px.

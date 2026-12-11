@@ -65,6 +65,11 @@ export function computeFinance(
 
 export const RECEIVABLE_BUCKETS = ["Not yet due", "1–30 days late", "31–60 days late", "Over 60 days late"] as const;
 export const PAYABLE_BUCKETS = ["0–30 days", "31–60 days", "61–90 days", "Over 90 days"] as const;
+/** The same buckets as codes, index for index, so the app can show them in the person's language (`receivableBucket.*`, `payableBucket.*`). */
+export const RECEIVABLE_BUCKET_KEYS = ["notDue", "late1to30", "late31to60", "lateOver60"] as const;
+export const PAYABLE_BUCKET_KEYS = ["age0to30", "age31to60", "age61to90", "ageOver90"] as const;
+export type ReceivableBucketKey = (typeof RECEIVABLE_BUCKET_KEYS)[number];
+export type PayableBucketKey = (typeof PAYABLE_BUCKET_KEYS)[number];
 
 export interface ReceivableOrder {
   id: string;
@@ -77,13 +82,13 @@ export interface ReceivableOrder {
 export interface ReceivablesReport {
   total: number;
   orders: number;
-  buckets: { label: string; amount: number; orders: number }[];
+  buckets: { key: ReceivableBucketKey; label: string; amount: number; orders: number }[];
   biggest: ReceivableOrder[];
 }
 
 /** A balance is due on the event date: before it, "not yet due"; after it, aged by how many days late. */
 export function computeReceivables(rows: ReceivableOrder[], now: Date = new Date(), top = 10): ReceivablesReport {
-  const buckets = RECEIVABLE_BUCKETS.map((label) => ({ label: label as string, amount: 0, orders: 0 }));
+  const buckets = RECEIVABLE_BUCKETS.map((label, i) => ({ key: RECEIVABLE_BUCKET_KEYS[i], label: label as string, amount: 0, orders: 0 }));
   const owing = rows.filter((r) => r.balance > 0);
   for (const row of owing) {
     const late = Math.floor((utcDay(now) - utcDay(row.eventDate)) / DAY_MS);
@@ -109,12 +114,12 @@ export interface PayableSupplier {
 export interface PayablesReport {
   total: number;
   suppliers: { supplierId: string; supplierName: string; outstanding: number; oldestDays: number }[];
-  buckets: { label: string; amount: number }[];
+  buckets: { key: PayableBucketKey; label: string; amount: number }[];
 }
 
 /** Payments are applied to the oldest receipts first, so what is left is the newest, and aging shows how old it is. */
 export function computePayables(rows: PayableSupplier[], now: Date = new Date()): PayablesReport {
-  const buckets = PAYABLE_BUCKETS.map((label) => ({ label: label as string, amount: 0 }));
+  const buckets = PAYABLE_BUCKETS.map((label, i) => ({ key: PAYABLE_BUCKET_KEYS[i], label: label as string, amount: 0 }));
   const suppliers: PayablesReport["suppliers"] = [];
   for (const row of rows) {
     let credit = row.paid;

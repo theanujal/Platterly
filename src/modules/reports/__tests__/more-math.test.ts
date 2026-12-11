@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { monthLabel } from "@/modules/reports/report-math";
 import { computeMenuReport } from "@/modules/reports/menu-math";
 import { computeMovements, computePurchases, computeStock, movementCostHint, stockValueHint } from "@/modules/reports/inventory-math";
-import { computeFinance, computePayables, computeReceivables } from "@/modules/reports/finance-math";
+import { computeFinance, computePayables, computeReceivables, PAYABLE_BUCKET_KEYS, PAYABLE_BUCKETS, RECEIVABLE_BUCKET_KEYS, RECEIVABLE_BUCKETS } from "@/modules/reports/finance-math";
 import { computeChannels, computeStorefront, type VisitRow } from "@/modules/reports/storefront-math";
 
 describe("menu report", () => {
@@ -119,6 +119,17 @@ describe("finance report", () => {
     expect(p.suppliers).toEqual([{ supplierId: "s1", supplierName: "Anna", outstanding: 300, oldestDays: 11 }]);
     expect(p.buckets.map((b) => b.amount)).toEqual([300, 0, 0, 0]);
   });
+  it("each receivable and payable bucket carries a code next to its English label, for the app to translate", () => {
+    const now = new Date("2026-10-31T10:00:00Z");
+    const r = computeReceivables([{ id: "a", orderNumber: "a", customerName: "a", eventDate: new Date("2026-10-21"), balance: 10 }], now);
+    expect(r.buckets.map((b) => b.key)).toEqual([...RECEIVABLE_BUCKET_KEYS]);
+    expect(RECEIVABLE_BUCKET_KEYS).toEqual(["notDue", "late1to30", "late31to60", "lateOver60"]);
+    expect(r.buckets.map((b) => b.label)).toEqual([...RECEIVABLE_BUCKETS]);
+    const p = computePayables([{ supplierId: "s", supplierName: "s", received: [{ date: new Date("2026-06-01"), value: 100 }], paid: 0 }], now);
+    expect(p.buckets.map((b) => b.key)).toEqual([...PAYABLE_BUCKET_KEYS]);
+    expect(PAYABLE_BUCKET_KEYS).toEqual(["age0to30", "age31to60", "age61to90", "ageOver90"]);
+    expect(p.buckets.map((b) => b.label)).toEqual([...PAYABLE_BUCKETS]);
+  });
 });
 
 describe("storefront report", () => {
@@ -150,6 +161,17 @@ describe("storefront report", () => {
     expect(r.referralSites).toEqual([{ label: "blog.example", count: 1 }]);
     expect(r.seriesUnit).toBe("day");
     expect(computeStorefront(visits, [], null).seriesUnit).toBe("month");
+  });
+  it("sends codes next to the English labels it builds: series keys, device codes (ties sorted as before), funnel sources, the unknown embed site", () => {
+    const devices = [visit("d1", "QR", "a", { device: "MOBILE" }), visit("d2", "QR", "b", { device: "DESKTOP" }), visit("d3", "QR", "c", { device: "MOBILE" }), visit("d4", "QR", "d", { device: "DESKTOP" }), visit("d5", "EMBED", "e", { device: "TABLET" })];
+    const s = computeStorefront(devices, [{ visitId: null, status: "IN_PROGRESS", currentStep: 1 }], 30);
+    expect(s.devices).toEqual([{ code: "DESKTOP", label: "Computer", count: 2 }, { code: "MOBILE", label: "Phone", count: 2 }, { code: "TABLET", label: "Tablet", count: 1 }]);
+    expect(s.series).toEqual([{ key: "2026-10-04", label: "10-04", visits: 5 }]);
+    expect(computeStorefront(devices, [], null).series).toEqual([{ key: "2026-10", label: monthLabel("2026-10"), visits: 5 }]);
+    expect(s.funnel.find((f) => f.label === "Before tracking")).toMatchObject({ source: null });
+    expect(s.funnel.find((f) => f.label === "QR code")).toMatchObject({ source: "QR" });
+    expect(s.embedSites).toEqual([{ label: "Unknown website", count: 1, unknown: true }]);
+    expect(r.embedSites[0]).not.toHaveProperty("unknown");
   });
   it("orders are split by the door they came through; cancelled ones are left out", () => {
     const rows = computeChannels([

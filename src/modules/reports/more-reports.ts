@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import type { ExpenseCategoryValue } from "@/modules/expenses/profitability";
-import { VISIT_SOURCE_LABEL } from "@/modules/storefront-visits/visit-math";
+import { VISIT_SOURCE_LABEL, type VisitDeviceValue, type VisitSourceValue } from "@/modules/storefront-visits/visit-math";
 import { byLocation, dateFilter, orderScope, scopeWhere, type ReportRange, type ReportScope } from "./reports";
 import { sharedOrAt } from "@/modules/locations/scope";
 import { summariseValuation } from "@/modules/inventory/valuation-math";
@@ -173,8 +173,11 @@ export async function loadFinanceReport(scope: ReportScope, range: ReportRange, 
 
 export interface RecentVisitor {
   visitedAt: Date;
+  /** The codes beside the English names, for the app to translate. */
+  source: VisitSourceValue;
   sourceLabel: string;
   sourceDetail: string | null;
+  deviceCode: VisitDeviceValue;
   device: string;
   browser: string | null;
   place: string;
@@ -206,8 +209,10 @@ export async function loadStorefrontReport(scope: ReportScope, range: ReportRang
     channels: computeChannels(orders.map((o) => ({ fromStorefront: storefrontOrderIds.has(o.id), fromQuotation: o.quotationId !== null, total: Number(o.total), status: o.status }))),
     recent: recent.map<RecentVisitor>((v) => ({
       visitedAt: v.visitedAt,
+      source: v.source,
       sourceLabel: VISIT_SOURCE_LABEL[v.source],
       sourceDetail: v.sourceDetail,
+      deviceCode: v.device,
       device: DEVICE_NAME[v.device],
       browser: v.browser,
       place: [v.city, v.country].filter(Boolean).join(", "),

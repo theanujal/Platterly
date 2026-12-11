@@ -7,11 +7,13 @@ import { OrderRow } from "@/components/order-row";
 import { Button, Card, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { Dashboard } from "@/lib/types";
+import { useServerLabels } from "@/lib/use-server-labels";
 
 /** The web dashboard's essentials for a phone. Caterly leaves out every section the role may not see, so each card shows only when its data came. */
 export default function DashboardScreen() {
   const { state, api } = useAuth();
   const t = useTranslations("mobile.dashboard");
+  const labels = useServerLabels();
   const location = state.status === "signedIn" ? state.me.location.locationId : null;
   const query = useQuery({ queryKey: ["dashboard", location], queryFn: () => api.get<Dashboard>("/dashboard") });
   return (
@@ -32,8 +34,8 @@ export default function DashboardScreen() {
             <Card title={t("workload")}>
               {d.kitchenWorkload.length === 0 ? <Text style={styles.detail}>{t("workloadEmpty")}</Text> : null}
               {d.kitchenWorkload.map((m) => (
-                <View key={m.meal} style={styles.row}>
-                  <Text style={styles.strong}>{m.meal}</Text>
+                <View key={m.mealType} style={styles.row}>
+                  <Text style={styles.strong}>{labels.meal(m.mealType, m.meal)}</Text>
                   <Text style={styles.detail}>{t("guests", { count: m.guests })}</Text>
                 </View>
               ))}

@@ -6,8 +6,8 @@ import type { StorefrontReport } from "../storefront-math";
 
 const sales: SalesReport = { revenue: 75000, orders: 2, averageOrderValue: 37500, confirmedOrders: 1, confirmedOrderValue: 45000, enquiries: 4, converted: 2, conversionRate: 50, quotationsSent: 3, quotationValue: 90000, acceptedQuotationValue: 40000, revenueByMonth: [{ month: "2026-10", label: "Oct 2026", count: 2, guests: 150, revenue: 75000 }] };
 const finance: FinanceReport = { revenue: 1000, expenses: 200, profit: 800, marginPercent: 80, months: [{ month: "2026-10", label: "Oct 2026", revenue: 1000, expenses: 200, profit: 800 }], expensesByCategory: [{ category: "FOOD", label: "Food", amount: 200 }] };
-const receivables: ReceivablesReport = { total: 500, orders: 1, buckets: [{ label: "Not yet due", amount: 500, orders: 1 }], biggest: [{ id: "o1", orderNumber: "ORD-1", customerName: "Asha", eventDate: new Date("2026-12-01"), balance: 500 }] };
-const payables: PayablesReport = { total: 300, suppliers: [{ supplierId: "s", supplierName: "Fresh Mart", outstanding: 300, oldestDays: 5 }], buckets: [{ label: "0-30 days", amount: 300 }] };
+const receivables: ReceivablesReport = { total: 500, orders: 1, buckets: [{ key: "notDue", label: "Not yet due", amount: 500, orders: 1 }], biggest: [{ id: "o1", orderNumber: "ORD-1", customerName: "Asha", eventDate: new Date("2026-12-01"), balance: 500 }] };
+const payables: PayablesReport = { total: 300, suppliers: [{ supplierId: "s", supplierName: "Fresh Mart", outstanding: 300, oldestDays: 5 }], buckets: [{ key: "age0to30", label: "0-30 days", amount: 300 }] };
 
 const col = (sheet: { columns: string[]; rows: unknown[][] }, name: string) => sheet.rows.map((r) => r[sheet.columns.indexOf(name)]);
 

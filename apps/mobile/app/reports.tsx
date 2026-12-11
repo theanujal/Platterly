@@ -11,6 +11,7 @@ import { Card, Chips, Loading, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { rangeParams, type RangeQuery } from "@/lib/range";
 import type { EventsData, FinanceData, InventoryData, MenuData, RangeEcho, ReportAnswer, ReportTab, SalesData, StorefrontData } from "@/lib/types";
+import { useServerLabels } from "@/lib/use-server-labels";
 
 /**
  * The web Reports page, view only: the tabs this person may open (the server decides, as the web page does), the same range, and each tab's sections
@@ -119,6 +120,7 @@ function useWhole() {
 
 function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
+  const labels = useServerLabels();
   const { inr, percent } = useMoney();
   const { whole } = useWhole();
   return (
@@ -140,7 +142,7 @@ function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
         ]}
       />
       <Section title={t("sales.byMonth")} note={t("sales.byMonthNote")}>
-        <BarRows empty={t("nothing")} rows={data.revenueByMonth.map((m) => ({ label: m.label, value: m.revenue, text: inr(m.revenue), sub: t("orders", { count: m.count }) }))} />
+        <BarRows empty={t("nothing")} rows={data.revenueByMonth.map((m) => ({ label: labels.month(m.month, m.label), value: m.revenue, text: inr(m.revenue), sub: t("orders", { count: m.count }) }))} />
       </Section>
     </>
   );
@@ -148,6 +150,7 @@ function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
 
 function Events({ data, open }: { data: EventsData; open: boolean }) {
   const t = useTranslations("mobile.reports");
+  const labels = useServerLabels();
   const { inr, day } = useMoney();
   const { whole } = useWhole();
   return (
@@ -161,7 +164,7 @@ function Events({ data, open }: { data: EventsData; open: boolean }) {
         ]}
       />
       <Section title={t("eventsTab.byMonth")} note={t("eventsTab.byMonthNote")}>
-        <BarRows empty={t("nothing")} rows={data.byMonth.map((m) => ({ label: m.label, value: m.count, text: t("events", { count: m.count }), sub: t("eventsTab.byMonthSub", { guests: whole(m.guests), revenue: inr(m.revenue) }) }))} />
+        <BarRows empty={t("nothing")} rows={data.byMonth.map((m) => ({ label: labels.month(m.month, m.label), value: m.count, text: t("events", { count: m.count }), sub: t("eventsTab.byMonthSub", { guests: whole(m.guests), revenue: inr(m.revenue) }) }))} />
       </Section>
       <Section title={t("eventsTab.byType")}>
         <Rows
@@ -326,6 +329,7 @@ function Inventory({ data }: { data: InventoryData }) {
 function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
   const { inr, percent, day } = useMoney();
+  const labels = useServerLabels();
   const { finance, receivables, payables } = data;
   return (
     <>
@@ -341,7 +345,7 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
         <Rows
           rows={finance.months.map((m) => ({
             key: m.month,
-            title: m.label,
+            title: labels.month(m.month, m.label),
             lines: [
               [t("revenueShort"), inr(m.revenue)],
               [t("finance.expenses"), inr(m.expenses)],
@@ -354,16 +358,16 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
         <BarRows
           empty={t("nothing")}
           rows={finance.months.flatMap((m) => [
-            { label: t("finance.monthRevenue", { month: m.label }), value: m.revenue, text: inr(m.revenue) },
-            { label: t("finance.monthExpenses", { month: m.label }), value: m.expenses, text: inr(m.expenses) },
+            { label: t("finance.monthRevenue", { month: labels.month(m.month, m.label) }), value: m.revenue, text: inr(m.revenue) },
+            { label: t("finance.monthExpenses", { month: labels.month(m.month, m.label) }), value: m.expenses, text: inr(m.expenses) },
           ])}
         />
       </Section>
       <Section title={t("finance.byCategory")}>
-        <BarRows empty={t("nothing")} rows={finance.expensesByCategory.map((c) => ({ label: c.label, value: c.amount, text: inr(c.amount) }))} />
+        <BarRows empty={t("nothing")} rows={finance.expensesByCategory.map((c) => ({ label: labels.expenseCategory(c.category, c.label), value: c.amount, text: inr(c.amount) }))} />
       </Section>
       <Section title={t("finance.receivables")} note={t("finance.receivablesNote")}>
-        <BarRows empty={t("nothing")} rows={receivables.buckets.map((b) => ({ label: b.label, value: b.amount, text: inr(b.amount), sub: t("orders", { count: b.orders }) }))} />
+        <BarRows empty={t("nothing")} rows={receivables.buckets.map((b) => ({ label: labels.receivableBucket(b.key ?? "", b.label), value: b.amount, text: inr(b.amount), sub: t("orders", { count: b.orders }) }))} />
         {receivables.biggest.length > 0 ? (
           <Rows
             rows={receivables.biggest.map((o) => ({
@@ -380,7 +384,7 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
       </Section>
       {byLocation ? null : (
         <Section title={t("finance.payables")} note={t("finance.payablesNote")}>
-          <BarRows empty={t("nothing")} rows={payables.buckets.map((b) => ({ label: b.label, value: b.amount, text: inr(b.amount) }))} />
+          <BarRows empty={t("nothing")} rows={payables.buckets.map((b) => ({ label: labels.payableBucket(b.key ?? "", b.label), value: b.amount, text: inr(b.amount) }))} />
           {payables.suppliers.length > 0 ? (
             <Rows
               rows={payables.suppliers.map((s) => ({
@@ -404,14 +408,16 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
   const { inr, percent } = useMoney();
   const { whole } = useWhole();
   const format = useFormatter();
+  const labels = useServerLabels();
+  const source = (v: { source?: string; sourceLabel: string }) => (v.source ? labels.visitSource(v.source, v.sourceLabel) : v.sourceLabel);
   const s = data.storefront;
   const counts = (rows: { label: string; count: number }[]) => rows.map((d) => ({ label: d.label, value: d.count, text: whole(d.count) }));
   const channels = (
     <Section title={t("storefront.channels")} note={t("storefront.channelsNote")}>
       <Rows
         rows={data.channels.map((c) => ({
-          key: c.label,
-          title: c.label,
+          key: c.channel,
+          title: labels.orderChannel(c.channel, c.label),
           lines: [
             [t("menu.ordersCol"), whole(c.orders)],
             [t("menu.share"), `${c.sharePercent}%`],
@@ -435,10 +441,10 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
         ]}
       />
       <Section title={t("storefront.sources")} note={t("storefront.sourcesNote")}>
-        <BarRows empty={t("storefront.noVisits")} rows={s.bySource.map((r) => ({ label: r.label, value: r.visits, text: `${whole(r.visits)} (${r.sharePercent}%)`, sub: t("visitors", { count: r.visitors }) }))} />
+        <BarRows empty={t("storefront.noVisits")} rows={s.bySource.map((r) => ({ label: labels.visitSource(r.source, r.label), value: r.visits, text: `${whole(r.visits)} (${r.sharePercent}%)`, sub: t("visitors", { count: r.visitors }) }))} />
       </Section>
       <Section title={s.seriesUnit === "day" ? t("storefront.byDay") : t("storefront.byMonth")}>
-        <BarRows empty={t("storefront.noVisits")} rows={s.series.map((p) => ({ label: p.label, value: p.visits, text: whole(p.visits) }))} />
+        <BarRows empty={t("storefront.noVisits")} rows={s.series.map((p) => ({ label: s.seriesUnit === "month" && p.key ? labels.month(p.key, p.label) : p.label, value: p.visits, text: whole(p.visits) }))} />
       </Section>
       <Section title={t("storefront.funnel")} note={t("storefront.funnelNote")}>
         <BarRows
@@ -454,7 +460,7 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
           <Rows
             rows={s.funnel.map((r) => ({
               key: r.label,
-              title: r.label,
+              title: r.source === undefined ? r.label : labels.visitSource(r.source, r.label),
               lines: [
                 [t("storefront.visits"), whole(r.visits)],
                 [t("storefront.startedCol"), whole(r.started)],
@@ -468,7 +474,7 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
       </Section>
       {channels}
       <Section title={t("storefront.devices")}>
-        <BarRows empty={t("storefront.noVisitsShort")} rows={counts(s.devices)} />
+        <BarRows empty={t("storefront.noVisitsShort")} rows={counts(s.devices.map((d) => ({ ...d, label: d.code ? labels.visitDevice(d.code, d.label) : d.label })))} />
       </Section>
       <Section title={t("storefront.browsers")}>
         <BarRows empty={t("storefront.noVisitsShort")} rows={counts(s.browsers)} />
@@ -479,7 +485,7 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
       {s.embedSites.length > 0 || s.referralSites.length > 0 || s.campaignTags.length > 0 ? (
         <>
           <Section title={t("storefront.frames")}>
-            <BarRows empty={t("none")} rows={counts(s.embedSites)} />
+            <BarRows empty={t("none")} rows={counts(s.embedSites.map((d) => (d.unknown ? { ...d, label: labels.unknownWebsite() } : d)))} />
           </Section>
           <Section title={t("storefront.referrals")}>
             <BarRows empty={t("none")} rows={counts(s.referralSites)} />
@@ -497,8 +503,8 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
               key: `${v.visitedAt}-${n}`,
               title: format.dateTime(new Date(v.visitedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }),
               lines: [
-                [v.sourceDetail && v.sourceLabel !== v.sourceDetail ? `${v.sourceLabel} (${v.sourceDetail})` : v.sourceLabel, ""],
-                [`${v.device}${v.browser ? `, ${v.browser}` : ""}`, v.place || "—"],
+                [v.sourceDetail && v.sourceLabel !== v.sourceDetail ? `${source(v)} (${v.sourceDetail})` : source(v), ""],
+                [`${v.deviceCode ? labels.visitDevice(v.deviceCode, v.device) : v.device}${v.browser ? `, ${v.browser}` : ""}`, v.place || "—"],
                 [t("storefront.ip"), v.ipAddress ?? "—"],
               ],
             }))}

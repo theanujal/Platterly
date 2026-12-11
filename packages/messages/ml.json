@@ -1690,5 +1690,56 @@
     "markAs": "{stage} ആയി മാറ്റുക",
     "changeStage": "ഘട്ടം മാറ്റുക",
     "stageSelect": "അടുക്കള പ്രൊഡക്ഷൻ ഘട്ടം"
+  },
+  "expenseCategory": {
+    "FOOD": "ഭക്ഷണം",
+    "LABOUR": "കൂലി",
+    "TRANSPORT": "ഗതാഗതം",
+    "EQUIPMENT": "ഉപകരണങ്ങൾ",
+    "VENUE": "വേദി",
+    "MISC": "മറ്റുള്ളവ",
+    "RENT": "വാടക",
+    "SALARIES": "ശമ്പളം",
+    "UTILITIES": "യൂട്ടിലിറ്റി ബില്ലുകൾ",
+    "MARKETING": "മാർക്കറ്റിംഗ്",
+    "MAINTENANCE": "അറ്റകുറ്റപ്പണി",
+    "LICENCES_FEES": "ലൈസൻസുകളും ഫീസുകളും"
+  },
+  "receivableBucket": {
+    "notDue": "ഇനിയും കാലാവധി ആയിട്ടില്ല",
+    "late1to30": "1–30 ദിവസം വൈകി",
+    "late31to60": "31–60 ദിവസം വൈകി",
+    "lateOver60": "60 ദിവസത്തിലധികം വൈകി"
+  },
+  "payableBucket": {
+    "age0to30": "0–30 ദിവസം",
+    "age31to60": "31–60 ദിവസം",
+    "age61to90": "61–90 ദിവസം",
+    "ageOver90": "90 ദിവസത്തിലധികം"
+  },
+  "visitSource": {
+    "GOOGLE": "Google",
+    "OTHER_SEARCH": "മറ്റ് സെർച്ച് എഞ്ചിൻ",
+    "WHATSAPP": "WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "FACEBOOK": "Facebook",
+    "QR": "QR കോഡ്",
+    "EMAIL": "ഇമെയിൽ",
+    "EMBED": "വെബ്സൈറ്റിൽ ഉൾച്ചേർത്തത്",
+    "REFERRAL": "മറ്റൊരു വെബ്സൈറ്റ്",
+    "CAMPAIGN": "നിങ്ങളുടെ സ്വന്തം ലിങ്ക് ടാഗ്",
+    "DIRECT": "നേരിട്ട് അല്ലെങ്കിൽ അജ്ഞാതം",
+    "BEFORE_TRACKING": "ട്രാക്കിംഗിന് മുമ്പ്",
+    "UNKNOWN_WEBSITE": "അജ്ഞാത വെബ്സൈറ്റ്"
+  },
+  "visitDevice": {
+    "MOBILE": "ഫോൺ",
+    "TABLET": "ടാബ്‌ലെറ്റ്",
+    "DESKTOP": "കമ്പ്യൂട്ടർ"
+  },
+  "orderChannel": {
+    "STOREFRONT": "പൊതു സ്റ്റോർഫ്രണ്ട്",
+    "QUOTATION": "സ്വീകരിച്ച ക്വട്ടേഷൻ",
+    "TEAM": "നിങ്ങളുടെ ടീം സൃഷ്ടിച്ചത്"
   }
 }

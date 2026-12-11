@@ -33,6 +33,8 @@ const tally = <T,>(items: T[], keyOf: (item: T) => string | null) => {
 };
 
 export interface FunnelRow {
+  /** The source, or null for journeys that started with no recorded visit ("Before tracking"). */
+  source: VisitSourceValue | null;
   /** A source label, or "Before tracking" for journeys that started with no recorded visit. */
   label: string;
   visits: number;
@@ -56,19 +58,23 @@ export interface StorefrontReport {
   submitted: number;
   conversionPercent: number | null;
   bySource: SourceRow[];
-  series: { label: string; visits: number }[];
+  /** `key` is the day ("2026-10-04") or month ("2026-10") the bar counts, so the app can name it in the person's language. */
+  series: { key: string; label: string; visits: number }[];
   seriesUnit: "day" | "month";
-  devices: { label: string; count: number }[];
+  devices: { code: VisitDeviceValue; label: string; count: number }[];
   browsers: { label: string; count: number }[];
   countries: { label: string; count: number }[];
   cities: { label: string; count: number }[];
-  embedSites: { label: string; count: number }[];
+  /** `unknown` marks the "Unknown website" row (a frame whose site was not recorded). */
+  embedSites: { label: string; count: number; unknown?: true }[];
   referralSites: { label: string; count: number }[];
   campaignTags: { label: string; count: number }[];
   funnel: FunnelRow[];
 }
 
-const DEVICE_LABEL: Record<VisitDeviceValue, string> = { MOBILE: "Phone", TABLET: "Tablet", DESKTOP: "Computer" };
+export const DEVICE_LABEL: Record<VisitDeviceValue, string> ={ MOBILE: "Phone", TABLET: "Tablet", DESKTOP: "Computer" };
+const DEVICE_BY_LABEL = Object.fromEntries(Object.entries(DEVICE_LABEL).map(([code, label]) => [label, code])) as Record<string, VisitDeviceValue>;
+const UNKNOWN_WEBSITE = "Unknown website";
 
 export function computeStorefront(visits: VisitRow[], drafts: DraftRow[], rangeDays: number | null): StorefrontReport {
   const visitors = new Set(visits.map((v) => v.visitorKey));
@@ -91,19 +97,19 @@ export function computeStorefront(visits: VisitRow[], drafts: DraftRow[], rangeD
   }
 
   // Funnel: a journey is credited to the source of the visit it started from (only visits inside the range count).
-  const funnelMap = new Map<string, FunnelRow>();
-  const rowFor = (label: string) => {
-    const row = funnelMap.get(label) ?? { label, visits: 0, started: 0, reachedReview: 0, submitted: 0, conversionPercent: null };
-    funnelMap.set(label, row);
+  const funnelMap = new Map<VisitSourceValue | null, FunnelRow>();
+  const rowFor = (source: VisitSourceValue | null) => {
+    const row = funnelMap.get(source) ?? { source, label: source ? VISIT_SOURCE_LABEL[source] : "Before tracking", visits: 0, started: 0, reachedReview: 0, submitted: 0, conversionPercent: null };
+    funnelMap.set(source, row);
     return row;
   };
-  for (const v of visits) rowFor(VISIT_SOURCE_LABEL[v.source]).visits += 1;
+  for (const v of visits) rowFor(v.source).visits += 1;
   let started = 0;
   let submitted = 0;
   for (const d of drafts) {
     const source = d.visitId ? sourceOf.get(d.visitId) : undefined;
     if (d.visitId && !source) continue; // came from a visit outside the range
-    const row = rowFor(source ? VISIT_SOURCE_LABEL[source] : "Before tracking");
+    const row = rowFor(source ?? null);
     row.started += 1;
     started += 1;
     if (d.status === "COMPLETED" || d.currentStep >= 3) row.reachedReview += 1;
@@ -124,13 +130,14 @@ export function computeStorefront(visits: VisitRow[], drafts: DraftRow[], rangeD
     bySource: [...sourceRows.entries()]
       .map(([source, r]) => ({ source, label: VISIT_SOURCE_LABEL[source], visits: r.visits, visitors: r.keys.size, sharePercent: Math.round((r.visits / visits.length) * 100) }))
       .sort((a, b) => b.visits - a.visits),
-    series: [...seriesMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => ({ label: daily ? key.slice(5) : monthLabel(key), visits: count })),
+    series: [...seriesMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => ({ key, label: daily ? key.slice(5) : monthLabel(key), visits: count })),
     seriesUnit: daily ? "day" : "month",
-    devices: tally(visits, (v) => DEVICE_LABEL[v.device]),
+    // Tallied by label as before (same order on the web), with the code put back beside it.
+    devices: tally(visits, (v) => DEVICE_LABEL[v.device]).map((d) => ({ code: DEVICE_BY_LABEL[d.label], ...d })),
     browsers: tally(visits, (v) => v.browser),
     countries: tally(visits, (v) => v.country),
     cities: tally(visits, (v) => v.city),
-    embedSites: tally(visits, (v) => (v.source === "EMBED" ? (v.sourceDetail ?? "Unknown website") : null)),
+    embedSites: tally(visits, (v) => (v.source === "EMBED" ? (v.sourceDetail ?? UNKNOWN_WEBSITE) : null)).map((s) => (s.label === UNKNOWN_WEBSITE ? { ...s, unknown: true as const } : s)),
     referralSites: tally(visits, label("REFERRAL")),
     campaignTags: tally(visits, label("CAMPAIGN")),
     funnel,
