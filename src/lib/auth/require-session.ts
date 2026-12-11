@@ -69,6 +69,9 @@ export async function requireOrg(organizationId: string) {
  *
  * Chunk 20: unless `allowLocked`, a kitchen with an ended trial / paid period is redirected to `/subscribe`.
  *
+ * #154: unless `allowSuspended`, a business that Ops or the Platform set to SUSPENDED or DEACTIVATED is redirected to
+ * `/business-suspended`. The plan-ended screen and the billing door pass it too, so a suspended owner can still renew (Sharath, 2026-12-11).
+ *
  * Chunk 5 Group 5.2 — two additions on top of the above:
  *  - `provisionTenantForNewUser` now returns `{ organizationId: null }` for
  *    a user with a pending team invitation (see that function's own
@@ -80,20 +83,21 @@ export async function requireOrg(organizationId: string) {
  *    is the single enforcement point for "a disabled teammate is locked out
  *    of every caterer-facing route," not a check scattered per-page.
  */
-export async function requireActiveOrganization(options: { allowLocked?: boolean } = {}) {
+export async function requireActiveOrganization(options: { allowLocked?: boolean; allowSuspended?: boolean } = {}) {
   const session = await requireSession();
   let organizationId = session.session.activeOrganizationId;
-  let membership: { organizationId: string; disabledAt: Date | null } | null = null;
+  let membership: { organizationId: string; disabledAt: Date | null; organization?: { status: string } | null } | null = null;
+  const select = { organizationId: true, disabledAt: true, organization: { select: { status: true } } } as const;
 
   if (organizationId) {
     membership = await prisma.member.findFirst({
       where: { userId: session.user.id, organizationId },
-      select: { organizationId: true, disabledAt: true },
+      select,
     });
   } else {
     membership = await prisma.member.findFirst({
       where: { userId: session.user.id },
-      select: { organizationId: true, disabledAt: true },
+      select,
     });
     if (!membership) {
       const provisioned = await provisionTenantForNewUser(session.user.id);
@@ -112,7 +116,7 @@ export async function requireActiveOrganization(options: { allowLocked?: boolean
       }
       membership = await prisma.member.findFirstOrThrow({
         where: { organizationId: provisioned.organizationId },
-        select: { organizationId: true, disabledAt: true },
+        select,
       });
     }
     await auth.api.setActiveOrganization({
@@ -126,6 +130,10 @@ export async function requireActiveOrganization(options: { allowLocked?: boolean
   if (!membership || membership.disabledAt) {
     forbidden();
   }
+
+  // #154: a suspended or closed business reaches only the notice (and, through allowSuspended, the renew screens).
+  const status = membership.organization?.status;
+  if (!options.allowSuspended && (status === "SUSPENDED" || status === "DEACTIVATED")) redirect("/business-suspended");
 
   // Chunk 20: a kitchen whose trial or paid period has run out can sign in but reach nothing except the payment
   // screen (`/plan-ended`, which passes allowLocked). This is the one place every page and Server Action goes through.

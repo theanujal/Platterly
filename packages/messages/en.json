@@ -873,6 +873,14 @@
       "askAdmin": "Ask your Admin to renew the plan. Everything you built is safe and waiting."
     }
   },
+  "businessSuspended": {
+    "metaTitle": "Business suspended — Caterly",
+    "suspendedTitle": "This business is suspended",
+    "suspendedBody": "The Platterly team has paused access to this business. Nothing is deleted. Contact the Platterly team to find out why and how to restore it.",
+    "closedTitle": "This business is closed",
+    "closedBody": "This business has been closed on Platterly. Contact the Platterly team if you think this is a mistake.",
+    "openStore": "Open the Platterly Store"
+  },
   "dashboard": {
     "metaTitle": "Dashboard — Caterly",
     "header": {

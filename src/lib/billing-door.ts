@@ -9,7 +9,7 @@ import { storeManageUrl } from "@/lib/platform/config";
  * kitchen is locked, or back to the dashboard.
  */
 export async function sendToBilling(): Promise<never> {
-  const { organizationId } = await requireActiveOrganization({ allowLocked: true });
+  const { organizationId } = await requireActiveOrganization({ allowLocked: true, allowSuspended: true });
   if (await hasPermission({ tenant: ["edit"] }, organizationId)) redirect(storeManageUrl());
   const { locked } = await getEntitlements(organizationId);
   redirect(locked ? "/plan-ended" : "/dashboard");

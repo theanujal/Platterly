@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * Platterly Store, and everyone else is told to ask them (AJ, 2026-11-14). No sidebar, only Sign out.
  */
 export default async function PlanEndedPage() {
-  const { organizationId } = await requireActiveOrganization({ allowLocked: true });
+  const { organizationId } = await requireActiveOrganization({ allowLocked: true, allowSuspended: true });
   const [entitlements, canRenew] = await Promise.all([getEntitlements(organizationId), hasPermission({ tenant: ["edit"] }, organizationId)]);
   if (!entitlements.locked) redirect("/dashboard");
   const t = await getTranslations("pages.planEnded");

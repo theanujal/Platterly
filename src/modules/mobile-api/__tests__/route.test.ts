@@ -23,6 +23,10 @@ describe("mobileRoute: the web helpers' interrupts become JSON errors", () => {
     expect(await body(await call(async () => redirect("/plan-ended")))).toMatchObject({ status: 403, error: { code: "organization_locked" } });
   });
 
+  it("a suspended or closed business (redirect to /business-suspended) is 403 organization_suspended (#154)", async () => {
+    expect(await body(await call(async () => redirect("/business-suspended")))).toMatchObject({ status: 403, error: { code: "organization_suspended" } });
+  });
+
   it("no business yet (an invitation or the set-up page) is 403 no_organization", async () => {
     expect(await body(await call(async () => redirect("/invitations/abc/accept")))).toMatchObject({ status: 403, error: { code: "no_organization" } });
     expect(await body(await call(async () => redirect("/kitchenlogin/setting-up")))).toMatchObject({ status: 403, error: { code: "no_organization" } });

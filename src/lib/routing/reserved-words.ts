@@ -10,6 +10,7 @@ export const RESERVED_PATH_SEGMENTS = [
   "unsubscribe",
   "subscribe",
   "plan-ended",
+  "business-suspended",
   "audit-log",
   "reports",
   "sw.js",

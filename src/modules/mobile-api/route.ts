@@ -4,7 +4,7 @@ import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { getAccessFallbackHTTPStatus, isHTTPAccessFallbackError } from "next/dist/client/components/http-access-fallback/http-access-fallback";
 
-type ErrorCode = "signed_out" | "organization_locked" | "no_organization" | "forbidden" | "not_found";
+type ErrorCode = "signed_out" | "organization_locked" | "organization_suspended" | "no_organization" | "forbidden" | "not_found";
 
 export const mobileError = (status: number, code: ErrorCode | string, message: string) => Response.json({ error: { code, message } }, { status, headers: { "cache-control": "no-store" } });
 
@@ -12,6 +12,7 @@ export const mobileError = (status: number, code: ErrorCode | string, message: s
 function fromRedirect(path: string): Response {
   if (path === "/") return mobileError(401, "signed_out", "Your session has ended. Sign in again.");
   if (path === "/plan-ended") return mobileError(403, "organization_locked", "This business's plan has ended.");
+  if (path === "/business-suspended") return mobileError(403, "organization_suspended", "This business is suspended or closed. Contact the Platterly team.");
   if (path.startsWith("/invitations/") || path === "/kitchenlogin/setting-up") return mobileError(403, "no_organization", "You are not part of a business yet.");
   return mobileError(403, "forbidden", "You can't do this.");
 }
