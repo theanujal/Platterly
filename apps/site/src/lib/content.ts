@@ -65,8 +65,15 @@ export async function getPricing(): Promise<PricingData> {
   return pricingFromPlans((await fromOps())?.plans);
 }
 
+/** A bare 10-digit Indian mobile number gets +91: Ops held "7624964646", so tel: and wa.me links missed the country. */
+export const withIndiaCode = (n: string) => {
+  const digits = n.replace(/\s/g, "");
+  return /^[6-9]\d{9}$/.test(digits) ? `+91 ${digits}` : n;
+};
+
 export async function getContact(): Promise<Contact> {
-  return (await fromOps())?.contact ?? CONTACT;
+  const contact = (await fromOps())?.contact ?? CONTACT;
+  return { ...contact, phone: withIndiaCode(contact.phone), whatsapp: withIndiaCode(contact.whatsapp) };
 }
 
 /** The scripts AJ switched on in Ops (Website, Scripts). They are never in this repo's files: no Ops content, no scripts. */

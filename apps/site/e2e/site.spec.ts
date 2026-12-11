@@ -70,6 +70,11 @@ test("catering: every section, the pricing figures and the ten questions", async
   await expect(pricing).toContainText("₹3,000");
   await expect(pricing).toContainText("₹33,000 a year");
   await expect(pricing).toContainText("GST");
+  // WhatsApp: only what works today (one-tap sends from the kitchen's own number, team alerts)
+  const whatsapp = page.locator("section[aria-labelledby=whatsapp]");
+  await expect(whatsapp.getByRole("heading", { name: "Works with the WhatsApp you already use" })).toBeVisible();
+  await expect(whatsapp.getByRole("listitem")).toHaveCount(2);
+  await expect(whatsapp).toContainText("on your own number");
   // the ten questions open and close
   const questions = page.locator("section[aria-labelledby=faq] button[aria-expanded]");
   await expect(questions).toHaveCount(10);
@@ -77,7 +82,7 @@ test("catering: every section, the pricing figures and the ten questions", async
   await expect(questions.first()).toHaveAttribute("aria-expanded", "true");
   await questions.first().click();
   await expect(questions.first()).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("link", { name: "Start for free" }).first()).toHaveAttribute("href", APP);
+  await expect(page.getByRole("link", { name: "Start your 7-day free trial" }).first()).toHaveAttribute("href", APP);
 });
 
 test("the gradient loads, and the product visuals are the real screens, each with a description", async ({ page, request }) => {
@@ -254,7 +259,7 @@ test("blog: a list with topic filters, an article with its own page, and a feed"
   await expect(page).toHaveURL(/\/blog\/plan-a-multi-day-wedding-menu\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How to plan a multi-day wedding menu without losing track");
   await expect(page.getByRole("heading", { name: "Count adults and children separately" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Get started for free" }).last()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start your 7-day free trial" }).last()).toBeVisible();
   const rss = await (await request.get("/blog/rss.xml")).text();
   expect(rss).toContain("<title>How to plan a multi-day wedding menu without losing track</title>");
   const missing = await request.get("/blog/not-a-post/");
@@ -316,7 +321,7 @@ test("Calendly's look: midnight buttons, one palette on every page, and the prod
   await page.goto("/");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Get Started", exact: true })).toHaveCSS("background-color", MIDNIGHT);
-  await expect(page.getByRole("main").getByRole("link", { name: "Get started for free" }).first()).toHaveCSS("background-color", MIDNIGHT);
+  await expect(page.getByRole("main").getByRole("link", { name: "Start your 7-day free trial" }).first()).toHaveCSS("background-color", MIDNIGHT);
   expect(await header.getByRole("link", { name: "Get Started", exact: true }).evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(100); // a full pill, not the 8px corners of the page buttons
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "72px");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-weight", "500");
@@ -449,7 +454,7 @@ test("the Catering closing band is just the heading, copy and its two buttons", 
   const band = page.locator("section", { has: page.locator("#final") });
   await band.scrollIntoViewIfNeeded();
   await expect(band.getByRole("heading", { name: "Your next event shouldn't start with another spreadsheet." })).toBeVisible();
-  await expect(band.getByRole("link", { name: /Start for free/ })).toBeVisible();
+  await expect(band.getByRole("link", { name: /Start your 7-day free trial/ })).toBeVisible();
   await expect(band.getByRole("link", { name: "Book a demo" })).toBeVisible();
   await expect(band.locator("figure")).toHaveCount(0);
   await expect(band.locator("img")).toHaveCount(0);

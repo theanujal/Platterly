@@ -38,7 +38,7 @@ export default async function HomePage() {
             {HOME.hero.copy}
           </p>
           <div style={d(240)} className="enter mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <ButtonLink href={SITE.appUrl}>Get started for free</ButtonLink>
+            <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
             <ButtonLink href="/caterly" variant="outline">
               Explore Caterly <ArrowRight className="size-5" aria-hidden />
             </ButtonLink>
@@ -60,7 +60,7 @@ export default async function HomePage() {
               {HOME_STEPS.title}
             </h2>
             <p className="text-lg leading-relaxed text-slate-gray sm:text-xl">{HOME_STEPS.copy}</p>
-            <ButtonLink href={SITE.appUrl}>Start for free</ButtonLink>
+            <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
           </Reveal>
           <StepCards steps={HOME_STEPS.steps} />
         </div>
@@ -82,10 +82,10 @@ export default async function HomePage() {
 
       {/* 04 The closing call to action: the Caterly page's band, with wording that belongs to Platterly, not to one product */}
       <ClosingBand eyebrow="Get started" title="Let's make running your food business simpler.">
-        <p className="text-slate-gray">Platterly builds simple software for food businesses. Get started for free, or talk to us and we will show you around.</p>
+        <p className="text-slate-gray">Platterly builds simple software for food businesses. Start with a 7-day free trial, no card needed, or talk to us and we will show you around.</p>
         <div className="flex flex-wrap justify-center gap-3">
           <ButtonLink href={SITE.appUrl}>
-            Get started for free <ArrowRight className="size-5" aria-hidden />
+            Start your 7-day free trial <ArrowRight className="size-5" aria-hidden />
           </ButtonLink>
           <ButtonLink href="/talk-to-us/" variant="outline">
             Talk to us

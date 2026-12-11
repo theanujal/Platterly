@@ -43,7 +43,7 @@ export default async function TalkToUsPage() {
             <p className="text-lg font-medium">Rather start right away?</p>
             <p className="mt-1 text-slate-gray">You can create your account and look around on your own.</p>
             <div className="mt-4">
-              <ButtonLink href={SITE.appUrl}>Get started for free</ButtonLink>
+              <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
             </div>
           </div>
         </Reveal>

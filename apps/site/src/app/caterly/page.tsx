@@ -123,6 +123,23 @@ export default async function CateringPage() {
         </Reveal>
       </section>
 
+      {/* 06 WhatsApp */}
+      <section aria-labelledby="whatsapp" className="mx-auto w-full max-w-[1328px] px-5 pb-20 sm:px-8 md:pb-28">
+        <Reveal className="mx-auto max-w-3xl rounded-[32px] bg-badge-fill p-8 ring-1 ring-brand/10 sm:p-12">
+          <h2 id="whatsapp" className="h-section text-center">
+            {CATERING.whatsapp.title}
+          </h2>
+          <ul className="mt-8 flex flex-col gap-4">
+            {CATERING.whatsapp.items.map((text) => (
+              <li key={text} className="flex gap-3 text-lg leading-relaxed text-slate-gray">
+                <Check className="mt-1.5 size-5 shrink-0 text-brand" aria-hidden />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+      </section>
+
       {/* 07 Pricing */}
       <Panel label="pricing-title" id="pricing" className="px-4 py-20 sm:px-10 md:py-28">
         <div className="mx-auto max-w-[1328px]">
@@ -222,7 +239,7 @@ export default async function CateringPage() {
         <p className="text-slate-gray">{CATERING.cta.copy}</p>
         <div className="flex flex-wrap justify-center gap-3">
           <ButtonLink href={SITE.appUrl}>
-            Start for free <ArrowRight className="size-5" aria-hidden />
+            Start your 7-day free trial <ArrowRight className="size-5" aria-hidden />
           </ButtonLink>
           <ButtonLink href="/talk-to-us/" variant="outline">Book a demo</ButtonLink>
         </div>

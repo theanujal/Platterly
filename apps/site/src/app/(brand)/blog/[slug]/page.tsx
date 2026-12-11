@@ -87,7 +87,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             <p className="h-sub">Run your next event in one place</p>
             <p className="mt-2 text-slate-gray">Seven days free, no card needed.</p>
           </div>
-          <ButtonLink href={SITE.appUrl}>Get started for free</ButtonLink>
+          <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
         </div>
       </section>
       {related.length > 0 && (

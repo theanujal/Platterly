@@ -103,7 +103,7 @@ export default function AboutPage() {
               or use the <Link className="underline underline-offset-4" href="/contact/">contact page</Link>.
             </p>
           </div>
-          <ButtonLink href={SITE.appUrl}>Get started for free</ButtonLink>
+          <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
         </div>
       </section>
     </>

@@ -26,7 +26,7 @@ describe("pricingFromPlans", () => {
   it("shows a new paid plan with its price, yearly saving, highlights and the GST note", () => {
     const data = pricingFromPlans([trial, plan({ name: "Cross Platform", priceMonthly: 4999, priceAnnual: 39999, description: "all the upcoming features", highlights: ["everything upcoming"] })]);
     expect(data.note).toContain("GST (18%)");
-    expect(data.plans[0]).toMatchObject({ name: "Free Trial", price: "₹0", per: "for 14 days", cta: "Start Free", featured: false });
+    expect(data.plans[0]).toMatchObject({ name: "Free Trial", price: "₹0", per: "for 14 days", cta: "Start 14-day free trial", featured: false });
     expect(data.plans[1]).toMatchObject({ name: "Cross Platform", price: "₹4,999", per: "per month + GST", blurb: "all the upcoming features", features: ["everything upcoming"], cta: "Get Started", featured: true });
     expect(data.plans[1].yearly).toBe("or ₹39,999 a year + GST, which saves ₹19,989");
   });

@@ -38,6 +38,14 @@ export const CATERING = {
       { title: "Outdoor Caterers", text: "Coordinate menus, transport and event requirements." },
     ],
   },
+  // Only what works today: sends to customers from inside Caterly stay on the Upcoming page until they are built.
+  whatsapp: {
+    title: "Works with the WhatsApp you already use",
+    items: [
+      "Send a quotation, your menu link or a follow-up to a customer in one tap. It opens in WhatsApp on your own number, already written.",
+      "Your team gets WhatsApp alerts for a new order, an order sent to the kitchen, a menu approved, a payment received, tomorrow's events and a weekly overdue reminder.",
+    ],
+  },
   faq: {
     title: "Frequently asked questions.",
     items: [
@@ -69,7 +77,7 @@ export const PRICING = {
       per: "for 7 days",
       blurb: "Try the whole product with your own data. No card needed.",
       features: ["Full access to every feature", "Your customers, events, menus and orders", "Kitchen dashboard and team access", "Invoices and payment tracking"],
-      cta: "Start Free",
+      cta: "Start 7-day free trial",
       featured: false,
     },
     {

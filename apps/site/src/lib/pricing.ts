@@ -61,7 +61,7 @@ export function pricingFromPlans(plans: OpsPlan[] | undefined): PricingData {
         blurb: p.description ?? "",
         ...(p.isTrial ? {} : yearly ? { yearly } : {}),
         features: p.highlights,
-        cta: p.isTrial ? "Start Free" : "Get Started",
+        cta: p.isTrial ? `Start ${p.trialDurationDays ?? 7}-day free trial` : "Get Started",
         ...(p.isTrial ? {} : { code: p.code, hasYearly: p.priceAnnual !== null }),
         featured: !p.isTrial && (explicit ? p.featured === true : paid.length === 1),
       };
