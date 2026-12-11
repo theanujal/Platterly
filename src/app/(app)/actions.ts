@@ -28,10 +28,12 @@ export async function searchOrdersAction(query: string): Promise<GlobalSearchRes
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const { organizationId } = await requireActiveOrganization();
+  const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["view"] }, organizationId);
 
-  const orders = await listOrders(organizationId, { search: trimmed, take: 8 });
+  // Same location as the Orders page: a member held to one location must not see other locations' orders here (#153).
+  const { locationId } = await getActiveLocation(organizationId, session.user.id);
+  const orders = await listOrders(organizationId, { search: trimmed, take: 8, locationId });
   const showTotal = await canSee("orderPrices", organizationId);
 
   return orders.map((order) => ({
