@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
 import { Markdown } from "@/components/markdown";
-import { Reveal } from "@/components/reveal";
 import { ButtonLink } from "@/components/ui";
 import { OPEN_GRAPH, SITE } from "@/content/site";
 import type { PostDoc } from "@/content/types";
@@ -77,9 +76,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             </div>
           </div>
         </header>
-        <Reveal className="prose-legal mx-auto w-full max-w-3xl px-5 py-16 sm:px-8 md:py-24">
+        {/* no fade-in: a fade waiting for a share of a long post never fires (#175, as #172 on the policy pages) */}
+        <div className="prose-legal mx-auto w-full max-w-3xl px-5 py-16 sm:px-8 md:py-24">
           <Markdown>{post.body}</Markdown>
-        </Reveal>
+        </div>
       </article>
       <section aria-label="Try Caterly by Platterly" className="mx-auto w-full max-w-3xl px-5 sm:px-8">
         <div className="flex flex-col items-start justify-between gap-6 rounded-[28px] bg-badge-fill ring-1 ring-brand/10 p-8 sm:flex-row sm:items-center sm:p-10">

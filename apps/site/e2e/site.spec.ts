@@ -559,6 +559,15 @@ test("long policy texts are readable on phones and desktops after scrolling to t
   }
 });
 
+test("a blog post's text shows at once on phones and desktops, without scrolling (#175)", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/blog/plan-a-multi-day-wedding-menu/");
+    // no scroll on purpose: the old fade-in waited for 15% of the text to be on screen, which a long post never reaches
+    await expect.poll(() => page.locator("article .prose-legal").evaluate((el) => getComputedStyle(el).opacity), { message: `at ${width}` }).toBe("1");
+  }
+});
+
 test("the WhatsApp button uses the phone number when there is no WhatsApp number", async ({ page }) => {
   await page.goto("/");
   const link = page.getByRole("link", { name: "Chat with Platterly on WhatsApp" });
