@@ -3,11 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { assertKitchenAtMyLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { getMenuSelection } from "@/modules/menu-approvals/menu-approval";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Menu Approval — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("menuApprovals.meta");
+  return { title: t("detail"), robots: { index: false, follow: false } };
+}
 
 export default async function MenuApprovalDetailPage({
   params,

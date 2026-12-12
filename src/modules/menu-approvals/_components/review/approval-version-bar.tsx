@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowLeft, Eye } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "./approval-format";
 import type { VersionView } from "./types";
@@ -22,32 +24,32 @@ export function ApprovalVersionBar({
   onToggleCompare: () => void;
   onBack: () => void;
 }) {
+  const t = useTranslations("menuApprovalReview.version");
+  const locale = useLocale() as Locale;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
         <span className="flex items-center gap-2 font-medium text-warning">
           <Eye className="size-4" />
           {shownVersion
-            ? `Viewing Version ${shownVersion.versionNumber}${shownVersion.sentAt ? `, sent ${formatDateTime(shownVersion.sentAt)}` : ""} — read only`
-            : `Version ${viewVersion} wasn't found.`}
+            ? shownVersion.sentAt
+              ? t("viewingSent", { number: shownVersion.versionNumber, date: formatDateTime(shownVersion.sentAt, locale) })
+              : t("viewing", { number: shownVersion.versionNumber })
+            : t("notFound", { number: viewVersion })}
         </span>
         <span className="flex flex-wrap items-center gap-2">
           {shownVersion && (
             <Button type="button" variant={compareOn ? "default" : "outline"} size="md" disabled={!versionHasDishIds} aria-pressed={compareOn} onClick={onToggleCompare}>
-              {compareOn ? "Hide Compare" : "Compare with current"}
+              {compareOn ? t("hideCompare") : t("compare")}
             </Button>
           )}
           <Button type="button" variant="outline" size="md" onClick={onBack}>
             <ArrowLeft data-icon="inline-start" />
-            Back to current
+            {t("back")}
           </Button>
         </span>
       </div>
-      {shownVersion && !versionHasDishIds && (
-        <p className="text-xs text-muted-foreground">
-          This version was sent before dishes were saved by id, so it can be viewed but not compared dish by dish.
-        </p>
-      )}
+      {shownVersion && !versionHasDishIds && <p className="text-xs text-muted-foreground">{t("noDishIds")}</p>}
     </>
   );
 }

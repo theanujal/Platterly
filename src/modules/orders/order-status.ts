@@ -113,15 +113,7 @@ export const MENU_SELECTION_STATUS_TONE: Record<MenuSelectionStatus, Tone> = {
 /** The order of the menu approval statuses in a picker (workflow order). */
 export const MENU_SELECTION_STATUS_ORDER: MenuSelectionStatus[] = ["DRAFT", "SENT_TO_CUSTOMER", "CUSTOMER_REVIEWING", "CHANGES_REQUESTED", "CUSTOMER_APPROVED", "FINAL_LOCKED"];
 
-/** One line on what each menu approval status means, for the banner on the Order's menu tab and the Menu Approval tab. */
-export const MENU_SELECTION_STATUS_HINT: Record<MenuSelectionStatus, string> = {
-  DRAFT: "The team is reviewing the menu. Nothing has gone to the customer yet.",
-  SENT_TO_CUSTOMER: "The menu is with the customer for approval.",
-  CUSTOMER_REVIEWING: "An updated menu is with the customer for approval.",
-  CHANGES_REQUESTED: "The customer asked for changes. The team updates the menu and sends it again.",
-  CUSTOMER_APPROVED: "The customer approved the menu. Send it to the kitchen when everything is ready.",
-  FINAL_LOCKED: "The menu is final and with the kitchen.",
-};
+// What each menu approval status means (the Menu Approval tab's header line): `menuApprovalReview.hint.<status>`.
 
 const ORDER_STATUS_HINT: Record<OrderStatus, string> = {
   PENDING_REVIEW: "Team to review menu & items.",

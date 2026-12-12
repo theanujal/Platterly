@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { toast } from "@/components/ui/toaster";
 import type { MealSelection } from "@/components/catalog/menu-planning-section";
 import { priceMeals } from "@/modules/orders/meal-pricing";
@@ -15,6 +18,13 @@ import type { ApprovalPending, FoodDialogTarget, MenuApprovalReviewProps, Review
 export interface ReviewNavigation {
   openVersion(versionNumber: number): void;
   backToCurrent(): void;
+}
+
+type Translate = (key: string, values?: Record<string, string>) => string;
+
+/** "Select food items for dinner on 2026-03-05, …": the meal named from `mealType`, lower-cased as English always showed it; the date stays as stored. */
+export function emptyMealError(entry: Pick<MealSelection, "mealType" | "date">, t: Translate, tMeal: (key: string) => string, locale: Locale) {
+  return t("controller.emptyMeal", { meal: tMeal(entry.mealType).toLocaleLowerCase(intlLocale(locale)), date: entry.date });
 }
 
 /**
@@ -36,6 +46,9 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
     viewVersion,
   } = data;
   const router = useRouter();
+  const t = useTranslations("menuApprovalReview");
+  const tMeal = useTranslations("mealType");
+  const locale = useLocale() as Locale;
   const [entries, setEntries] = useState<MealSelection[]>(initialEntries);
   const [dirty, setDirty] = useState(false);
   const [menuPreference, setMenuPreference] = useState(initialPreference);
@@ -111,13 +124,13 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
 
   async function savePlan() {
     if (entries.length === 0) {
-      setError("Select at least one meal.");
+      setError(t("controller.noMeal"));
       return false;
     }
     if (!dirty) return true;
     const emptyMeal = entries.find((e) => e.menuId && !e.items.some((i) => i.itemType === "MENU_ITEM"));
     if (emptyMeal) {
-      setError(`Select food items for ${emptyMeal.mealType.toLowerCase()} on ${emptyMeal.date}, or remove the meal.`);
+      setError(emptyMealError(emptyMeal, t as Translate, tMeal as (key: string) => string, locale));
       return false;
     }
     const result = await actions.saveMealPlan(menuSelectionId, planPayload());
@@ -135,7 +148,7 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
     const ok = await savePlan();
     setPending(null);
     if (!ok) return;
-    toast.success("Menu saved."); // #128: the button alone gave no sign the save worked
+    toast.success(t("controller.saved")); // #128: the button alone gave no sign the save worked
     router.refresh();
   }
 
@@ -185,7 +198,7 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
     setError(null);
     const value = Number(pricePerPlate);
     if (pricePerPlate.trim() === "" || !Number.isFinite(value) || value < 0) {
-      setError("Enter a price per plate of zero or more.");
+      setError(t("controller.badPrice"));
       return;
     }
     setPending("price");

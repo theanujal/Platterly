@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
+import { KeyedError } from "@/lib/errors";
 import { ORDER_STATUS_LABEL, MENU_SELECTION_STATUS_LABEL } from "@/modules/orders/order-status";
 import { syncOrderStatus, lockMenuSelection, runHandoffTransaction } from "./menu-approval";
 import { ensureOrderMenuSelection, revokeOutstandingApprovalLinks } from "./approval-link";
@@ -15,7 +16,8 @@ import type { KitchenProductionStatus, MenuSelectionStatus, OrderStatus } from "
 
 const formatMoney = (amount: number) => `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export class ManualStatusChangeError extends Error {}
+/** A refused hand-made change. `message` is the English; a `key` under `menuApprovalReview.errors` words it in the person's language. */
+export class ManualStatusChangeError extends KeyedError {}
 
 export const MANUAL_REASON_MIN_LENGTH = 5;
 
@@ -44,21 +46,21 @@ export async function changeStatusManually(
 ) {
   const reason = input.reason.trim();
   if (reason.length < MANUAL_REASON_MIN_LENGTH) {
-    throw new ManualStatusChangeError("Write a reason for the change (at least a few words), so the team can see why it was made.");
+    throw new ManualStatusChangeError("Write a reason for the change (at least a few words), so the team can see why it was made.", { key: "menuApprovalReview.errors.reasonRequired" });
   }
 
   let selectionId = input.menuSelectionId ?? null;
   let orderId: string;
   if (selectionId) {
     const found = await prisma.menuSelection.findFirstOrThrow({ where: { id: selectionId, organizationId }, include: { event: { select: { orderId: true } } } });
-    if (!found.event.orderId) throw new ManualStatusChangeError("This menu isn't attached to an order.");
+    if (!found.event.orderId) throw new ManualStatusChangeError("This menu isn't attached to an order.", { key: "menuApprovalReview.errors.notAttached" });
     orderId = found.event.orderId;
   } else if (input.orderId) {
     orderId = input.orderId;
     const existing = await prisma.menuSelection.findFirst({ where: { organizationId, event: { orderId } }, orderBy: { createdAt: "asc" }, select: { id: true } });
     selectionId = existing?.id ?? (await ensureOrderMenuSelection(organizationId, orderId, input.actorUserId))?.id ?? null;
   } else {
-    throw new ManualStatusChangeError("Say which order to change.");
+    throw new ManualStatusChangeError("Say which order to change.", { key: "menuApprovalReview.errors.whichOrder" });
   }
 
   // The whole change (menu approval, order, invoice, history, note, audit) is one transaction under the menu's row lock (or the
@@ -69,15 +71,15 @@ export async function changeStatusManually(
     else await tx.$queryRaw`SELECT "id" FROM "order" WHERE "id" = ${orderId} AND "organizationId" = ${organizationId} FOR UPDATE`;
 
     const order = await tx.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { status: true } });
-    if (order.status === "COMPLETED") throw new ManualStatusChangeError(ORDER_COMPLETED_MESSAGE); // a completed order is closed
+    if (order.status === "COMPLETED") throw new ManualStatusChangeError(ORDER_COMPLETED_MESSAGE, { key: "orders.errors.orderCompleted" }); // a completed order is closed
 
     // An order that can't have a menu approval yet (no Event Type): only its own status can be written.
     if (!selectionId) {
-      if (input.target.kind !== "ORDER") throw new ManualStatusChangeError("This order has no menu approval yet.");
+      if (input.target.kind !== "ORDER") throw new ManualStatusChangeError("This order has no menu approval yet.", { key: "menuApprovalReview.errors.noApprovalYet" });
       if (order.status === input.target.status) return { unchanged: true as const };
       // Sent to Kitchen with no menu approval to read: only recorded stock can show the kitchen has started. Forward and Cancelled are not a way back.
       if (order.status === "SENT_TO_KITCHEN" && input.target.status !== "COMPLETED" && input.target.status !== "CANCELLED" && (await kitchenWorkStarted(tx, organizationId, orderId, null))) {
-        throw new ManualStatusChangeError(KITCHEN_STARTED_MESSAGE);
+        throw new ManualStatusChangeError(KITCHEN_STARTED_MESSAGE, { key: "orders.errors.kitchenStarted" });
       }
       await tx.order.update({ where: { id: orderId }, data: { status: input.target.status } });
       if (input.target.status === "CANCELLED") afterCommit.push(() => returnAllOrderItems(organizationId, orderId, input.actorUserId));
@@ -105,7 +107,7 @@ export async function changeStatusManually(
     // An order whose own status says Sent to Kitchen counts as with the kitchen even if its approval record disagrees (no stale status).
     const staleKitchenOrder = selection.status !== "FINAL_LOCKED" && order.status === "SENT_TO_KITCHEN" && wanted.menu !== "FINAL_LOCKED";
     if (staleKitchenOrder || isMoveBack({ menu: selection.status, stage: selection.kitchenProductionStatus }, { menu: wanted.menu, stage: nextStage })) {
-      if (await kitchenWorkStarted(tx, organizationId, orderId, { id: selectionId, stage: selection.kitchenProductionStatus })) throw new ManualStatusChangeError(KITCHEN_STARTED_MESSAGE);
+      if (await kitchenWorkStarted(tx, organizationId, orderId, { id: selectionId, stage: selection.kitchenProductionStatus })) throw new ManualStatusChangeError(KITCHEN_STARTED_MESSAGE, { key: "orders.errors.kitchenStarted" });
     }
 
     // A status change can't stand in for the customer's approval of a new price (Decision 14). Moving forward to Customer Approved or
@@ -116,8 +118,11 @@ export async function changeStatusManually(
       const seen = (lastSent?.snapshot as ApprovalSnapshot | null)?.total;
       const priced = await tx.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { total: true } });
       if (typeof seen === "number" && Math.abs(Number(priced.total) - seen) > 0.005) {
+        const was = formatMoney(seen);
+        const now = formatMoney(Number(priced.total));
         throw new ManualStatusChangeError(
-          `The price has changed since the customer last saw this menu (it was ${formatMoney(seen)}, it is now ${formatMoney(Number(priced.total))}). Send the updated menu and let the customer approve it; a status change can't replace that approval.`,
+          `The price has changed since the customer last saw this menu (it was ${was}, it is now ${now}). Send the updated menu and let the customer approve it; a status change can't replace that approval.`,
+          { key: "menuApprovalReview.errors.priceChanged", params: { was, now } },
         );
       }
     }
@@ -131,7 +136,7 @@ export async function changeStatusManually(
         lockedAt: wanted.menu === "FINAL_LOCKED" ? (selection.lockedAt ?? new Date()) : null,
       },
     });
-    if (claimed.count === 0) throw new ManualStatusChangeError("This order was just changed by someone else. Refresh and try again.");
+    if (claimed.count === 0) throw new ManualStatusChangeError("This order was just changed by someone else. Refresh and try again.", { key: "menuApprovalReview.errors.orderChanged" });
 
     // The customer's link must not outlive the status it was for. Going back to editing also retires the version that was out.
     if (wanted.menu === "DRAFT" || wanted.menu === "CHANGES_REQUESTED") await revokeOutstandingApprovalLinks(organizationId, selectionId, { supersede: true }, tx);

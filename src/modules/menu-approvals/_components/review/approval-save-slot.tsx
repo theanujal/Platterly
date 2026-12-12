@@ -34,5 +34,4 @@ export const UnsavedOrderEditsProvider = UnsavedOrderEditsContext.Provider;
 export function useUnsavedOrderEdits() {
   return useContext(UnsavedOrderEditsContext);
 }
-
-export const UNSAVED_ORDER_EDITS_MESSAGE = "You have unsaved changes on this order. Save them first so the customer sees them, then send the menu.";
+// The refusal's words: `menuApprovalReview.errors.unsavedOrderEdits` (order-menu-approval-tab.tsx).

@@ -12,7 +12,7 @@ export const ORDER_COMPLETED_MESSAGE = "This order is completed, so it can't be 
 
 export class OrderCompletedError extends ValidationError {
   constructor() {
-    super(ORDER_COMPLETED_MESSAGE);
+    super(ORDER_COMPLETED_MESSAGE, { key: "orders.errors.orderCompleted" });
     this.name = "OrderCompletedError";
   }
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { ShoppingBasket } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
 import { StatusPanel, type StatusHistoryEntry } from "@/app/(app)/orders/_components/status-panel";
 import {
   MENU_SELECTION_STATUS_ORDER,
@@ -18,7 +19,6 @@ import type { ActionResult, VersionView } from "./types";
  */
 export function ApprovalStatusCard({
   status,
-  statusLabel,
   currentVersion,
   orderCompleted,
   canChange = true,
@@ -30,7 +30,6 @@ export function ApprovalStatusCard({
 }: {
   showPrices?: boolean;
   status: MenuSelectionStatus;
-  statusLabel: string;
   currentVersion: number;
   /** The order is completed: closed, so the status can't be changed by hand. */
   orderCompleted: boolean;
@@ -43,24 +42,30 @@ export function ApprovalStatusCard({
   onChange: (value: string, reason: string) => Promise<ActionResult>;
 }) {
   const tMenu = useTranslations("menuApprovalStatus");
+  const t = useTranslations("menuApprovalReview.status");
+  const locale = useLocale() as Locale;
   const lastSent = versions[0];
   return (
     <StatusPanel
       compact
       idPrefix="menu-status"
-      title="Menu Approval Status"
+      title={t("title")}
       historyName="approval"
       icon={ShoppingBasket}
       currentLabel={tMenu(status)}
       currentTone={MENU_SELECTION_STATUS_TONE[status]}
-      description={`Version ${currentVersion} · ${lastSent ? `Sent to customer ${formatDateTime(lastSent.sentAt ?? lastSent.createdAt)}` : "Not sent to customer yet."}`}
+      description={
+        lastSent
+          ? t("sent", { number: currentVersion, date: formatDateTime(lastSent.sentAt ?? lastSent.createdAt, locale) })
+          : t("notSent", { number: currentVersion })
+      }
       options={MENU_SELECTION_STATUS_ORDER.map((value) => ({ value, label: tMenu(value) }))}
       currentValue={status}
       canChange={!orderCompleted && canChange}
       onChange={onChange}
       history={history}
       historyExtra={(close) => (
-        <ApprovalVersionRows versions={versions} currentVersion={currentVersion} status={status} statusLabel={statusLabel} onOpenVersion={onOpenVersion} onOpened={close} showPrices={showPrices} />
+        <ApprovalVersionRows versions={versions} currentVersion={currentVersion} status={status} onOpenVersion={onOpenVersion} onOpened={close} showPrices={showPrices} />
       )}
     />
   );

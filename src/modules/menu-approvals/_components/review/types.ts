@@ -79,7 +79,6 @@ export interface ReviewCapabilities {
 export interface MenuApprovalReviewProps {
   menuSelectionId: string;
   status: MenuSelectionStatus;
-  statusLabel: string;
   /** The order is completed: closed, so the menu status can't be changed by hand either. */
   orderCompleted?: boolean;
   currentVersion: number;

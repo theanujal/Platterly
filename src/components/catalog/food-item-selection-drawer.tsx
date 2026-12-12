@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { Check, Loader2, Puzzle, Search, UtensilsCrossed } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -45,10 +46,13 @@ interface FoodItemSelectionDrawerProps {
   loadPickerData: (menuId: string) => Promise<MenuPickerData | null>;
 }
 
+const bold = (chunks: React.ReactNode) => <span className="font-semibold">{chunks}</span>;
+
 const formatInr = (amount: number) => `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 function FoodTypeBadge({ foodType }: { foodType: "VEGETARIAN" | "NON_VEGETARIAN" }) {
-  return foodType === "VEGETARIAN" ? <Badge variant="success">Veg</Badge> : <Badge variant="danger">Non-Veg</Badge>;
+  const t = useTranslations("menuPlanner.drawer");
+  return foodType === "VEGETARIAN" ? <Badge variant="success">{t("veg")}</Badge> : <Badge variant="danger">{t("nonVeg")}</Badge>;
 }
 
 function Thumb({ src, alt }: { src: string | null; alt: string }) {
@@ -104,6 +108,11 @@ export function FoodItemSelectionDrawer({
   loadPickerData,
   hidePrices = false,
 }: FoodItemSelectionDrawerProps) {
+  const t = useTranslations("menuPlanner.drawer");
+  const tDishes = useTranslations("menuPlanner.dishes");
+  const tCommon = useTranslations("common");
+  // The server names the uncategorised section "Other Items" (categoryId null): that one shows in the person's language, kitchen categories as typed.
+  const sectionName = (section: { categoryId: string | null; categoryName: string }) => (section.categoryId === null ? tDishes("otherItems") : section.categoryName);
   const [data, setData] = useState<MenuPickerData | null>(null);
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
@@ -172,6 +181,7 @@ export function FoodItemSelectionDrawer({
     .map((section, index) => ({ section, index, items: section.items.filter((i) => matches(i.name)) }))
     .filter(({ section, items }) => items.length > 0 && (section.categoryId ?? "other") === effectiveCategory);
   const visibleAddOns = effectiveCategory === "ADDONS" ? (data?.addOns ?? []).filter((a) => matches(a.name)) : [];
+  const activeSection = sections.find((s) => (s.categoryId ?? "other") === effectiveCategory);
   const visibleItems = visibleSections.flatMap(({ items, index }) => items.map((item) => ({ item, index })));
   const allVisibleSelected = visibleItems.length > 0 && visibleItems.every(({ item }) => picked.includes(item.id));
 
@@ -238,8 +248,8 @@ export function FoodItemSelectionDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-4xl">
         <SheetHeader className="gap-3 border-b border-border p-5 pr-14">
-          <SheetTitle className="text-lg">Select Menu Items</SheetTitle>
-          <SheetDescription className="sr-only">Choose the dishes and add-ons for {menuName}.</SheetDescription>
+          <SheetTitle className="text-lg">{t("title")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("description", { menu: menuName })}</SheetDescription>
           <div className="flex items-center gap-3">
             {data?.image ? (
               // eslint-disable-next-line @next/next/no-img-element -- catalog uploads are plain /uploads files, same as the rest of the app
@@ -251,18 +261,16 @@ export function FoodItemSelectionDrawer({
             )}
             <div className="min-w-0">
               <p className="truncate text-base font-semibold">{menuName}</p>
-              <p className="text-sm text-muted-foreground">{data?.description || "Select the items you want to include in this menu."}</p>
-              {vegOnly && <p className="text-xs text-muted-foreground">Showing vegetarian dishes only.</p>}
+              <p className="text-sm text-muted-foreground">{data?.description || t("fallbackDescription")}</p>
+              {vegOnly && <p className="text-xs text-muted-foreground">{t("vegOnly")}</p>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="relative min-w-[12rem] flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search food items…" className="w-full pl-9" />
+              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} className="w-full pl-9" />
             </div>
-            <span className="shrink-0 text-sm text-muted-foreground">
-              {totalSelected} item{totalSelected === 1 ? "" : "s"} selected
-            </span>
+            <span className="shrink-0 text-sm text-muted-foreground">{t("footer", { items: totalSelected, addOns: 0 })}</span>
             <Button
               type="button"
               variant="outline"
@@ -272,7 +280,7 @@ export function FoodItemSelectionDrawer({
                 setAddOnIds([]);
               }}
             >
-              Clear All
+              {t("clearAll")}
             </Button>
           </div>
         </SheetHeader>
@@ -282,7 +290,7 @@ export function FoodItemSelectionDrawer({
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
         ) : sections.length === 0 && data.addOns.length === 0 ? (
-          <p className="flex-1 py-10 text-center text-sm text-muted-foreground">This menu has no food items yet.</p>
+          <p className="flex-1 py-10 text-center text-sm text-muted-foreground">{t("empty")}</p>
         ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-1 sm:gap-4 sm:p-5">
             {/*
@@ -293,13 +301,13 @@ export function FoodItemSelectionDrawer({
               this container's own edges, since the ring paints outside the
               button's border box. `p-1` gives it room.
             */}
-            <nav className="flex min-h-0 flex-row gap-1 overflow-x-auto p-1 sm:flex-col sm:overflow-x-visible sm:overflow-y-auto" aria-label="Categories">
+            <nav className="flex min-h-0 flex-row gap-1 overflow-x-auto p-1 sm:flex-col sm:overflow-x-visible sm:overflow-y-auto" aria-label={t("categories")}>
               {sections.map((section) => {
                 const key = section.categoryId ?? "other";
                 return (
                   <button key={key} type="button" onClick={() => setActiveCategory(key)} className={railItemClass(effectiveCategory === key)}>
                     <UtensilsCrossed className="size-4 shrink-0" />
-                    <span className="flex-1 truncate">{section.categoryName}</span>
+                    <span className="flex-1 truncate">{sectionName(section)}</span>
                     <span className={railBadgeClass(effectiveCategory === key)}>{section.items.length}</span>
                   </button>
                 );
@@ -307,7 +315,7 @@ export function FoodItemSelectionDrawer({
               {data.addOns.length > 0 && (
                 <button type="button" onClick={() => setActiveCategory("ADDONS")} className={railItemClass(effectiveCategory === "ADDONS")}>
                   <Puzzle className="size-4 shrink-0" />
-                  <span className="flex-1 truncate">Add-ons</span>
+                  <span className="flex-1 truncate">{tDishes("addOns")}</span>
                   <span className={railBadgeClass(effectiveCategory === "ADDONS")}>{data.addOns.length}</span>
                 </button>
               )}
@@ -316,16 +324,16 @@ export function FoodItemSelectionDrawer({
             <div className="flex min-h-0 flex-col overflow-y-auto rounded-xl border border-border bg-card">
               {effectiveCategory !== "ADDONS" && (
                 <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-3">
-                  <h3 className="text-base font-semibold">{sections.find((s) => (s.categoryId ?? "other") === effectiveCategory)?.categoryName ?? "Items"}</h3>
+                  <h3 className="text-base font-semibold">{activeSection ? sectionName(activeSection) : t("items")}</h3>
                   <button type="button" onClick={toggleSelectAll} className="flex items-center gap-2 text-sm font-medium" disabled={visibleItems.length === 0}>
                     <Box checked={allVisibleSelected} />
-                    Select All
+                    {t("selectAll")}
                   </button>
                 </div>
               )}
 
               {visibleSections.length === 0 && visibleAddOns.length === 0 && (
-                <p className="p-6 text-center text-sm text-muted-foreground">No food items match your search.</p>
+                <p className="p-6 text-center text-sm text-muted-foreground">{t("noMatch")}</p>
               )}
 
               {visibleSections.map(({ section, index, items }) => {
@@ -336,10 +344,9 @@ export function FoodItemSelectionDrawer({
                   <div key={section.categoryId ?? "other"} className="flex flex-col" data-testid={`picker-section-${section.categoryName}`}>
                     {needed !== null && (
                       <div className="flex items-center justify-between gap-2 border-b border-border bg-muted px-4 py-2">
-                        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Included items</span>
+                        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("included")}</span>
                         <Badge variant={met ? "success" : "warning"}>
-                          {regular}/{section.maxSelection}
-                          {!met ? ` · pick ${needed - regular} more` : ""}
+                          {met ? t("picked", { picked: String(regular), max: String(section.maxSelection) }) : t("pickedShort", { picked: String(regular), max: String(section.maxSelection), count: String(needed - regular) })}
                         </Badge>
                       </div>
                     )}
@@ -369,7 +376,7 @@ export function FoodItemSelectionDrawer({
                                   <span className="truncate text-sm font-medium">{item.name}</span>
                                   {isExtra && (
                                     <span>
-                                      <Badge variant="warning">{hidePrices ? "Extra" : `Extra · ${formatInr(item.price * guestCount)}`}</Badge>
+                                      <Badge variant="warning">{hidePrices ? t("extra") : t("extraPrice", { amount: formatInr(item.price * guestCount) })}</Badge>
                                     </span>
                                   )}
                                 </span>
@@ -389,7 +396,7 @@ export function FoodItemSelectionDrawer({
               {visibleAddOns.length > 0 && (
                 <div className="flex flex-col" data-testid="picker-addons">
                   <div className="border-b border-border bg-muted px-4 py-2">
-                    <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Add-ons (Optional)</span>
+                    <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("addOnsOptional")}</span>
                   </div>
                   <Table>
                     <TableBody className="[&_tr:last-child]:border-0">
@@ -415,7 +422,13 @@ export function FoodItemSelectionDrawer({
                               <span className="flex min-w-0 flex-col">
                                 <span className="truncate text-sm font-medium">{addOn.name}</span>
                                 <span className="text-xs text-muted-foreground">
-                                  {addOn.included ? "Included in package" : hidePrices ? (addOn.priceType === "PER_PLATE" ? "Charged per plate" : "Charged once") : addOn.priceType === "PER_PLATE" ? `${formatInr(addOn.price)} / plate · ${formatInr(addOn.price * guestCount)} for ${guestCount} guests` : `${formatInr(addOn.price)} flat`}
+                                  {addOn.included
+                                    ? t("includedInPackage")
+                                    : hidePrices
+                                      ? t(addOn.priceType === "PER_PLATE" ? "perPlateCharge" : "onceCharge")
+                                      : addOn.priceType === "PER_PLATE"
+                                        ? t("perPlatePrice", { price: formatInr(addOn.price), total: formatInr(addOn.price * guestCount), count: String(guestCount) })
+                                        : t("flatPrice", { price: formatInr(addOn.price) })}
                                 </span>
                               </span>
                             </TableCell>
@@ -432,22 +445,19 @@ export function FoodItemSelectionDrawer({
 
         <SheetFooter className="flex-row flex-wrap items-center justify-between gap-3 border-t border-border p-4 sm:p-5">
           <div className="min-w-0 text-sm">
-            <p className="font-semibold">
-              {totalSelected} item{totalSelected === 1 ? "" : "s"} selected
-              {addOnIds.length > 0 ? ` · ${addOnIds.length} add-on${addOnIds.length === 1 ? "" : "s"}` : ""}
-            </p>
+            <p className="font-semibold">{t("footer", { items: totalSelected, addOns: addOnIds.length })}</p>
             {!canSave && (
               <p className="text-xs text-warning" data-testid="picker-shortfall">
-                {shortfalls.map((s) => `Pick ${s.missing} more from ${s.name}`).join(" · ")}
+                {shortfalls.map((s) => t("pickMoreFrom", { count: String(s.missing), name: s.name })).join(" · ")}
               </p>
             )}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="button" disabled={!canSave || !data} onClick={handleSave}>
-              Save Items
+              {t("save")}
             </Button>
           </div>
         </SheetFooter>
@@ -457,18 +467,17 @@ export function FoodItemSelectionDrawer({
             {extraPrompt && (
               <>
                 <DialogHeader>
-                  <DialogTitle>Add Extra Item?</DialogTitle>
-                  <DialogDescription>
-                    {extraPrompt.cap} item{extraPrompt.cap === 1 ? " is" : "s are"} included from “{extraPrompt.categoryName}”, and you have picked them all.
-                  </DialogDescription>
+                  <DialogTitle>{t("extraTitle")}</DialogTitle>
+                  <DialogDescription>{t("extraIncluded", { cap: extraPrompt.cap, category: extraPrompt.categoryName })}</DialogDescription>
                 </DialogHeader>
                 <p className="text-sm">
-                  <span className="font-semibold">{extraPrompt.name}</span> will be added as an extra item, charged for every guest{hidePrices ? "." : <>: {formatInr(extraPrompt.price)} × {guestCount} guests ={" "}
-                  <span className="font-semibold">{formatInr(extraPrompt.price * guestCount)}</span>.</>}
+                  {hidePrices
+                    ? t.rich("extraBodyNoPrice", { name: extraPrompt.name, b: bold })
+                    : t.rich("extraBody", { name: extraPrompt.name, price: formatInr(extraPrompt.price), count: String(guestCount), total: formatInr(extraPrompt.price * guestCount), b: bold })}
                 </p>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setExtraPrompt(null)}>
-                    Cancel
+                    {tCommon("cancel")}
                   </Button>
                   <Button
                     type="button"
@@ -477,7 +486,7 @@ export function FoodItemSelectionDrawer({
                       setExtraPrompt(null);
                     }}
                   >
-                    Add as Extra Item
+                    {t("addExtra")}
                   </Button>
                 </DialogFooter>
               </>

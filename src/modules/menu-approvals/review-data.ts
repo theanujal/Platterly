@@ -9,7 +9,6 @@ import { getOrder } from "@/modules/orders/order";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { listMenus } from "@/modules/menus/menu";
 import { parseCustomCharges, sumCustomCharges } from "@/modules/orders/custom-charges";
-import { MENU_SELECTION_STATUS_LABEL } from "@/modules/orders/order-status";
 import type { MealSelection } from "@/components/catalog/menu-planning-section";
 import type { MenuApprovalReviewProps } from "./_components/review/types";
 
@@ -141,7 +140,6 @@ export async function loadMenuApprovalReviewData(
   return {
     menuSelectionId: menuSelection.id,
     status: menuSelection.status,
-    statusLabel: MENU_SELECTION_STATUS_LABEL[menuSelection.status],
     orderCompleted: order.status === "COMPLETED",
     currentVersion: menuSelection.currentVersion,
     lockedAt: menuSelection.lockedAt,

@@ -71,7 +71,7 @@ describe("loadMenuApprovalReviewData", () => {
 
     expect(data.menuSelectionId).toBe(selection.id);
     expect(data.status).toBe("DRAFT");
-    expect(data.statusLabel).toBe("Needs Review");
+    expect(data).not.toHaveProperty("statusLabel"); // the review words the status in the person's language (menuApprovalStatus)
     expect(data.orderCompleted).toBe(false);
     expect(data.currentVersion).toBe(1);
     expect(data.header).toMatchObject({ orderId: order.id, customer: "Alpha Customer", guests: 120, kitchen: null });
@@ -101,7 +101,6 @@ describe("loadMenuApprovalReviewData", () => {
     const data = (await loadMenuApprovalReviewData(org.id, loaded, { viewVersion: 1 }))!;
 
     expect(data.status).toBe("SENT_TO_CUSTOMER");
-    expect(data.statusLabel).toBe("Awaiting Customer Approval");
     expect(data.versions).toHaveLength(1);
     expect(data.versions[0]).toMatchObject({ versionNumber: 1, superseded: false });
     expect(data.versions[0].snapshot?.customerName).toBe("Beta Customer");

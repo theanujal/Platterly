@@ -1,6 +1,7 @@
 "use client";
 
 import { Send, Undo2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
 import type { ApprovalPending } from "./types";
@@ -41,6 +42,7 @@ export function ApprovalActionBar({
   onApprove: () => void;
   children?: React.ReactNode;
 }) {
+  const t = useTranslations("menuApprovalReview.actions");
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="menu-approval-actions">
       {children}
@@ -48,29 +50,29 @@ export function ApprovalActionBar({
         <>
           {showSave && (
             <Button type="button" variant="outline" disabled={pending !== null || !dirty} onClick={onSave}>
-              {pending === "save" ? "Saving…" : "Save Changes"}
+              {pending === "save" ? t("saving") : t("save")}
             </Button>
           )}
           <Button type="button" disabled={pending !== null} onClick={onSend}>
             <Send data-icon="inline-start" />
-            {pending === "send" ? "Sending…" : hasSentVersion ? "Send Updated Menu for Approval" : "Send Menu for Approval"}
+            {pending === "send" ? t("sending") : hasSentVersion ? t("sendUpdated") : t("send")}
           </Button>
         </>
       )}
       {!viewingVersion && withCustomer && (
         <Button type="button" variant="outline" disabled={pending !== null} onClick={onRecall}>
           <Undo2 data-icon="inline-start" />
-          {pending === "recall" ? "Recalling…" : "Recall to Edit"}
+          {pending === "recall" ? t("recalling") : t("recall")}
         </Button>
       )}
       {!viewingVersion && status === "CUSTOMER_APPROVED" && (
         <>
           <Button type="button" variant="outline" disabled={pending !== null} onClick={onRecall}>
             <Undo2 data-icon="inline-start" />
-            {pending === "recall" ? "Recalling…" : "Recall to Edit"}
+            {pending === "recall" ? t("recalling") : t("recall")}
           </Button>
           <Button type="button" disabled={pending !== null} onClick={onApprove}>
-            {pending === "approve" ? "Sending…" : "Approve & Send to Kitchen"}
+            {pending === "approve" ? t("sending") : t("approve")}
           </Button>
         </>
       )}

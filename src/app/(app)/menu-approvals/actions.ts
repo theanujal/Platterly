@@ -1,7 +1,8 @@
 "use server";
 
 import { assertMenuSelectionAtMyLocation, assertOrderAtMyLocation } from "@/modules/locations/active-location";
-import { userMessage } from "@/lib/errors";
+import { userMessage, type Translate } from "@/lib/errors";
+import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission, requireSensitive, canSee } from "@/lib/auth/require-session";
 import { savedMealPrices } from "@/modules/roles/keep-pricing";
@@ -21,12 +22,19 @@ import { changeStatusManually, ManualStatusChangeError, type ManualStatusTarget 
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
-function toErrorResult(error: unknown): ActionResult {
-  if (error instanceof InvalidMenuSelectionTransitionError || error instanceof ManualStatusChangeError) {
-    return { ok: false, error: error.message || "This menu selection can no longer make that move." };
+/** The whole catalog in the person's language: module errors name keys from more than one namespace (menuApprovalReview, orders). */
+const translator = async () => (await getTranslations()) as unknown as Translate;
+const E = "menuApprovalReview.errors";
+
+async function toErrorResult(error: unknown): Promise<ActionResult> {
+  const t = await translator();
+  if ((error instanceof InvalidMenuSelectionTransitionError || error instanceof ManualStatusChangeError) && !error.message) {
+    return { ok: false, error: t(`${E}.fallbackMove`) };
   }
-  return { ok: false, error: userMessage(error, "Something went wrong.") };
+  return { ok: false, error: userMessage(error, t(`${E}.somethingWrong`), t) };
 }
+
+const refuse = async (key: string): Promise<{ ok: false; error: string }> => ({ ok: false, error: (await translator())(`${E}.${key}`) });
 
 function revalidate(id: string) {
   revalidatePath("/menu-approvals");
@@ -79,8 +87,8 @@ export async function sendMenuForApprovalAction(target: { orderId: string } | { 
     if ("orderId" in target) revalidatePath(`/orders/${target.orderId}`);
     return { ok: true, url: sent.url, versionNumber: sent.versionNumber };
   } catch (error) {
-    const failed = toErrorResult(error);
-    return failed.ok ? { ok: false, error: "Something went wrong." } : failed;
+    const failed = await toErrorResult(error);
+    return failed.ok ? refuse("somethingWrong") : failed;
   }
 }
 
@@ -173,8 +181,8 @@ export async function addMenuApprovalNoteAction(id: string, body: string): Promi
   await requirePermission({ menus: ["approve"] }, organizationId);
   await assertMenuSelectionAtMyLocation(organizationId, session.user.id, id);
   try {
-    if (!body.trim()) return { ok: false, error: "Write a note first." };
-    if (body.length > 2000) return { ok: false, error: "Keep the note under 2000 characters." };
+    if (!body.trim()) return refuse("noteEmpty");
+    if (body.length > 2000) return refuse("noteTooLong");
     const selection = await prisma.menuSelection.findFirstOrThrow({ where: { id, organizationId }, select: { currentVersion: true } });
     // A completed order is closed (Decision 15): no new notes, from any screen. Checked inside the write's own transaction, under the
     // menu's lock, so a delivery landing at the same moment is seen. The existing notes stay readable.
@@ -197,11 +205,11 @@ export async function startMenuApprovalAction(orderId: string): Promise<ActionRe
   await assertOrderAtMyLocation(organizationId, session.user.id, orderId);
   try {
     const order = await prisma.order.findFirst({ where: { id: orderId, organizationId }, select: { status: true, eventTypeId: true } });
-    if (!order) return { ok: false, error: "Order not found." };
-    if (order.status === "COMPLETED" || order.status === "CANCELLED") return { ok: false, error: "This order is closed, so a menu approval can't be started." };
-    if (!order.eventTypeId) return { ok: false, error: "Set an Event Type on the order first. Someone who can edit the order has to do that." };
+    if (!order) return refuse("orderNotFound");
+    if (order.status === "COMPLETED" || order.status === "CANCELLED") return refuse("orderClosedStart");
+    if (!order.eventTypeId) return refuse("needEventType");
     const selection = await ensureOrderMenuSelection(organizationId, orderId, session.user.id);
-    if (!selection) return { ok: false, error: "Set an Event Type on the order first. Someone who can edit the order has to do that." };
+    if (!selection) return refuse("needEventType");
   } catch (error) {
     return toErrorResult(error);
   }

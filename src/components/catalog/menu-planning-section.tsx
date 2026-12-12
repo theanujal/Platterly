@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement, useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { CalendarDays, Cake, ChevronDown, CirclePlus, Coffee, ConciergeBell, Copy, CupSoda, Leaf, Moon, PenSquare, Plus, Salad, Soup, Sun, Sunrise, Trash2, Utensils, UtensilsCrossed, Wheat, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,8 @@ import { FoodItemSelectionDrawer, type PickedItem } from "@/components/catalog/f
 import type { MenuPickerData } from "@/modules/menus/menu";
 import { cn } from "cn";
 import { inrPlain } from "@/modules/invoices/invoice-format";
+import { intlLocale } from "@/lib/format/locale";
+import type { Locale } from "@platterly/messages";
 
 /**
  * Event Dates sidebar + per-meal detail panel (AJ, 2026-09-29) — shared by
@@ -68,8 +71,8 @@ export interface MealSelection {
   items: PickedItem[];
 }
 
-function formatDay(iso: string, opts: Intl.DateTimeFormatOptions) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", opts);
+function formatDay(iso: string, opts: Intl.DateTimeFormatOptions, locale: Locale) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString(intlLocale(locale), opts);
 }
 
 /**
@@ -180,6 +183,10 @@ export function MenuPlanningSection({
   priceInPricingTab = false,
   hidePrices = false,
 }: MenuPlanningSectionProps) {
+  const t = useTranslations("menuPlanner");
+  const tMeal = useTranslations("mealType");
+  const locale = useLocale() as Locale;
+  const day = (iso: string, opts: Intl.DateTimeFormatOptions) => formatDay(iso, opts, locale);
   const [focusedDate, setFocusedDate] = useState<string | null>(days[0] ?? null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyTargets, setCopyTargets] = useState<string[]>([]);
@@ -261,7 +268,7 @@ export function MenuPlanningSection({
 
   function mealCard(date: string, mealType: MealTypeValue) {
     const entry = mealMap.get(`${date}|${mealType}`)!;
-    const meal = MEAL_TYPES.find((m) => m.value === mealType)!;
+    const mealLabel = tMeal(mealType);
     const assignedMenu = menus.find((m) => m.id === entry.menuId);
     return (
       <div
@@ -274,7 +281,7 @@ export function MenuPlanningSection({
             <span className={cn("flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary", sectioned && "size-12 rounded-xl")}>
               {createElement(MEAL_ICON[mealType], { className: sectioned ? "size-6" : "size-4" })}
             </span>
-            {meal.label}
+            {mealLabel}
           </span>
           {!readOnly && (
             <Button
@@ -283,11 +290,11 @@ export function MenuPlanningSection({
               size="sm"
               className="text-destructive"
               disabled={keepOneMeal && mealPlanEntries.length <= 1}
-              title={keepOneMeal && mealPlanEntries.length <= 1 ? "An order needs at least one meal" : undefined}
+              title={keepOneMeal && mealPlanEntries.length <= 1 ? t("meal.needOne") : undefined}
               onClick={() => requestRemoveMeal(date, mealType)}
             >
               <Trash2 className="size-3.5" />
-              Remove {meal.label}
+              {t("meal.remove", { name: mealLabel })}
             </Button>
           )}
         </div>
@@ -295,10 +302,10 @@ export function MenuPlanningSection({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${idPrefix}-meal-menu-${date}-${mealType}`} required className="text-xs">
-              Menu
+              {t("meal.menu")}
             </Label>
             {readOnly ? (
-              <div className="flex h-10 items-center rounded-lg border border-input bg-muted px-3 text-sm">{assignedMenu?.name ?? "No menu assigned"}</div>
+              <div className="flex h-10 items-center rounded-lg border border-input bg-muted px-3 text-sm">{assignedMenu?.name ?? t("meal.noMenu")}</div>
             ) : (
               <Select
                 items={Object.fromEntries(menus.map((m) => [m.id, m.name]))}
@@ -308,7 +315,7 @@ export function MenuPlanningSection({
                 disabled={!menuPreference && !entry.menuId}
               >
                 <SelectTrigger id={`${idPrefix}-meal-menu-${date}-${mealType}`} className="w-full">
-                  <SelectValue placeholder={!menuPreference && !entry.menuId ? "Choose Menu Preference first" : "Select Menu"} />
+                  <SelectValue placeholder={!menuPreference && !entry.menuId ? t("meal.choosePreferenceFirst") : t("meal.selectMenu")} />
                 </SelectTrigger>
                 <SelectContent>
                   {menus
@@ -325,7 +332,7 @@ export function MenuPlanningSection({
           {!hidePrices && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${idPrefix}-meal-price-${date}-${mealType}`} className="text-xs">
-              Price
+              {t("meal.price")}
             </Label>
             {individualPricingEnabled && !readOnly && !priceInPricingTab ? (
               <div className="flex items-center gap-2">
@@ -337,7 +344,7 @@ export function MenuPlanningSection({
                   value={entry.price}
                   onChange={(e) => setMealPrice(date, mealType, e.target.value)}
                 />
-                <span className="shrink-0 text-xs text-muted-foreground">/ plate</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{t("meal.perPlate")}</span>
               </div>
             ) : (
               <div className="flex h-10 items-center justify-between rounded-lg border border-input bg-muted px-3 text-sm">
@@ -350,7 +357,7 @@ export function MenuPlanningSection({
                       ? inrPlain(assignedMenu.price)
                       : "—"}
                 </span>
-                <span className="text-xs text-muted-foreground">/ plate</span>
+                <span className="text-xs text-muted-foreground">{t("meal.perPlate")}</span>
               </div>
             )}
           </div>
@@ -361,16 +368,16 @@ export function MenuPlanningSection({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm">
-                <span className={cn("font-medium", sectioned && "text-base font-semibold")}>Food Items</span>
+                <span className={cn("font-medium", sectioned && "text-base font-semibold")}>{t("meal.foodItems")}</span>
                 {sectioned && entry.items.length > 0 && <span className="mx-2 inline-block size-1.5 rounded-full bg-primary align-middle" aria-hidden />}
                 <span className={cn("ml-2 text-muted-foreground", sectioned && entry.items.length > 0 && "ml-0")}>
-                  {entry.items.length === 0 ? "No items selected" : `${entry.items.length} item${entry.items.length === 1 ? "" : "s"} selected`}
+                  {entry.items.length === 0 ? t("meal.noItems") : t("meal.itemsSelected", { count: entry.items.length })}
                 </span>
               </span>
               {!readOnly && (
                 <Button type="button" variant="outline" size="sm" onClick={() => onOpenFoodDialog(date, mealType)}>
                   {entry.items.length === 0 ? <Plus className="size-3.5" /> : <PenSquare className="size-3.5" />}
-                  {entry.items.length === 0 ? "Select Food Items" : "Edit Items"}
+                  {entry.items.length === 0 ? t("meal.selectFoodItems") : t("meal.editItems")}
                 </Button>
               )}
             </div>
@@ -387,15 +394,15 @@ export function MenuPlanningSection({
                       <Badge key={item.key} variant="outline" className={cn("gap-1", !readOnly && "pr-1", highlighted && "border-warning/60 bg-warning/10")}>
                         {item.name}
                         {item.itemType === "ADD_ON" ? (
-                          <span className="text-primary">Add-on</span>
+                          <span className="text-primary">{t("meal.addOn")}</span>
                         ) : item.perGuest ? (
-                          <span className="text-warning">Extra</span>
+                          <span className="text-warning">{t("meal.extra")}</span>
                         ) : null}
                         {highlighted && compare && <span className="font-medium text-warning">{compare.highlightLabel}</span>}
                         {!readOnly && (
                           <button
                             type="button"
-                            aria-label={`Remove ${item.name}`}
+                            aria-label={t("meal.remove", { name: item.name })}
                             onClick={() => removeMealItem(date, mealType, item.key)}
                             className="rounded-full p-0.5 hover:bg-muted"
                           >
@@ -421,9 +428,9 @@ export function MenuPlanningSection({
   }
 
   function mealTypeTabs(date: string) {
-    if (readOnly) return dayMeals(date).length === 0 ? <p className="text-sm text-muted-foreground">No meals planned for this date.</p> : null;
+    if (readOnly) return dayMeals(date).length === 0 ? <p className="text-sm text-muted-foreground">{t("dates.noMealsPlanned")}</p> : null;
     return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Meals for this date">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label={t("dates.mealsAria")}>
         {MEAL_TYPES.map((meal) => {
           const selected = mealMap.has(`${date}|${meal.value}`);
           return (
@@ -438,7 +445,7 @@ export function MenuPlanningSection({
               )}
             >
               {createElement(MEAL_ICON[meal.value], { className: cn("size-4", selected ? "text-primary" : "text-muted-foreground") })}
-              {meal.label}
+              {tMeal(meal.value)}
             </button>
           );
         })}
@@ -450,25 +457,18 @@ export function MenuPlanningSection({
   const foodDialogMenu = foodDialogEntry ? menus.find((m) => m.id === foodDialogEntry.menuId) : undefined;
 
   const removeEntry = pendingRemove ? mealMap.get(`${pendingRemove.date}|${pendingRemove.mealType}`) : undefined;
-  const removeLabel = pendingRemove ? (MEAL_TYPES.find((m) => m.value === pendingRemove.mealType)?.label ?? "") : "";
   const removeCount = removeEntry?.items.length ?? 0;
   const afterRemove = pendingRemove ? mealPlanEntries.filter((e) => !(e.date === pendingRemove.date && e.mealType === pendingRemove.mealType)) : [];
-  const removeKindNote =
-    kindOf && pendingRemove && kindOf(afterRemove) !== kindOf(mealPlanEntries)
-      ? kindOf(afterRemove) === "SINGLE"
-        ? " With only one meal type left, this becomes a Single Order."
-        : " This becomes a Multi Order."
-      : "";
-  const addLabel = pendingAdd ? (MEAL_TYPES.find((m) => m.value === pendingAdd.mealType)?.label ?? "") : "";
+  const removeKind = kindOf && pendingRemove && kindOf(afterRemove) !== kindOf(mealPlanEntries) ? (kindOf(afterRemove) === "SINGLE" ? "single" : "multi") : "none";
 
   const preferenceControl = readOnly ? null : (
-<div className="flex flex-col gap-1.5" role="group" aria-label="Menu Preference">
-          {!sectioned && <Label>Menu Preference</Label>}
+<div className="flex flex-col gap-1.5" role="group" aria-label={t("preference.label")}>
+          {!sectioned && <Label>{t("preference.label")}</Label>}
           <div className="flex flex-wrap gap-3">
             {(
               [
-                { value: "VEGETARIAN", label: "Vegetarian", hint: "Vegetarian menus and dishes only" },
-                { value: "NON_VEGETARIAN", label: "Non-Vegetarian", hint: "Every menu and dish" },
+                { value: "VEGETARIAN", label: t("preference.veg"), hint: t("preference.vegHint") },
+                { value: "NON_VEGETARIAN", label: t("preference.nonVeg"), hint: t("preference.nonVegHint") },
               ] as const
             ).map((option) => {
               const selected = menuPreference === option.value;
@@ -500,7 +500,7 @@ export function MenuPlanningSection({
   const datesAndMeals = (
     <>
       {days.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Set the Event Date above to start planning meals.</p>
+        <p className="text-sm text-muted-foreground">{t("dates.setEventDate")}</p>
       ) : days.length === 1 && !sectioned ? (
         <div className="flex flex-col gap-3">
           {mealTypeTabs(days[0])}
@@ -508,8 +508,8 @@ export function MenuPlanningSection({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[16rem_minmax(0,1fr)]">
-          <nav className={cn("flex flex-row gap-1.5 overflow-x-auto md:flex-col md:overflow-x-visible", !sectioned && "rounded-xl border border-border p-2")} aria-label="Event Dates">
-            {!sectioned && <span className="hidden px-2 pt-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:block">Event Dates</span>}
+          <nav className={cn("flex flex-row gap-1.5 overflow-x-auto md:flex-col md:overflow-x-visible", !sectioned && "rounded-xl border border-border p-2")} aria-label={t("dates.eventDates")}>
+            {!sectioned && <span className="hidden px-2 pt-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:block">{t("dates.eventDates")}</span>}
             {days.map((date) => {
               const meals = dayMeals(date);
               const isFocused = date === activeDate;
@@ -526,11 +526,11 @@ export function MenuPlanningSection({
                   <span className="flex items-center gap-2">
                     <span className={cn("size-2 shrink-0 rounded-full", isFocused ? "bg-primary" : meals.length > 0 ? "bg-primary/40" : "bg-border")} />
                     <span className={cn("text-sm font-medium", isFocused && "text-primary")}>
-                      {formatDay(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+                      {day(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
                     </span>
                   </span>
-                  <span className="pl-4 text-xs text-muted-foreground">{meals.length > 0 ? meals.map((m) => m.label).join(", ") : "No meals selected"}</span>
-                  {outsideDays.includes(date) && <span className="pl-4 text-xs font-medium text-warning">Outside the event dates</span>}
+                  <span className="pl-4 text-xs text-muted-foreground">{meals.length > 0 ? meals.map((m) => tMeal(m.value)).join(", ") : t("dates.noMealsSelected")}</span>
+                  {outsideDays.includes(date) && <span className="pl-4 text-xs font-medium text-warning">{t("dates.outside")}</span>}
                 </button>
               );
             })}
@@ -540,11 +540,9 @@ export function MenuPlanningSection({
             <div className={cn("flex min-w-0 flex-col gap-4", !sectioned && "rounded-xl border border-border p-3 sm:p-4")}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold">{formatDay(activeDate, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</h3>
-                  <p className="text-sm text-muted-foreground">{readOnly ? "Meals planned for this date." : "Select and configure meals for this date."}</p>
-                  {outsideDays.includes(activeDate) && (
-                    <p className="mt-1 text-sm text-warning">This date is outside the order&apos;s event dates, so it is not shown on the order. These meals are still priced; remove them if they are not needed.</p>
-                  )}
+                  <h3 className="text-base font-semibold">{day(activeDate, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</h3>
+                  <p className="text-sm text-muted-foreground">{readOnly ? t("dates.plannedHint") : t("dates.configureHint")}</p>
+                  {outsideDays.includes(activeDate) && <p className="mt-1 text-sm text-warning">{t("dates.outsideWarning")}</p>}
                 </div>
                 {!readOnly && otherDays.length > 0 && (
                   <Popover
@@ -560,11 +558,11 @@ export function MenuPlanningSection({
                       className="flex h-9 items-center gap-2 rounded-lg border border-input bg-transparent px-3 text-sm outline-none transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Copy className="size-4" />
-                      Copy to other dates
+                      {t("dates.copy")}
                       <ChevronDown className="size-3.5" />
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-64">
-                      <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Copy this date&apos;s meals to</p>
+                      <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("dates.copyTo")}</p>
                       <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
                         {otherDays.map((date) => (
                           <label key={date} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1.5 text-sm hover:bg-muted/60">
@@ -572,12 +570,12 @@ export function MenuPlanningSection({
                               checked={copyTargets.includes(date)}
                               onCheckedChange={(c) => setCopyTargets((prev) => (c === true ? [...prev, date] : prev.filter((d) => d !== date)))}
                             />
-                            {formatDay(date, { weekday: "short", day: "numeric", month: "short" })}
+                            {day(date, { weekday: "short", day: "numeric", month: "short" })}
                           </label>
                         ))}
                       </div>
                       <Button type="button" size="md" className="mt-3 w-full" disabled={copyTargets.length === 0} onClick={applyCopy}>
-                        Apply to {copyTargets.length || ""} date{copyTargets.length === 1 ? "" : "s"}
+                        {t("dates.applyTo", { count: copyTargets.length })}
                       </Button>
                     </PopoverContent>
                   </Popover>
@@ -598,9 +596,9 @@ export function MenuPlanningSection({
       <ConfirmDialog
         open={pendingRemove !== null}
         onOpenChange={(open) => !open && setPendingRemove(null)}
-        title={pendingRemove ? `Remove ${removeLabel} on ${formatDay(pendingRemove.date, { day: "numeric", month: "short" })}?` : ""}
-        description={`This removes its menu, price${removeCount > 0 ? ` and the ${removeCount} dish${removeCount === 1 ? "" : "es"} picked` : ""}. You can't undo this. It is only saved when you save the order or quotation, so leaving without saving keeps the old meal.${removeKindNote}`}
-        confirmLabel="Remove"
+        title={pendingRemove ? t("confirm.removeTitle", { meal: tMeal(pendingRemove.mealType), date: day(pendingRemove.date, { day: "numeric", month: "short" }) }) : ""}
+        description={t("confirm.removeBody", { count: removeCount, kind: removeKind })}
+        confirmLabel={t("confirm.remove")}
         onConfirm={() => {
           if (pendingRemove) removeMeal(pendingRemove.date, pendingRemove.mealType);
           setPendingRemove(null);
@@ -609,9 +607,9 @@ export function MenuPlanningSection({
       <ConfirmDialog
         open={pendingAdd !== null}
         onOpenChange={(open) => !open && setPendingAdd(null)}
-        title="This will be a Multi Order"
-        description={`Adding ${addLabel} gives the order more than one meal type, so it becomes a Multi Order. The order type is updated when you save. Add it?`}
-        confirmLabel="Add meal"
+        title={t("confirm.multiTitle")}
+        description={pendingAdd ? t("confirm.multiBody", { meal: tMeal(pendingAdd.mealType) }) : ""}
+        confirmLabel={t("confirm.addMeal")}
         onConfirm={() => {
           if (pendingAdd) addMeal(pendingAdd.date, pendingAdd.mealType);
           setPendingAdd(null);
@@ -622,11 +620,11 @@ export function MenuPlanningSection({
       {sectioned ? (
         <>
           {preferenceControl && (
-            <PlanSection step={1} icon={UtensilsCrossed} title="Menu Preference" description="Select the type of menu for this event.">
+            <PlanSection step={1} icon={UtensilsCrossed} title={t("preference.label")} description={t("sections.preferenceDescription")}>
               {preferenceControl}
             </PlanSection>
           )}
-          <PlanSection step={preferenceControl ? 2 : 1} icon={CalendarDays} title="Event Dates & Meals" description={readOnly ? "The meals planned for each event date." : `Add or configure meals for each event date. You can copy meals to other dates to save time.${keepOneMeal ? " At least one meal is required." : ""}`}>
+          <PlanSection step={preferenceControl ? 2 : 1} icon={CalendarDays} title={t("sections.datesTitle")} description={readOnly ? t("sections.datesReadOnly") : t("sections.datesEditable", { keepOne: keepOneMeal ? "yes" : "no" })}>
             {datesAndMeals}
           </PlanSection>
         </>
@@ -654,21 +652,22 @@ export function MenuPlanningSection({
 
 /** "2 Dishes", "1 Extra", "2 Add-ons": what a meal holds, without listing every item. Nothing is shown for a count of zero. */
 function ItemCountPills({ items }: { items: { itemType: string; perGuest?: boolean }[] }) {
+  const t = useTranslations("menuPlanner.counts");
   const addOns = items.filter((item) => item.itemType === "ADD_ON").length;
   const extras = items.filter((item) => item.itemType !== "ADD_ON" && item.perGuest).length;
   const dishes = items.length - addOns - extras;
-  const pill = (count: number, singular: string, plural: string, icon: LucideIcon, tone?: string) =>
+  const pill = (count: number, key: "dishes" | "extras" | "addOns", icon: LucideIcon, tone?: string) =>
     count > 0 ? (
       <span className={cn("inline-flex h-10 items-center gap-2 rounded-full bg-muted px-4 text-sm font-medium", tone)}>
         {createElement(icon, { className: "size-4" })}
-        {count} {count === 1 ? singular : plural}
+        {t(key, { count })}
       </span>
     ) : null;
   return (
     <>
-      {pill(dishes, "Dish", "Dishes", Utensils)}
-      {pill(extras, "Extra", "Extras", UtensilsCrossed, "bg-warning/10 text-warning")}
-      {pill(addOns, "Add-on", "Add-ons", CirclePlus, "bg-primary/10 text-primary")}
+      {pill(dishes, "dishes", Utensils)}
+      {pill(extras, "extras", UtensilsCrossed, "bg-warning/10 text-warning")}
+      {pill(addOns, "addOns", CirclePlus, "bg-primary/10 text-primary")}
     </>
   );
 }
@@ -699,6 +698,9 @@ const CATEGORIES_SCROLL_LIMIT = 6;
  * filters the dishes and opens the categories that match. Categories come from the Menu's picker data, loaded once per Menu.
  */
 function MealDishes({ items, menuId, loadPickerData }: { items: PickedItem[]; menuId: string; loadPickerData: (menuId: string) => Promise<MenuPickerData | null> }) {
+  const t = useTranslations("menuPlanner");
+  // The two built-in group names ("Other Items" also comes from the server's picker data) show in the person's language; kitchen category names stay as typed.
+  const groupLabel = (name: string) => (name === "Add-ons" ? t("dishes.addOns") : name === "Other Items" ? t("dishes.otherItems") : name);
   const [data, setData] = useState<{ menuId: string; picker: MenuPickerData | null } | null>(null);
   const [query, setQuery] = useState("");
   // Categories the person toggled by hand; anything not toggled follows the default for the size of the meal.
@@ -745,19 +747,19 @@ function MealDishes({ items, menuId, loadPickerData }: { items: PickedItem[]; me
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${items.length} items`}
-            aria-label="Search the selected food items"
+            placeholder={t("dishes.search", { count: String(items.length) })}
+            aria-label={t("dishes.searchAria")}
             className="h-9 min-w-0 flex-1 basis-48"
           />
           {!needle && (
             <Button type="button" variant="outline" size="sm" onClick={() => setAll(!allOpen)}>
-              {allOpen ? "Collapse all" : "Expand all"}
+              {allOpen ? t("dishes.collapseAll") : t("dishes.expandAll")}
             </Button>
           )}
         </div>
       )}
       <div className={cn("flex flex-col divide-y divide-border rounded-xl border border-border bg-background", groups.length > CATEGORIES_SCROLL_LIMIT && "max-h-96 overflow-y-auto")}>
-        {visible.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">No selected item matches “{query}”.</p>}
+        {visible.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">{t("dishes.noMatch", { query })}</p>}
         {visible.map(([name, groupItems]) => {
           const open = isOpen(name);
           const extras = groupItems.filter((item) => item.itemType !== "ADD_ON" && item.perGuest).length;
@@ -772,15 +774,15 @@ function MealDishes({ items, menuId, loadPickerData }: { items: PickedItem[]; me
               >
                 <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                 <Icon className="size-5 shrink-0 text-primary" />
-                <span className="w-28 shrink-0 truncate font-semibold sm:w-36">{name}</span>
+                <span className="w-28 shrink-0 truncate font-semibold sm:w-36">{groupLabel(name)}</span>
                 <span className="hidden h-6 w-px shrink-0 bg-border sm:block" />
-                <span className="hidden shrink-0 text-muted-foreground sm:inline">{groupItems.length} selected</span>
+                <span className="hidden shrink-0 text-muted-foreground sm:inline">{t("dishes.selected", { count: String(groupItems.length) })}</span>
                 <span className="hidden h-6 w-px shrink-0 bg-border sm:block" />
                 {/* The dishes themselves, in one line, as in the design; the full list opens under the row. */}
                 <span className="min-w-0 flex-1 truncate" title={groupItems.map((item) => item.name).join(", ")}>
                   {groupItems.map((item) => item.name).join(", ")}
                 </span>
-                {extras > 0 && <Badge variant="warning" className="shrink-0">{extras} Extra</Badge>}
+                {extras > 0 && <Badge variant="warning" className="shrink-0">{t("dishes.extra", { count: String(extras) })}</Badge>}
                 <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-muted px-2 text-sm font-medium">{groupItems.length}</span>
               </button>
               {open && (
@@ -788,7 +790,7 @@ function MealDishes({ items, menuId, loadPickerData }: { items: PickedItem[]; me
                   {groupItems.map((item) => (
                     <li key={item.key} data-testid="meal-dish" className="max-w-full rounded-md border border-border bg-muted/40 px-2 py-1 text-sm break-words">
                       {item.name}
-                      {item.itemType === "ADD_ON" ? <span className="ml-1.5 text-xs text-primary">Add-on</span> : item.perGuest ? <span className="ml-1.5 text-xs text-warning">Extra</span> : null}
+                      {item.itemType === "ADD_ON" ? <span className="ml-1.5 text-xs text-primary">{t("meal.addOn")}</span> : item.perGuest ? <span className="ml-1.5 text-xs text-warning">{t("meal.extra")}</span> : null}
                     </li>
                   ))}
                 </ul>

@@ -27,7 +27,7 @@ export function isKitchenLocked(orderStatus: OrderStatus, selectionStatuses: rea
 
 export class OrderLockedError extends ValidationError {
   constructor() {
-    super(ORDER_LOCKED_MESSAGE);
+    super(ORDER_LOCKED_MESSAGE, { key: "orders.errors.orderLocked" });
     this.name = "OrderLockedError";
   }
 }

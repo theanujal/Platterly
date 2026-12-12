@@ -231,7 +231,7 @@ export async function sendMenuForApproval(
   let orderId: string;
   if ("menuSelectionId" in target) {
     const found = await prisma.menuSelection.findFirstOrThrow({ where: { id: target.menuSelectionId, organizationId }, include: { event: { select: { orderId: true } } } });
-    if (!found.event.orderId) throw new InvalidMenuSelectionTransitionError("This menu isn't attached to an order.");
+    if (!found.event.orderId) throw new InvalidMenuSelectionTransitionError("This menu isn't attached to an order.", { key: "menuApprovalReview.errors.notAttached" });
     selectionId = found.id;
     orderId = found.event.orderId;
   } else {
@@ -247,16 +247,14 @@ export async function sendMenuForApproval(
     const menuSelection = await tx.menuSelection.findFirstOrThrow({ where: { id: selectionId, organizationId } });
     const replacingLive = options.replaceLive === true && AWAITING_CUSTOMER.includes(menuSelection.status);
     if (!replacingLive && !SENDABLE_STATUSES.includes(menuSelection.status)) {
-      throw new InvalidMenuSelectionTransitionError(
-        AWAITING_CUSTOMER.includes(menuSelection.status)
-          ? "This menu is already with the customer. Recall it first if you need to change it."
-          : "This menu has already been approved by the customer.",
-      );
+      throw AWAITING_CUSTOMER.includes(menuSelection.status)
+        ? new InvalidMenuSelectionTransitionError("This menu is already with the customer. Recall it first if you need to change it.", { key: "menuApprovalReview.errors.withCustomer" })
+        : new InvalidMenuSelectionTransitionError("This menu has already been approved by the customer.", { key: "menuApprovalReview.errors.alreadyApproved" });
     }
     // A Custom Menu has no price until the kitchen quotes one (Decision 13): sending it now would show the customer a menu with no price,
     // or let the order's amount stand at zero. Nothing is filled in for them; the quote needs the permission to change order prices.
     if (menuSelection.isCustomMenu && menuSelection.customPricePerPlate === null) {
-      throw new InvalidMenuSelectionTransitionError(CUSTOM_QUOTE_MISSING_MESSAGE);
+      throw new InvalidMenuSelectionTransitionError(CUSTOM_QUOTE_MISSING_MESSAGE, { key: "menuApprovalReview.errors.customQuoteMissing" });
     }
 
     const previous = await tx.menuVersion.findMany({ where: { menuSelectionId: menuSelection.id }, select: { id: true, versionNumber: true } });

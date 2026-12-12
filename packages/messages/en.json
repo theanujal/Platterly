@@ -606,6 +606,297 @@
     "CUSTOMER_APPROVED": "Customer Approved",
     "FINAL_LOCKED": "Approved & Sent to Kitchen"
   },
+  "menuApprovals": {
+    "meta": {
+      "list": "Menu Approvals — Caterly",
+      "detail": "Menu Approval — Caterly"
+    },
+    "filter": {
+      "all": "All Status",
+      "ariaLabel": "Menu approval status filter"
+    },
+    "list": {
+      "subtitle": "Every customer's menu selection, from kitchen review through to a final, locked menu.",
+      "updated": "Updated {date}",
+      "noKitchen": "No kitchen assigned",
+      "reviewMenu": "Review menu",
+      "review": "Review",
+      "columns": {
+        "customer": "Customer",
+        "event": "Event",
+        "eventDate": "Event Date",
+        "kitchen": "Kitchen",
+        "status": "Status",
+        "updated": "Updated",
+        "action": "Action"
+      },
+      "sort": {
+        "updated": "Recent First",
+        "eventDate": "Event Date (Soonest)",
+        "customer": "Customer (A–Z)"
+      },
+      "searchPlaceholder": "Search customer or event…",
+      "empty": "No menu selections yet."
+    }
+  },
+  "menuApprovalReview": {
+    "author": {
+      "CUSTOMER": "Customer",
+      "KITCHEN": "Kitchen",
+      "TEAM": "Team"
+    },
+    "hint": {
+      "DRAFT": "The team is reviewing the menu. Nothing has gone to the customer yet.",
+      "SENT_TO_CUSTOMER": "The menu is with the customer for approval.",
+      "CUSTOMER_REVIEWING": "An updated menu is with the customer for approval.",
+      "CHANGES_REQUESTED": "The customer asked for changes. The team updates the menu and sends it again.",
+      "CUSTOMER_APPROVED": "The customer approved the menu. Send it to the kitchen when everything is ready.",
+      "FINAL_LOCKED": "The menu is final and with the kitchen."
+    },
+    "banner": {
+      "changesRequested": "The customer requested changes. Update the menu, then send a new version for approval.",
+      "withCustomer": "Version {version} is with the customer — {status}",
+      "customerApproved": "The customer approved version {version}. Send it to the kitchen when everything is ready, or recall it to change something.",
+      "noteLink": "View Customer Note"
+    },
+    "link": {
+      "customerLink": "Customer link:",
+      "copy": "Copy link",
+      "whatsapp": "Send on WhatsApp"
+    },
+    "venue": {
+      "label": "Venue & delivery details:",
+      "received": "Received {date}",
+      "waiting": "Waiting for the customer",
+      "locked": "Approved and sent to the kitchen on {date} — no further changes."
+    },
+    "version": {
+      "viewing": "Viewing Version {number} — read only",
+      "viewingSent": "Viewing Version {number}, sent {date} — read only",
+      "notFound": "Version {number} wasn't found.",
+      "compare": "Compare with current",
+      "hideCompare": "Hide Compare",
+      "back": "Back to current",
+      "noDishIds": "This version was sent before dishes were saved by id, so it can be viewed but not compared dish by dish."
+    },
+    "pricing": {
+      "title": "Pricing Summary",
+      "description": "Live totals for this menu.",
+      "menuAmount": "Menu Amount",
+      "extras": "Extras & Add-ons",
+      "children": "Children Charges",
+      "charges": "Charges & Discount",
+      "grandTotal": "Grand Total",
+      "same": "Same as the last version sent.",
+      "since": "{change} since the last version sent ({last}).",
+      "unsaved": "Unsaved changes. Save to update the order."
+    },
+    "status": {
+      "title": "Menu Approval Status",
+      "sent": "Version {number} · Sent to customer {date}",
+      "notSent": "Version {number} · Not sent to customer yet."
+    },
+    "history": {
+      "title": "Menu versions",
+      "notSent": "Version {number} hasn't been sent to the customer yet.",
+      "version": "Version {number}",
+      "current": "Current",
+      "replaced": "Replaced",
+      "sent": "Sent {date}",
+      "view": "View version"
+    },
+    "notes": {
+      "title": "Team Notes",
+      "description": "Internal notes",
+      "close": "Close",
+      "add": "+ Add Note",
+      "addLabel": "Add a note",
+      "placeholder": "Add a note for the team…",
+      "adding": "Adding…",
+      "save": "Save Note",
+      "empty": "No notes added yet.",
+      "emptyReadOnly": "No notes yet. Customer and kitchen requests land here.",
+      "viewAll": "View all notes ({count})",
+      "allTitle": "All notes",
+      "allDescription": "Customer, kitchen and team notes, newest first.",
+      "version": "· Version {number}"
+    },
+    "price": {
+      "title": "Quote the price per plate",
+      "descriptionReadOnly": "The customer picked their own dishes and saw no price. The per-plate quote becomes this order's menu amount.",
+      "description": "The customer picked their own dishes and saw no price. Enter your per-plate quote — it becomes this order's menu amount.",
+      "quoted": "<strong>{price}</strong> per plate, {total} for {guests} guests.",
+      "notQuoted": "No price has been quoted yet, so this menu can't be sent to the customer.",
+      "locked": "The price is locked while the menu is with the customer or approved. Recall the menu to change it.",
+      "onlyEditors": "Only someone who can edit order prices can enter or change it.",
+      "label": "Price per plate (₹)",
+      "saving": "Saving…",
+      "save": "Save price",
+      "amount": "= {amount} for {guests} guests",
+      "needed": "This menu can't be sent to the customer until a price is saved."
+    },
+    "actions": {
+      "saving": "Saving…",
+      "save": "Save Changes",
+      "sending": "Sending…",
+      "sendUpdated": "Send Updated Menu for Approval",
+      "send": "Send Menu for Approval",
+      "recalling": "Recalling…",
+      "recall": "Recall to Edit",
+      "approve": "Approve & Send to Kitchen"
+    },
+    "planner": {
+      "versionIntro": "Version {number} as it was sent to the customer.",
+      "customIntro": "The customer's own dishes. Edit the price above.",
+      "lockedIntro": "The menu on this order. It is locked while it is with the customer or the kitchen.",
+      "noMeals": "This version has no per-meal details saved.",
+      "notInCurrent": "Not in current",
+      "addedSince": "Added since",
+      "menuFallback": "Menu"
+    },
+    "controller": {
+      "noMeal": "Select at least one meal.",
+      "emptyMeal": "Select food items for {meal} on {date}, or remove the meal.",
+      "saved": "Menu saved.",
+      "badPrice": "Enter a price per plate of zero or more."
+    },
+    "errors": {
+      "unsavedOrderEdits": "You have unsaved changes on this order. Save them first so the customer sees them, then send the menu.",
+      "cannotMove": "Cannot move a MenuSelection from {from} to {to}.",
+      "alreadyThere": "Cannot move a MenuSelection from {from} to {to}. It is already \"{status}\" (it may have just been changed by someone else), so nothing was repeated. Refresh to see where it stands.",
+      "fallbackMove": "This menu selection can no longer make that move.",
+      "notAttached": "This menu isn't attached to an order.",
+      "notAttachedKitchen": "This menu isn't attached to an order any more, so it can't be sent to the kitchen.",
+      "menuChanged": "This menu was just changed by someone else. Refresh and try again.",
+      "orderChanged": "This order was just changed by someone else. Refresh and try again.",
+      "invoiceFailed": "The invoice for this order could not be created, so nothing was changed and the menu was not sent to the kitchen. Please try again.",
+      "sentCantEdit": "This menu has been sent, so it can't be edited. Recall it to edit it first.",
+      "badPrice": "Price per plate must be zero or more.",
+      "noOrderToPrice": "This selection has no Order to price.",
+      "notCustomMenu": "Only a Custom Menu selection takes a per-plate quote.",
+      "priceFrozen": "The price can't change while the menu is with the customer, approved or with the kitchen. Recall the menu to edit it; the customer will approve the new version.",
+      "notLocked": "Only a final/locked menu selection has a kitchen production status.",
+      "orderClosedNotes": "This order is closed, so it can't take new notes.",
+      "mealPlanFrozen": "This menu is with the customer or the kitchen. Recall it before changing it.",
+      "withCustomer": "This menu is already with the customer. Recall it first if you need to change it.",
+      "alreadyApproved": "This menu has already been approved by the customer.",
+      "customQuoteMissing": "This custom menu has no price yet. Enter the price per plate under \"Quote the price per plate\" before sending it to the customer. If you can't change order prices, ask someone who can to enter it.",
+      "reasonRequired": "Write a reason for the change (at least a few words), so the team can see why it was made.",
+      "whichOrder": "Say which order to change.",
+      "noApprovalYet": "This order has no menu approval yet.",
+      "priceChanged": "The price has changed since the customer last saw this menu (it was {was}, it is now {now}). Send the updated menu and let the customer approve it; a status change can't replace that approval.",
+      "noteEmpty": "Write a note first.",
+      "noteTooLong": "Keep the note under 2000 characters.",
+      "orderNotFound": "Order not found.",
+      "orderClosedStart": "This order is closed, so a menu approval can't be started.",
+      "needEventType": "Set an Event Type on the order first. Someone who can edit the order has to do that.",
+      "somethingWrong": "Something went wrong."
+    }
+  },
+  "menuPlanner": {
+    "meal": {
+      "remove": "Remove {name}",
+      "needOne": "An order needs at least one meal",
+      "menu": "Menu",
+      "noMenu": "No menu assigned",
+      "choosePreferenceFirst": "Choose Menu Preference first",
+      "selectMenu": "Select Menu",
+      "price": "Price",
+      "perPlate": "/ plate",
+      "foodItems": "Food Items",
+      "noItems": "No items selected",
+      "itemsSelected": "{count, plural, one {# item selected} other {# items selected}}",
+      "selectFoodItems": "Select Food Items",
+      "editItems": "Edit Items",
+      "addOn": "Add-on",
+      "extra": "Extra"
+    },
+    "dates": {
+      "mealsAria": "Meals for this date",
+      "noMealsPlanned": "No meals planned for this date.",
+      "setEventDate": "Set the Event Date above to start planning meals.",
+      "eventDates": "Event Dates",
+      "noMealsSelected": "No meals selected",
+      "outside": "Outside the event dates",
+      "plannedHint": "Meals planned for this date.",
+      "configureHint": "Select and configure meals for this date.",
+      "outsideWarning": "This date is outside the order's event dates, so it is not shown on the order. These meals are still priced; remove them if they are not needed.",
+      "copy": "Copy to other dates",
+      "copyTo": "Copy this date's meals to",
+      "applyTo": "{count, plural, =0 {Apply to  dates} one {Apply to # date} other {Apply to # dates}}"
+    },
+    "preference": {
+      "label": "Menu Preference",
+      "veg": "Vegetarian",
+      "vegHint": "Vegetarian menus and dishes only",
+      "nonVeg": "Non-Vegetarian",
+      "nonVegHint": "Every menu and dish"
+    },
+    "sections": {
+      "preferenceDescription": "Select the type of menu for this event.",
+      "datesTitle": "Event Dates & Meals",
+      "datesReadOnly": "The meals planned for each event date.",
+      "datesEditable": "Add or configure meals for each event date. You can copy meals to other dates to save time.{keepOne, select, yes { At least one meal is required.} other {}}"
+    },
+    "confirm": {
+      "removeTitle": "Remove {meal} on {date}?",
+      "removeBody": "This removes its menu, price{count, plural, =0 {} one { and the # dish picked} other { and the # dishes picked}}. You can't undo this. It is only saved when you save the order or quotation, so leaving without saving keeps the old meal.{kind, select, single { With only one meal type left, this becomes a Single Order.} multi { This becomes a Multi Order.} other {}}",
+      "remove": "Remove",
+      "multiTitle": "This will be a Multi Order",
+      "multiBody": "Adding {meal} gives the order more than one meal type, so it becomes a Multi Order. The order type is updated when you save. Add it?",
+      "addMeal": "Add meal"
+    },
+    "counts": {
+      "dishes": "{count, plural, one {# Dish} other {# Dishes}}",
+      "extras": "{count, plural, one {# Extra} other {# Extras}}",
+      "addOns": "{count, plural, one {# Add-on} other {# Add-ons}}"
+    },
+    "dishes": {
+      "addOns": "Add-ons",
+      "otherItems": "Other Items",
+      "search": "Search {count} items",
+      "searchAria": "Search the selected food items",
+      "collapseAll": "Collapse all",
+      "expandAll": "Expand all",
+      "noMatch": "No selected item matches “{query}”.",
+      "selected": "{count} selected",
+      "extra": "{count} Extra"
+    },
+    "drawer": {
+      "title": "Select Menu Items",
+      "description": "Choose the dishes and add-ons for {menu}.",
+      "fallbackDescription": "Select the items you want to include in this menu.",
+      "vegOnly": "Showing vegetarian dishes only.",
+      "search": "Search food items…",
+      "clearAll": "Clear All",
+      "empty": "This menu has no food items yet.",
+      "categories": "Categories",
+      "items": "Items",
+      "selectAll": "Select All",
+      "noMatch": "No food items match your search.",
+      "included": "Included items",
+      "picked": "{picked}/{max}",
+      "pickedShort": "{picked}/{max} · pick {count} more",
+      "veg": "Veg",
+      "nonVeg": "Non-Veg",
+      "extra": "Extra",
+      "extraPrice": "Extra · {amount}",
+      "includedInPackage": "Included in package",
+      "perPlateCharge": "Charged per plate",
+      "onceCharge": "Charged once",
+      "perPlatePrice": "{price} / plate · {total} for {count} guests",
+      "flatPrice": "{price} flat",
+      "footer": "{items, plural, one {# item selected} other {# items selected}}{addOns, plural, =0 {} one { · # add-on} other { · # add-ons}}",
+      "pickMoreFrom": "Pick {count} more from {name}",
+      "save": "Save Items",
+      "extraTitle": "Add Extra Item?",
+      "extraIncluded": "{cap, plural, one {# item is} other {# items are}} included from “{category}”, and you have picked them all.",
+      "extraBody": "<b>{name}</b> will be added as an extra item, charged for every guest: {price} × {count} guests = <b>{total}</b>.",
+      "extraBodyNoPrice": "<b>{name}</b> will be added as an extra item, charged for every guest.",
+      "addExtra": "Add as Extra Item",
+      "addOnsOptional": "Add-ons (Optional)"
+    }
+  },
   "kitchenStage": {
     "PENDING": "Pending",
     "IN_PREPARATION": "In Preparation",
@@ -1357,7 +1648,10 @@
       "endBeforeStart": "Event End Date can't be before Start Date.",
       "eventNotFound": "Event not found.",
       "somethingWrong": "Something went wrong.",
-      "paymentNotRecorded": "The order was saved, but a payment could not be recorded: {reason} Record it from the order's Pricing & Payment tab."
+      "paymentNotRecorded": "The order was saved, but a payment could not be recorded: {reason} Record it from the order's Pricing & Payment tab.",
+      "orderCompleted": "This order is completed, so it can't be changed any more.",
+      "orderLocked": "This order has been sent to the kitchen, so it can't be changed any more.",
+      "kitchenStarted": "The kitchen has already started on this order (it was in preparation, or stock was sent to it), so it can't be moved back. Contact the kitchen; a correction after that needs its own approved process."
     },
     "new": {
       "title": "Create Order",

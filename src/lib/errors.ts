@@ -9,16 +9,23 @@ export type MessageParams = Record<string, string | number>;
 /** Turns a message key into the person's language (next-intl's `t`); English stays the fallback when it can't. */
 export type Translate = (key: string, params?: MessageParams) => string;
 
-export class ValidationError extends Error {
+/** An error written for people that can also name its catalog key, so `userMessage` can word it in the person's language. */
+export class KeyedError extends Error {
   /** Languages plan, Part B: an optional catalog key (and its values) for this message; `message` stays the English text. */
   readonly key?: string;
   readonly params?: MessageParams;
 
-  constructor(message: string, options: { key?: string; params?: MessageParams } = {}) {
+  constructor(message?: string, options: { key?: string; params?: MessageParams } = {}) {
     super(message);
-    this.name = "ValidationError";
     this.key = options.key;
     this.params = options.params;
+  }
+}
+
+export class ValidationError extends KeyedError {
+  constructor(message: string, options: { key?: string; params?: MessageParams } = {}) {
+    super(message, options);
+    this.name = "ValidationError";
   }
 }
 
@@ -36,7 +43,7 @@ export function userMessage(error: unknown, fallback = "Something went wrong. Pl
     console.error("[action error]", error);
     return fallback;
   }
-  if (translate && error instanceof ValidationError && error.key) {
+  if (translate && error instanceof KeyedError && error.key) {
     try {
       const translated = translate(error.key, error.params);
       if (translated && translated !== error.key) return translated;

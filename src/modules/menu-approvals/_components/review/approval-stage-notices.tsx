@@ -1,6 +1,8 @@
 "use client";
 
 import { AlertTriangle, ArrowRight } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -13,11 +15,12 @@ type WhatsAppTo = { phone: string | null; customerName: string; kitchenName: str
 
 /** "Send on WhatsApp" beside Copy link, as on the quotation page (#127); nothing when the customer has no usable number. */
 function WhatsAppLink({ to, link, purpose }: { to: WhatsAppTo; link: string; purpose: "approval" | "venue" }) {
+  const t = useTranslations("menuApprovalReview.link");
   const href = approvalWhatsAppUrl({ ...to, link, purpose });
   if (!href) return null;
   return (
     <Button variant="outline" size="md" render={<a href={href} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
-      <WhatsAppIcon className="size-4 text-[#128C4A]" /> Send on WhatsApp
+      <WhatsAppIcon className="size-4 text-[#128C4A]" /> {t("whatsapp")}
     </Button>
   );
 }
@@ -28,7 +31,6 @@ function WhatsAppLink({ to, link, purpose }: { to: WhatsAppTo; link: string; pur
  */
 export function ApprovalStageNotices({
   status,
-  statusLabel,
   currentVersion,
   withCustomer,
   liveUrl,
@@ -37,7 +39,6 @@ export function ApprovalStageNotices({
   lockedAt,
 }: {
   status: MenuSelectionStatus;
-  statusLabel: string;
   currentVersion: number;
   withCustomer: boolean;
   liveUrl: string | null;
@@ -46,18 +47,21 @@ export function ApprovalStageNotices({
   venueDetailsSubmittedAt: string | null;
   lockedAt: Date | null;
 }) {
-  const banner = stageBanner(status, currentVersion, statusLabel);
+  const t = useTranslations("menuApprovalReview");
+  const tStatus = useTranslations("menuApprovalStatus");
+  const locale = useLocale() as Locale;
+  const banner = stageBanner(status, currentVersion);
   return (
     <>
       {banner && (
         <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm ${BANNER_CLASS[banner.tone]}`}>
           <span className="flex items-start gap-2 font-medium">
             {banner.tone === "danger" && <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
-            {banner.text}
+            {t(`banner.${banner.code}`, { version: banner.version, status: tStatus(status) })}
           </span>
-          {banner.noteLink && (
+          {banner.hasNoteLink && (
             <a href="#menu-notes" className="flex items-center gap-1 font-medium whitespace-nowrap hover:underline">
-              {banner.noteLink}
+              {t("banner.noteLink")}
               <ArrowRight className="size-4" />
             </a>
           )}
@@ -65,24 +69,24 @@ export function ApprovalStageNotices({
       )}
       {withCustomer && liveUrl && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3 text-sm">
-          <span className="text-muted-foreground">Customer link:</span>
+          <span className="text-muted-foreground">{t("link.customerLink")}</span>
           <code className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">{liveUrl}</code>
-          <CopyButton value={liveUrl} label="Copy link" size="md" />
+          <CopyButton value={liveUrl} label={t("link.copy")} size="md" />
           <WhatsAppLink to={whatsapp} link={liveUrl} purpose="approval" />
         </div>
       )}
       {(status === "CUSTOMER_APPROVED" || status === "FINAL_LOCKED") && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3 text-sm" data-testid="venue-details-status">
-          <span className="font-medium">Venue &amp; delivery details:</span>
+          <span className="font-medium">{t("venue.label")}</span>
           {venueDetailsSubmittedAt ? (
-            <Badge variant="success">Received {formatDateTime(new Date(venueDetailsSubmittedAt))}</Badge>
+            <Badge variant="success">{t("venue.received", { date: formatDateTime(new Date(venueDetailsSubmittedAt), locale) })}</Badge>
           ) : (
             <>
-              <Badge variant="warning">Waiting for the customer</Badge>
+              <Badge variant="warning">{t("venue.waiting")}</Badge>
               {liveUrl && (
                 <>
                   <code className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">{liveUrl}</code>
-                  <CopyButton value={liveUrl} label="Copy link" size="md" />
+                  <CopyButton value={liveUrl} label={t("link.copy")} size="md" />
                   <WhatsAppLink to={whatsapp} link={liveUrl} purpose="venue" />
                 </>
               )}
@@ -92,7 +96,7 @@ export function ApprovalStageNotices({
       )}
       {status === "FINAL_LOCKED" && lockedAt && (
         <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-          Approved and sent to the kitchen on {formatDateTime(lockedAt)} — no further changes.
+          {t("venue.locked", { date: formatDateTime(lockedAt, locale) })}
         </div>
       )}
     </>

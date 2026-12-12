@@ -289,16 +289,19 @@ export async function transitionInTransaction(
   const before = await tx.menuSelection.findFirstOrThrow({ where: { id, organizationId } });
   if (before.status === to) {
     // The same change already went through (a repeated click, a retry after a lost response, or someone else just did it): never repeated.
-    throw new InvalidMenuSelectionTransitionError(`Cannot move a MenuSelection from ${before.status} to ${to}. It is already "${MENU_SELECTION_STATUS_LABEL[to]}" (it may have just been changed by someone else), so nothing was repeated. Refresh to see where it stands.`);
+    throw new InvalidMenuSelectionTransitionError(
+      `Cannot move a MenuSelection from ${before.status} to ${to}. It is already "${MENU_SELECTION_STATUS_LABEL[to]}" (it may have just been changed by someone else), so nothing was repeated. Refresh to see where it stands.`,
+      { key: "menuApprovalReview.errors.alreadyThere", params: { from: before.status, to, status: MENU_SELECTION_STATUS_LABEL[to] } },
+    );
   }
   if (!VALID_TRANSITIONS[before.status].includes(to)) {
-    throw new InvalidMenuSelectionTransitionError(`Cannot move a MenuSelection from ${before.status} to ${to}.`);
+    throw new InvalidMenuSelectionTransitionError(`Cannot move a MenuSelection from ${before.status} to ${to}.`, { key: "menuApprovalReview.errors.cannotMove", params: { from: before.status, to } });
   }
   // The hand-off needs its order, read under the lock: an order deleted a moment earlier leaves the menu without one, and a menu with
   // no order must never reach the kitchen.
   if (to === "FINAL_LOCKED") {
     const linked = await tx.event.findUnique({ where: { id: before.eventId }, select: { orderId: true } });
-    if (!linked?.orderId) throw new InvalidMenuSelectionTransitionError("This menu isn't attached to an order any more, so it can't be sent to the kitchen.");
+    if (!linked?.orderId) throw new InvalidMenuSelectionTransitionError("This menu isn't attached to an order any more, so it can't be sent to the kitchen.", { key: "menuApprovalReview.errors.notAttachedKitchen" });
   }
 
   // Every request note is kept as its own entry (AJ, 2026-09-30); the two single fields below stay for older readers.
@@ -318,7 +321,7 @@ export async function transitionInTransaction(
       ...(to === "FINAL_LOCKED" ? { lockedAt: new Date() } : {}),
     },
   });
-  if (claimed.count === 0) throw new InvalidMenuSelectionTransitionError("This menu was just changed by someone else. Refresh and try again.");
+  if (claimed.count === 0) throw new InvalidMenuSelectionTransitionError("This menu was just changed by someone else. Refresh and try again.", { key: "menuApprovalReview.errors.menuChanged" });
   const after = await tx.menuSelection.findFirstOrThrow({ where: { id, organizationId } });
 
   await audit(
@@ -376,7 +379,7 @@ export async function runHandoffTransaction<T>(organizationId: string, orderRef:
         recordId: orderRef.recordId,
         after: { error: error.message, rolledBack: true },
       }).catch(() => undefined);
-      throw new KitchenHandoffError("The invoice for this order could not be created, so nothing was changed and the menu was not sent to the kitchen. Please try again.");
+      throw new KitchenHandoffError("The invoice for this order could not be created, so nothing was changed and the menu was not sent to the kitchen. Please try again.", { key: "menuApprovalReview.errors.invoiceFailed" });
     }
     throw error;
   }
@@ -450,7 +453,7 @@ export async function setMenuSelectionItems(organizationId: string, menuSelectio
     await assertOrderNotKitchenLocked(tx, organizationId, menuSelection.event.orderId);
 
     if (!EDITABLE_STATUSES.includes(menuSelection.status)) {
-      throw new InvalidMenuSelectionTransitionError("This menu has been sent, so it can't be edited. Recall it to edit it first.");
+      throw new InvalidMenuSelectionTransitionError("This menu has been sent, so it can't be edited. Recall it to edit it first.", { key: "menuApprovalReview.errors.sentCantEdit" });
     }
 
     await tx.menuSelectionItem.deleteMany({ where: { menuSelectionId } });
@@ -500,19 +503,19 @@ export async function getMenuSelection(organizationId: string, id: string) {
  * meal-plan entries as their per-plate price (Individual Pricing multiplies it by the adults) so its totals reflect the quote.
  */
 export async function setCustomMenuPricePerPlate(organizationId: string, menuSelectionId: string, pricePerPlate: number, actorUserId: string) {
-  if (!Number.isFinite(pricePerPlate) || pricePerPlate < 0) throw new Error("Price per plate must be zero or more.");
+  if (!Number.isFinite(pricePerPlate) || pricePerPlate < 0) throw new ValidationError("Price per plate must be zero or more.", { key: "menuApprovalReview.errors.badPrice" });
   const located = await prisma.menuSelection.findFirstOrThrow({ where: { id: menuSelectionId, organizationId }, include: { event: { select: { orderId: true } } } });
   const orderId = located.event.orderId;
-  if (!orderId) throw new Error("This selection has no Order to price.");
+  if (!orderId) throw new ValidationError("This selection has no Order to price.", { key: "menuApprovalReview.errors.noOrderToPrice" });
 
   // The stage check, the quote, the meals' prices and the order's totals are one transaction under the menu's row lock (Decision 14):
   // a quote can't land after the customer approved or after a send, and a failure part way leaves the price exactly as it was.
   await runHandoffTransaction(organizationId, { recordId: orderId, actorUserId }, async (tx) => {
     await lockMenuSelection(tx, organizationId, menuSelectionId);
     const selection = await tx.menuSelection.findFirstOrThrow({ where: { id: menuSelectionId, organizationId } });
-    if (!selection.isCustomMenu) throw new Error("Only a Custom Menu selection takes a per-plate quote.");
+    if (!selection.isCustomMenu) throw new ValidationError("Only a Custom Menu selection takes a per-plate quote.", { key: "menuApprovalReview.errors.notCustomMenu" });
     await assertOrderNotKitchenLocked(tx, organizationId, orderId);
-    if (!EDITABLE_STATUSES.includes(selection.status)) throw new InvalidMenuSelectionTransitionError(PRICE_FROZEN_MESSAGE);
+    if (!EDITABLE_STATUSES.includes(selection.status)) throw new InvalidMenuSelectionTransitionError(PRICE_FROZEN_MESSAGE, { key: "menuApprovalReview.errors.priceFrozen" });
     const order = await tx.order.findFirstOrThrow({ where: { id: orderId, organizationId }, include: { mealPlanEntries: true } });
     const previousTotal = Number(order.total);
 
@@ -713,12 +716,12 @@ export async function setKitchenProductionStatus(
     await lockMenuSelection(tx, organizationId, id);
     const before = await tx.menuSelection.findFirstOrThrow({ where: { id, organizationId } });
     if (before.status !== "FINAL_LOCKED") {
-      throw new InvalidMenuSelectionTransitionError("Only a final/locked menu selection has a kitchen production status.");
+      throw new InvalidMenuSelectionTransitionError("Only a final/locked menu selection has a kitchen production status.", { key: "menuApprovalReview.errors.notLocked" });
     }
     if (before.kitchenProductionStatus === status) return before;
 
     const claimed = await tx.menuSelection.updateMany({ where: { id, organizationId, status: "FINAL_LOCKED", kitchenProductionStatus: before.kitchenProductionStatus }, data: { kitchenProductionStatus: status } });
-    if (claimed.count === 0) throw new InvalidMenuSelectionTransitionError("This order was just changed by someone else. Refresh and try again.");
+    if (claimed.count === 0) throw new InvalidMenuSelectionTransitionError("This order was just changed by someone else. Refresh and try again.", { key: "menuApprovalReview.errors.orderChanged" });
     const after = await tx.menuSelection.findFirstOrThrow({ where: { id, organizationId } });
 
     await audit(
@@ -769,7 +772,7 @@ export async function addMenuApprovalNote(
 
 export class OrderClosedError extends ValidationError {
   constructor() {
-    super("This order is closed, so it can't take new notes.");
+    super("This order is closed, so it can't take new notes.", { key: "menuApprovalReview.errors.orderClosedNotes" });
     this.name = "OrderClosedError";
   }
 }
@@ -847,16 +850,16 @@ export async function mirrorSelectionItemsFromMealPlan(organizationId: string, m
 export async function updateMenuApprovalMealPlan(organizationId: string, menuSelectionId: string, entries: MealPlanEntryInput[], actorUserId: string) {
   const located = await prisma.menuSelection.findFirstOrThrow({ where: { id: menuSelectionId, organizationId }, include: { event: { select: { orderId: true } } } });
   const orderId = located.event.orderId;
-  if (!orderId) throw new InvalidMenuSelectionTransitionError("This menu isn't attached to an order.");
+  if (!orderId) throw new InvalidMenuSelectionTransitionError("This menu isn't attached to an order.", { key: "menuApprovalReview.errors.notAttached" });
   // The stage check and the whole write are one transaction under the menu's row lock: a customer approving at the same moment is
   // seen (the edit is refused), and a failure part way leaves the meal plan as it was.
   await runHandoffTransaction(organizationId, { recordId: orderId, actorUserId }, async (tx) => {
     await lockMenuSelection(tx, organizationId, menuSelectionId);
     const selection = await tx.menuSelection.findFirstOrThrow({ where: { id: menuSelectionId, organizationId } });
     await assertOrderNotKitchenLocked(tx, organizationId, orderId);
-    if (!EDITABLE_STATUSES.includes(selection.status)) throw new InvalidMenuSelectionTransitionError(MEAL_PLAN_FROZEN_MESSAGE);
+    if (!EDITABLE_STATUSES.includes(selection.status)) throw new InvalidMenuSelectionTransitionError(MEAL_PLAN_FROZEN_MESSAGE, { key: "menuApprovalReview.errors.mealPlanFrozen" });
     // An order always has a meal. The order type follows the plan: more than one event date or meal type is a Multi Order, otherwise Single.
-    if (entries.length === 0) throw new ValidationError("Select at least one meal.");
+    if (entries.length === 0) throw new ValidationError("Select at least one meal.", { key: "menuApprovalReview.controller.noMeal" });
     await applyMealPlanInTransaction(tx, organizationId, menuSelectionId, orderId, entries, actorUserId);
     const order = await tx.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { orderKind: true, eventStartDate: true, eventEndDate: true } });
     const eventDayCount = Math.round((order.eventEndDate.getTime() - order.eventStartDate.getTime()) / 86_400_000) + 1;
@@ -905,7 +908,7 @@ export async function saveOrderWithMeals(organizationId: string, orderId: string
   await runHandoffTransaction(organizationId, { recordId: orderId, actorUserId }, async (tx, afterCommit) => {
     await lockMenuSelection(tx, organizationId, selection.id);
     const current = await tx.menuSelection.findFirstOrThrow({ where: { id: selection.id, organizationId }, select: { status: true } });
-    if (!EDITABLE_STATUSES.includes(current.status)) throw new InvalidMenuSelectionTransitionError(MEAL_PLAN_FROZEN_MESSAGE);
+    if (!EDITABLE_STATUSES.includes(current.status)) throw new InvalidMenuSelectionTransitionError(MEAL_PLAN_FROZEN_MESSAGE, { key: "menuApprovalReview.errors.mealPlanFrozen" });
     await updateOrderInTransaction(tx, afterCommit, organizationId, orderId, rest, actorUserId);
     await applyMealPlanInTransaction(tx, organizationId, selection.id, orderId, mealPlanEntries, actorUserId);
   });

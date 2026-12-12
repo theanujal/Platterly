@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { MenuPlanningSection, type MealSelection, type MenuOption } from "@/components/catalog/menu-planning-section";
 import { orderKindFor } from "@/modules/orders/order-kind";
 import { compareMealPlans, snapshotToMealSelections } from "@/modules/menu-approvals/snapshot-meals";
@@ -57,6 +58,7 @@ export function ApprovalMenuPlanner({
   onMenuPreferenceChange: (value: string) => void;
   onFoodDialogChange: (target: FoodDialogTarget) => void;
 }) {
+  const t = useTranslations("menuApprovalReview.planner");
   const versionEntries = useMemo(() => (shownVersion?.snapshot ? snapshotToMealSelections(shownVersion.snapshot) : []), [shownVersion]);
   const versionDays = useMemo(() => [...new Set(versionEntries.map((e) => e.date))].sort(), [versionEntries]);
   const versionMenus = useMemo(() => {
@@ -65,7 +67,7 @@ export function ApprovalMenuPlanner({
       .filter((m) => m.menuId && !known.has(m.menuId))
       .map((m) => ({
         id: m.menuId as string,
-        name: m.menuName ?? "Menu",
+        name: m.menuName ?? t("menuFallback"),
         menuType: "VEGETARIAN",
         price: 0,
         childUnder5Chargeable: false,
@@ -74,24 +76,24 @@ export function ApprovalMenuPlanner({
         child5To10PriceValue: null,
       }));
     return [...menus, ...extra];
-  }, [menus, shownVersion]);
+  }, [menus, shownVersion, t]);
   const compareMarks = useMemo(
     () =>
       shownVersion && compareOn && versionHasDishIds
-        ? compareMealPlans(versionEntries, currentEntries, { highlight: "Not in current", missing: "Added since" })
+        ? compareMealPlans(versionEntries, currentEntries, { highlight: t("notInCurrent"), missing: t("addedSince") })
         : undefined,
-    [shownVersion, compareOn, versionHasDishIds, versionEntries, currentEntries],
+    [shownVersion, compareOn, versionHasDishIds, versionEntries, currentEntries, t],
   );
   // A Custom Menu's dishes come from the open dish list, which the planner's per-menu picker can't edit, so it is shown as is.
   const planReadOnly = !editable || isCustomMenu || !canAct;
 
   const intro = shownVersion
-    ? `Version ${shownVersion.versionNumber} as it was sent to the customer.`
+    ? t("versionIntro", { number: shownVersion.versionNumber })
     : editable
       ? isCustomMenu
-        ? "The customer's own dishes. Edit the price above."
+        ? t("customIntro")
         : null
-      : "The menu on this order. It is locked while it is with the customer or the kitchen.";
+      : t("lockedIntro");
 
   return (
     <div className="flex flex-col gap-4">
@@ -119,7 +121,7 @@ export function ApprovalMenuPlanner({
             outsideDays={versionDays.filter((d) => !eventDays.includes(d))}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">This version has no per-meal details saved.</p>
+          <p className="text-sm text-muted-foreground">{t("noMeals")}</p>
         )
       ) : (
         <MenuPlanningSection

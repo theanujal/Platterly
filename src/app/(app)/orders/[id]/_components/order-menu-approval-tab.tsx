@@ -8,10 +8,10 @@ import { ClipboardCheck, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { MENU_SELECTION_STATUS_HINT, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
 import { ApprovalActionBar } from "@/modules/menu-approvals/_components/review/approval-action-bar";
 import { ApprovalReviewBody } from "@/modules/menu-approvals/_components/review/approval-review-body";
-import { UNSAVED_ORDER_EDITS_MESSAGE, useApprovalSavePublisher, useUnsavedOrderEdits } from "@/modules/menu-approvals/_components/review/approval-save-slot";
+import { useApprovalSavePublisher, useUnsavedOrderEdits } from "@/modules/menu-approvals/_components/review/approval-save-slot";
 import { useApprovalController } from "@/modules/menu-approvals/_components/review/use-approval-controller";
 import type { MenuApprovalReviewProps } from "@/modules/menu-approvals/_components/review/types";
 import { reviewActions } from "../../../menu-approvals/_components/review-actions";
@@ -47,9 +47,10 @@ function StaleLinkNotice({ menuSelectionId, freshness, unsavedOrderEdits }: { me
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = useTranslations("orders.menuTab");
+  const tReview = useTranslations("menuApprovalReview");
   const priceDiffers = Math.abs(freshness.sentTotal - freshness.currentTotal) >= 0.005;
   async function resend() {
-    if (unsavedOrderEdits) return setError(UNSAVED_ORDER_EDITS_MESSAGE);
+    if (unsavedOrderEdits) return setError(tReview("errors.unsavedOrderEdits"));
     setPending(true);
     setError(null);
     const result = await sendMenuForApprovalAction({ menuSelectionId }, undefined, true);
@@ -89,10 +90,12 @@ function Review({ data }: { data: MenuApprovalReviewProps }) {
   const pathname = usePathname();
   const unsavedOrderEdits = useUnsavedOrderEdits();
   const t = useTranslations("orders.menuTab");
+  const tReview = useTranslations("menuApprovalReview");
+  const tStatus = useTranslations("menuApprovalStatus");
   const c = useApprovalController({
     data,
     // Sending uses what is saved: with unsaved edits on the order (guests, price, venue) it would leave them out without a word.
-    actions: { ...reviewActions, send: async (id) => (unsavedOrderEdits ? { ok: false, error: UNSAVED_ORDER_EDITS_MESSAGE } : reviewActions.send(id)) },
+    actions: { ...reviewActions, send: async (id) => (unsavedOrderEdits ? { ok: false, error: tReview("errors.unsavedOrderEdits") } : reviewActions.send(id)) },
     // The tab stays open while a version is viewed (Phase 4's redirects use the same address).
     navigation: {
       openVersion: (versionNumber) => router.push(`${pathname}?tab=approval&version=${versionNumber}`),
@@ -120,12 +123,12 @@ function Review({ data }: { data: MenuApprovalReviewProps }) {
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-xl font-semibold">{t("title")}</h2>
               <Badge variant={MENU_SELECTION_STATUS_TONE[data.status]} data-testid="approval-tab-status">
-                {data.statusLabel}
+                {tStatus(data.status)}
               </Badge>
               <span className="text-sm text-muted-foreground">{t("version", { number: data.currentVersion })}</span>
               {!data.capabilities.canAct && <Badge variant="neutral">{t("viewOnly")}</Badge>}
             </div>
-            <p className="text-sm text-muted-foreground">{MENU_SELECTION_STATUS_HINT[data.status]}</p>
+            <p className="text-sm text-muted-foreground">{tReview(`hint.${data.status}`)}</p>
           </div>
           {data.capabilities.canAct && (
             <ApprovalActionBar

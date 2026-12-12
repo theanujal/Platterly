@@ -31,12 +31,11 @@ export function ApprovalReviewBody({
   // With `cardsInSidebar` the cards live in the page's sidebar slot and are not drawn here, so nothing flashes inline before the page is ready.
   // Without it they sit in a right-hand column of their own.
   const sidebarSlot = useApprovalSidebarSlot();
-  const { status, statusLabel, orderCompleted = false, currentVersion, lockedAt, isCustomMenu, pricing, menus, notes, versions, statusHistory, venueDetailsSubmittedAt, viewVersion, capabilities } = data;
+  const { status, orderCompleted = false, currentVersion, lockedAt, isCustomMenu, pricing, menus, notes, versions, statusHistory, venueDetailsSubmittedAt, viewVersion, capabilities } = data;
   const cards = (
     <>
       <ApprovalStatusCard
         status={status}
-        statusLabel={statusLabel}
         currentVersion={currentVersion}
         orderCompleted={orderCompleted}
         canChange={capabilities.canAct}
@@ -73,7 +72,6 @@ export function ApprovalReviewBody({
       {!c.shownVersion && (
         <ApprovalStageNotices
           status={status}
-          statusLabel={statusLabel}
           currentVersion={currentVersion}
           withCustomer={c.withCustomer}
           liveUrl={c.liveUrl}

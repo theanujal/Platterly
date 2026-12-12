@@ -15,14 +15,16 @@ import { CatalogBrowser, type CatalogEntry, type CatalogSortOption } from "@/com
 import { CATALOG_GRID_CLASSNAME } from "@/components/catalog/catalog-display";
 import { MenuApprovalsFilterBar } from "./_components/menu-approvals-filter-bar";
 import { MENU_SELECTION_STATUS_LABEL, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { formatQueueDate } from "./_components/queue-format";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
 import type { LucideIcon } from "lucide-react";
 
-export const metadata: Metadata = {
-  title: "Menu Approvals — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("menuApprovals.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 const STATUS_LABEL = MENU_SELECTION_STATUS_LABEL;
 
@@ -38,10 +40,6 @@ const STATUS_ICON: Record<MenuSelectionStatus, LucideIcon> = {
   FINAL_LOCKED: Lock,
 };
 
-function formatDate(date: Date) {
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
-
 interface MenuApprovalsPageProps {
   searchParams: Promise<{ status?: string }>;
 }
@@ -50,7 +48,13 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
   const { organizationId, session } = await requireActiveOrganization();
   const { locationId } = await getActiveLocation(organizationId, session.user.id);
   await requirePermission({ menus: ["approve"] }, organizationId);
-  const tMenu = await getTranslations("menuApprovalStatus");
+  const [tMenu, t, tNav, locale] = await Promise.all([
+    getTranslations("menuApprovalStatus"),
+    getTranslations("menuApprovals.list"),
+    getTranslations("shell.nav"),
+    getLocale() as Promise<Locale>,
+  ]);
+  const formatDate = (date: Date) => formatQueueDate(date, locale);
   const { status } = await searchParams;
   const validStatus = status && status in STATUS_LABEL ? (status as MenuSelectionStatus) : undefined;
 
@@ -86,7 +90,7 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
         <div key={`card-${menuSelection.id}`} className="relative flex flex-1 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {statusBadge}
-            <span className="text-xs text-muted-foreground">Updated {formatDate(menuSelection.updatedAt)}</span>
+            <span className="text-xs text-muted-foreground">{t("updated", { date: formatDate(menuSelection.updatedAt) })}</span>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -109,11 +113,11 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
             </span>
             <span className="flex items-center gap-2">
               <ChefHat className="size-4 shrink-0" />
-              {menuSelection.event.assignedKitchen?.name ?? "No kitchen assigned"}
+              {menuSelection.event.assignedKitchen?.name ?? t("noKitchen")}
             </span>
           </div>
           <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-sm font-medium text-primary">
-            Review menu
+            {t("reviewMenu")}
             <ArrowRight className="size-4" />
           </div>
         </div>
@@ -136,7 +140,7 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
           <TableCell className="px-3 py-3">
             <div className="flex justify-end">
               <Button size="md" variant="outline" render={<Link href={reviewHref} />} nativeButton={false}>
-                Review
+                {t("review")}
               </Button>
             </div>
           </TableCell>
@@ -146,29 +150,28 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
   });
 
   const sortOptions: CatalogSortOption[] = [
-    { value: "updated", label: "Recent First", key: "updated", direction: "desc" },
-    { value: "event-date", label: "Event Date (Soonest)", key: "eventDate" },
-    { value: "customer", label: "Customer (A–Z)", key: "customer" },
+    { value: "updated", label: t("sort.updated"), key: "updated", direction: "desc" },
+    { value: "event-date", label: t("sort.eventDate"), key: "eventDate" },
+    { value: "customer", label: t("sort.customer"), key: "customer" },
   ];
+  const columnKeys = ["customer", "event", "eventDate", "kitchen", "status", "updated", "action"] as const;
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Menu Approvals" }]} />
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("menuApprovals") }]} />
       <div>
-        <h1 className="text-2xl font-semibold">Menu Approvals</h1>
-        <p className="text-sm text-muted-foreground">
-          Every customer&apos;s menu selection, from kitchen review through to a final, locked menu.
-        </p>
+        <h1 className="text-2xl font-semibold">{tNav("menuApprovals")}</h1>
+        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
       <Separator />
 
       <CatalogBrowser
         entries={entries}
-        columns={["Customer", "Event", "Event Date", "Kitchen", "Status", "Updated", "Action"]}
+        columns={columnKeys.map((key) => t(`columns.${key}`))}
         richList
         gridColumnsClassName={CATALOG_GRID_CLASSNAME}
-        searchPlaceholder="Search customer or event…"
-        emptyLabel="No menu selections yet."
+        searchPlaceholder={t("searchPlaceholder")}
+        emptyLabel={t("empty")}
         filters={<MenuApprovalsFilterBar key="menu-approvals-filters" />}
         sortOptions={sortOptions}
         defaultView="list"

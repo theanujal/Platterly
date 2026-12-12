@@ -1,34 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { AUTHOR_LABEL, BANNER_CLASS, EDITABLE_STATUSES, WITH_CUSTOMER, formatCurrency, formatDateTime, stageBanner } from "@/modules/menu-approvals/_components/review/approval-format";
+import en from "../../../../packages/messages/en.json";
+import { BANNER_CLASS, EDITABLE_STATUSES, WITH_CUSTOMER, formatCurrency, formatDateTime, stageBanner } from "@/modules/menu-approvals/_components/review/approval-format";
 import { EDITABLE_STATUSES as SERVER_EDITABLE_STATUSES } from "@/modules/menu-approvals/menu-approval";
 import { MENU_SELECTION_STATUS_ORDER } from "@/modules/orders/order-status";
 
 // The pure helpers behind the Menu Approvals review components (extracted from the review page in Phase 1 of the merge).
-// They were moved unchanged, so these pin the text and tones the page showed before.
+// The banner's words moved to the catalog (L2 area 4); review-text.test.ts pins the rendered English.
 
 describe("stageBanner", () => {
-  it("tells the team what to do next at each stage", () => {
-    expect(stageBanner("DRAFT", 1, "Needs Review")).toBeNull();
-    expect(stageBanner("CHANGES_REQUESTED", 2, "Changes Requested")).toEqual({
-      tone: "danger",
-      text: "The customer requested changes. Update the menu, then send a new version for approval.",
-      noteLink: "View Customer Note",
-    });
-    expect(stageBanner("SENT_TO_CUSTOMER", 1, "Awaiting Customer Approval")).toEqual({
-      tone: "info",
-      text: "Version 1 is with the customer — Awaiting Customer Approval",
-      noteLink: null,
-    });
-    expect(stageBanner("CUSTOMER_REVIEWING", 3, "Customer Reviewing")?.text).toBe("Version 3 is with the customer — Customer Reviewing");
-    expect(stageBanner("CUSTOMER_APPROVED", 2, "Customer Approved")?.text).toBe(
-      "The customer approved version 2. Send it to the kitchen when everything is ready, or recall it to change something.",
-    );
-  });
-
   it("shows no banner once the menu is with the kitchen, and every banner tone has a style", () => {
-    expect(stageBanner("FINAL_LOCKED", 1, "Approved & Sent to Kitchen")).toBeNull();
+    expect(stageBanner("FINAL_LOCKED", 1)).toBeNull();
     for (const status of MENU_SELECTION_STATUS_ORDER) {
-      const banner = stageBanner(status, 1, status);
+      const banner = stageBanner(status, 1);
       if (banner) expect(BANNER_CLASS[banner.tone]).toBeTruthy();
     }
   });
@@ -54,11 +37,11 @@ describe("formatting", () => {
   });
 
   it("writes a date and time in the en-IN style, from a Date", () => {
-    const text = formatDateTime(new Date("2026-10-01T09:30:00Z"));
+    const text = formatDateTime(new Date("2026-10-01T09:30:00Z"), "en");
     expect(text).toMatch(/^1 Oct 2026, \d{1,2}:\d{2}\s?(am|pm)$/i);
   });
 
   it("labels each note author", () => {
-    expect(AUTHOR_LABEL).toEqual({ CUSTOMER: "Customer", KITCHEN: "Kitchen", TEAM: "Team" });
+    expect(en.menuApprovalReview.author).toEqual({ CUSTOMER: "Customer", KITCHEN: "Kitchen", TEAM: "Team" });
   });
 });
