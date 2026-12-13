@@ -43,35 +43,37 @@ export function ApprovalActionBar({
   children?: React.ReactNode;
 }) {
   const t = useTranslations("menuApprovalReview.actions");
+  // Long labels (ml, ta) wrap inside the card at 375 instead of running past it; one line stays 44 px tall.
+  const wrap = "h-auto min-h-11 max-w-full shrink whitespace-normal py-2 text-center";
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="menu-approval-actions">
       {children}
       {!viewingVersion && editable && (
         <>
           {showSave && (
-            <Button type="button" variant="outline" disabled={pending !== null || !dirty} onClick={onSave}>
+            <Button type="button" className={wrap} variant="outline" disabled={pending !== null || !dirty} onClick={onSave}>
               {pending === "save" ? t("saving") : t("save")}
             </Button>
           )}
-          <Button type="button" disabled={pending !== null} onClick={onSend}>
+          <Button type="button" className={wrap} disabled={pending !== null} onClick={onSend}>
             <Send data-icon="inline-start" />
             {pending === "send" ? t("sending") : hasSentVersion ? t("sendUpdated") : t("send")}
           </Button>
         </>
       )}
       {!viewingVersion && withCustomer && (
-        <Button type="button" variant="outline" disabled={pending !== null} onClick={onRecall}>
+        <Button type="button" className={wrap} variant="outline" disabled={pending !== null} onClick={onRecall}>
           <Undo2 data-icon="inline-start" />
           {pending === "recall" ? t("recalling") : t("recall")}
         </Button>
       )}
       {!viewingVersion && status === "CUSTOMER_APPROVED" && (
         <>
-          <Button type="button" variant="outline" disabled={pending !== null} onClick={onRecall}>
+          <Button type="button" className={wrap} variant="outline" disabled={pending !== null} onClick={onRecall}>
             <Undo2 data-icon="inline-start" />
             {pending === "recall" ? t("recalling") : t("recall")}
           </Button>
-          <Button type="button" disabled={pending !== null} onClick={onApprove}>
+          <Button type="button" className={wrap} disabled={pending !== null} onClick={onApprove}>
             {pending === "approve" ? t("sending") : t("approve")}
           </Button>
         </>

@@ -219,3 +219,36 @@ The mobile API sends codes next to the English labels it builds; the app shows t
 | Storefront | స్టోర్‌ఫ్రంట్ | ಸ್ಟೋರ್‌ಫ್ರಂಟ್ | இணையக் கடை | സ്റ്റോർഫ്രണ്ട് | स्टोरफ़्रंट |
 
 Google, WhatsApp, Instagram, Facebook and QR stay in Latin script. Reviewer flags: hi "बिजली-पानी" for Utilities is narrower than the English (gas and internet too); ta "கெடு" (deadline) for "due"; the ta, ml source names are long in the Storefront rows at 375 px.
+
+## Menu approval terms (languages plan L2, area 4, 2026-12-12)
+
+Drafts by Claude for `menuApprovals.*`, `menuApprovalReview.*` and the shared meal planner `menuPlanner.*` (also the quotation form's planner); native review needed like every row above. The rows above win: Menu approval (`orders.form.tabs.approval`), Venue, Per plate, Recall (the menu), Grand total (`orders.form.summary.grandTotal`), Quotation, Guests, the menu status words and the meal names are reused as they are.
+
+| Term | te | kn | ta | ml | hi |
+|---|---|---|---|---|---|
+| Version (of the menu) | వెర్షన్ | ಆವೃತ್ತಿ | பதிப்பு | പതിപ്പ് | वर्ज़न |
+| Customer link | కస్టమర్ లింక్ | ಗ್ರಾಹಕರ ಲಿಂಕ್ | வாடிக்கையாளர் இணைப்பு | ഉപഭോക്താവിനുള്ള ലിങ്ക് | ग्राहक का लिंक |
+| Venue & delivery details | వేదిక & డెలివరీ వివరాలు | ಸ್ಥಳ & ಡೆಲಿವರಿ ವಿವರಗಳು | இடம் & டெலிவரி விவரங்கள் | വേദി & ഡെലിവറി വിവരങ്ങൾ | वेन्यू और डिलीवरी की जानकारी |
+| Team notes | బృందం నోట్స్ | ತಂಡದ ಟಿಪ್ಪಣಿಗಳು | குழுக் குறிப்புகள் | ടീം കുറിപ്പുകൾ | टीम नोट्स |
+| Price per plate | ఒక్కో ప్లేట్ ధర | ಪ್ರತಿ ಪ್ಲೇಟ್ ಬೆಲೆ | ஒரு தட்டுக்கான விலை | ഒരു പ്ലേറ്റിനുള്ള വില | प्रति प्लेट कीमत |
+| Quote (the price) | ధర చెప్పండి | ಬೆಲೆ ತಿಳಿಸಿ | விலையைச் சொல் | വില പറയുക | कीमत बताएँ |
+| Compare | పోల్చండి | ಹೋಲಿಸಿ | ஒப்பிடு | താരതമ്യം ചെയ്യുക | तुलना करें |
+| Dish / food item | వంటకం | ಖಾದ್ಯ | உணவு | വിഭവം | व्यंजन |
+| Meal (one meal of a day) | భోజనం | ಊಟ | உணவுவேளை | ഭക്ഷണം | खाना |
+| Extra (dish beyond the cap) | ఎక్స్‌ట్రా | ಎಕ್ಸ್‌ಟ್ರಾ | கூடுதல் | എക്സ്ട്രാ | एक्स्ट्रा |
+| Add-on | యాడ్-ఆన్ | ಆಡ್-ಆನ್ | ஆட்-ஆன் | ആഡ്-ഓൺ | ऐड-ऑन |
+| Vegetarian / Non-Vegetarian | శాకాహారం / మాంసాహారం | ಸಸ್ಯಾಹಾರಿ / ಮಾಂಸಾಹಾರಿ | சைவம் / அசைவம் | വെജിറ്റേറിയൻ / നോൺ-വെജിറ്റേറിയൻ | शाकाहारी / मांसाहारी |
+| Menu Preference | మెనూ ప్రాధాన్యం | ಮೆನು ಆದ್ಯತೆ | மெனு விருப்பம் | മെനു മുൻഗണന | मेन्यू पसंद |
+
+Reviewer flags: the two "Cannot move a MenuSelection from {from} to {to}" errors (`menuApprovalReview.errors.cannotMove`, `.alreadyThere`) are reached only on a race; the server passes `from`/`to` as status codes (e.g. DRAFT) and `status` as the English label, so the drafts show those as they come (the catalog check needs the same arguments). ta "கூடுதல்" and hi "व्यंजन", "एक्स्ट्रा", "ऐड-ऑन" have the same singular and plural. hi shows the full words शाकाहारी / मांसाहारी on the drawer's Veg / Non-Veg badges (te, kn, ml use the short loanwords); ta uses சைவம் / அசைவம் for both. English "1 guests" stays as it is (`{guests} guests`, no plural), so the drafts keep a plain number.
+
+### Menu approval text that is long for its space (for the reviewer)
+
+Seen in the browser at 1280 and 375 px on 2026-12-12 and 2026-12-13 (Task 8, all six languages, headless). Fixed in code, not wording (2026-12-13): the stage buttons on the approval tab and the menu status badge (tab, status card, version list) now wrap inside their card instead of running past it. Still tight, for shorter wording:
+
+| Key | Languages | Where |
+|---|---|---|
+| `menuApprovalReview.actions.sendUpdated`, `.approve` | ml ta | Approval tab at 375 px: the buttons now wrap onto two lines (they ran past the card before the fix); kn just fits on one line |
+| `menuApprovalStatus.SENT_TO_CUSTOMER` | ml | The status badge wraps onto two lines at 375 px |
+| `menuPlanner.drawer.save` | hi | "व्यंजन सेव करें" runs past the right edge at 375 px |
+| `mealType.*` in the planner's meal buttons | ml ta kn | The approval tab at 1280 px: the names run into each other (issue #177, layout: English "Breakfast" spills too) |

@@ -45,7 +45,7 @@ export function ApprovalVersionRows({
                 {t("version", { number: version.versionNumber })}
                 {version.versionNumber === currentVersion && <span className="text-xs font-normal text-muted-foreground">{t("current")}</span>}
               </span>
-              {version.superseded ? <Badge variant="neutral">{t("replaced")}</Badge> : <Badge variant={MENU_SELECTION_STATUS_TONE[status]}>{tStatus(status)}</Badge>}
+              {version.superseded ? <Badge variant="neutral">{t("replaced")}</Badge> : <Badge variant={MENU_SELECTION_STATUS_TONE[status]} className="max-w-full whitespace-normal">{tStatus(status)}</Badge>}
             </div>
             <p className="text-xs text-muted-foreground">
               {t("sent", { date: formatDateTime(version.sentAt ?? version.createdAt, locale) })}

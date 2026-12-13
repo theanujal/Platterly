@@ -164,7 +164,8 @@ export function StatusPanel({
     return (
       <SummaryCard icon={icon} title={title} description={description ?? hint}>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={currentTone}>{currentLabel}</Badge>
+          {/* Long translated statuses (ml) wrap inside the card instead of running past it. */}
+          <Badge variant={currentTone} className="max-w-full whitespace-normal">{currentLabel}</Badge>
           {extraBadges?.map((b) => (
             <Badge key={b.label} variant={b.tone}>
               {b.label}

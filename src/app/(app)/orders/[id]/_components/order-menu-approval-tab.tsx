@@ -122,7 +122,7 @@ function Review({ data }: { data: MenuApprovalReviewProps }) {
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-xl font-semibold">{t("title")}</h2>
-              <Badge variant={MENU_SELECTION_STATUS_TONE[data.status]} data-testid="approval-tab-status">
+              <Badge variant={MENU_SELECTION_STATUS_TONE[data.status]} className="max-w-full whitespace-normal" data-testid="approval-tab-status">
                 {tStatus(data.status)}
               </Badge>
               <span className="text-sm text-muted-foreground">{t("version", { number: data.currentVersion })}</span>

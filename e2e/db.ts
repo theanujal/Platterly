@@ -1006,3 +1006,14 @@ export async function ensureCatalogRows(rows: {
     if (ingredients.length) await pool.query("DELETE FROM system_ingredient WHERE id = ANY($1)", [ingredients]);
   };
 }
+
+/** Languages specs: the person's chosen language (`null` = English, the default). Pages read it on the next request. */
+export async function setUserLocale(email: string, locale: "en" | "te" | "kn" | "ta" | "ml" | "hi" | null): Promise<void> {
+  await pool.query('UPDATE "user" SET locale = $2 WHERE email = $1', [email, locale]);
+}
+
+/** Removes every meal (and its dishes) from a seeded order, so "Send Menu for Approval" meets the "Select at least one meal." refusal. */
+export async function removeOrderMeals(orderId: string): Promise<void> {
+  await pool.query('DELETE FROM order_item WHERE "orderId" = $1', [orderId]);
+  await pool.query('DELETE FROM meal_plan_entry WHERE "orderId" = $1', [orderId]);
+}
