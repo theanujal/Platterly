@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { createOrder } from "@/modules/orders/order";
 import { createCustomer } from "@/modules/customers/customer";
 import { recordStatusChange } from "@/modules/menu-approvals/status-history";
-import { kitchenWhatsAppPhone, onNewLead, runDueNotifications } from "@/modules/notifications/triggers";
+import { kitchenWhatsAppPhone, onNewLead, onPaymentActivity, onPlanChanged, runDueNotifications } from "@/modules/notifications/triggers";
 import { setSetting } from "@/lib/settings/settings";
 import { normalizePhone } from "@/lib/phone";
 import { setChannelActive, setChannelMessages } from "@/modules/notifications/channel-settings";
@@ -56,6 +56,47 @@ describe("notification triggers (Chunk 16)", () => {
     expect(customerEmail?.recipientEmail).toBe("asha@example.test");
     expect(customerEmail?.logs[0].status).not.toBe("skipped");
     expect(JSON.stringify(customerEmail?.payload)).toContain(order.orderNumber!);
+  });
+
+  it("a new order writes the key, its raw params and today's English", async () => {
+    const t = await makeTeam();
+    const order = await makeOrder(t.org.id, t.sales.id, new Date("2026-12-05"));
+    const row = (await rows(t.org.id, "order.new_alert")).find((n) => n.channel === "IN_APP")!;
+    const p = row.payload as Record<string, unknown>;
+    expect(p.textKey).toBe("orderNew");
+    expect(p.textParams).toEqual({ customerName: "Asha Rao", orderNumber: order.orderNumber, eventDate: "2026-12-05" });
+    expect(p.title).toBe("New order");
+    expect(p.message).toBe(`Order ${order.orderNumber} from Asha Rao for 5 Dec 2026.`);
+    const push = (await rows(t.org.id, "order.new_alert")).find((n) => n.channel === "PUSH")!;
+    expect((push.payload as Record<string, unknown>).textKey).toBe("orderNew");
+  });
+
+  it("a payment alert is not written at all for a role without payment details; the rest get the amount in textParams", async () => {
+    const t = await makeTeam();
+    const order = await makeOrder(t.org.id, t.sales.id, new Date("2026-12-05"));
+    await onPaymentActivity(t.org.id, order.id, 12500, "received");
+    const inApp = (await rows(t.org.id, "payment.received")).filter((n) => n.channel === "IN_APP");
+    expect(inApp.map((n) => n.recipientUserId)).not.toContain(t.kitchen.id);
+    expect(inApp.map((n) => n.recipientUserId)).toContain(t.accounts.id);
+    for (const n of inApp) {
+      const p = n.payload as { textKey: string; textParams: Record<string, unknown>; message: string };
+      expect(p.textKey).toBe("paymentReceived");
+      expect(p.textParams.amount).toBe("₹12,500.00");
+      expect(p.message).toBe(`Asha Rao paid ₹12,500.00 for ${order.orderNumber}.`);
+    }
+  });
+
+  it("the system-alert email still gets English title and message", async () => {
+    const t = await makeTeam();
+    await onPlanChanged(t.org.id, "Professional", "Trial");
+    const all = await rows(t.org.id, "system.alert");
+    const email = all.find((n) => n.channel === "EMAIL")!;
+    const p = email.payload as Record<string, unknown>;
+    expect(p.title).toBe("Your plan changed");
+    expect(p.message).toBe("Your plan changed from Trial to Professional.");
+    const bell = all.find((n) => n.channel === "IN_APP")!.payload as Record<string, unknown>;
+    expect(bell.textKey).toBe("planChanged");
+    expect(bell.textParams).toEqual({ plan: "Professional", previousPlan: "Trial" });
   });
 
   it("WhatsApp goes only to the owner's signup phone, never to the customer", async () => {

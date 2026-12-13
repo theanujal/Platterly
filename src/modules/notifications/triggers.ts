@@ -15,6 +15,7 @@ import { ABANDONED_AFTER_MS } from "@/modules/menu-approvals/storefront-draft-co
 import { approvedOrderEmailDetails } from "./approved-order-details";
 import { sensitiveKeysFor } from "@/modules/roles/role-grants";
 import type { SensitiveKey } from "@/lib/auth/role-matrix";
+import { notificationText, type NotificationKey, type TextParams } from "./notification-text";
 
 /**
  * Chunk 16: who gets told what, and when. Every business event that sends a message calls ONE function here, so the
@@ -32,6 +33,11 @@ import type { SensitiveKey } from "@/lib/auth/role-matrix";
 // Event and task dates are stored as UTC midnight of their calendar day, so they are read back in UTC for every business.
 const DATE_FORMAT = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const formatDate = (d: Date | null | undefined) => (d ? DATE_FORMAT.format(d) : undefined);
+/** The same stored calendar day as `YYYY-MM-DD`: what an alert's `*Date` text params hold. */
+const dayOf = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : undefined);
+
+/** What an in-app/push alert carries: English `title`/`message` (old builds, emails) plus the key and raw params the app formats in the person's language. */
+type AlertText = { title: string; message: string; textKey?: NotificationKey; textParams?: TextParams };
 
 async function safely(label: string, run: () => Promise<void>) {
   try {
@@ -51,6 +57,8 @@ export interface OrderContext {
   customerPhone: string;
   orderNumber?: string;
   eventDate?: string;
+  /** The event day as `YYYY-MM-DD` (UTC calendar day), for alert text params; `eventDate` stays the formatted English for emails. */
+  eventDay?: string;
   eventAddress?: string;
   eventType?: string;
   amount: number;
@@ -75,6 +83,7 @@ export async function loadOrderContext(organizationId: string, orderId: string):
     customerPhone: order.customer.phone,
     orderNumber: order.orderNumber ?? undefined,
     eventDate: formatDate(order.eventStartDate),
+    eventDay: dayOf(order.eventStartDate),
     eventAddress: order.eventAddress ?? order.venue ?? undefined,
     eventType: order.eventType?.name,
     amount: money.total,
@@ -138,8 +147,9 @@ export async function notifyKitchenWhatsApp(organizationId: string, event: strin
 }
 
 /** In-app (one row per person, so the bell can show each their own) and optionally email, to the team by role. */
-export async function notifyTeam(params: { organizationId: string; roles?: string[]; /** Only people who hold this sensitive-data right are told (a message that carries an amount or a price). */ requires?: SensitiveKey; event: string; title: string; message: string; email?: boolean; push?: boolean; payload: Payload }) {
-  const shared = { ...params.payload, title: params.title, message: params.message };
+export async function notifyTeam(params: { organizationId: string; roles?: string[]; /** Only people who hold this sensitive-data right are told (a message that carries an amount or a price). */ requires?: SensitiveKey; event: string; text: AlertText; email?: boolean; push?: boolean; payload: Payload }) {
+  const { title, message, textKey, textParams } = params.text;
+  const shared = { ...params.payload, title, message, textKey, textParams };
   for (const user of await teamMembers(params.organizationId, params.roles, params.requires)) {
     // Each person is sent only the figures their role may see (AJ, 2026-10-17): an order amount or a balance is dropped from the payload for a role without that right (the email lines for them simply do not appear).
     const keys = await sensitiveKeysFor(params.organizationId, user.role);
@@ -155,15 +165,14 @@ export async function notifyTeam(params: { organizationId: string; roles?: strin
 }
 
 /** A notice about the kitchen's account, to the whole team: bell, push and (if switched on) email. */
-export function onSystemAlert(organizationId: string, alert: { title: string; message: string; href?: string; event?: string }) {
+export function onSystemAlert(organizationId: string, alert: AlertText & { href?: string; event?: string }) {
   return safely("onSystemAlert", async () => {
     const href = alert.href ?? "/settings/subscription";
     await notifyTeam({
       organizationId,
       event: "system.alert",
       email: true,
-      title: alert.title,
-      message: alert.message,
+      text: alert,
       payload: { href, url: canonicalUrl(href), kind: alert.event ?? "general" },
     });
   });
@@ -172,12 +181,8 @@ export function onSystemAlert(organizationId: string, alert: { title: string; me
 /** Platterly suspended, re-activated or deactivated a kitchen: the team is told. (Platform staff made the change in Ops, so they need no alert.) */
 export function onTenantStatusChanged(organizationId: string, status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED") {
   return safely("onTenantStatusChanged", async () => {
-    const copy = {
-      SUSPENDED: ["Account suspended", "Your account has been suspended. Sign-in and your customer links are paused. Please contact Platterly to restore it."],
-      DEACTIVATED: ["Account deactivated", "Your account has been deactivated. Please contact Platterly if this is unexpected."],
-      ACTIVE: ["Account active again", "Your account is active again. Sign-in and your customer links work as before."],
-    }[status];
-    await onSystemAlert(organizationId, { title: copy[0], message: copy[1], event: `tenant.${status.toLowerCase()}` });
+    const key = { SUSPENDED: "tenantSuspended", DEACTIVATED: "tenantDeactivated", ACTIVE: "tenantActive" }[status] as NotificationKey;
+    await onSystemAlert(organizationId, { ...notificationText(key), event: `tenant.${status.toLowerCase()}` });
   });
 }
 
@@ -185,8 +190,7 @@ export function onTenantStatusChanged(organizationId: string, status: "ACTIVE" |
 export function onPlanChanged(organizationId: string, planName: string, previousPlanName: string | null) {
   return safely("onPlanChanged", async () => {
     await onSystemAlert(organizationId, {
-      title: "Your plan changed",
-      message: previousPlanName ? `Your plan changed from ${previousPlanName} to ${planName}.` : `You are now on the ${planName} plan.`,
+      ...notificationText("planChanged", { plan: planName, previousPlan: previousPlanName ?? undefined }),
       event: "plan.changed",
     });
   });
@@ -195,14 +199,11 @@ export function onPlanChanged(organizationId: string, planName: string, previous
 /** The Platterly team switched a message channel off for this kitchen. */
 export function onProviderDisconnected(organizationId: string, channel: string) {
   return onSystemAlert(organizationId, {
-    title: `${channel} switched off`,
-    message: `${channel} was switched off for your account, so those messages are not being sent. Contact Platterly if you did not expect this.`,
+    ...notificationText("providerDisconnected", { channel }),
     href: `/settings/communication/${channel.toLowerCase()}-settings`,
     event: "provider.disconnected",
   });
 }
-
-const orderLabel = (c: OrderContext) => (c.orderNumber ? `Order ${c.orderNumber}` : "An order");
 
 // --- triggers ---------------------------------------------------------------------------------------------
 
@@ -216,8 +217,7 @@ export function onOrderCreated(organizationId: string, orderId: string, options:
       organizationId,
       event: "order.new_alert",
       email: true,
-      title: "New order",
-      message: `${orderLabel(c)} from ${c.customerName}${c.eventDate ? ` for ${c.eventDate}` : ""}.`,
+      text: notificationText("orderNew", { customerName: c.customerName, orderNumber: c.orderNumber, eventDate: c.eventDay }),
       payload: emailPayload(c),
     });
     await notifyKitchenWhatsApp(organizationId, "order.new_alert", [c.orderNumber, c.customerName, c.eventDate]);
@@ -246,8 +246,7 @@ export function onOrderStatusChanged(organizationId: string, orderId: string, st
       await notifyTeam({
         organizationId,
           event: "order.sent_to_kitchen",
-        title: "Order sent to kitchen",
-        message: `${orderLabel(c)} for ${c.customerName}${c.eventDate ? ` (${c.eventDate})` : ""} is ready for preparation. Review the stock it needs on the order's Inventory tab.`,
+        text: notificationText("orderSentToKitchen", { customerName: c.customerName, orderNumber: c.orderNumber, eventDate: c.eventDay }),
         payload: emailPayload(c),
       });
       await notifyKitchenWhatsApp(organizationId, "order.sent_to_kitchen", [c.orderNumber, c.customerName, c.eventDate]);
@@ -265,20 +264,14 @@ export function onMenuSentForApproval(organizationId: string, orderId: string, v
 
 /** The customer opened their approval link and acted (approved, asked for changes, sent venue details...). */
 export function onCustomerMenuAction(organizationId: string, orderId: string | null, kind: "approved" | "changes_requested" | "change_asked_after_approval" | "venue_details_submitted", extra: Payload = {}) {
-  const text = {
-    approved: ["Menu approved", "approved the menu"],
-    changes_requested: ["Changes requested", "asked for changes to the menu"],
-    change_asked_after_approval: ["Change asked after approval", "asked for a change after approving"],
-    venue_details_submitted: ["Venue details received", "sent the venue and delivery details"],
-  }[kind];
+  const key = { approved: "menuApproved", changes_requested: "menuChangesRequested", change_asked_after_approval: "menuChangeAfterApproval", venue_details_submitted: "venueDetailsReceived" }[kind] as NotificationKey;
   return safely("onCustomerMenuAction", async () => {
     if (!orderId) return;
     const c = await loadOrderContext(organizationId, orderId);
     await notifyTeam({
       organizationId,
       event: `menu_approval.${kind}`,
-      title: text[0],
-      message: `${c.customerName} ${text[1]}${c.orderNumber ? ` (${c.orderNumber})` : ""}.`,
+      text: notificationText(key, { customerName: c.customerName, orderNumber: c.orderNumber }),
       payload: emailPayload(c, extra),
     });
     if (kind === "approved") await notifyKitchenWhatsApp(organizationId, "menu_approval.approved", [c.customerName, c.orderNumber]);
@@ -287,14 +280,13 @@ export function onCustomerMenuAction(organizationId: string, orderId: string | n
 
 /** The customer accepted / rejected / asked changes on a quotation. */
 export function onQuotationResponded(organizationId: string, quotationId: string, status: "ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED") {
-  const verb = { ACCEPTED: "accepted", REJECTED: "rejected", CHANGES_REQUESTED: "asked for changes to" }[status];
+  const key = { ACCEPTED: "quotationAccepted", REJECTED: "quotationRejected", CHANGES_REQUESTED: "quotationChangesRequested" }[status] as NotificationKey;
   return safely("onQuotationResponded", async () => {
     const q = await prisma.quotation.findFirstOrThrow({ where: { id: quotationId, organizationId }, select: { customer: { select: { name: true } } } });
     await notifyTeam({
       organizationId,
       event: `quotation.${status.toLowerCase()}`,
-      title: `Quotation ${status === "CHANGES_REQUESTED" ? "changes requested" : verb}`,
-      message: `${q.customer.name} ${verb} their quotation.`,
+      text: notificationText(key, { customerName: q.customer.name }),
       payload: { quotationId },
     });
   });
@@ -309,8 +301,7 @@ export function onPaymentActivity(organizationId: string, orderId: string, amoun
       event: kind === "received" ? "payment.received" : "payment.upi_claimed",
       requires: "paymentDetails",
       email: true,
-      title: kind === "received" ? "Payment received" : "UPI payment to confirm",
-      message: `${c.customerName} ${kind === "received" ? "paid" : "says they paid"} ${formatInr(amount)}${c.orderNumber ? ` for ${c.orderNumber}` : ""}.`,
+      text: notificationText(kind === "received" ? "paymentReceived" : "paymentUpiClaimed", { customerName: c.customerName, orderNumber: c.orderNumber, amount: formatInr(amount) }),
       payload: emailPayload(c, { amount }),
     });
     if (kind === "received") await notifyKitchenWhatsApp(organizationId, "payment.received", [c.customerName, formatInr(amount), c.orderNumber]);
@@ -320,17 +311,17 @@ export function onPaymentActivity(organizationId: string, orderId: string, amoun
 // --- staffing, tasks and dispatch (Chunk 19) --------------------------------------------------------------
 
 /** In-app + push to one person (not the whole team): "you were scheduled", "a task is yours". */
-export async function notifyUser(params: { organizationId: string; userId: string; event: string; title: string; message: string; payload: Payload }) {
-  const payload = JSON.parse(JSON.stringify({ ...params.payload, title: params.title, message: params.message }));
+export async function notifyUser(params: { organizationId: string; userId: string; event: string; text: AlertText; payload: Payload }) {
+  const { title, message, textKey, textParams } = params.text;
+  const payload = JSON.parse(JSON.stringify({ ...params.payload, title, message, textKey, textParams }));
   await notify({ organizationId: params.organizationId, channel: "IN_APP", event: params.event, recipient: { userId: params.userId }, payload });
   await notify({ organizationId: params.organizationId, channel: "PUSH", event: params.event, recipient: { userId: params.userId }, payload });
 }
 
-/** What a staffing / task / dispatch message calls the event: the order number and customer, else the event's own name. */
+/** What a staffing / task / dispatch message calls the event, in parts (the message words "X for Y" itself): the order number if any, the event's own name, the customer. */
 async function loadEventLabel(organizationId: string, eventId: string) {
   const e = await prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { name: true, startDate: true, order: { select: { orderNumber: true } }, customer: { select: { name: true } } } });
-  const label = e.order?.orderNumber ? `${e.order.orderNumber} for ${e.customer.name}` : `${e.name} for ${e.customer.name}`;
-  return { label, date: formatDate(e.startDate) };
+  return { event: { orderNumber: e.order?.orderNumber ?? undefined, eventName: e.name, customerName: e.customer.name }, day: dayOf(e.startDate) };
 }
 
 /** The login user behind a Member id (floor staff have no login and get no alert). */
@@ -340,20 +331,17 @@ async function userOfMember(organizationId: string, memberId: string | null | un
   return m?.userId ?? null;
 }
 
-const DUTY_TEXT: Record<string, string> = { EVENT_MANAGER: "Event Manager", KITCHEN: "Kitchen", SERVING: "Serving", DELIVERY: "Delivery", SETUP: "Setup", STORE: "Store" };
-
 /** A team member with a login was put on an event. Only they are told, and not when they scheduled themselves. */
 export function onStaffAssigned(organizationId: string, eventId: string, memberId: string | null, duty: string, actorUserId: string) {
   return safely("onStaffAssigned", async () => {
     const userId = await userOfMember(organizationId, memberId);
     if (!userId || userId === actorUserId) return;
-    const { label, date } = await loadEventLabel(organizationId, eventId);
+    const { event, day } = await loadEventLabel(organizationId, eventId);
     await notifyUser({
       organizationId,
       userId,
       event: "staff.assigned",
-      title: "You are on an event",
-      message: `You are scheduled for ${label}${date ? ` on ${date}` : ""} as ${DUTY_TEXT[duty] ?? duty}.`,
+      text: notificationText("staffAssigned", { ...event, eventDate: day, duty }),
       payload: { href: `/staff/events/${eventId}`, eventId },
     });
   });
@@ -366,13 +354,12 @@ export function onTaskAssigned(organizationId: string, eventId: string, assignme
     const assignment = await prisma.staffAssignment.findFirst({ where: { id: assignmentId, organizationId }, select: { memberId: true } });
     const userId = await userOfMember(organizationId, assignment?.memberId);
     if (!userId || userId === actorUserId) return;
-    const { label } = await loadEventLabel(organizationId, eventId);
+    const { event } = await loadEventLabel(organizationId, eventId);
     await notifyUser({
       organizationId,
       userId,
       event: "task.assigned",
-      title: "A task is yours",
-      message: `${title} (${label}${dueDate ? `, due ${formatDate(dueDate)}` : ""}).`,
+      text: notificationText("taskAssigned", { ...event, taskTitle: title, dueDate: dayOf(dueDate) }),
       payload: { href: `/staff/events/${eventId}`, eventId },
     });
   });
@@ -381,14 +368,12 @@ export function onTaskAssigned(organizationId: string, eventId: string, assignme
 /** The vehicle left or the food arrived. Everyone on the team is told, in-app and by push. */
 export function onDispatchChanged(organizationId: string, eventId: string, status: "DISPATCHED" | "DELIVERED", driverName?: string | null, eventTitle?: string) {
   return safely("onDispatchChanged", async () => {
-    const base = await loadEventLabel(organizationId, eventId);
-    // An order with several events: say which one left or arrived.
-    const label = eventTitle ? `${base.label} (${eventTitle})` : base.label;
+    const { event } = await loadEventLabel(organizationId, eventId);
     await notifyTeam({
       organizationId,
       event: status === "DISPATCHED" ? "logistics.dispatched" : "logistics.delivered",
-      title: status === "DISPATCHED" ? "Food is on the way" : "Food delivered",
-      message: status === "DISPATCHED" ? `${label} has left${driverName ? ` with ${driverName}` : ""}.` : `${label} has been delivered.`,
+      // An order with several events: `eventTitle` says which one left or arrived.
+      text: status === "DISPATCHED" ? notificationText("foodDispatched", { ...event, eventTitle, driverName: driverName ?? undefined }) : notificationText("foodDelivered", { ...event, eventTitle }),
       payload: { href: `/staff/events/${eventId}`, eventId },
     });
     // The customer is told when the food leaves (not on delivery). Switched by Settings -> Email -> Food Dispatched.
@@ -411,8 +396,7 @@ export function onNewLead(organizationId: string, customerId: string, eventDate?
       organizationId,
       event: "lead.new",
       email: true,
-      title: "New lead",
-      message: `${customer.name} started a booking on your public link.`,
+      text: notificationText("leadNew", { customerName: customer.name }),
       payload: { href: `/customers/${customerId}`, url: canonicalUrl(`/customers/${customerId}`), customerName: customer.name, phone: customer.phone, email: customer.email ?? undefined, eventDate },
     });
   });
@@ -558,11 +542,8 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
     const key = `${trial.id}:trial:${stage}`;
     if (await alreadySent(trial.organizationId, "system.alert", key)) continue;
     await safely("trial notice", async () => {
-      const text =
-        stage === "ended"
-          ? { title: "Your free trial has ended", message: "Your free trial has ended. Choose a plan to keep every feature." }
-          : { title: `Your trial ends in ${stage} day${stage === "1" ? "" : "s"}`, message: `Your free trial ends in ${stage} day${stage === "1" ? "" : "s"}. Upgrade to keep every feature.` };
-      await notifyTeam({ organizationId: trial.organizationId, event: "system.alert", email: true, title: text.title, message: text.message, payload: { href: "/subscribe", url: canonicalUrl("/subscribe"), dedupeKey: key } });
+      const text = stage === "ended" ? notificationText("trialEnded") : notificationText("trialEnding", { days: Number(stage) });
+      await notifyTeam({ organizationId: trial.organizationId, event: "system.alert", email: true, text, payload: { href: "/subscribe", url: canonicalUrl("/subscribe"), dedupeKey: key } });
       result.trialNotices += 1;
     });
   }
@@ -585,13 +566,13 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
     await safely("plan notice", async () => {
       const text =
         stage === "ended"
-          ? { title: "Payment overdue: your plan has ended", message: `Your plan has ended. You have ${Math.max(7 + daysLeft, 1)} day${7 + daysLeft === 1 ? "" : "s"} left to renew before your account is paused. Nothing will be deleted.` }
+          ? notificationText("planEnded", { days: Math.max(7 + daysLeft, 1) })
           : stage === "last"
-            ? { title: "Last day to renew", message: "Your account will be paused tomorrow if the plan is not renewed. Nothing will be deleted." }
+            ? notificationText("planLastDay")
             : stage === "paused"
-              ? { title: "Your account is paused", message: "The 7 days to renew have passed, so your account is paused. Renew to get back in; nothing has been deleted." }
-              : { title: `Your plan ends in ${stage} day${stage === "1" ? "" : "s"}`, message: `Your plan ends in ${stage} day${stage === "1" ? "" : "s"}. Renew to keep your account open.` };
-      await notifyTeam({ organizationId: plan.organizationId, event: "system.alert", email: true, title: text.title, message: text.message, payload: { href: "/subscribe", url: canonicalUrl("/subscribe"), dedupeKey: key } });
+              ? notificationText("planPaused")
+              : notificationText("planEnding", { days: Number(stage) });
+      await notifyTeam({ organizationId: plan.organizationId, event: "system.alert", email: true, text, payload: { href: "/subscribe", url: canonicalUrl("/subscribe"), dedupeKey: key } });
       result.planNotices += 1;
     });
   }
@@ -619,8 +600,7 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
           await notifyTeam({
             organizationId,
                   event: "event.reminder",
-            title: "Event tomorrow",
-            message: `${orderLabel(c)} for ${c.customerName} is tomorrow${c.eventAddress ? ` at ${c.eventAddress}` : ""}.`,
+            text: notificationText("eventTomorrow", { customerName: c.customerName, orderNumber: c.orderNumber, eventAddress: c.eventAddress }),
             payload,
           });
         }
@@ -671,8 +651,7 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
           roles: ["owner", "manager", "accounts"],
           requires: "paymentDetails",
           event: "payment.overdue_team",
-          title: "Payment overdue",
-          message: `${orderLabel(c)} for ${c.customerName} has ${formatInr(c.balance)} unpaid and the event is over.`,
+          text: notificationText("paymentOverdue", { customerName: c.customerName, orderNumber: c.orderNumber, balance: formatInr(c.balance) }),
           payload: emailPayload(c, { dedupeKey: teamKey }),
         });
       }
@@ -695,12 +674,12 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
       const key = `${task.id}:${kind}`;
       if (await alreadySent(task.organizationId, `task.${kind}`, key)) continue;
       await safely(`task ${kind}`, async () => {
-        const { label } = await loadEventLabel(task.organizationId, task.eventId);
-        const text = { title: kind === "due" ? "Task due today" : "Task overdue", message: `${task.title} (${label}) ${kind === "due" ? "is due today" : "was due yesterday and is not done"}.` };
+        const { event } = await loadEventLabel(task.organizationId, task.eventId);
+        const text = notificationText(kind === "due" ? "taskDue" : "taskOverdue", { ...event, taskTitle: task.title });
         const payload = { href: `/staff/events/${task.eventId}`, eventId: task.eventId, dedupeKey: key };
         const userId = await userOfMember(task.organizationId, task.assignment?.memberId);
-        if (userId) await notifyUser({ organizationId: task.organizationId, userId, event: `task.${kind}`, ...text, payload });
-        else await notifyTeam({ organizationId: task.organizationId, event: `task.${kind}`, ...text, payload });
+        if (userId) await notifyUser({ organizationId: task.organizationId, userId, event: `task.${kind}`, text, payload });
+        else await notifyTeam({ organizationId: task.organizationId, event: `task.${kind}`, text, payload });
         if (kind === "due") result.taskDue += 1;
         else result.taskOverdue += 1;
       });
@@ -722,8 +701,7 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
         organizationId: draft.organizationId,
         event: "lead.incomplete_booking",
         email: true,
-        title: "Incomplete booking",
-        message: `${draft.customer.name} left a booking unfinished.`,
+        text: notificationText("leadIncomplete", { customerName: draft.customer.name }),
         payload: { href: "/abandoned-orders", url: canonicalUrl("/abandoned-orders"), customerName: draft.customer.name, phone: draft.customer.phone, email: draft.customer.email ?? undefined, dedupeKey: key },
       });
       result.incompleteBookings += 1;

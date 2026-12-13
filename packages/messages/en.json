@@ -2037,5 +2037,143 @@
     "STOREFRONT": "Public storefront",
     "QUOTATION": "Accepted quotation",
     "TEAM": "Created by your team"
+  },
+  "notifications": {
+    "tenantSuspended": {
+      "title": "Account suspended",
+      "message": "Your account has been suspended. Sign-in and your customer links are paused. Please contact Platterly to restore it."
+    },
+    "tenantDeactivated": {
+      "title": "Account deactivated",
+      "message": "Your account has been deactivated. Please contact Platterly if this is unexpected."
+    },
+    "tenantActive": {
+      "title": "Account active again",
+      "message": "Your account is active again. Sign-in and your customer links work as before."
+    },
+    "planChanged": {
+      "title": "Your plan changed",
+      "message": "{previousPlan, select, none {You are now on the {plan} plan.} other {Your plan changed from {previousPlan} to {plan}.}}"
+    },
+    "providerDisconnected": {
+      "title": "{channel} switched off",
+      "message": "{channel} was switched off for your account, so those messages are not being sent. Contact Platterly if you did not expect this."
+    },
+    "orderNew": {
+      "title": "New order",
+      "message": "{orderNumber, select, none {An order} other {Order {orderNumber}}} from {customerName}{eventDate, select, none {} other { for {eventDate}}}."
+    },
+    "orderSentToKitchen": {
+      "title": "Order sent to kitchen",
+      "message": "{orderNumber, select, none {An order} other {Order {orderNumber}}} for {customerName}{eventDate, select, none {} other { ({eventDate})}} is ready for preparation. Review the stock it needs on the order's Inventory tab."
+    },
+    "menuApproved": {
+      "title": "Menu approved",
+      "message": "{customerName} approved the menu{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangesRequested": {
+      "title": "Changes requested",
+      "message": "{customerName} asked for changes to the menu{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangeAfterApproval": {
+      "title": "Change asked after approval",
+      "message": "{customerName} asked for a change after approving{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "venueDetailsReceived": {
+      "title": "Venue details received",
+      "message": "{customerName} sent the venue and delivery details{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "quotationAccepted": {
+      "title": "Quotation accepted",
+      "message": "{customerName} accepted their quotation."
+    },
+    "quotationRejected": {
+      "title": "Quotation rejected",
+      "message": "{customerName} rejected their quotation."
+    },
+    "quotationChangesRequested": {
+      "title": "Quotation changes requested",
+      "message": "{customerName} asked for changes to their quotation."
+    },
+    "paymentReceived": {
+      "title": "Payment received",
+      "message": "{customerName} paid {amount}{orderNumber, select, none {} other { for {orderNumber}}}."
+    },
+    "paymentUpiClaimed": {
+      "title": "UPI payment to confirm",
+      "message": "{customerName} says they paid {amount}{orderNumber, select, none {} other { for {orderNumber}}}."
+    },
+    "staffAssigned": {
+      "title": "You are on an event",
+      "message": "You are scheduled for {orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}{eventDate, select, none {} other { on {eventDate}}} as {duty}."
+    },
+    "taskAssigned": {
+      "title": "A task is yours",
+      "message": "{taskTitle} ({orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}{dueDate, select, none {} other {, due {dueDate}}})."
+    },
+    "foodDispatched": {
+      "title": "Food is on the way",
+      "message": "{orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}{eventTitle, select, none {} other { ({eventTitle})}} has left{driverName, select, none {} other { with {driverName}}}."
+    },
+    "foodDelivered": {
+      "title": "Food delivered",
+      "message": "{orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}{eventTitle, select, none {} other { ({eventTitle})}} has been delivered."
+    },
+    "leadNew": {
+      "title": "New lead",
+      "message": "{customerName} started a booking on your public link."
+    },
+    "leadIncomplete": {
+      "title": "Incomplete booking",
+      "message": "{customerName} left a booking unfinished."
+    },
+    "trialEnding": {
+      "title": "Your trial ends in {days, plural, one {# day} other {# days}}",
+      "message": "Your free trial ends in {days, plural, one {# day} other {# days}}. Upgrade to keep every feature."
+    },
+    "trialEnded": {
+      "title": "Your free trial has ended",
+      "message": "Your free trial has ended. Choose a plan to keep every feature."
+    },
+    "planEnding": {
+      "title": "Your plan ends in {days, plural, one {# day} other {# days}}",
+      "message": "Your plan ends in {days, plural, one {# day} other {# days}}. Renew to keep your account open."
+    },
+    "planEnded": {
+      "title": "Payment overdue: your plan has ended",
+      "message": "Your plan has ended. You have {days, plural, one {# day} other {# days}} left to renew before your account is paused. Nothing will be deleted."
+    },
+    "planLastDay": {
+      "title": "Last day to renew",
+      "message": "Your account will be paused tomorrow if the plan is not renewed. Nothing will be deleted."
+    },
+    "planPaused": {
+      "title": "Your account is paused",
+      "message": "The 7 days to renew have passed, so your account is paused. Renew to get back in; nothing has been deleted."
+    },
+    "eventTomorrow": {
+      "title": "Event tomorrow",
+      "message": "{orderNumber, select, none {An order} other {Order {orderNumber}}} for {customerName} is tomorrow{eventAddress, select, none {} other { at {eventAddress}}}."
+    },
+    "paymentOverdue": {
+      "title": "Payment overdue",
+      "message": "{orderNumber, select, none {An order} other {Order {orderNumber}}} for {customerName} has {balance} unpaid and the event is over."
+    },
+    "taskDue": {
+      "title": "Task due today",
+      "message": "{taskTitle} ({orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}) is due today."
+    },
+    "taskOverdue": {
+      "title": "Task overdue",
+      "message": "{taskTitle} ({orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}) was due yesterday and is not done."
+    },
+    "duty": {
+      "EVENT_MANAGER": "Event Manager",
+      "KITCHEN": "Kitchen",
+      "SERVING": "Serving",
+      "DELIVERY": "Delivery",
+      "SETUP": "Setup",
+      "STORE": "Store"
+    }
   }
 }

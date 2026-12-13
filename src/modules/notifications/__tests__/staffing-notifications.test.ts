@@ -51,6 +51,7 @@ describe("staffing, task and dispatch notifications (Chunk 19)", () => {
     expect(rows.map((r) => r.recipientUserId)).toEqual([t.driver.user.id]);
     expect(JSON.stringify(rows[0].payload)).toContain("Delivery");
     expect(JSON.stringify(rows[0].payload)).toContain(`/staff/events/${t.event.id}`);
+    expect(rows[0].payload).toMatchObject({ textKey: "staffAssigned", textParams: { eventName: "Wedding", customerName: "Asha Rao", eventDate: "2026-12-05", duty: "DELIVERY", orderNumber: "none" } });
 
     await assignStaff(t.org.id, t.event.id, { memberId: t.kitchen.member.id, duty: "KITCHEN" }, t.kitchen.user.id); // themselves
     const floor = await createStaffMember(t.org.id, { name: "Ravi", defaultDuty: "SERVING" }, t.owner.user.id);
@@ -65,6 +66,7 @@ describe("staffing, task and dispatch notifications (Chunk 19)", () => {
     const rows = await inApp(t.org.id, "task.assigned");
     expect(rows.map((r) => r.recipientUserId)).toEqual([t.driver.user.id]);
     expect(JSON.stringify(rows[0].payload)).toContain("Check the vehicle");
+    expect(rows[0].payload).toMatchObject({ textKey: "taskAssigned", textParams: { taskTitle: "Check the vehicle", dueDate: "2026-12-04", eventName: "Wedding", customerName: "Asha Rao" } });
     expect(await prisma.notification.count({ where: { organizationId: t.org.id, event: "task.assigned", channel: "PUSH" } })).toBe(1);
 
     const floor = await createStaffMember(t.org.id, { name: "Ravi", defaultDuty: "SETUP" }, t.owner.user.id);
