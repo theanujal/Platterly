@@ -1,12 +1,19 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { createOrder } from "@/modules/orders/order";
 import { createCustomer } from "@/modules/customers/customer";
 import { recordStatusChange } from "@/modules/menu-approvals/status-history";
-import { kitchenWhatsAppPhone, onNewLead, onPaymentActivity, onPlanChanged, runDueNotifications } from "@/modules/notifications/triggers";
+import { notificationText } from "@/modules/notifications/notification-text";
+import { kitchenWhatsAppPhone, notifyUser, onNewLead, onPaymentActivity, onPlanChanged, runDueNotifications } from "@/modules/notifications/triggers";
 import { setSetting } from "@/lib/settings/settings";
 import { normalizePhone } from "@/lib/phone";
 import { setChannelActive, setChannelMessages } from "@/modules/notifications/channel-settings";
+
+// Test-only Hindi: the real hi.json has no `notifications` drafts yet (Task 6).
+vi.mock("../../../../packages/messages/hi.json", async (orig) => {
+  const real = (await orig<{ default: Record<string, unknown> }>()).default;
+  return { default: { ...real, notifications: { orderNew: { title: "नया ऑर्डर", message: "{customerName} से ऑर्डर।" } } } };
+});
 
 const orgIds: string[] = [];
 const userIds: string[] = [];
@@ -69,6 +76,63 @@ describe("notification triggers (Chunk 16)", () => {
     expect(p.message).toBe(`Order ${order.orderNumber} from Asha Rao for 5 Dec 2026.`);
     const push = (await rows(t.org.id, "order.new_alert")).find((n) => n.channel === "PUSH")!;
     expect((push.payload as Record<string, unknown>).textKey).toBe("orderNew");
+  });
+
+  it("push is in the member's language, the bell row and email text stay English", async () => {
+    const t = await makeTeam();
+    const hi = await t.addMember("kitchen");
+    await prisma.user.update({ where: { id: hi.id }, data: { locale: "hi" } });
+    await makeOrder(t.org.id, t.sales.id, new Date("2026-12-05"));
+    const all = await rows(t.org.id, "order.new_alert");
+    const of = (channel: string, id: string) => all.find((n) => n.channel === channel && n.recipientUserId === id)!.payload as Record<string, unknown>;
+    expect(of("PUSH", hi.id).title).toBe("नया ऑर्डर");
+    expect(of("PUSH", hi.id).message).toBe("Asha Rao से ऑर्डर।");
+    expect(of("IN_APP", hi.id).title).toBe("New order");
+    expect(of("IN_APP", hi.id).textKey).toBe("orderNew");
+    expect(of("PUSH", t.sales.id).title).toBe("New order");
+    expect((all.find((n) => n.channel === "EMAIL" && n.recipientEmail === hi.email)!.payload as Record<string, unknown>).title).toBe("New order");
+  });
+
+  it("notifyUser: a Hindi user's push is Hindi, the bell row English", async () => {
+    const t = await makeTeam();
+    await prisma.user.update({ where: { id: t.kitchen.id }, data: { locale: "hi" } });
+    await notifyUser({ organizationId: t.org.id, userId: t.kitchen.id, event: "zz.user", text: notificationText("orderNew", { customerName: "Asha Rao", orderNumber: "A1" }), payload: {} });
+    const all = await rows(t.org.id, "zz.user");
+    const p = (c: string) => all.find((n) => n.channel === c)!.payload as Record<string, unknown>;
+    expect(p("PUSH").title).toBe("नया ऑर्डर");
+    expect(p("IN_APP").title).toBe("New order");
+  });
+
+  it("notifyUser in production: no user lookup, push English", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const spy = vi.spyOn(prisma.user, "findUnique");
+    try {
+      const t = await makeTeam();
+      await prisma.user.update({ where: { id: t.kitchen.id }, data: { locale: "hi" } });
+      spy.mockClear();
+      await notifyUser({ organizationId: t.org.id, userId: t.kitchen.id, event: "zz.user", text: notificationText("orderNew", { customerName: "Asha Rao", orderNumber: "A1" }), payload: {} });
+      // notify() itself reads the user for delivery; only the locale lookup must be gone.
+      expect(spy.mock.calls.filter(([a]) => (a as { select?: { locale?: boolean } }).select?.locale)).toEqual([]);
+      const push = (await rows(t.org.id, "zz.user")).find((n) => n.channel === "PUSH")!;
+      expect((push.payload as Record<string, unknown>).title).toBe("New order");
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("in production push stays English even for a member who saved Hindi", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const t = await makeTeam();
+      const hi = await t.addMember("kitchen");
+      await prisma.user.update({ where: { id: hi.id }, data: { locale: "hi" } });
+      await makeOrder(t.org.id, t.sales.id, new Date("2026-12-05"));
+      const push = (await rows(t.org.id, "order.new_alert")).find((n) => n.channel === "PUSH" && n.recipientUserId === hi.id)!;
+      expect((push.payload as Record<string, unknown>).title).toBe("New order");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("a payment alert is not written at all for a role without payment details; the rest get the amount in textParams", async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parse, TYPE, type MessageFormatElement } from "@formatjs/icu-messageformat-parser";
 import en from "../../../../packages/messages/en.json";
 import { notificationText, type NotificationKey, type TextParams } from "../notification-text";
 
@@ -102,4 +103,54 @@ describe("notification text (L2 area 5)", () => {
     expect(notificationText("orderNew", { customerName: A }).message).toBe("An order from Asha Rao.");
     expect(notificationText("orderNew", { customerName: A, orderNumber: "ORD-1" }).message).toBe("Order ORD-1 from Asha Rao.");
   });
+
+  // Never change an existing key's arguments; add a new key - old rows keep their params forever.
+  it("pins each key's English argument names", () => {
+    const names = (els: MessageFormatElement[], out = new Set<string>()) => {
+      for (const el of els) {
+        if (el.type !== TYPE.literal && el.type !== TYPE.pound) out.add((el as { value: string }).value);
+        if ("options" in el) for (const o of Object.values(el.options)) names(o.value, out);
+      }
+      return out;
+    };
+    const actual = Object.fromEntries(
+      Object.entries(en.notifications).filter(([k]) => k !== "duty").map(([k, v]) => [k, [...names([...parse((v as { title: string }).title), ...parse((v as { message: string }).message)])].sort()]),
+    );
+    expect(actual).toEqual(PINNED_ARGUMENTS);
+  });
 });
+
+const PINNED_ARGUMENTS: Record<string, string[]> = {
+  tenantSuspended: [],
+  tenantDeactivated: [],
+  tenantActive: [],
+  planChanged: ["plan", "previousPlan"],
+  providerDisconnected: ["channel"],
+  orderNew: ["customerName", "eventDate", "orderNumber"],
+  orderSentToKitchen: ["customerName", "eventDate", "orderNumber"],
+  menuApproved: ["customerName", "orderNumber"],
+  menuChangesRequested: ["customerName", "orderNumber"],
+  menuChangeAfterApproval: ["customerName", "orderNumber"],
+  venueDetailsReceived: ["customerName", "orderNumber"],
+  quotationAccepted: ["customerName"],
+  quotationRejected: ["customerName"],
+  quotationChangesRequested: ["customerName"],
+  paymentReceived: ["amount", "customerName", "orderNumber"],
+  paymentUpiClaimed: ["amount", "customerName", "orderNumber"],
+  staffAssigned: ["customerName", "duty", "eventDate", "eventName", "orderNumber"],
+  taskAssigned: ["customerName", "dueDate", "eventName", "orderNumber", "taskTitle"],
+  foodDispatched: ["customerName", "driverName", "eventName", "eventTitle", "orderNumber"],
+  foodDelivered: ["customerName", "eventName", "eventTitle", "orderNumber"],
+  leadNew: ["customerName"],
+  leadIncomplete: ["customerName"],
+  trialEnding: ["days"],
+  trialEnded: [],
+  planEnding: ["days"],
+  planEnded: ["days"],
+  planLastDay: [],
+  planPaused: [],
+  eventTomorrow: ["customerName", "eventAddress", "orderNumber"],
+  paymentOverdue: ["balance", "customerName", "orderNumber"],
+  taskDue: ["customerName", "eventName", "orderNumber", "taskTitle"],
+  taskOverdue: ["customerName", "eventName", "orderNumber", "taskTitle"],
+};

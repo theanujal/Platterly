@@ -2037,5 +2037,143 @@
       "addExtra": "ఎక్స్‌ట్రా వంటకంగా జోడించండి",
       "addOnsOptional": "యాడ్-ఆన్‌లు (ఐచ్ఛికం)"
     }
+  },
+  "notifications": {
+    "tenantSuspended": {
+      "title": "ఖాతా నిలిపివేయబడింది",
+      "message": "మీ ఖాతా నిలిపివేయబడింది. సైన్ ఇన్ మరియు మీ కస్టమర్ లింక్‌లు ఆపివేయబడ్డాయి. దీన్ని తిరిగి ప్రారంభించడానికి దయచేసి Platterlyని సంప్రదించండి."
+    },
+    "tenantDeactivated": {
+      "title": "ఖాతా డీయాక్టివేట్ చేయబడింది",
+      "message": "మీ ఖాతా డీయాక్టివేట్ చేయబడింది. ఇది అనుకోనిది అయితే దయచేసి Platterlyని సంప్రదించండి."
+    },
+    "tenantActive": {
+      "title": "ఖాతా మళ్లీ యాక్టివ్‌గా ఉంది",
+      "message": "మీ ఖాతా మళ్లీ యాక్టివ్‌గా ఉంది. సైన్ ఇన్ మరియు మీ కస్టమర్ లింక్‌లు ఇంతకు ముందులాగే పనిచేస్తాయి."
+    },
+    "planChanged": {
+      "title": "మీ ప్లాన్ మారింది",
+      "message": "{previousPlan, select, none {మీరు ఇప్పుడు {plan} ప్లాన్‌లో ఉన్నారు.} other {మీ ప్లాన్ {previousPlan} నుండి {plan}కి మారింది.}}"
+    },
+    "providerDisconnected": {
+      "title": "{channel} ఆపివేయబడింది",
+      "message": "మీ ఖాతాకు {channel} ఆపివేయబడింది, కాబట్టి ఆ సందేశాలు పంపబడటం లేదు. మీరు దీన్ని ఊహించకపోతే Platterlyని సంప్రదించండి."
+    },
+    "orderNew": {
+      "title": "కొత్త ఆర్డర్",
+      "message": "{customerName} నుండి {eventDate, select, none {} other {{eventDate} కోసం }}{orderNumber, select, none {ఒక ఆర్డర్} other {ఆర్డర్ {orderNumber}}}."
+    },
+    "orderSentToKitchen": {
+      "title": "ఆర్డర్ కిచెన్‌కు పంపబడింది",
+      "message": "{customerName} కోసం {orderNumber, select, none {ఒక ఆర్డర్} other {ఆర్డర్ {orderNumber}}}{eventDate, select, none {} other { ({eventDate})}} తయారీకి సిద్ధంగా ఉంది. దానికి కావాల్సిన స్టాక్‌ను ఆర్డర్ ఇన్వెంటరీ ట్యాబ్‌లో చూడండి."
+    },
+    "menuApproved": {
+      "title": "మెనూ ఆమోదించబడింది",
+      "message": "{customerName} మెనూను ఆమోదించారు{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangesRequested": {
+      "title": "మార్పులు అడిగారు",
+      "message": "{customerName} మెనూలో మార్పులు అడిగారు{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangeAfterApproval": {
+      "title": "ఆమోదం తర్వాత మార్పు అడిగారు",
+      "message": "{customerName} ఆమోదించిన తర్వాత మార్పు అడిగారు{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "venueDetailsReceived": {
+      "title": "వేదిక వివరాలు అందాయి",
+      "message": "{customerName} వేదిక మరియు డెలివరీ వివరాలు పంపారు{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "quotationAccepted": {
+      "title": "కొటేషన్ అంగీకరించబడింది",
+      "message": "{customerName} తమ కొటేషన్‌ను అంగీకరించారు."
+    },
+    "quotationRejected": {
+      "title": "కొటేషన్ తిరస్కరించబడింది",
+      "message": "{customerName} తమ కొటేషన్‌ను తిరస్కరించారు."
+    },
+    "quotationChangesRequested": {
+      "title": "కొటేషన్‌లో మార్పులు అడిగారు",
+      "message": "{customerName} తమ కొటేషన్‌లో మార్పులు అడిగారు."
+    },
+    "paymentReceived": {
+      "title": "చెల్లింపు అందింది",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} కోసం }}{amount} చెల్లించారు."
+    },
+    "paymentUpiClaimed": {
+      "title": "నిర్ధారించాల్సిన UPI చెల్లింపు",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} కోసం }}{amount} చెల్లించామని చెబుతున్నారు."
+    },
+    "staffAssigned": {
+      "title": "మీకు ఒక ఈవెంట్ ఉంది",
+      "message": "{eventDate, select, none {} other {{eventDate}న }}{customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}కి మిమ్మల్ని నియమించారు. డ్యూటీ: {duty}."
+    },
+    "taskAssigned": {
+      "title": "ఒక పని మీకు కేటాయించబడింది",
+      "message": "{taskTitle} ({customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}{dueDate, select, none {} other {, గడువు {dueDate}}})."
+    },
+    "foodDispatched": {
+      "title": "ఆహారం దారిలో ఉంది",
+      "message": "{customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}}{driverName, select, none {} other { {driverName}తో}} బయలుదేరింది."
+    },
+    "foodDelivered": {
+      "title": "ఆహారం డెలివరీ అయింది",
+      "message": "{customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}} డెలివరీ అయింది."
+    },
+    "leadNew": {
+      "title": "కొత్త లీడ్",
+      "message": "{customerName} మీ పబ్లిక్ లింక్‌లో బుకింగ్ ప్రారంభించారు."
+    },
+    "leadIncomplete": {
+      "title": "అసంపూర్ణ బుకింగ్",
+      "message": "{customerName} ఒక బుకింగ్‌ను పూర్తి చేయకుండా వదిలేశారు."
+    },
+    "trialEnding": {
+      "title": "మీ ట్రయల్ {days, plural, one {# రోజులో} other {# రోజులలో}} ముగుస్తుంది",
+      "message": "మీ ఉచిత ట్రయల్ {days, plural, one {# రోజులో} other {# రోజులలో}} ముగుస్తుంది. ప్రతి ఫీచర్ ఉండాలంటే అప్‌గ్రేడ్ చేయండి."
+    },
+    "trialEnded": {
+      "title": "మీ ఉచిత ట్రయల్ ముగిసింది",
+      "message": "మీ ఉచిత ట్రయల్ ముగిసింది. ప్రతి ఫీచర్ ఉండాలంటే ఒక ప్లాన్ ఎంచుకోండి."
+    },
+    "planEnding": {
+      "title": "మీ ప్లాన్ {days, plural, one {# రోజులో} other {# రోజులలో}} ముగుస్తుంది",
+      "message": "మీ ప్లాన్ {days, plural, one {# రోజులో} other {# రోజులలో}} ముగుస్తుంది. మీ ఖాతా తెరిచి ఉండాలంటే రెన్యూ చేయండి."
+    },
+    "planEnded": {
+      "title": "చెల్లింపు గడువు దాటింది: మీ ప్లాన్ ముగిసింది",
+      "message": "మీ ప్లాన్ ముగిసింది. మీ ఖాతా నిలిపివేయబడే ముందు రెన్యూ చేయడానికి {days, plural, one {# రోజు మిగిలి ఉంది} other {# రోజులు మిగిలి ఉన్నాయి}}. ఏదీ తొలగించబడదు."
+    },
+    "planLastDay": {
+      "title": "రెన్యూ చేయడానికి చివరి రోజు",
+      "message": "ప్లాన్ రెన్యూ చేయకపోతే రేపు మీ ఖాతా నిలిపివేయబడుతుంది. ఏదీ తొలగించబడదు."
+    },
+    "planPaused": {
+      "title": "మీ ఖాతా నిలిపివేయబడింది",
+      "message": "రెన్యూ చేయడానికి ఉన్న 7 రోజులు దాటిపోయాయి, కాబట్టి మీ ఖాతా నిలిపివేయబడింది. తిరిగి రావడానికి రెన్యూ చేయండి; ఏదీ తొలగించబడలేదు."
+    },
+    "eventTomorrow": {
+      "title": "రేపు ఈవెంట్",
+      "message": "{customerName} కోసం {orderNumber, select, none {ఒక ఆర్డర్} other {ఆర్డర్ {orderNumber}}} రేపు{eventAddress, select, none {} other { {eventAddress}లో}} ఉంది."
+    },
+    "paymentOverdue": {
+      "title": "చెల్లింపు గడువు దాటింది",
+      "message": "{customerName} కోసం {orderNumber, select, none {ఒక ఆర్డర్‌లో} other {ఆర్డర్ {orderNumber}లో}} {balance} ఇంకా చెల్లించాల్సి ఉంది, ఈవెంట్ ముగిసింది."
+    },
+    "taskDue": {
+      "title": "ఈ రోజు గడువు ఉన్న పని",
+      "message": "{taskTitle} ({customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}) గడువు ఈ రోజు."
+    },
+    "taskOverdue": {
+      "title": "పని గడువు దాటింది",
+      "message": "{taskTitle} ({customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}) గడువు నిన్నటితో ముగిసింది, ఇంకా పూర్తి కాలేదు."
+    },
+    "duty": {
+      "EVENT_MANAGER": "ఈవెంట్ మేనేజర్",
+      "KITCHEN": "కిచెన్",
+      "SERVING": "వడ్డన",
+      "DELIVERY": "డెలివరీ",
+      "SETUP": "సెటప్",
+      "STORE": "స్టోర్"
+    }
   }
 }

@@ -7,7 +7,7 @@ import ta from "../../packages/messages/ta.json";
 import ml from "../../packages/messages/ml.json";
 import hi from "../../packages/messages/hi.json";
 
-export type Translate = (key: string, values?: Record<string, string | number>) => string;
+export type Translate = { (key: string, values?: Record<string, string | number>): string; has(key: string): boolean };
 
 const TRANSLATED: Record<Locale, Tree> = { en: {}, te: te as Tree, kn: kn as Tree, ta: ta as Tree, ml: ml as Tree, hi: hi as Tree };
 

@@ -2037,5 +2037,143 @@
       "addExtra": "एक्स्ट्रा व्यंजन के रूप में जोड़ें",
       "addOnsOptional": "ऐड-ऑन (वैकल्पिक)"
     }
+  },
+  "notifications": {
+    "tenantSuspended": {
+      "title": "खाता निलंबित",
+      "message": "आपका खाता निलंबित कर दिया गया है। साइन इन और आपके ग्राहक लिंक रोक दिए गए हैं। इसे फिर से चालू करने के लिए कृपया Platterly से संपर्क करें।"
+    },
+    "tenantDeactivated": {
+      "title": "खाता निष्क्रिय किया गया",
+      "message": "आपका खाता निष्क्रिय कर दिया गया है। अगर ऐसा अनपेक्षित है, तो कृपया Platterly से संपर्क करें।"
+    },
+    "tenantActive": {
+      "title": "खाता फिर से चालू",
+      "message": "आपका खाता फिर से चालू है। साइन इन और आपके ग्राहक लिंक पहले की तरह काम करते हैं।"
+    },
+    "planChanged": {
+      "title": "आपका प्लान बदल गया",
+      "message": "{previousPlan, select, none {अब आप {plan} प्लान पर हैं।} other {आपका प्लान {previousPlan} से बदलकर {plan} हो गया है।}}"
+    },
+    "providerDisconnected": {
+      "title": "{channel} बंद किया गया",
+      "message": "आपके खाते के लिए {channel} बंद कर दिया गया है, इसलिए वे संदेश नहीं भेजे जा रहे हैं। अगर आपको इसकी उम्मीद नहीं थी, तो Platterly से संपर्क करें।"
+    },
+    "orderNew": {
+      "title": "नया ऑर्डर",
+      "message": "{customerName} से {eventDate, select, none {} other {{eventDate} के लिए }}{orderNumber, select, none {एक ऑर्डर} other {ऑर्डर {orderNumber}}}।"
+    },
+    "orderSentToKitchen": {
+      "title": "ऑर्डर किचन को भेजा गया",
+      "message": "{customerName} का {orderNumber, select, none {एक ऑर्डर} other {ऑर्डर {orderNumber}}}{eventDate, select, none {} other { ({eventDate})}} तैयारी के लिए तैयार है। इसके लिए ज़रूरी स्टॉक ऑर्डर के इन्वेंटरी टैब पर देखें।"
+    },
+    "menuApproved": {
+      "title": "मेन्यू मंज़ूर",
+      "message": "{customerName} ने मेन्यू मंज़ूर किया{orderNumber, select, none {} other { ({orderNumber})}}।"
+    },
+    "menuChangesRequested": {
+      "title": "बदलाव माँगे गए",
+      "message": "{customerName} ने मेन्यू में बदलाव माँगे{orderNumber, select, none {} other { ({orderNumber})}}।"
+    },
+    "menuChangeAfterApproval": {
+      "title": "मंज़ूरी के बाद बदलाव माँगा गया",
+      "message": "{customerName} ने मंज़ूरी देने के बाद बदलाव माँगा{orderNumber, select, none {} other { ({orderNumber})}}।"
+    },
+    "venueDetailsReceived": {
+      "title": "वेन्यू की जानकारी मिली",
+      "message": "{customerName} ने वेन्यू और डिलीवरी की जानकारी भेजी{orderNumber, select, none {} other { ({orderNumber})}}।"
+    },
+    "quotationAccepted": {
+      "title": "कोटेशन मंज़ूर",
+      "message": "{customerName} ने अपना कोटेशन मंज़ूर किया।"
+    },
+    "quotationRejected": {
+      "title": "कोटेशन अस्वीकृत",
+      "message": "{customerName} ने अपना कोटेशन अस्वीकार किया।"
+    },
+    "quotationChangesRequested": {
+      "title": "कोटेशन में बदलाव माँगे गए",
+      "message": "{customerName} ने अपने कोटेशन में बदलाव माँगे।"
+    },
+    "paymentReceived": {
+      "title": "भुगतान मिला",
+      "message": "{customerName} ने {orderNumber, select, none {} other {{orderNumber} के लिए }}{amount} का भुगतान किया।"
+    },
+    "paymentUpiClaimed": {
+      "title": "पुष्टि के लिए UPI भुगतान",
+      "message": "{customerName} का कहना है कि उन्होंने {orderNumber, select, none {} other {{orderNumber} के लिए }}{amount} का भुगतान किया है।"
+    },
+    "staffAssigned": {
+      "title": "आप एक इवेंट पर हैं",
+      "message": "आपको {eventDate, select, none {} other {{eventDate} को }}{customerName} के {orderNumber, select, none {{eventName}} other {{orderNumber}}} के लिए रखा गया है। ड्यूटी: {duty}।"
+    },
+    "taskAssigned": {
+      "title": "एक काम आपको सौंपा गया",
+      "message": "{taskTitle} ({customerName} का {orderNumber, select, none {{eventName}} other {{orderNumber}}}{dueDate, select, none {} other {, {dueDate} तक}})।"
+    },
+    "foodDispatched": {
+      "title": "खाना रास्ते में है",
+      "message": "{customerName} का {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}}{driverName, select, none {} other { {driverName} के साथ}} रवाना हो गया है।"
+    },
+    "foodDelivered": {
+      "title": "खाना डिलीवर हुआ",
+      "message": "{customerName} का {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}} डिलीवर हो गया है।"
+    },
+    "leadNew": {
+      "title": "नई लीड",
+      "message": "{customerName} ने आपके पब्लिक लिंक पर बुकिंग शुरू की।"
+    },
+    "leadIncomplete": {
+      "title": "अधूरी बुकिंग",
+      "message": "{customerName} ने एक बुकिंग अधूरी छोड़ दी।"
+    },
+    "trialEnding": {
+      "title": "आपका ट्रायल {days, plural, one {# दिन} other {# दिनों}} में खत्म होगा",
+      "message": "आपका फ़्री ट्रायल {days, plural, one {# दिन} other {# दिनों}} में खत्म होगा। हर फ़ीचर रखने के लिए अपग्रेड करें।"
+    },
+    "trialEnded": {
+      "title": "आपका फ़्री ट्रायल खत्म हो गया है",
+      "message": "आपका फ़्री ट्रायल खत्म हो गया है। हर फ़ीचर रखने के लिए एक प्लान चुनें।"
+    },
+    "planEnding": {
+      "title": "आपका प्लान {days, plural, one {# दिन} other {# दिनों}} में खत्म होगा",
+      "message": "आपका प्लान {days, plural, one {# दिन} other {# दिनों}} में खत्म होगा। अपना खाता चालू रखने के लिए रिन्यू करें।"
+    },
+    "planEnded": {
+      "title": "भुगतान अतिदेय: आपका प्लान खत्म हो गया है",
+      "message": "आपका प्लान खत्म हो गया है। खाता रोके जाने से पहले रिन्यू करने के लिए {days, plural, one {# दिन बाकी है} other {# दिन बाकी हैं}}। कुछ भी डिलीट नहीं होगा।"
+    },
+    "planLastDay": {
+      "title": "रिन्यू करने का आखिरी दिन",
+      "message": "अगर प्लान रिन्यू नहीं हुआ, तो कल आपका खाता रोक दिया जाएगा। कुछ भी डिलीट नहीं होगा।"
+    },
+    "planPaused": {
+      "title": "आपका खाता रोक दिया गया है",
+      "message": "रिन्यू करने के 7 दिन बीत गए, इसलिए आपका खाता रोक दिया गया है। वापस आने के लिए रिन्यू करें; कुछ भी डिलीट नहीं हुआ है।"
+    },
+    "eventTomorrow": {
+      "title": "कल इवेंट है",
+      "message": "{customerName} का {orderNumber, select, none {एक ऑर्डर} other {ऑर्डर {orderNumber}}} कल{eventAddress, select, none {} other { {eventAddress} पर}} है।"
+    },
+    "paymentOverdue": {
+      "title": "भुगतान अतिदेय",
+      "message": "{customerName} के {orderNumber, select, none {एक ऑर्डर} other {ऑर्डर {orderNumber}}} पर {balance} बाकी है और इवेंट खत्म हो चुका है।"
+    },
+    "taskDue": {
+      "title": "काम आज तक करना है",
+      "message": "{taskTitle} ({customerName} का {orderNumber, select, none {{eventName}} other {{orderNumber}}}) आज तक करना है।"
+    },
+    "taskOverdue": {
+      "title": "काम अतिदेय",
+      "message": "{taskTitle} ({customerName} का {orderNumber, select, none {{eventName}} other {{orderNumber}}}) कल तक करना था और अभी पूरा नहीं हुआ है।"
+    },
+    "duty": {
+      "EVENT_MANAGER": "इवेंट मैनेजर",
+      "KITCHEN": "किचन",
+      "SERVING": "परोसना",
+      "DELIVERY": "डिलीवरी",
+      "SETUP": "सेटअप",
+      "STORE": "स्टोर"
+    }
   }
 }

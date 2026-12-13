@@ -2037,5 +2037,143 @@
       "addExtra": "கூடுதல் உணவாகச் சேர்",
       "addOnsOptional": "ஆட்-ஆன்கள் (விருப்பம்)"
     }
+  },
+  "notifications": {
+    "tenantSuspended": {
+      "title": "கணக்கு இடைநிறுத்தப்பட்டது",
+      "message": "உங்கள் கணக்கு இடைநிறுத்தப்பட்டுள்ளது. உள்நுழைவும் உங்கள் வாடிக்கையாளர் இணைப்புகளும் நிறுத்தி வைக்கப்பட்டுள்ளன. இதை மீட்டெடுக்க Platterly-ஐத் தொடர்புகொள்ளுங்கள்."
+    },
+    "tenantDeactivated": {
+      "title": "கணக்கு செயலிழக்கப்பட்டது",
+      "message": "உங்கள் கணக்கு செயலிழக்கப்பட்டுள்ளது. இது எதிர்பாராதது என்றால் Platterly-ஐத் தொடர்புகொள்ளுங்கள்."
+    },
+    "tenantActive": {
+      "title": "கணக்கு மீண்டும் செயலில் உள்ளது",
+      "message": "உங்கள் கணக்கு மீண்டும் செயலில் உள்ளது. உள்நுழைவும் உங்கள் வாடிக்கையாளர் இணைப்புகளும் முன்பு போலவே வேலை செய்கின்றன."
+    },
+    "planChanged": {
+      "title": "உங்கள் திட்டம் மாறியது",
+      "message": "{previousPlan, select, none {நீங்கள் இப்போது {plan} திட்டத்தில் உள்ளீர்கள்.} other {உங்கள் திட்டம் {previousPlan} இலிருந்து {plan} ஆக மாறியது.}}"
+    },
+    "providerDisconnected": {
+      "title": "{channel} அணைக்கப்பட்டது",
+      "message": "உங்கள் கணக்கிற்கு {channel} அணைக்கப்பட்டது, எனவே அந்தச் செய்திகள் அனுப்பப்படவில்லை. நீங்கள் இதை எதிர்பார்க்கவில்லை என்றால் Platterly-ஐத் தொடர்புகொள்ளுங்கள்."
+    },
+    "orderNew": {
+      "title": "புதிய ஆர்டர்",
+      "message": "{customerName} இடமிருந்து {eventDate, select, none {} other {{eventDate} க்கான }}{orderNumber, select, none {ஒரு ஆர்டர்} other {ஆர்டர் {orderNumber}}}."
+    },
+    "orderSentToKitchen": {
+      "title": "ஆர்டர் சமையலறைக்கு அனுப்பப்பட்டது",
+      "message": "{customerName} க்கான {orderNumber, select, none {ஒரு ஆர்டர்} other {ஆர்டர் {orderNumber}}}{eventDate, select, none {} other { ({eventDate})}} தயாரிப்புக்குத் தயாராக உள்ளது. அதற்குத் தேவையான இருப்பை ஆர்டரின் சரக்கு இருப்புத் தாவலில் பாருங்கள்."
+    },
+    "menuApproved": {
+      "title": "மெனுவுக்கு ஒப்புதல்",
+      "message": "{customerName} மெனுவுக்கு ஒப்புதல் அளித்தார்{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangesRequested": {
+      "title": "மாற்றங்கள் கோரப்பட்டன",
+      "message": "{customerName} மெனுவில் மாற்றங்களைக் கேட்டார்{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangeAfterApproval": {
+      "title": "ஒப்புதலுக்குப் பிறகு மாற்றம் கோரப்பட்டது",
+      "message": "{customerName} ஒப்புதல் அளித்த பிறகு மாற்றம் கேட்டார்{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "venueDetailsReceived": {
+      "title": "இட விவரங்கள் கிடைத்தன",
+      "message": "{customerName} இடம் மற்றும் டெலிவரி விவரங்களை அனுப்பினார்{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "quotationAccepted": {
+      "title": "விலைப்புள்ளி ஏற்கப்பட்டது",
+      "message": "{customerName} தங்கள் விலைப்புள்ளியை ஏற்றுக்கொண்டார்."
+    },
+    "quotationRejected": {
+      "title": "விலைப்புள்ளி நிராகரிக்கப்பட்டது",
+      "message": "{customerName} தங்கள் விலைப்புள்ளியை நிராகரித்தார்."
+    },
+    "quotationChangesRequested": {
+      "title": "விலைப்புள்ளியில் மாற்றங்கள் கோரப்பட்டன",
+      "message": "{customerName} தங்கள் விலைப்புள்ளியில் மாற்றங்களைக் கேட்டார்."
+    },
+    "paymentReceived": {
+      "title": "கட்டணம் பெறப்பட்டது",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} க்கு }}{amount} செலுத்தினார்."
+    },
+    "paymentUpiClaimed": {
+      "title": "உறுதிப்படுத்த வேண்டிய UPI கட்டணம்",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} க்கு }}{amount} செலுத்தியதாகக் கூறுகிறார்."
+    },
+    "staffAssigned": {
+      "title": "நீங்கள் ஒரு நிகழ்வில் இருக்கிறீர்கள்",
+      "message": "{eventDate, select, none {} other {{eventDate} அன்று }}{customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}} இல் நீங்கள் நியமிக்கப்பட்டுள்ளீர்கள். பொறுப்பு: {duty}."
+    },
+    "taskAssigned": {
+      "title": "ஒரு பணி உங்களுக்கு ஒதுக்கப்பட்டது",
+      "message": "{taskTitle} ({customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}}{dueDate, select, none {} other {, கெடு {dueDate}}})."
+    },
+    "foodDispatched": {
+      "title": "உணவு வழியில் உள்ளது",
+      "message": "{customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}}{driverName, select, none {} other { {driverName} உடன்}} புறப்பட்டது."
+    },
+    "foodDelivered": {
+      "title": "உணவு வழங்கப்பட்டது",
+      "message": "{customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}} வழங்கப்பட்டது."
+    },
+    "leadNew": {
+      "title": "புதிய லீட்",
+      "message": "{customerName} உங்கள் பொது இணைப்பில் ஒரு முன்பதிவைத் தொடங்கினார்."
+    },
+    "leadIncomplete": {
+      "title": "முழுமையடையாத முன்பதிவு",
+      "message": "{customerName} ஒரு முன்பதிவை முடிக்காமல் விட்டுவிட்டார்."
+    },
+    "trialEnding": {
+      "title": "உங்கள் சோதனைக் காலம் {days, plural, one {# நாளில்} other {# நாட்களில்}} முடிகிறது",
+      "message": "உங்கள் இலவச சோதனைக் காலம் {days, plural, one {# நாளில்} other {# நாட்களில்}} முடிகிறது. எல்லா அம்சங்களையும் வைத்திருக்க மேம்படுத்துங்கள்."
+    },
+    "trialEnded": {
+      "title": "உங்கள் இலவச சோதனைக் காலம் முடிந்தது",
+      "message": "உங்கள் இலவச சோதனைக் காலம் முடிந்தது. எல்லா அம்சங்களையும் வைத்திருக்க ஒரு திட்டத்தைத் தேர்ந்தெடுங்கள்."
+    },
+    "planEnding": {
+      "title": "உங்கள் திட்டம் {days, plural, one {# நாளில்} other {# நாட்களில்}} முடிகிறது",
+      "message": "உங்கள் திட்டம் {days, plural, one {# நாளில்} other {# நாட்களில்}} முடிகிறது. உங்கள் கணக்கைத் திறந்து வைத்திருக்கப் புதுப்பிக்கவும்."
+    },
+    "planEnded": {
+      "title": "கட்டணம் தாமதம்: உங்கள் திட்டம் முடிந்தது",
+      "message": "உங்கள் திட்டம் முடிந்தது. உங்கள் கணக்கு இடைநிறுத்தப்படும் முன் புதுப்பிக்க {days, plural, one {# நாள் உள்ளது} other {# நாட்கள் உள்ளன}}. எதுவும் நீக்கப்படாது."
+    },
+    "planLastDay": {
+      "title": "புதுப்பிக்கக் கடைசி நாள்",
+      "message": "திட்டம் புதுப்பிக்கப்படாவிட்டால் நாளை உங்கள் கணக்கு இடைநிறுத்தப்படும். எதுவும் நீக்கப்படாது."
+    },
+    "planPaused": {
+      "title": "உங்கள் கணக்கு இடைநிறுத்தப்பட்டது",
+      "message": "புதுப்பிப்பதற்கான 7 நாட்கள் கடந்துவிட்டன, எனவே உங்கள் கணக்கு இடைநிறுத்தப்பட்டது. மீண்டும் நுழையப் புதுப்பிக்கவும்; எதுவும் நீக்கப்படவில்லை."
+    },
+    "eventTomorrow": {
+      "title": "நாளை நிகழ்வு",
+      "message": "{customerName} க்கான {orderNumber, select, none {ஒரு ஆர்டர்} other {ஆர்டர் {orderNumber}}} நாளை{eventAddress, select, none {} other { {eventAddress} இல்}} உள்ளது."
+    },
+    "paymentOverdue": {
+      "title": "கட்டணம் தாமதம்",
+      "message": "{customerName} க்கான {orderNumber, select, none {ஒரு ஆர்டரில்} other {ஆர்டர் {orderNumber} இல்}} {balance} செலுத்தப்படவில்லை, நிகழ்வும் முடிந்துவிட்டது."
+    },
+    "taskDue": {
+      "title": "இன்று கெடு உள்ள பணி",
+      "message": "{taskTitle} ({customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}}) இன்று முடிக்க வேண்டும்."
+    },
+    "taskOverdue": {
+      "title": "பணி தாமதம்",
+      "message": "{taskTitle} ({customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}}) நேற்றே முடிந்திருக்க வேண்டும், இன்னும் முடியவில்லை."
+    },
+    "duty": {
+      "EVENT_MANAGER": "நிகழ்வு மேலாளர்",
+      "KITCHEN": "சமையலறை",
+      "SERVING": "பரிமாறுதல்",
+      "DELIVERY": "டெலிவரி",
+      "SETUP": "ஏற்பாடு",
+      "STORE": "ஸ்டோர்"
+    }
   }
 }

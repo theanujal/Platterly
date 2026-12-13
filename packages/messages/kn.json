@@ -2037,5 +2037,143 @@
       "addExtra": "ಎಕ್ಸ್‌ಟ್ರಾ ಖಾದ್ಯವಾಗಿ ಸೇರಿಸಿ",
       "addOnsOptional": "ಆಡ್-ಆನ್‌ಗಳು (ಐಚ್ಛಿಕ)"
     }
+  },
+  "notifications": {
+    "tenantSuspended": {
+      "title": "ಖಾತೆ ಅಮಾನತುಗೊಂಡಿದೆ",
+      "message": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಅಮಾನತುಗೊಳಿಸಲಾಗಿದೆ. ಸೈನ್ ಇನ್ ಮತ್ತು ನಿಮ್ಮ ಗ್ರಾಹಕರ ಲಿಂಕ್‌ಗಳನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ಇದನ್ನು ಮರುಸ್ಥಾಪಿಸಲು ದಯವಿಟ್ಟು Platterly ಅನ್ನು ಸಂಪರ್ಕಿಸಿ."
+    },
+    "tenantDeactivated": {
+      "title": "ಖಾತೆ ನಿಷ್ಕ್ರಿಯಗೊಂಡಿದೆ",
+      "message": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ಇದು ಅನಿರೀಕ್ಷಿತವಾಗಿದ್ದರೆ ದಯವಿಟ್ಟು Platterly ಅನ್ನು ಸಂಪರ್ಕಿಸಿ."
+    },
+    "tenantActive": {
+      "title": "ಖಾತೆ ಮತ್ತೆ ಸಕ್ರಿಯವಾಗಿದೆ",
+      "message": "ನಿಮ್ಮ ಖಾತೆ ಮತ್ತೆ ಸಕ್ರಿಯವಾಗಿದೆ. ಸೈನ್ ಇನ್ ಮತ್ತು ನಿಮ್ಮ ಗ್ರಾಹಕರ ಲಿಂಕ್‌ಗಳು ಮೊದಲಿನಂತೆ ಕೆಲಸ ಮಾಡುತ್ತವೆ."
+    },
+    "planChanged": {
+      "title": "ನಿಮ್ಮ ಪ್ಲಾನ್ ಬದಲಾಗಿದೆ",
+      "message": "{previousPlan, select, none {ನೀವು ಈಗ {plan} ಪ್ಲಾನ್‌ನಲ್ಲಿದ್ದೀರಿ.} other {ನಿಮ್ಮ ಪ್ಲಾನ್ {previousPlan} ನಿಂದ {plan} ಗೆ ಬದಲಾಗಿದೆ.}}"
+    },
+    "providerDisconnected": {
+      "title": "{channel} ಆಫ್ ಮಾಡಲಾಗಿದೆ",
+      "message": "ನಿಮ್ಮ ಖಾತೆಗೆ {channel} ಆಫ್ ಮಾಡಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಆ ಸಂದೇಶಗಳು ಹೋಗುತ್ತಿಲ್ಲ. ನೀವು ಇದನ್ನು ನಿರೀಕ್ಷಿಸದಿದ್ದರೆ Platterly ಅನ್ನು ಸಂಪರ್ಕಿಸಿ."
+    },
+    "orderNew": {
+      "title": "ಹೊಸ ಆರ್ಡರ್",
+      "message": "{customerName} ಅವರಿಂದ {eventDate, select, none {} other {{eventDate} ಕ್ಕಾಗಿ }}{orderNumber, select, none {ಒಂದು ಆರ್ಡರ್} other {ಆರ್ಡರ್ {orderNumber}}}."
+    },
+    "orderSentToKitchen": {
+      "title": "ಆರ್ಡರ್ ಅಡುಗೆಮನೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
+      "message": "{customerName} ಅವರ {orderNumber, select, none {ಒಂದು ಆರ್ಡರ್} other {ಆರ್ಡರ್ {orderNumber}}}{eventDate, select, none {} other { ({eventDate})}} ತಯಾರಿಗೆ ಸಿದ್ಧವಾಗಿದೆ. ಇದಕ್ಕೆ ಬೇಕಾದ ಸ್ಟಾಕ್ ಅನ್ನು ಆರ್ಡರ್‌ನ ದಾಸ್ತಾನು ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ."
+    },
+    "menuApproved": {
+      "title": "ಮೆನು ಅನುಮೋದಿಸಲಾಗಿದೆ",
+      "message": "{customerName} ಮೆನುವನ್ನು ಅನುಮೋದಿಸಿದ್ದಾರೆ{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangesRequested": {
+      "title": "ಬದಲಾವಣೆಗಳನ್ನು ಕೇಳಲಾಗಿದೆ",
+      "message": "{customerName} ಮೆನುವಿನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಕೇಳಿದ್ದಾರೆ{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangeAfterApproval": {
+      "title": "ಅನುಮೋದನೆಯ ನಂತರ ಬದಲಾವಣೆ ಕೇಳಲಾಗಿದೆ",
+      "message": "{customerName} ಅನುಮೋದಿಸಿದ ನಂತರ ಬದಲಾವಣೆ ಕೇಳಿದ್ದಾರೆ{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "venueDetailsReceived": {
+      "title": "ಸ್ಥಳದ ವಿವರಗಳು ಬಂದಿವೆ",
+      "message": "{customerName} ಸ್ಥಳ ಮತ್ತು ಡೆಲಿವರಿ ವಿವರಗಳನ್ನು ಕಳುಹಿಸಿದ್ದಾರೆ{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "quotationAccepted": {
+      "title": "ಕೊಟೇಶನ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
+      "message": "{customerName} ತಮ್ಮ ಕೊಟೇಶನ್ ಅನ್ನು ಸ್ವೀಕರಿಸಿದ್ದಾರೆ."
+    },
+    "quotationRejected": {
+      "title": "ಕೊಟೇಶನ್ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",
+      "message": "{customerName} ತಮ್ಮ ಕೊಟೇಶನ್ ಅನ್ನು ತಿರಸ್ಕರಿಸಿದ್ದಾರೆ."
+    },
+    "quotationChangesRequested": {
+      "title": "ಕೊಟೇಶನ್‌ನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಕೇಳಲಾಗಿದೆ",
+      "message": "{customerName} ತಮ್ಮ ಕೊಟೇಶನ್‌ನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಕೇಳಿದ್ದಾರೆ."
+    },
+    "paymentReceived": {
+      "title": "ಪಾವತಿ ಬಂದಿದೆ",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} ಗಾಗಿ }}{amount} ಪಾವತಿಸಿದ್ದಾರೆ."
+    },
+    "paymentUpiClaimed": {
+      "title": "ಖಚಿತಪಡಿಸಬೇಕಾದ UPI ಪಾವತಿ",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} ಗಾಗಿ }}{amount} ಪಾವತಿಸಿರುವುದಾಗಿ ಹೇಳುತ್ತಾರೆ."
+    },
+    "staffAssigned": {
+      "title": "ನೀವು ಒಂದು ಈವೆಂಟ್‌ನಲ್ಲಿದ್ದೀರಿ",
+      "message": "{eventDate, select, none {} other {{eventDate} ರಂದು }}{customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}} ಗೆ ನಿಮ್ಮನ್ನು ನಿಯೋಜಿಸಲಾಗಿದೆ. ಕರ್ತವ್ಯ: {duty}."
+    },
+    "taskAssigned": {
+      "title": "ಒಂದು ಕೆಲಸ ನಿಮಗೆ ವಹಿಸಲಾಗಿದೆ",
+      "message": "{taskTitle} ({customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}}{dueDate, select, none {} other {, ಗಡುವು {dueDate}}})."
+    },
+    "foodDispatched": {
+      "title": "ಆಹಾರ ದಾರಿಯಲ್ಲಿದೆ",
+      "message": "{customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}}{driverName, select, none {} other { {driverName} ಅವರೊಂದಿಗೆ}} ಹೊರಟಿದೆ."
+    },
+    "foodDelivered": {
+      "title": "ಆಹಾರ ತಲುಪಿಸಲಾಗಿದೆ",
+      "message": "{customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}} ತಲುಪಿಸಲಾಗಿದೆ."
+    },
+    "leadNew": {
+      "title": "ಹೊಸ ಲೀಡ್",
+      "message": "{customerName} ನಿಮ್ಮ ಸಾರ್ವಜನಿಕ ಲಿಂಕ್‌ನಲ್ಲಿ ಬುಕಿಂಗ್ ಆರಂಭಿಸಿದ್ದಾರೆ."
+    },
+    "leadIncomplete": {
+      "title": "ಅಪೂರ್ಣ ಬುಕಿಂಗ್",
+      "message": "{customerName} ಒಂದು ಬುಕಿಂಗ್ ಅನ್ನು ಅಪೂರ್ಣವಾಗಿ ಬಿಟ್ಟಿದ್ದಾರೆ."
+    },
+    "trialEnding": {
+      "title": "ನಿಮ್ಮ ಟ್ರಯಲ್ {days, plural, one {# ದಿನದಲ್ಲಿ} other {# ದಿನಗಳಲ್ಲಿ}} ಮುಗಿಯುತ್ತದೆ",
+      "message": "ನಿಮ್ಮ ಉಚಿತ ಟ್ರಯಲ್ {days, plural, one {# ದಿನದಲ್ಲಿ} other {# ದಿನಗಳಲ್ಲಿ}} ಮುಗಿಯುತ್ತದೆ. ಎಲ್ಲಾ ಫೀಚರ್‌ಗಳನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು ಅಪ್‌ಗ್ರೇಡ್ ಮಾಡಿ."
+    },
+    "trialEnded": {
+      "title": "ನಿಮ್ಮ ಉಚಿತ ಟ್ರಯಲ್ ಮುಗಿದಿದೆ",
+      "message": "ನಿಮ್ಮ ಉಚಿತ ಟ್ರಯಲ್ ಮುಗಿದಿದೆ. ಎಲ್ಲಾ ಫೀಚರ್‌ಗಳನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು ಒಂದು ಪ್ಲಾನ್ ಆಯ್ಕೆಮಾಡಿ."
+    },
+    "planEnding": {
+      "title": "ನಿಮ್ಮ ಪ್ಲಾನ್ {days, plural, one {# ದಿನದಲ್ಲಿ} other {# ದಿನಗಳಲ್ಲಿ}} ಮುಗಿಯುತ್ತದೆ",
+      "message": "ನಿಮ್ಮ ಪ್ಲಾನ್ {days, plural, one {# ದಿನದಲ್ಲಿ} other {# ದಿನಗಳಲ್ಲಿ}} ಮುಗಿಯುತ್ತದೆ. ನಿಮ್ಮ ಖಾತೆ ತೆರೆದಿರಲು ನವೀಕರಿಸಿ."
+    },
+    "planEnded": {
+      "title": "ಪಾವತಿ ಬಾಕಿ ಮೀರಿದೆ: ನಿಮ್ಮ ಪ್ಲಾನ್ ಮುಗಿದಿದೆ",
+      "message": "ನಿಮ್ಮ ಪ್ಲಾನ್ ಮುಗಿದಿದೆ. ನಿಮ್ಮ ಖಾತೆಯನ್ನು ತಡೆಹಿಡಿಯುವ ಮೊದಲು ನವೀಕರಿಸಲು {days, plural, one {# ದಿನ ಉಳಿದಿದೆ} other {# ದಿನಗಳು ಉಳಿದಿವೆ}}. ಏನನ್ನೂ ಅಳಿಸಲಾಗುವುದಿಲ್ಲ."
+    },
+    "planLastDay": {
+      "title": "ನವೀಕರಿಸಲು ಕೊನೆಯ ದಿನ",
+      "message": "ಪ್ಲಾನ್ ನವೀಕರಿಸದಿದ್ದರೆ ನಾಳೆ ನಿಮ್ಮ ಖಾತೆಯನ್ನು ತಡೆಹಿಡಿಯಲಾಗುತ್ತದೆ. ಏನನ್ನೂ ಅಳಿಸಲಾಗುವುದಿಲ್ಲ."
+    },
+    "planPaused": {
+      "title": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ",
+      "message": "ನವೀಕರಿಸಲು ಇದ್ದ 7 ದಿನಗಳು ಕಳೆದಿವೆ, ಆದ್ದರಿಂದ ನಿಮ್ಮ ಖಾತೆಯನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ಮರಳಿ ಬರಲು ನವೀಕರಿಸಿ; ಏನನ್ನೂ ಅಳಿಸಲಾಗಿಲ್ಲ."
+    },
+    "eventTomorrow": {
+      "title": "ನಾಳೆ ಈವೆಂಟ್",
+      "message": "{customerName} ಅವರ {orderNumber, select, none {ಒಂದು ಆರ್ಡರ್} other {ಆರ್ಡರ್ {orderNumber}}} ನಾಳೆ{eventAddress, select, none {} other { {eventAddress} ನಲ್ಲಿ}} ಇದೆ."
+    },
+    "paymentOverdue": {
+      "title": "ಪಾವತಿ ಬಾಕಿ ಮೀರಿದೆ",
+      "message": "{customerName} ಅವರ {orderNumber, select, none {ಒಂದು ಆರ್ಡರ್‌ನಲ್ಲಿ} other {ಆರ್ಡರ್ {orderNumber} ನಲ್ಲಿ}} {balance} ಪಾವತಿ ಬಾಕಿ ಇದೆ ಮತ್ತು ಈವೆಂಟ್ ಮುಗಿದಿದೆ."
+    },
+    "taskDue": {
+      "title": "ಇಂದು ಗಡುವಿನ ಕೆಲಸ",
+      "message": "{taskTitle} ({customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}}) ಇಂದು ಮುಗಿಯಬೇಕು."
+    },
+    "taskOverdue": {
+      "title": "ಕೆಲಸ ಬಾಕಿ ಮೀರಿದೆ",
+      "message": "{taskTitle} ({customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}}) ನಿನ್ನೆ ಮುಗಿಯಬೇಕಿತ್ತು, ಇನ್ನೂ ಆಗಿಲ್ಲ."
+    },
+    "duty": {
+      "EVENT_MANAGER": "ಈವೆಂಟ್ ಮ್ಯಾನೇಜರ್",
+      "KITCHEN": "ಅಡುಗೆಮನೆ",
+      "SERVING": "ಬಡಿಸುವುದು",
+      "DELIVERY": "ಡೆಲಿವರಿ",
+      "SETUP": "ಸಿದ್ಧತೆ",
+      "STORE": "ಸ್ಟೋರ್"
+    }
   }
 }

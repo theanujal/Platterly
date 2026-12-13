@@ -2037,5 +2037,143 @@
       "addExtra": "എക്സ്ട്രാ വിഭവമായി ചേർക്കുക",
       "addOnsOptional": "ആഡ്-ഓണുകൾ (ഐച്ഛികം)"
     }
+  },
+  "notifications": {
+    "tenantSuspended": {
+      "title": "അക്കൗണ്ട് താൽക്കാലികമായി നിർത്തി",
+      "message": "നിങ്ങളുടെ അക്കൗണ്ട് താൽക്കാലികമായി നിർത്തിവച്ചിരിക്കുന്നു. സൈൻ ഇന്നും ഉപഭോക്താക്കൾക്കുള്ള ലിങ്കുകളും നിർത്തിവച്ചു. ഇത് പുനഃസ്ഥാപിക്കാൻ ദയവായി Platterly-യുമായി ബന്ധപ്പെടുക."
+    },
+    "tenantDeactivated": {
+      "title": "അക്കൗണ്ട് നിർജ്ജീവമാക്കി",
+      "message": "നിങ്ങളുടെ അക്കൗണ്ട് നിർജ്ജീവമാക്കിയിരിക്കുന്നു. ഇത് പ്രതീക്ഷിക്കാത്തതാണെങ്കിൽ ദയവായി Platterly-യുമായി ബന്ധപ്പെടുക."
+    },
+    "tenantActive": {
+      "title": "അക്കൗണ്ട് വീണ്ടും സജീവം",
+      "message": "നിങ്ങളുടെ അക്കൗണ്ട് വീണ്ടും സജീവമാണ്. സൈൻ ഇന്നും ഉപഭോക്താക്കൾക്കുള്ള ലിങ്കുകളും മുമ്പത്തെപ്പോലെ പ്രവർത്തിക്കും."
+    },
+    "planChanged": {
+      "title": "നിങ്ങളുടെ പ്ലാൻ മാറി",
+      "message": "{previousPlan, select, none {നിങ്ങൾ ഇപ്പോൾ {plan} പ്ലാനിലാണ്.} other {നിങ്ങളുടെ പ്ലാൻ {previousPlan}-ൽ നിന്ന് {plan}-ലേക്ക് മാറി.}}"
+    },
+    "providerDisconnected": {
+      "title": "{channel} ഓഫാക്കി",
+      "message": "നിങ്ങളുടെ അക്കൗണ്ടിൽ {channel} ഓഫാക്കിയതിനാൽ ആ സന്ദേശങ്ങൾ അയയ്ക്കുന്നില്ല. ഇത് പ്രതീക്ഷിച്ചില്ലെങ്കിൽ Platterly-യുമായി ബന്ധപ്പെടുക."
+    },
+    "orderNew": {
+      "title": "പുതിയ ഓർഡർ",
+      "message": "{customerName}-ൽ നിന്ന് {eventDate, select, none {} other {{eventDate}-ലേക്കുള്ള }}{orderNumber, select, none {ഒരു ഓർഡർ} other {ഓർഡർ {orderNumber}}}."
+    },
+    "orderSentToKitchen": {
+      "title": "ഓർഡർ അടുക്കളയിലേക്ക് അയച്ചു",
+      "message": "{customerName}-നുള്ള {orderNumber, select, none {ഒരു ഓർഡർ} other {ഓർഡർ {orderNumber}}}{eventDate, select, none {} other { ({eventDate})}} തയ്യാറാക്കാൻ റെഡിയാണ്. അതിന് വേണ്ട സ്റ്റോക്ക് ഓർഡറിന്റെ ഇൻവെന്ററി ടാബിൽ നോക്കുക."
+    },
+    "menuApproved": {
+      "title": "മെനു അംഗീകരിച്ചു",
+      "message": "{customerName} മെനു അംഗീകരിച്ചു{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangesRequested": {
+      "title": "മാറ്റങ്ങൾ ആവശ്യപ്പെട്ടു",
+      "message": "{customerName} മെനുവിൽ മാറ്റങ്ങൾ ആവശ്യപ്പെട്ടു{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "menuChangeAfterApproval": {
+      "title": "അംഗീകാരത്തിന് ശേഷം മാറ്റം ആവശ്യപ്പെട്ടു",
+      "message": "{customerName} അംഗീകരിച്ച ശേഷം ഒരു മാറ്റം ആവശ്യപ്പെട്ടു{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "venueDetailsReceived": {
+      "title": "വേദിയുടെ വിവരങ്ങൾ ലഭിച്ചു",
+      "message": "{customerName} വേദിയുടെയും ഡെലിവറിയുടെയും വിവരങ്ങൾ അയച്ചു{orderNumber, select, none {} other { ({orderNumber})}}."
+    },
+    "quotationAccepted": {
+      "title": "ക്വട്ടേഷൻ സ്വീകരിച്ചു",
+      "message": "{customerName} അവരുടെ ക്വട്ടേഷൻ സ്വീകരിച്ചു."
+    },
+    "quotationRejected": {
+      "title": "ക്വട്ടേഷൻ നിരസിച്ചു",
+      "message": "{customerName} അവരുടെ ക്വട്ടേഷൻ നിരസിച്ചു."
+    },
+    "quotationChangesRequested": {
+      "title": "ക്വട്ടേഷനിൽ മാറ്റങ്ങൾ ആവശ്യപ്പെട്ടു",
+      "message": "{customerName} അവരുടെ ക്വട്ടേഷനിൽ മാറ്റങ്ങൾ ആവശ്യപ്പെട്ടു."
+    },
+    "paymentReceived": {
+      "title": "പേയ്‌മെന്റ് ലഭിച്ചു",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber}-ന് }}{amount} അടച്ചു."
+    },
+    "paymentUpiClaimed": {
+      "title": "സ്ഥിരീകരിക്കേണ്ട UPI പേയ്‌മെന്റ്",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber}-ന് }}{amount} അടച്ചതായി പറയുന്നു."
+    },
+    "staffAssigned": {
+      "title": "നിങ്ങൾ ഒരു ഇവന്റിലുണ്ട്",
+      "message": "{eventDate, select, none {} other {{eventDate}-ന് }}{customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}-ൽ നിങ്ങളെ നിയോഗിച്ചു. ചുമതല: {duty}."
+    },
+    "taskAssigned": {
+      "title": "ഒരു ജോലി നിങ്ങൾക്ക് നൽകി",
+      "message": "{taskTitle} ({customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}{dueDate, select, none {} other {, അവസാന തീയതി {dueDate}}})."
+    },
+    "foodDispatched": {
+      "title": "ഭക്ഷണം വഴിയിലാണ്",
+      "message": "{customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}}{driverName, select, none {} other { {driverName}-നൊപ്പം}} പുറപ്പെട്ടു."
+    },
+    "foodDelivered": {
+      "title": "ഭക്ഷണം എത്തിച്ചു",
+      "message": "{customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}{eventTitle, select, none {} other { ({eventTitle})}} എത്തിച്ചു."
+    },
+    "leadNew": {
+      "title": "പുതിയ ലീഡ്",
+      "message": "{customerName} നിങ്ങളുടെ പബ്ലിക് ലിങ്കിൽ ഒരു ബുക്കിംഗ് തുടങ്ങി."
+    },
+    "leadIncomplete": {
+      "title": "പൂർത്തിയാകാത്ത ബുക്കിംഗ്",
+      "message": "{customerName} ഒരു ബുക്കിംഗ് പൂർത്തിയാക്കാതെ വിട്ടു."
+    },
+    "trialEnding": {
+      "title": "നിങ്ങളുടെ ട്രയൽ {days, plural, one {# ദിവസത്തിനുള്ളിൽ} other {# ദിവസത്തിനുള്ളിൽ}} അവസാനിക്കും",
+      "message": "നിങ്ങളുടെ സൗജന്യ ട്രയൽ {days, plural, one {# ദിവസത്തിനുള്ളിൽ} other {# ദിവസത്തിനുള്ളിൽ}} അവസാനിക്കും. എല്ലാ ഫീച്ചറുകളും നിലനിർത്താൻ അപ്‌ഗ്രേഡ് ചെയ്യുക."
+    },
+    "trialEnded": {
+      "title": "നിങ്ങളുടെ സൗജന്യ ട്രയൽ അവസാനിച്ചു",
+      "message": "നിങ്ങളുടെ സൗജന്യ ട്രയൽ അവസാനിച്ചു. എല്ലാ ഫീച്ചറുകളും നിലനിർത്താൻ ഒരു പ്ലാൻ തിരഞ്ഞെടുക്കുക."
+    },
+    "planEnding": {
+      "title": "നിങ്ങളുടെ പ്ലാൻ {days, plural, one {# ദിവസത്തിനുള്ളിൽ} other {# ദിവസത്തിനുള്ളിൽ}} അവസാനിക്കും",
+      "message": "നിങ്ങളുടെ പ്ലാൻ {days, plural, one {# ദിവസത്തിനുള്ളിൽ} other {# ദിവസത്തിനുള്ളിൽ}} അവസാനിക്കും. അക്കൗണ്ട് തുറന്നിരിക്കാൻ പുതുക്കുക."
+    },
+    "planEnded": {
+      "title": "പേയ്‌മെന്റ് കാലാവധി കഴിഞ്ഞു: നിങ്ങളുടെ പ്ലാൻ അവസാനിച്ചു",
+      "message": "നിങ്ങളുടെ പ്ലാൻ അവസാനിച്ചു. അക്കൗണ്ട് താൽക്കാലികമായി നിർത്തുന്നതിന് മുമ്പ് പുതുക്കാൻ {days, plural, one {# ദിവസം} other {# ദിവസം}} ബാക്കിയുണ്ട്. ഒന്നും ഇല്ലാതാക്കില്ല."
+    },
+    "planLastDay": {
+      "title": "പുതുക്കാനുള്ള അവസാന ദിവസം",
+      "message": "പ്ലാൻ പുതുക്കിയില്ലെങ്കിൽ നാളെ നിങ്ങളുടെ അക്കൗണ്ട് താൽക്കാലികമായി നിർത്തും. ഒന്നും ഇല്ലാതാക്കില്ല."
+    },
+    "planPaused": {
+      "title": "നിങ്ങളുടെ അക്കൗണ്ട് താൽക്കാലികമായി നിർത്തി",
+      "message": "പുതുക്കാനുള്ള 7 ദിവസം കഴിഞ്ഞതിനാൽ നിങ്ങളുടെ അക്കൗണ്ട് താൽക്കാലികമായി നിർത്തി. തിരികെ കയറാൻ പുതുക്കുക; ഒന്നും ഇല്ലാതാക്കിയിട്ടില്ല."
+    },
+    "eventTomorrow": {
+      "title": "നാളെ ഇവന്റ്",
+      "message": "{customerName}-നുള്ള {orderNumber, select, none {ഒരു ഓർഡർ} other {ഓർഡർ {orderNumber}}} നാളെയാണ്{eventAddress, select, none {} other {, {eventAddress}-ൽ}}."
+    },
+    "paymentOverdue": {
+      "title": "പേയ്‌മെന്റ് കാലാവധി കഴിഞ്ഞു",
+      "message": "{customerName}-നുള്ള {orderNumber, select, none {ഒരു ഓർഡറിൽ} other {ഓർഡർ {orderNumber}-ൽ}} {balance} അടയ്ക്കാനുണ്ട്, ഇവന്റ് കഴിഞ്ഞു."
+    },
+    "taskDue": {
+      "title": "ഇന്ന് തീർക്കേണ്ട ജോലി",
+      "message": "{taskTitle} ({customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}) ഇന്ന് തീർക്കണം."
+    },
+    "taskOverdue": {
+      "title": "ജോലിയുടെ കാലാവധി കഴിഞ്ഞു",
+      "message": "{taskTitle} ({customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}) ഇന്നലെ തീർക്കേണ്ടതായിരുന്നു, ഇതുവരെ ചെയ്തിട്ടില്ല."
+    },
+    "duty": {
+      "EVENT_MANAGER": "ഇവന്റ് മാനേജർ",
+      "KITCHEN": "അടുക്കള",
+      "SERVING": "വിളമ്പൽ",
+      "DELIVERY": "ഡെലിവറി",
+      "SETUP": "സജ്ജീകരണം",
+      "STORE": "സ്റ്റോർ"
+    }
   }
 }

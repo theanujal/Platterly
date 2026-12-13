@@ -20,6 +20,7 @@ import { intlLocale } from "@/lib/format/locale";
 import { allowedLocales } from "@platterly/messages";
 import { platformAccountOrigin, platformAuthOrigin, platformStoreOrigin } from "@/lib/platform/config";
 import { NotificationBell } from "@/components/app-shell/notification-bell";
+import { notificationLine } from "../../../packages/messages/notification-line";
 import { getInbox } from "@/modules/notifications/inbox";
 import { getPushState, vapidPublicKey } from "@/modules/notifications/push";
 import { PushPrompt } from "@/components/push/push-prompt";
@@ -96,6 +97,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const usage = showBilling ? await getPlanUsage(organizationId, entitlements) : [];
   const t = await getTranslations("shell.userMenu");
+  const tAll = await getTranslations();
   const drawerPlan = showBilling && entitlements.planName
     ? {
         name: entitlements.planName,
@@ -127,7 +129,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <div className="ml-auto flex items-center gap-1">
             {activeLocation.canSwitch && <LocationSwitcher locations={switcherLocations.map((l) => ({ id: l.id, name: l.name }))} activeId={activeLocation.locationId} />}
-            <NotificationBell onRead={markNotificationReadAction} onReadAll={markAllNotificationsReadAction} unread={inbox.unread} items={inbox.items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} />
+            <NotificationBell onRead={markNotificationReadAction} onReadAll={markAllNotificationsReadAction} unread={inbox.unread} items={inbox.items.map(({ textKey, textParams, ...item }) => ({ ...item, ...notificationLine(tAll as unknown as Parameters<typeof notificationLine>[0], locale, { ...item, textKey, textParams }), createdAt: item.createdAt.toISOString() }))} />
             <UserMenu fullName={fullName} email={session.user.email} initials={initials} image={session.user.image ?? null} canOpenSettings={allowedHrefs.includes("/settings")} accountUrl={`${platformAccountOrigin()}/profile`} showBilling={showBilling} storeUrl={isAdmin ? platformStoreOrigin() : null} businessName={organization.name} logo={organization.logo} isAdmin={isAdmin} plan={drawerPlan} usage={usage} locale={locale} locales={allowedLocales(process.env.NODE_ENV === "production")} />
           </div>
         </header>

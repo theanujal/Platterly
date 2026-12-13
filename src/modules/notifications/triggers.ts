@@ -15,6 +15,10 @@ import { ABANDONED_AFTER_MS } from "@/modules/menu-approvals/storefront-draft-co
 import { approvedOrderEmailDetails } from "./approved-order-details";
 import { sensitiveKeysFor } from "@/modules/roles/role-grants";
 import type { SensitiveKey } from "@/lib/auth/role-matrix";
+import { allowedLocales } from "@platterly/messages";
+import { notificationLine } from "../../../packages/messages/notification-line";
+import { resolveLocale } from "@/i18n/resolve";
+import { translatorFor } from "@/i18n/translator";
 import { notificationText, type NotificationKey, type TextParams } from "./notification-text";
 
 /**
@@ -35,6 +39,15 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "s
 const formatDate = (d: Date | null | undefined) => (d ? DATE_FORMAT.format(d) : undefined);
 /** The same stored calendar day as `YYYY-MM-DD`: what an alert's `*Date` text params hold. */
 const dayOf = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : undefined);
+
+/**
+ * The push's own title/message in the recipient's saved language (English when none, or when production offers only English). The bell and emails keep the English.
+ * It re-renders from the full `textParams` (any amount included): safe only because `teamMembers(..., requires)` already dropped roles without the right.
+ */
+function pushPayload<P extends object>(payload: P, text: AlertText, savedLocale: string | null | undefined) {
+  const locale = resolveLocale({ saved: savedLocale, cookie: undefined, acceptLanguage: null }, allowedLocales(process.env.NODE_ENV === "production"));
+  return locale === "en" ? payload : ({ ...payload, ...notificationLine(translatorFor(locale), locale, text) } as P);
+}
 
 /** What an in-app/push alert carries: English `title`/`message` (old builds, emails) plus the key and raw params the app formats in the person's language. */
 type AlertText = { title: string; message: string; textKey?: NotificationKey; textParams?: TextParams };
@@ -113,7 +126,7 @@ export function emailPayload(c: OrderContext, extra: Record<string, unknown> = {
 export async function teamMembers(organizationId: string, roles?: string[], requires?: SensitiveKey) {
   const all = await prisma.member.findMany({
     where: { organizationId, ...(roles ? { role: { in: roles } } : {}), disabledAt: null },
-    select: { role: true, user: { select: { id: true, email: true } } },
+    select: { role: true, user: { select: { id: true, email: true, locale: true } } },
   });
   // A message that carries an amount goes only to people allowed to see that kind of figure (AJ, 2026-10-17).
   const members = requires ? (await Promise.all(all.map(async (m) => ((await sensitiveKeysFor(organizationId, m.role))[requires] ? m : null)))).filter((m): m is (typeof all)[number] => m !== null) : all;
@@ -159,7 +172,7 @@ export async function notifyTeam(params: { organizationId: string; roles?: strin
     if (!keys.paymentDetails) delete own.balance;
     const payload = JSON.parse(JSON.stringify(own));
     await notify({ organizationId: params.organizationId, channel: "IN_APP", event: params.event, recipient: { userId: user.id }, payload });
-    if (params.push !== false) await notify({ organizationId: params.organizationId, channel: "PUSH", event: params.event, recipient: { userId: user.id }, payload });
+    if (params.push !== false) await notify({ organizationId: params.organizationId, channel: "PUSH", event: params.event, recipient: { userId: user.id }, payload: pushPayload(payload, params.text, user.locale) });
     if (params.email) await notify({ organizationId: params.organizationId, channel: "EMAIL", event: params.event, recipient: { email: user.email, userId: user.id }, payload });
   }
 }
@@ -181,7 +194,7 @@ export function onSystemAlert(organizationId: string, alert: AlertText & { href?
 /** Platterly suspended, re-activated or deactivated a kitchen: the team is told. (Platform staff made the change in Ops, so they need no alert.) */
 export function onTenantStatusChanged(organizationId: string, status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED") {
   return safely("onTenantStatusChanged", async () => {
-    const key = { SUSPENDED: "tenantSuspended", DEACTIVATED: "tenantDeactivated", ACTIVE: "tenantActive" }[status] as NotificationKey;
+    const key = ({ SUSPENDED: "tenantSuspended", DEACTIVATED: "tenantDeactivated", ACTIVE: "tenantActive" } satisfies Record<typeof status, NotificationKey>)[status];
     await onSystemAlert(organizationId, { ...notificationText(key), event: `tenant.${status.toLowerCase()}` });
   });
 }
@@ -264,7 +277,7 @@ export function onMenuSentForApproval(organizationId: string, orderId: string, v
 
 /** The customer opened their approval link and acted (approved, asked for changes, sent venue details...). */
 export function onCustomerMenuAction(organizationId: string, orderId: string | null, kind: "approved" | "changes_requested" | "change_asked_after_approval" | "venue_details_submitted", extra: Payload = {}) {
-  const key = { approved: "menuApproved", changes_requested: "menuChangesRequested", change_asked_after_approval: "menuChangeAfterApproval", venue_details_submitted: "venueDetailsReceived" }[kind] as NotificationKey;
+  const key = ({ approved: "menuApproved", changes_requested: "menuChangesRequested", change_asked_after_approval: "menuChangeAfterApproval", venue_details_submitted: "venueDetailsReceived" } satisfies Record<typeof kind, NotificationKey>)[kind];
   return safely("onCustomerMenuAction", async () => {
     if (!orderId) return;
     const c = await loadOrderContext(organizationId, orderId);
@@ -280,7 +293,7 @@ export function onCustomerMenuAction(organizationId: string, orderId: string | n
 
 /** The customer accepted / rejected / asked changes on a quotation. */
 export function onQuotationResponded(organizationId: string, quotationId: string, status: "ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED") {
-  const key = { ACCEPTED: "quotationAccepted", REJECTED: "quotationRejected", CHANGES_REQUESTED: "quotationChangesRequested" }[status] as NotificationKey;
+  const key = ({ ACCEPTED: "quotationAccepted", REJECTED: "quotationRejected", CHANGES_REQUESTED: "quotationChangesRequested" } satisfies Record<typeof status, NotificationKey>)[status];
   return safely("onQuotationResponded", async () => {
     const q = await prisma.quotation.findFirstOrThrow({ where: { id: quotationId, organizationId }, select: { customer: { select: { name: true } } } });
     await notifyTeam({
@@ -315,7 +328,9 @@ export async function notifyUser(params: { organizationId: string; userId: strin
   const { title, message, textKey, textParams } = params.text;
   const payload = JSON.parse(JSON.stringify({ ...params.payload, title, message, textKey, textParams }));
   await notify({ organizationId: params.organizationId, channel: "IN_APP", event: params.event, recipient: { userId: params.userId }, payload });
-  await notify({ organizationId: params.organizationId, channel: "PUSH", event: params.event, recipient: { userId: params.userId }, payload });
+  // Production offers English only: no locale lookup then.
+  const saved = allowedLocales(process.env.NODE_ENV === "production").length === 1 ? null : await prisma.user.findUnique({ where: { id: params.userId }, select: { locale: true } });
+  await notify({ organizationId: params.organizationId, channel: "PUSH", event: params.event, recipient: { userId: params.userId }, payload: pushPayload(payload, params.text, saved?.locale) });
 }
 
 /** What a staffing / task / dispatch message calls the event, in parts (the message words "X for Y" itself): the order number if any, the event's own name, the customer. */

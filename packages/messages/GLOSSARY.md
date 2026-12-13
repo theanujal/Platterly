@@ -96,6 +96,7 @@ The browser check on 2026-12-02 (`check-l1.mjs`) found these drafts too long for
 | `shell.nav.kitchenDashboard` | சமையலறை டாஷ்போர்டு | — | Sidebar at 1280 px, shown as "சமையலறை டாஷ்…" |
 | `shell.nav.groups.reports` | அறிக்கைகள் & செயல்பாடு | റിപ്പോർട്ടുകളും പ്രവർത്തനങ്ങളും | Sidebar at 1280 px, cut with "…" |
 | `shell.location.all` | அனைத்து இடங்களும் | എല്ലാ ലൊക്കേഷനുകളും | Header location switcher, cut at 1280 and 375 px |
+| `shell.notifications.markAllRead` | அனைத்தையும் படித்ததாகக் குறி | എല്ലാം വായിച്ചതായി അടയാളപ്പെടുത്തുക | Bell popover header: wraps to 2 lines and crowds the title, at 1280 and 375 px (L2 area 5 check, 2026-12-14) |
 
 Telugu, Kannada and Hindi fit everywhere checked.
 
@@ -252,3 +253,24 @@ Seen in the browser at 1280 and 375 px on 2026-12-12 and 2026-12-13 (Task 8, all
 | `menuApprovalStatus.SENT_TO_CUSTOMER` | ml | The status badge wraps onto two lines at 375 px |
 | `menuPlanner.drawer.save` | hi | "व्यंजन सेव करें" runs past the right edge at 375 px |
 | `mealType.*` in the planner's meal buttons | ml ta kn | The approval tab at 1280 px: the names run into each other (issue #177, layout: English "Breakfast" spills too) |
+
+## Notification terms (languages plan L2, area 5, 2026-12-13)
+
+Drafts by Claude for `notifications.*` (the bell and the app's Alerts tab); native review needed like every row above. The rows above win: Order, Customer, Kitchen, Event, Quotation, Venue, Stock, Inventory, the menu status words, Delivered (`Kitchen: Delivered`) and Overdue (`Overdue (payment)`) are reused as they are. Trial, Plan, Renew and Paused take the words the plan banner and the plan-ended page already use (`shell.plan.*`, `pages.planEnded.*`); Notification takes the bell's title (`shell.notifications.title`).
+
+| Term | te | kn | ta | ml | hi | Note |
+|---|---|---|---|---|---|---|
+| Notification | నోటిఫికేషన్ | ಅಧಿಸೂಚನೆ | அறிவிப்பு | അറിയിപ്പ് | नोटिफ़िकेशन | The app's tab says Alerts (`mobile.tabs.notifications`). Draft, needs native review. |
+| Trial (free trial) | ట్రయల్ (ఉచిత ట్రయల్) | ಟ್ರಯಲ್ (ಉಚಿತ ಟ್ರಯಲ್) | சோதனைக் காலம் (இலவச சோதனைக் காலம்) | ട്രയൽ (സൗജന്യ ട്രയൽ) | ट्रायल (फ़्री ट्रायल) | Draft, needs native review. |
+| Plan (subscription) | ప్లాన్ | ಪ್ಲಾನ್ | திட்டம் | പ്ലാൻ | प्लान | Plan names stay as typed. Draft, needs native review. |
+| Renew | రెన్యూ చేయండి | ನವೀಕರಿಸಿ | புதுப்பி | പുതുക്കുക | रिन्यू करें | Draft, needs native review. |
+| Paused (account) | నిలిపివేయబడింది | ತಡೆಹಿಡಿಯಲಾಗಿದೆ | இடைநிறுத்தப்பட்டது | താൽക്കാലികമായി നിർത്തി | रोक दिया गया | te, ta and ml use the same word for Suspended (as `businessSuspended.*` does); kn and hi say Suspended with ಅಮಾನತು / निलंबित. Draft, needs native review. |
+| Lead | లీడ్ | ಲೀಡ್ | லீட் | ലീഡ് | लीड | Loanword, as `dashboard.newOrder.lead`. Draft, needs native review. |
+| Incomplete booking | అసంపూర్ణ బుకింగ్ | ಅಪೂರ್ಣ ಬುಕಿಂಗ್ | முழுமையடையாத முன்பதிவு | പൂർത്തിയാകാത്ത ബുക്കിംഗ് | अधूरी बुकिंग | ta முன்பதிவு (booking); the others the loanword. Draft, needs native review. |
+| Dispatched (food has left) | బయలుదేరింది | ಹೊರಟಿದೆ | புறப்பட்டது | പുറപ്പെട്ടു | रवाना हो गया | "Food is on the way" / "has left". Draft, needs native review. |
+| Delivered | డెలివరీ అయింది | ತಲುಪಿಸಲಾಗಿದೆ | வழங்கப்பட்டது | എത്തിച്ചു | डिलीवर हुआ | Same as `Kitchen: Delivered` above. |
+| Overdue | గడువు దాటింది | ಬಾಕಿ ಮೀರಿದೆ | தாமதம் | കാലാവധി കഴിഞ്ഞു | अतिदेय | Same as `Overdue (payment)` above, also for an overdue task. Draft, needs native review. |
+| Task | పని | ಕೆಲಸ | பணி | ജോലി | काम | As `orders.detail.staffingNeedsEventType`. Draft, needs native review. |
+| Duty (staff on an event) | డ్యూటీ | ಕರ್ತವ್ಯ | பொறுப்பு | ചുമതല | ड्यूटी | Only in "You are on an event" (`… Duty: {duty}`). Draft, needs native review. |
+
+Reviewer flags: the alert's duty names are `notifications.duty.*`, not `staffDuty.*`: English says "Kitchen" there, not "Cooking", so the drafts say Kitchen too; the other five duty words match `staffDuty.*`. "You are on an event" ends with "Duty: {duty}" in every language, so the duty word never has to take a case ending. Typed data (customer, event, task, driver and plan names, order numbers, the address) and amounts arrive as typed; the drafts add the case ending after them with a hyphen in ml (`{customerName}-നുള്ള`) and joined in te (`{eventDate}న`), as the existing drafts do. English "1 days" at the grace-period edge (`planEnded`) reads "1 day" in the drafts' plural. ml and hi have the same word for one and many days, so both branches match.

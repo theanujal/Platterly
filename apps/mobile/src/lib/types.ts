@@ -19,7 +19,7 @@ export type Dashboard = {
   inventory?: { lowStock: number; expiringSoon: number; expired: number };
 };
 
-export type Inbox = { unread: number; items: { id: string; title: string; message: string; href: string | null; read: boolean; createdAt: string }[] };
+export type Inbox = { unread: number; items: { id: string; title: string; message: string; href: string | null; read: boolean; createdAt: string; textKey?: string | null; textParams?: Record<string, string | number> | null }[] };
 
 export type OrderRow = Omit<DashboardOrderRow, "eventStartDate"> & { eventStartDate: string; eventEndDate: string };
 export type OrdersPage = { orders: OrderRow[]; hasMore: boolean };

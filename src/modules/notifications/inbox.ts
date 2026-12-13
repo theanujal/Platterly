@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import type { TextParams } from "./notification-text";
 
 /**
  * Chunk 16 Group 16.5: the bell's data. A person sees only the in-app notifications written for them
@@ -11,6 +12,9 @@ export interface InboxItem {
   id: string;
   title: string;
   message: string;
+  /** Catalog key + raw params of the alert; null on rows written before keys existed (they show title/message as stored). */
+  textKey: string | null;
+  textParams: TextParams | null;
   href: string | null;
   read: boolean;
   createdAt: Date;
@@ -26,6 +30,8 @@ function toItem(row: { id: string; payload: unknown; readAt: Date | null; create
     id: row.id,
     title: typeof payload.title === "string" ? payload.title : "Notification",
     message: typeof payload.message === "string" ? payload.message : "",
+    textKey: typeof payload.textKey === "string" ? payload.textKey : null,
+    textParams: payload.textParams && typeof payload.textParams === "object" ? (payload.textParams as TextParams) : null,
     href: href ?? (orderId ? `/orders/${orderId}` : null),
     read: row.readAt !== null,
     createdAt: row.createdAt,

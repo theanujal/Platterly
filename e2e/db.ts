@@ -302,16 +302,25 @@ export async function getPushPrompt(email: string): Promise<{ state: string; cou
   return { state: rows[0].pushPromptState, count: rows[0].pushPromptCount, daysUntilNext: rows[0].days === null ? null : Number(rows[0].days) };
 }
 
-/** Chunk 16.5: puts an in-app notification in a signed-up caterer's bell, the way a real trigger would. */
-export async function addInAppNotification(email: string, title: string, message: string): Promise<void> {
+/**
+ * Chunk 16.5: puts an in-app notification in a signed-up caterer's bell, the way a real trigger would. Languages L2 area 5: pass
+ * `textKey`/`textParams` to write a keyed row as `notifyTeam` does now; leave them out for a row from before keys existed.
+ */
+export async function addInAppNotification(
+  email: string,
+  title: string,
+  message: string,
+  keyed: { event?: string; textKey?: string; textParams?: Record<string, string | number> } = {},
+): Promise<void> {
   const { rows } = await pool.query<{ organizationId: string; userId: string }>(
     `SELECT m."organizationId", m."userId" FROM member m JOIN "user" u ON u.id = m."userId" WHERE u.email = $1 LIMIT 1`,
     [email],
   );
   if (!rows[0]) throw new Error(`No organization found for ${email}`);
+  const { event = "order.new_alert", ...text } = keyed;
   await pool.query(
-    `INSERT INTO notification (id, "organizationId", channel, event, "recipientUserId", payload, "createdAt") VALUES ($1, $2, 'IN_APP', 'order.new_alert', $3, $4, now())`,
-    [crypto.randomUUID(), rows[0].organizationId, rows[0].userId, JSON.stringify({ title, message })],
+    `INSERT INTO notification (id, "organizationId", channel, event, "recipientUserId", payload, "createdAt") VALUES ($1, $2, 'IN_APP', $3, $4, $5, now())`,
+    [crypto.randomUUID(), rows[0].organizationId, event, rows[0].userId, JSON.stringify({ title, message, ...text })],
   );
 }
 
