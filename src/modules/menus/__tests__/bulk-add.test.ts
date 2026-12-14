@@ -98,6 +98,36 @@ describe("Platterly catalog", () => {
     expect((await addCatalogItems(org.id, [master.id], actor.id)).skipped).toHaveLength(1);
   });
 
+  // The kitchen files library dishes under its OWN category (it may call Starters "Snacks"), or under none; the library's category is never created (Sharath, 2026-12-14).
+  it("a library dish goes into the category the kitchen chose, or none; the library's category name is never created", async () => {
+    const [org, actor] = [await makeOrg(), await makeActor()];
+    const snacks = await prisma.menuCategory.create({ data: { organizationId: org.id, name: "Snacks" } });
+    const [one, two] = await Promise.all(
+      ["A", "B"].map((s) => prisma.systemFoodItem.create({ data: { name: `Lib Dish ${s} ${crypto.randomUUID().slice(0, 6)}`, foodType: "VEGETARIAN", categoryName: "Starters" } })),
+    );
+    catalogIds.push(one.id, two.id);
+
+    await addCatalogItems(org.id, [one.id], actor.id, snacks.id);
+    const inSnacks = await prisma.menuItem.findFirstOrThrow({ where: { organizationId: org.id, name: one.name }, include: { categories: { include: { category: true } } } });
+    expect(inSnacks.categories.map((c) => c.category.name)).toEqual(["Snacks"]);
+
+    await addCatalogItems(org.id, [two.id], actor.id, null);
+    const none = await prisma.menuItem.findFirstOrThrow({ where: { organizationId: org.id, name: two.name }, include: { categories: true } });
+    expect(none.categories).toHaveLength(0);
+
+    expect((await prisma.menuCategory.findMany({ where: { organizationId: org.id } })).map((c) => c.name)).toEqual(["Snacks"]);
+  });
+
+  it("refuses another kitchen's category and adds nothing", async () => {
+    const [org, other, actor] = [await makeOrg(), await makeOrg(), await makeActor()];
+    const theirs = await prisma.menuCategory.create({ data: { organizationId: other.id, name: "Theirs" } });
+    const dish = await prisma.systemFoodItem.create({ data: { name: `Lib Dish C ${crypto.randomUUID().slice(0, 6)}`, foodType: "VEGETARIAN", categoryName: "Starters" } });
+    catalogIds.push(dish.id);
+    await expect(addCatalogItems(org.id, [dish.id], actor.id, theirs.id)).rejects.toThrow("Choose one of your own categories.");
+    expect(await prisma.menuItem.count({ where: { organizationId: org.id } })).toBe(0);
+    expect(await prisma.menuItemCategory.count({ where: { categoryId: theirs.id } })).toBe(0);
+  });
+
   it("a dish with only a category illustration shares that illustration", async () => {
     const [org, actor] = [await makeOrg(), await makeActor()];
     const name = `Test Dish ${crypto.randomUUID().slice(0, 6)}`;

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { addCatalogItemsAction, type BulkActionResult } from "../actions";
 import { BulkResult } from "./bulk-result";
 
@@ -28,10 +30,13 @@ const FOOD_FILTERS: { value: FoodFilter; label: string }[] = [
   { value: "NON_VEGETARIAN", label: "Non-Veg" },
 ];
 
-export function CatalogPickerDrawer({ open, onClose, catalog }: { open: boolean; onClose: () => void; catalog: CatalogOption[] }) {
+export function CatalogPickerDrawer({ open, onClose, catalog, categories: ownCategories }: { open: boolean; onClose: () => void; catalog: CatalogOption[]; categories: { id: string; name: string }[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("ALL");
+  // The kitchen's OWN category for this batch ("" = no category). The library's categories below only filter the list (Sharath, 2026-12-14).
+  const [targetCategory, setTargetCategory] = useState("");
+  const targetOptions = useMemo(() => [{ value: "", label: "No category" }, ...ownCategories.map((c) => ({ value: c.id, label: c.name }))], [ownCategories]);
   const [foodType, setFoodType] = useState<FoodFilter>("ALL");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState(false);
@@ -66,7 +71,7 @@ export function CatalogPickerDrawer({ open, onClose, catalog }: { open: boolean;
     if (result) return handleClose();
     setPending(true);
     setError(null);
-    const outcome = await addCatalogItemsAction([...selected]);
+    const outcome = await addCatalogItemsAction([...selected], targetCategory || null);
     setPending(false);
     if (!outcome.ok) return setError(outcome.error);
     setResult(outcome);
@@ -88,6 +93,11 @@ export function CatalogPickerDrawer({ open, onClose, catalog }: { open: boolean;
           <p className="text-sm text-muted-foreground">The catalog has no dishes yet.</p>
         ) : (
           <>
+            <div className="flex flex-col gap-1.5">
+              <Label>Add to category</Label>
+              <SearchableSelect aria-label="Add to category" options={targetOptions} value={targetCategory} onValueChange={setTargetCategory} searchPlaceholder="Search your categories…" />
+              <p className="text-xs text-muted-foreground">Every dish you tick goes into this category of yours. You can move dishes later.</p>
+            </div>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dishes…" className="pl-9" aria-label="Search dishes" />

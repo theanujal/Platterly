@@ -60,7 +60,7 @@ export function AddItemMenu({
         />
       </FormDrawer>
       <ImportItemsDrawer open={open === "import"} onClose={close} />
-      <CatalogPickerDrawer open={open === "catalog"} onClose={close} catalog={catalog} />
+      <CatalogPickerDrawer open={open === "catalog"} onClose={close} catalog={catalog} categories={categories} />
     </>
   );
 }

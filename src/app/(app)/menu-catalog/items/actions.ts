@@ -222,12 +222,13 @@ export async function importFoodItemsAction(formData: FormData): Promise<BulkAct
   }
 }
 
-export async function addCatalogItemsAction(catalogIds: string[]): Promise<BulkActionResult> {
+/** `categoryId`: one of the kitchen's own categories for every dish added, or null for none (the module checks it belongs to this kitchen). */
+export async function addCatalogItemsAction(catalogIds: string[], categoryId: string | null): Promise<BulkActionResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ menus: ["create"] }, organizationId);
   if (catalogIds.length === 0) return { ok: false, error: "Select at least one dish." };
   try {
-    const result = await addCatalogItems(organizationId, catalogIds, session.user.id);
+    const result = await addCatalogItems(organizationId, catalogIds, session.user.id, categoryId || null);
     revalidatePath("/menu-catalog/items");
     return { ok: true, ...result };
   } catch (error) {
