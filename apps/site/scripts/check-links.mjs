@@ -31,7 +31,8 @@ const fileFor = (url) => {
 
 for (const page of pages) {
   const rel = page.slice(out.length);
-  if (rel.includes("404") || rel.includes("_not-found")) continue;
+  // The author pages' placeholder for a build without authors is a not-found page too (blog/author/[slug]/page.tsx).
+  if (rel.includes("404") || rel.includes("_not-found") || rel.startsWith("/blog/author/_none/")) continue;
   const html = readFileSync(page, "utf8");
   const here = rel === "/index.html" ? "/" : rel.replace(/index\.html$/, "");
   const fail = (message) => problems.push(`${here}  ${message}`);

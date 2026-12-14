@@ -21,7 +21,7 @@ export default async function ProductsPage() {
     prisma.upcomingProduct.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     listMedia(),
   ]);
-  const library: LibraryPicture[] = media.map((m) => ({ name: m.name, label: m.originalName || m.name }));
+  const library: LibraryPicture[] = media.map((m) => ({ name: m.name, label: m.originalName || m.name, search: m.alt }));
   const now = new Date();
 
   return (

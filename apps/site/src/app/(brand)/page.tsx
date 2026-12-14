@@ -38,7 +38,7 @@ export default async function HomePage() {
             {HOME.hero.copy}
           </p>
           <div style={d(240)} className="enter mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
+            <ButtonLink href={SITE.appUrl} track="trial">Start your 7-day free trial</ButtonLink>
             <ButtonLink href="/caterly" variant="outline">
               Explore Caterly <ArrowRight className="size-5" aria-hidden />
             </ButtonLink>
@@ -60,7 +60,7 @@ export default async function HomePage() {
               {HOME_STEPS.title}
             </h2>
             <p className="text-lg leading-relaxed text-slate-gray sm:text-xl">{HOME_STEPS.copy}</p>
-            <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
+            <ButtonLink href={SITE.appUrl} track="trial">Start your 7-day free trial</ButtonLink>
           </Reveal>
           <StepCards steps={HOME_STEPS.steps} />
         </div>
@@ -84,7 +84,7 @@ export default async function HomePage() {
       <ClosingBand eyebrow="Get started" title="Let's make running your food business simpler.">
         <p className="text-slate-gray">Platterly builds simple software for food businesses. Start with a 7-day free trial, no card needed, or talk to us and we will show you around.</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <ButtonLink href={SITE.appUrl}>
+          <ButtonLink href={SITE.appUrl} track="trial">
             Start your 7-day free trial <ArrowRight className="size-5" aria-hidden />
           </ButtonLink>
           <ButtonLink href="/talk-to-us/" variant="outline">

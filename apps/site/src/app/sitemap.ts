@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE } from "@/content/site";
-import { getPage, getPosts, getReleases } from "@/lib/content";
+import { getAuthors, getPage, getPosts, getReleases } from "@/lib/content";
 
 export const dynamic = "force-static";
 
@@ -29,5 +29,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: path === "" ? 1 : path === "caterly" ? 0.9 : 0.5,
     })),
     ...posts.map((p) => ({ url: `${SITE.url}/blog/${p.slug}/`, lastModified: p.date, changeFrequency: "yearly" as const, priority: 0.6 })),
+    // An author page changes when they post: their newest post's date (posts are newest first), none when they have no posts.
+    ...(await getAuthors()).map((a) => {
+      const newest = posts.find((p) => p.author === a.name)?.date;
+      return { url: `${SITE.url}/blog/author/${a.slug}/`, ...(newest ? { lastModified: newest } : {}), changeFrequency: "monthly" as const, priority: 0.4 };
+    }),
   ];
 }

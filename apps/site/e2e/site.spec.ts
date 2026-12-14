@@ -42,6 +42,17 @@ test("existing customers are sent to the Account and the Store: the footer, the 
   await expect(header.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", APP);
 });
 
+test("a free-trial button sends trial_click to Tag Manager; Log in, to the same address, sends nothing", async ({ page }) => {
+  // Stay on the page (and keep its dataLayer): cancel the trip to the app after every click listener has run.
+  await page.addInitScript(() => window.addEventListener("click", (e) => { if ((e.target as Element).closest?.(`a[href^="https://catering.platterly.in"]`)) e.preventDefault(); }));
+  const trialClicks = () => page.evaluate(() => ((window as Window & { dataLayer?: { event?: string }[] }).dataLayer ?? []).filter((e) => e.event === "trial_click"));
+  await page.goto("/caterly/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Log in" }).click();
+  expect(await trialClicks()).toEqual([]);
+  await page.getByRole("banner").getByRole("link", { name: "Get Started", exact: true }).click();
+  expect(await trialClicks()).toEqual([{ event: "trial_click", page: "/caterly/", link_text: "Get Started" }]);
+});
+
 test("catering: every section, the pricing figures and the ten questions", async ({ page }) => {
   await page.goto("/caterly/");
   for (const heading of [

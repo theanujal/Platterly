@@ -737,6 +737,23 @@ model SitePost {
   @@map("site_post")
 }
 
+// A blog author. A post names its author by `name` (site_post.author), so renaming an author rewrites that text on their
+// posts. Only the name is required; the site leaves out any part that is empty.
+model SiteAuthor {
+  // The author page's address: /blog/author/<slug>/. Fixed once saved.
+  slug      String   @id
+  name      String   @unique
+  role      String   @default("")
+  bio       String   @default("")
+  // A picture file name from the media library.
+  photo     String?
+  // An https address, shown only when set.
+  linkedin  String?
+  updatedAt DateTime @updatedAt
+
+  @@map("site_author")
+}
+
 // The legal pages: privacy, terms, refund, cookie-policy, shipping-and-delivery, security.
 model SiteLegalPage {
   slug      String   @id

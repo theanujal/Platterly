@@ -33,6 +33,17 @@ export interface PostDoc {
   ogImage?: string | null;
 }
 
+/** A blog author, from Platterly Ops. A post's `author` is one of these names; only the name is sure to be filled. */
+export interface AuthorDoc {
+  slug: string;
+  name: string;
+  role: string;
+  bio: string;
+  /** A picture file name from the Ops library, served at /uploads/<photo>. */
+  photo: string | null;
+  linkedin: string | null;
+}
+
 export interface Release {
   id: string;
   /** ISO date. */

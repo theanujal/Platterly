@@ -3,6 +3,7 @@ import { AnnouncementBar } from "@/components/announcement-bar";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { CookieConsent } from "@/components/cookie-consent";
+import { TrialClickTracker } from "@/components/trial-click";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { getContact, getNotice, getScripts } from "@/lib/content";
 
@@ -21,6 +22,7 @@ export async function SiteFrame({ children, announcement = false }: { children: 
       <Footer cookieSettings={scripts.some((s) => s.kind !== "essential")} doNotSell={scripts.some((s) => s.kind === "marketing" || s.kind === "tagmanager")} />
       <CookieConsent scripts={scripts} />
       <WhatsAppButton number={contact.whatsapp || contact.phone} scripts={scripts} />
+      <TrialClickTracker />
     </>
   );
 }

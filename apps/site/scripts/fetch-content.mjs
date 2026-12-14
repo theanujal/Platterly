@@ -43,6 +43,7 @@ try {
   const scan = (text) => { for (const m of String(text ?? "").matchAll(/\/uploads\/([a-z0-9][a-z0-9._-]*)/g)) wanted.add(m[1]); };
   for (const x of [...data.posts, ...data.pages, ...data.releases]) scan(x.body);
   for (const post of data.posts) if (post.ogImage && !/^https:\/\//.test(post.ogImage)) wanted.add(post.ogImage.replace(/^\/uploads\//, ""));
+  for (const author of data.authors ?? []) if (author.photo) wanted.add(author.photo);
   rmSync(uploads, { recursive: true, force: true });
   if (wanted.size > 0) mkdirSync(uploads, { recursive: true });
   for (const name of wanted) {

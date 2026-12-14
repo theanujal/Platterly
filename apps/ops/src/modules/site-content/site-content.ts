@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { COLOURWAYS, LEGAL_SLUGS, RELEASE_KINDS, SCRIPT_KINDS, SCRIPT_PLACEMENTS, SITE_LIMITS, type ScriptKind, type ScriptPlacement } from "./limits";
@@ -10,6 +11,12 @@ import { isMediaName } from "./media";
  * the screen can say there is something to publish.
  */
 export class SiteContentError extends Error {}
+
+/** A create that hit an address already in use: the person picks another one, and the item there is never replaced. */
+function takenAddress(error: unknown, message: string): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new SiteContentError(message);
+  throw error;
+}
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -220,10 +227,11 @@ export function cleanRelease(input: ReleaseInput) {
   return { id: slug(input.id), date: isoDay(input.date, "Date"), title: required(input.title, "Title", SITE_LIMITS.title), body: required(input.body, "Text", SITE_LIMITS.releaseBody), kind };
 }
 export const listSiteReleases = () => prisma.siteRelease.findMany({ orderBy: [{ date: "desc" }, { id: "asc" }] });
-export async function saveSiteRelease(input: ReleaseInput, staffId: string | null) {
+/** "create" refuses an address another update already uses; "edit" saves over the update at its (fixed) address. */
+export async function saveSiteRelease(input: ReleaseInput, staffId: string | null, mode: "create" | "edit") {
   const data = cleanRelease(input);
   const { id, ...rest } = data;
-  const row = await prisma.siteRelease.upsert({ where: { id }, create: data, update: rest });
+  const row = await (mode === "create" ? prisma.siteRelease.create({ data }) : prisma.siteRelease.upsert({ where: { id }, create: data, update: rest })).catch((error) => takenAddress(error, `An update already uses the address ${id}. Pick another address.`));
   await markSiteChanged();
   await audit({ actorUserId: staffId, action: "site.release.saved", subject: id, detail: { title: data.title } });
   return row;
@@ -286,10 +294,13 @@ export function cleanPost(input: PostInput) {
 }
 export const listSitePosts = () => prisma.sitePost.findMany({ orderBy: [{ date: "desc" }, { slug: "asc" }] });
 export const getSitePost = (postSlug: string) => prisma.sitePost.findUnique({ where: { slug: postSlug } });
-export async function saveSitePost(input: PostInput, staffId: string | null) {
+/** "create" refuses an address another post already uses, so a new post can never replace one; "edit" saves over the post at its
+ * (fixed) address. */
+export async function saveSitePost(input: PostInput, staffId: string | null, mode: "create" | "edit") {
   const data = cleanPost(input);
+  if (!(await prisma.siteAuthor.findUnique({ where: { name: data.author } }))) throw new SiteContentError("Pick an author from the list.");
   const { slug: key, ...rest } = data;
-  const row = await prisma.sitePost.upsert({ where: { slug: key }, create: data, update: rest });
+  const row = await (mode === "create" ? prisma.sitePost.create({ data }) : prisma.sitePost.upsert({ where: { slug: key }, create: data, update: rest })).catch((error) => takenAddress(error, `A post already uses /blog/${key}/. Pick another address.`));
   await markSiteChanged();
   await audit({ actorUserId: staffId, action: "site.post.saved", subject: key, detail: { title: data.title } });
   return row;
@@ -316,6 +327,63 @@ export async function renameCategory(from: string, to: string, staffId: string |
   if (posts.length) await markSiteChanged();
   await audit({ actorUserId: staffId, action: "site.category.renamed", subject: from, detail: { to: target, posts: posts.length } });
   return posts.length;
+}
+
+// ---- Blog authors ----
+export interface AuthorInput {
+  slug: string;
+  name: string;
+  role: string;
+  bio: string;
+  /** A picture file name from the library, or empty. */
+  photo: string;
+  /** An https address, or empty. */
+  linkedin: string;
+}
+/** Only the name is required; an empty photo or LinkedIn is stored as nothing, so the site leaves that part out. */
+export function cleanAuthor(input: AuthorInput) {
+  const photo = input.photo.trim().replace(/^\/uploads\//, "");
+  if (photo && !isMediaName(photo)) throw new SiteContentError("The photo must be a picture from the library.");
+  const linkedin = optional(input.linkedin, "LinkedIn", SITE_LIMITS.authorLinkedin);
+  if (linkedin && !/^https:\/\//.test(linkedin)) throw new SiteContentError("LinkedIn must be a full address starting with https://.");
+  return { slug: slug(input.slug), name: required(input.name, "Name", SITE_LIMITS.author), role: optional(input.role, "Role", SITE_LIMITS.authorRole), bio: optional(input.bio, "Bio", SITE_LIMITS.authorBio), photo: photo || null, linkedin: linkedin || null };
+}
+/** Every author by name, with how many posts carry them. */
+export async function listSiteAuthors() {
+  const [authors, counts] = await Promise.all([prisma.siteAuthor.findMany({ orderBy: { name: "asc" } }), prisma.sitePost.groupBy({ by: ["author"], _count: { _all: true } })]);
+  const posts = new Map(counts.map((c) => [c.author, c._count._all]));
+  return authors.map((a) => ({ ...a, posts: posts.get(a.name) ?? 0 }));
+}
+export const getSiteAuthor = (authorSlug: string) => prisma.siteAuthor.findUnique({ where: { slug: authorSlug } });
+/** "create" refuses a taken address; "edit" saves the author at its (fixed) address, and a new name moves every one of their
+ * posts with it (posts name their author). Two authors never share a name. */
+export async function saveSiteAuthor(input: AuthorInput, staffId: string | null, mode: "create" | "edit") {
+  const data = cleanAuthor(input);
+  const { slug: key, ...rest } = data;
+  const sameName = await prisma.siteAuthor.findUnique({ where: { name: data.name } });
+  if (sameName && sameName.slug !== key) throw new SiteContentError(`There is already an author called ${data.name}.`);
+  const row = await (mode === "create"
+    ? prisma.siteAuthor.create({ data })
+    : prisma.$transaction(async (tx) => {
+        const before = await tx.siteAuthor.findUnique({ where: { slug: key } });
+        if (!before) throw new SiteContentError("This author was deleted. Add them again.");
+        if (before.name !== data.name) await tx.sitePost.updateMany({ where: { author: before.name }, data: { author: data.name } });
+        return tx.siteAuthor.update({ where: { slug: key }, data: rest });
+      })
+  ).catch((error) => takenAddress(error, `Another author already uses the address /blog/author/${key}/.`));
+  await markSiteChanged();
+  await audit({ actorUserId: staffId, action: "site.author.saved", subject: key, detail: { name: data.name } });
+  return row;
+}
+/** An author is deleted only once no post names them: otherwise those posts would lose their author. */
+export async function deleteSiteAuthor(authorSlug: string, staffId: string | null) {
+  const author = await prisma.siteAuthor.findUnique({ where: { slug: authorSlug } });
+  if (!author) return;
+  const posts = await prisma.sitePost.count({ where: { author: author.name } });
+  if (posts > 0) throw new SiteContentError(`${author.name} is used by ${posts} post${posts === 1 ? "" : "s"}. Pick another author for ${posts === 1 ? "it" : "them"} first.`);
+  await prisma.siteAuthor.delete({ where: { slug: authorSlug } });
+  await markSiteChanged();
+  await audit({ actorUserId: staffId, action: "site.author.deleted", subject: authorSlug, detail: { name: author.name } });
 }
 
 // ---- Legal pages ----
@@ -352,6 +420,8 @@ export interface SiteContentBundle {
   scripts: SiteScript[] | null;
   releases: { id: string; date: string; title: string; body: string; kind: string }[];
   posts: { slug: string; title: string; excerpt: string; date: string; author: string; tags: string[]; colourway: string; body: string; metaTitle: string | null; metaDescription: string | null; ogImage: string | null }[];
+  /** Every blog author; a post's `author` is one of these names. `photo` is a library picture name. */
+  authors: { slug: string; name: string; role: string; bio: string; photo: string | null; linkedin: string | null }[];
   /** The library's picture names. The site build copies the ones its content refers to. */
   media: string[];
   pages: { slug: string; title: string; summary: string; updated: string; body: string }[];
@@ -361,11 +431,12 @@ export interface SiteContentBundle {
 
 /** An empty section is sent as null/[] only when nothing was ever saved, so the site can tell "not set up" from "set empty". */
 export async function buildBundle(now = new Date()): Promise<SiteContentBundle> {
-  const [notice, contact, releases, allPosts, pages, media, noticeRow, contactRow, scripts, scriptsRow, planRows] = await Promise.all([
+  const [notice, contact, releases, allPosts, pages, media, noticeRow, contactRow, scripts, scriptsRow, planRows, authors] = await Promise.all([
     getSiteNotice(), getSiteContact(), listSiteReleases(), listSitePosts(), listLegalPages(), prisma.siteMedia.findMany({ select: { name: true } }),
     prisma.siteSetting.findUnique({ where: { key: "notice" } }), prisma.siteSetting.findUnique({ where: { key: "contact" } }),
     listSiteScripts(), prisma.siteSetting.findUnique({ where: { key: "scripts" } }),
     prisma.plan.findMany({ where: { productKey: "catering", isActive: true, OR: [{ isTrial: true }, { priceMonthly: { not: null } }] }, orderBy: [{ isTrial: "desc" }, { priceMonthly: "asc" }] }),
+    prisma.siteAuthor.findMany({ orderBy: { name: "asc" } }),
   ]);
   return {
     version: 1,
@@ -376,6 +447,7 @@ export async function buildBundle(now = new Date()): Promise<SiteContentBundle> 
     releases: releases.map(({ id, date, title, body, kind }) => ({ id, date, title, body, kind })),
     // A draft, or a post scheduled for later, is not in the bundle until it is due.
     posts: allPosts.filter((p) => p.status === "PUBLISHED" && (!p.publishAt || p.publishAt.getTime() <= now.getTime())).map(({ slug: s, title, excerpt, date, author, tags, colourway, body, metaTitle, metaDescription, ogImage }) => ({ slug: s, title, excerpt, date, author, tags, colourway, body, metaTitle, metaDescription, ogImage })),
+    authors: authors.map(({ slug: s, name, role, bio, photo, linkedin }) => ({ slug: s, name, role, bio, photo, linkedin })),
     media: media.map((m) => m.name),
     pages: pages.map(({ slug: s, title, summary, updated, body }) => ({ slug: s, title, summary, updated, body })),
     plans: planRows.map((p) => ({ code: p.code, name: p.name, description: p.description, isTrial: p.isTrial, trialDurationDays: p.trialDurationDays, priceMonthly: p.priceMonthly === null ? null : Number(p.priceMonthly), priceAnnual: p.priceAnnual === null ? null : Number(p.priceAnnual), gstPercent: Number(p.gstPercent), highlights: p.highlights, featured: p.isFeatured && !p.isTrial })),

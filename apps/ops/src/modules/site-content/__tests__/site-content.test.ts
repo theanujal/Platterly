@@ -20,6 +20,7 @@ async function clean() {
   await prisma.siteSetting.deleteMany();
   await prisma.siteRelease.deleteMany();
   await prisma.sitePost.deleteMany();
+  await prisma.siteAuthor.deleteMany();
   await prisma.siteLegalPage.deleteMany();
 }
 // The tests share the dev database, so real content already imported there is set aside and put back afterwards.
@@ -27,22 +28,26 @@ let saved: {
   settings: Awaited<ReturnType<typeof prisma.siteSetting.findMany>>;
   releases: Awaited<ReturnType<typeof prisma.siteRelease.findMany>>;
   posts: Awaited<ReturnType<typeof prisma.sitePost.findMany>>;
+  authors: Awaited<ReturnType<typeof prisma.siteAuthor.findMany>>;
   pages: Awaited<ReturnType<typeof prisma.siteLegalPage.findMany>>;
   publishes: Awaited<ReturnType<typeof prisma.sitePublish.findMany>>;
 };
 beforeAll(async () => {
-  saved = { settings: await prisma.siteSetting.findMany(), releases: await prisma.siteRelease.findMany(), posts: await prisma.sitePost.findMany(), pages: await prisma.siteLegalPage.findMany(), publishes: await prisma.sitePublish.findMany() };
+  saved = { settings: await prisma.siteSetting.findMany(), releases: await prisma.siteRelease.findMany(), posts: await prisma.sitePost.findMany(), authors: await prisma.siteAuthor.findMany(), pages: await prisma.siteLegalPage.findMany(), publishes: await prisma.sitePublish.findMany() };
 });
 afterAll(async () => {
   await clean();
   await prisma.siteSetting.createMany({ data: saved.settings.map((s) => ({ ...s, value: s.value as object })) });
   await prisma.siteRelease.createMany({ data: saved.releases });
+  await prisma.siteAuthor.createMany({ data: saved.authors });
   await prisma.sitePost.createMany({ data: saved.posts });
   await prisma.siteLegalPage.createMany({ data: saved.pages });
   await prisma.sitePublish.createMany({ data: saved.publishes });
 });
 beforeEach(async () => {
   await clean();
+  // A post must name an author from the list.
+  await prisma.siteAuthor.create({ data: { slug: "the-platterly-team", name: post.author } });
   process.env.SITE_SECRET = SECRET;
   delete process.env.SITE_DEPLOY_HOOK_URL;
 });
@@ -157,9 +162,10 @@ describe("saving and the bundle", () => {
     expect(empty.contact).toBeNull();
     await saveSiteNotice({ enabled: true, text: "Hello", linkLabel: "", linkHref: "" }, null);
     await saveSiteContact({ email: "a@b.in", phone: "", whatsapp: "", hours: "", addressLines: "X", reply: "Soon" }, null);
-    await saveSiteRelease({ id: "r1", date: "2026-10-01", title: "R", body: "B", kind: "new" }, null);
-    await saveSiteRelease({ id: "r1", date: "2026-10-01", title: "R2", body: "B", kind: "improved" }, null);
-    await saveSitePost(post, null);
+    await saveSiteRelease({ id: "r1", date: "2026-10-01", title: "R", body: "B", kind: "new" }, null, "create");
+    await expect(saveSiteRelease({ id: "r1", date: "2026-10-02", title: "Other", body: "X", kind: "new" }, null, "create")).rejects.toThrow("An update already uses the address r1. Pick another address.");
+    await saveSiteRelease({ id: "r1", date: "2026-10-01", title: "R2", body: "B", kind: "improved" }, null, "edit");
+    await saveSitePost(post, null, "create");
     await saveLegalPage({ slug: "privacy", title: "Privacy", summary: "S", updated: "2026-10-08", body: "Body" }, null);
     const bundle = await buildBundle();
     expect(bundle.notice).toEqual({ enabled: true, text: "Hello", linkLabel: "", linkHref: "" });
@@ -191,8 +197,8 @@ describe("saving and the bundle", () => {
     }
   });
   it("renames and removes categories across posts and writes audit rows", async () => {
-    await saveSitePost(post, "staff1").catch(() => undefined);
-    await saveSitePost({ ...post, slug: "sitetest-two", tags: "Planning, Payments" }, null);
+    await saveSitePost(post, "staff1", "edit").catch(() => undefined);
+    await saveSitePost({ ...post, slug: "sitetest-two", tags: "Planning, Payments" }, null, "create");
     expect((await postCategories()).map((c) => `${c.tag}:${c.posts}`)).toEqual(["Kitchen:1", "Payments:1", "Planning:2"]);
     expect(await renameCategory("Planning", "Planning & prep", null)).toBe(2);
     expect(await renameCategory("Kitchen", "", null)).toBe(1);
@@ -200,6 +206,15 @@ describe("saving and the bundle", () => {
     expect(await prisma.auditLog.count({ where: { action: "site.category.renamed" } })).toBeGreaterThanOrEqual(2);
     await deleteSitePost("sitetest-two", null);
     expect((await buildBundle()).posts.map((p) => p.slug)).toEqual(["sitetest-post"]);
+  });
+
+  it("refuses a new post at an address another post uses, and leaves that post as it was", async () => {
+    await saveSitePost(post, null, "create");
+    await expect(saveSitePost({ ...post, title: "Someone else's post", tags: "Other" }, null, "create")).rejects.toThrow(`A post already uses /blog/${post.slug}/. Pick another address.`);
+    const kept = await prisma.sitePost.findUniqueOrThrow({ where: { slug: post.slug } });
+    expect([kept.title, kept.tags]).toEqual([post.title, ["Kitchen", "Planning"]]);
+    await saveSitePost({ ...post, title: "Edited" }, null, "edit");
+    expect((await prisma.sitePost.findUniqueOrThrow({ where: { slug: post.slug } })).title).toBe("Edited");
   });
 });
 

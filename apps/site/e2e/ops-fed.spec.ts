@@ -79,6 +79,38 @@ test("the blog and What's new come from the Ops content too", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Fixture release" })).toBeVisible();
 });
 
+test("a post names its author: byline link, author box, author page, Google's Person data and the sitemap", async ({ page, request }) => {
+  await page.goto("/blog/fixture-post/");
+  const byline = page.locator("article header").getByRole("link", { name: "The Platterly team" });
+  await expect(byline).toHaveAttribute("href", "/blog/author/the-platterly-team/");
+  const box = page.getByRole("region", { name: "About the author" });
+  await expect(box).toContainText("Written by");
+  await expect(box).toContainText("Fixture role, Platterly");
+  await expect(box).toContainText("Fixture bio: we build tools for catering kitchens.");
+  await expect(box.getByRole("link", { name: /on LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/company/fixture-platterly");
+  const author = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent ?? "{}")).find((d) => d["@type"] === "BlogPosting")?.author);
+  expect(author).toMatchObject({ "@type": "Person", name: "The Platterly team", jobTitle: "Fixture role, Platterly", sameAs: ["https://www.linkedin.com/company/fixture-platterly"] });
+  expect(author).not.toHaveProperty("image"); // no photo in Ops: no empty field
+
+  await byline.click();
+  await expect(page).toHaveURL(/\/blog\/author\/the-platterly-team\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "The Platterly team" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Fixture post/ })).toBeVisible();
+
+  // An author with no posts, role or LinkedIn still gets a page, with nothing empty on it.
+  await page.goto("/blog/author/fixture-writer/");
+  await expect(page.getByRole("heading", { level: 1, name: "Fixture Writer" })).toBeVisible();
+  await expect(page.getByText("No posts yet.")).toBeVisible();
+  // The footer's own Platterly LinkedIn link stays; the author's section has none.
+  await expect(page.getByRole("region", { name: "Fixture Writer" }).getByRole("link", { name: /LinkedIn/ })).toHaveCount(0);
+  await page.goto("/blog/author/the-platterly-team/");
+  await expect(page.getByRole("region", { name: "The Platterly team" }).getByRole("link", { name: /on LinkedIn/ })).toHaveCount(1);
+
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/blog/author/the-platterly-team/</loc>");
+  expect(sitemap).toContain("/blog/author/fixture-writer/</loc>");
+});
+
 test.describe("scripts: what Ops saved runs by kind, in its place, and only after the visitor chooses", () => {
   type W = { __fixtureAnalytics?: number; __fixtureMarketing?: number; __fixtureOff?: number; __fixtureTm?: number; __where?: string[] };
   const read = <K extends keyof W>(page: import("@playwright/test").Page, key: K) => page.evaluate((k) => (window as unknown as W)[k as keyof W] ?? 0, key);

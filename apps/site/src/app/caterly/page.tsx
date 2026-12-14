@@ -173,7 +173,7 @@ export default async function CateringPage() {
                       </li>
                     ))}
                   </ul>
-                  <ButtonLink href={planHref(plan.code, "MONTHLY")} variant={plan.featured ? "primary" : "outline"} className="mt-auto">
+                  <ButtonLink href={planHref(plan.code, "MONTHLY")} variant={plan.featured ? "primary" : "outline"} className="mt-auto" track={plan.code ? undefined : "trial"}>
                     {plan.cta}
                   </ButtonLink>
                   {plan.code && plan.hasYearly && (
@@ -238,7 +238,7 @@ export default async function CateringPage() {
       <ClosingBand eyebrow="Get started" title={CATERING.cta.title}>
         <p className="text-slate-gray">{CATERING.cta.copy}</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <ButtonLink href={SITE.appUrl}>
+          <ButtonLink href={SITE.appUrl} track="trial">
             Start your 7-day free trial <ArrowRight className="size-5" aria-hidden />
           </ButtonLink>
           <ButtonLink href="/talk-to-us/" variant="outline">Book a demo</ButtonLink>

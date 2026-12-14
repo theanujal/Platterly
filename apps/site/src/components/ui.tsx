@@ -17,18 +17,19 @@ export function buttonClasses(variant: Variant = "primary", className = "") {
   return `${BASE} ${VARIANT[variant]} ${className}`;
 }
 
-/** The one link-styled-as-button. Outside addresses open normally (no new tab); the CTA targets are all our own hosts. */
-export function ButtonLink({ href, variant = "primary", children, className = "" }: { href: string; variant?: Variant; children: ReactNode; className?: string }) {
+/** The one link-styled-as-button. Outside addresses open normally (no new tab); the CTA targets are all our own hosts.
+ * `track="trial"` marks a free-trial button: TrialClickTracker sends `trial_click` when it is clicked. */
+export function ButtonLink({ href, variant = "primary", children, className = "", track }: { href: string; variant?: Variant; children: ReactNode; className?: string; track?: "trial" }) {
   const classes = buttonClasses(variant, className);
   if (/^(https?:|mailto:)/.test(href)) {
     return (
-      <a href={href} className={classes}>
+      <a href={href} className={classes} data-track={track}>
         {children}
       </a>
     );
   }
   return (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} data-track={track}>
       {children}
     </Link>
   );

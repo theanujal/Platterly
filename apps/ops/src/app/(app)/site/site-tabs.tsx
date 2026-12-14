@@ -19,7 +19,8 @@ export function SiteTabs() {
   return (
     <nav aria-label="Website sections" className="flex flex-wrap gap-1 border-b border-border">
       {TABS.map(({ href, label }) => {
-        const active = href === "/site" ? pathname === "/site" : pathname.startsWith(href);
+        // Authors are edited from the Blog page, so their pages keep Blog lit.
+        const active = href === "/site" ? pathname === "/site" : pathname.startsWith(href) || (href === "/site/posts" && pathname.startsWith("/site/authors"));
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {label}

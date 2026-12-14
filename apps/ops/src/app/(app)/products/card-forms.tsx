@@ -4,10 +4,11 @@
 import { useState } from "react";
 import { ABOUT_MAX, BUILTIN_CARD_IMAGES, FEATURE_ICONS, MAX_FEATURES, type ProductFeature } from "@platterly/contract";
 import { useFormAction } from "@/lib/use-form-action";
+import { PicturePicker, type PickerPicture } from "@/components/picture-picker";
 import { Button, Field, inputClass } from "@/components/ui";
 import { deleteUpcomingAction, saveLiveCardAction, saveUpcomingAction, type CardFormState } from "./actions";
 
-export type LibraryPicture = { name: string; label: string };
+export type LibraryPicture = PickerPicture;
 
 /** Where a picture is shown from in Ops: a built-in file, or an upload from the library. */
 export const pictureSrc = (ref: string | null) => (ref ? (ref.startsWith("builtin:") ? `/products/${ref.slice(8)}.svg` : `/uploads/${ref.slice(7)}`) : null);
@@ -47,9 +48,7 @@ function PictureField({ current, library, idPrefix }: { current: string | null; 
       ) : null}
       {mode === "library" ? (
         library.length === 0 ? <p className="text-sm text-muted-foreground">The picture library is empty. Upload a picture instead.</p> : (
-          <select name="imageLibrary" defaultValue={library[0].name} className={`${inputClass} max-w-md`} aria-label="Library picture">
-            {library.map((m) => <option key={m.name} value={m.name}>{m.label}</option>)}
-          </select>
+          <PicturePicker library={library} name="imageLibrary" initial={library[0].name} buttonLabel="Choose another picture" />
         )
       ) : null}
       {mode === "upload" ? (
@@ -81,9 +80,7 @@ function LogoField({ current, library }: { current: string | null; library: Libr
       </div>
       {mode === "library" ? (
         library.length === 0 ? <p className="text-sm text-muted-foreground">The picture library is empty. Upload a logo instead.</p> : (
-          <select name="logoLibrary" defaultValue={library[0].name} className={`${inputClass} max-w-md`} aria-label="Library logo">
-            {library.map((m) => <option key={m.name} value={m.name}>{m.label}</option>)}
-          </select>
+          <PicturePicker library={library} name="logoLibrary" initial={library[0].name} buttonLabel="Choose another picture" />
         )
       ) : null}
       {mode === "upload" ? (

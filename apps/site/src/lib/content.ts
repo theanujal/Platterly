@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { NOTICE } from "@/content/notice";
 import { RELEASES } from "@/content/releases";
 import { CONTACT } from "@/content/site";
-import type { Colourway, Notice, PageDoc, PostDoc, Release, UpcomingItem } from "@/content/types";
+import type { AuthorDoc, Colourway, Notice, PageDoc, PostDoc, Release, UpcomingItem } from "@/content/types";
 import { UPCOMING } from "@/content/upcoming";
 import { parseFrontMatter, readingMinutes } from "@/lib/markdown-meta";
 import { type OpsPlan, type PricingData, pricingFromPlans } from "@/lib/pricing";
@@ -37,6 +37,8 @@ interface OpsBundle {
   scripts?: SiteScript[] | null;
   releases: Release[];
   posts: Omit<PostDoc, "readingMinutes">[];
+  /** Absent when Ops predates blog authors. */
+  authors?: AuthorDoc[];
   pages: PageDoc[];
   /** Absent when Ops predates plans on the site. */
   plans?: OpsPlan[];
@@ -113,6 +115,20 @@ export async function getPosts(): Promise<PostDoc[]> {
 
 export async function getPost(slug: string): Promise<PostDoc | null> {
   return (await getPosts()).find((post) => post.slug === slug) ?? null;
+}
+
+/** Blog authors come only from Ops: without them (old Ops, or this repo's files) a byline is plain text and there are no author pages. */
+export async function getAuthors(): Promise<AuthorDoc[]> {
+  return (await fromOps())?.authors ?? [];
+}
+
+export async function getAuthor(slug: string): Promise<AuthorDoc | null> {
+  return (await getAuthors()).find((a) => a.slug === slug) ?? null;
+}
+
+/** A post names its author by name (Ops renames the posts along with the author). */
+export async function getAuthorByName(name: string): Promise<AuthorDoc | null> {
+  return (await getAuthors()).find((a) => a.name === name) ?? null;
 }
 
 export async function getReleases(): Promise<Release[]> {

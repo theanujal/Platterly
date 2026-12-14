@@ -9,6 +9,7 @@ const EMAIL = `e2e-editor-${randomBytes(4).toString("hex")}@platterly.local`;
 const PASSWORD = "E2e-Only-Pass-2026";
 const SLUG = `e2e-editor-${randomBytes(3).toString("hex")}`;
 const DRAFT = `e2e-draft-${randomBytes(3).toString("hex")}`;
+const AUTHOR = `E2E Editor Author ${randomBytes(3).toString("hex")}`;
 const root = path.join(__dirname, "..");
 // A real 1x1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -22,9 +23,12 @@ let mediaName = "";
 
 test.beforeAll(async () => {
   execFileSync("node", ["scripts/create-staff.mjs", "E2E Editor Staff", EMAIL], { cwd: root, env: { ...process.env, OPS_STAFF_PASSWORD: PASSWORD, DATABASE_URL: envValue("DATABASE_URL") }, stdio: "pipe" });
+  // A post picks its author from the list, so the spec brings its own.
+  await pool.query(`insert into site_author (slug, name, "updatedAt") values ($1, $2, now())`, [AUTHOR.toLowerCase().replace(/ /g, "-"), AUTHOR]);
 });
 test.afterAll(async () => {
   await pool.query("delete from site_post where slug in ($1, $2)", [SLUG, DRAFT]);
+  await pool.query("delete from site_author where name = $1", [AUTHOR]);
   if (mediaName) await pool.query("delete from site_media where name = $1", [mediaName]);
   await pool.query('delete from "user" where email = $1', [EMAIL]);
   await pool.end();
@@ -47,7 +51,10 @@ test("staff write a post in the visual editor with a picture, keep a draft out o
   await page.getByLabel("Title", { exact: true }).fill("E2E editor post");
   await page.getByLabel("Summary").fill("A short summary.");
   await page.getByLabel("Address").fill(SLUG);
-  await page.getByLabel("Categories").fill("E2E");
+  await page.getByLabel("Author").selectOption(AUTHOR);
+  await page.getByRole("button", { name: "+ Add new category" }).click();
+  await page.getByLabel("New category name").fill("E2E");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Search title").fill("E2E search title");
 
   // Write with the toolbar: a heading, then bold text, then a bulleted list.
@@ -106,9 +113,16 @@ test("staff write a post in the visual editor with a picture, keep a draft out o
   await page.getByLabel("Title", { exact: true }).fill("E2E draft post");
   await page.getByLabel("Summary").fill("Not yet.");
   await page.getByLabel("Address").fill(DRAFT);
-  await page.getByLabel("Categories").fill("E2E");
+  await page.getByLabel("Author").selectOption(AUTHOR);
+  // "E2E" is already a category from the first post: pick it, don't add it again.
+  await page.getByRole("checkbox", { name: "E2E", exact: true }).check();
   await page.getByRole("textbox", { name: "Post text" }).click();
   await page.keyboard.type("Work in progress.");
+  // The library picker: search for the uploaded picture and insert it.
+  await page.getByRole("button", { name: "Insert from library" }).click();
+  await page.getByLabel("Search pictures").fill(mediaName);
+  await page.getByRole("group", { name: "Picture library" }).getByRole("button").first().click();
+  await expect(page.getByRole("textbox", { name: "Post text" }).locator("img")).toHaveCount(1);
   await page.getByLabel("Status").selectOption("DRAFT");
   await page.getByRole("button", { name: "Add post" }).click();
   await expect(page.locator("p[role=status]")).toContainText("Saved");
@@ -122,6 +136,11 @@ test("staff write a post in the visual editor with a picture, keep a draft out o
   const card = page.locator("section").filter({ hasText: mediaName });
   await expect(card).toContainText("E2E editor post");
   await expect(card.getByRole("button", { name: "Delete" })).toBeDisabled();
+  // Search finds it by name, and the list view shows the same picture with where it is used.
+  await page.getByLabel("Search pictures").fill(mediaName);
+  await expect(page.getByText(/^1 of \d+ pictures$/)).toBeVisible();
+  await page.getByRole("button", { name: "List" }).click();
+  await expect(page.getByRole("row").filter({ hasText: mediaName })).toContainText("E2E editor post");
   // Bad uploads are refused with a plain message.
   // page.request sends no Origin of its own; a browser fetch from Ops does.
   const svg = { file: { name: "evil.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg onload='alert(1)'/>") } };

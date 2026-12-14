@@ -1,12 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Button, Card, Field, LinkButton, inputClass } from "@/components/ui";
+import { PicturePicker } from "@/components/picture-picker";
 import { RichEditor, type LibraryPicture } from "@/components/rich-editor";
+
+/** The library as the picture picker reads it: a picture's description, else its file name. */
+const toPicker = (library: LibraryPicture[]) => library.map((p) => ({ name: p.name, label: p.alt || p.name }));
 import { useFormAction } from "@/lib/use-form-action";
-import { SITE_LIMITS } from "@/modules/site-content/limits";
+import { SEARCH_IDEAL, SITE_LIMITS, TITLE_SUFFIX } from "@/modules/site-content/limits";
 import {
-  publishSiteAction, renameCategoryAction, saveAltAction, saveContactAction, saveLegalAction, savePostAction, saveNoticeAction, saveReleaseAction, saveScriptAction, type SiteFormState,
+  deleteAuthorAction, publishSiteAction, renameCategoryAction, saveAltAction, saveAuthorAction, saveContactAction, saveLegalAction, savePostAction, saveNoticeAction, saveReleaseAction, saveScriptAction, type SiteFormState,
 } from "./actions";
 
 const areaClass = `${inputClass} h-auto py-2`;
@@ -161,9 +166,14 @@ export function ScriptForm({ values, isNew, compact = false }: { values: ScriptV
 
 export function ReleaseForm({ values, isNew }: { values: { id: string; date: string; title: string; body: string; kind: string }; isNew: boolean }) {
   const { state, onSubmit, pending } = useFormAction(saveReleaseAction, {});
+  // A new update that saved now sits in the list below: the add form empties for the next one (its address is taken now).
+  const [round, setRound] = useState(0);
+  const [seen, setSeen] = useState(state);
+  if (isNew && state.saved && seen !== state) { setSeen(state); setRound((r) => r + 1); }
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
-      <Card>
+      <input type="hidden" name="mode" value={isNew ? "create" : "edit"} />
+      <Card key={round}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Address" htmlFor={`id-${values.id}`} hint={isNew ? "Lower-case letters, numbers and hyphens, such as 2026-10-08-reports." : "Fixed once saved."}><input id={`id-${values.id}`} name="id" defaultValue={values.id} readOnly={!isNew} className={inputClass} /></Field>
           <Field label="Date" htmlFor={`date-${values.id}`}><input id={`date-${values.id}`} name="date" type="date" defaultValue={values.date} className={inputClass} /></Field>
@@ -178,15 +188,98 @@ export function ReleaseForm({ values, isNew }: { values: { id: string; date: str
   );
 }
 
-export function PostForm({ values, isNew, library }: { values: { slug: string; title: string; excerpt: string; date: string; author: string; tags: string; colourway: string; body: string; metaTitle: string; metaDescription: string; ogImage: string; status: string; publishAt: string }; isNew: boolean; library: LibraryPicture[] }) {
+/** A field with a live character count. Past `ideal` it shows the `over` warning but still saves, up to the hard cap `max`
+ * (without `max`, `ideal` is the cap and the field takes no more). */
+function CountedField({ id, label, hint, ideal, max = ideal, over, rows, defaultValue, onChange }: { id: string; label: string; hint: string; ideal: number; max?: number; over?: string; rows?: number; defaultValue: string; onChange?: (value: string) => void }) {
+  const [length, setLength] = useState(defaultValue.length);
+  const long = length > ideal;
+  const field = { id, name: id, maxLength: max, defaultValue, "aria-describedby": `${id}-count`, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setLength(e.target.value.length); onChange?.(e.target.value); } };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      {rows ? <textarea {...field} rows={rows} className={areaClass} /> : <input {...field} className={inputClass} />}
+      <div className="flex justify-between gap-3 text-xs">
+        <p className="text-muted-foreground">{hint}</p>
+        <p id={`${id}-count`} className={`shrink-0 tabular-nums ${long ? "font-semibold text-warning" : "text-muted-foreground"}`}>{length} / {ideal}</p>
+      </div>
+      {long && over ? <p aria-live="polite" className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">{length - ideal} over. {over}</p> : null}
+    </div>
+  );
+}
+
+const MAX_CATEGORIES = 6;
+
+/** Categories are picked from the ones already in use, so a typo can't start a new one. A new category needs "Add new category";
+ * a name that differs from an existing one only in case picks the existing one. Sent as one comma-joined `tags` field, as before. */
+function CategoryPicker({ initial, existing }: { initial: string; existing: string[] }) {
+  const [picked, setPicked] = useState(() => [...new Set(initial.split(",").map((t) => t.trim()).filter(Boolean))]);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [added, setAdded] = useState<string[]>([]); // kept in the list when unticked, until the page is left
+  const [query, setQuery] = useState("");
+  const options = [...new Set([...existing, ...added, ...picked])].sort((a, b) => a.localeCompare(b));
+  const typedQuery = query.trim();
+  const q = typedQuery.toLowerCase();
+  // Picked ones come first and stay in view while searching, so what is ticked is always visible.
+  const shown = [...options.filter((o) => picked.includes(o)), ...options.filter((o) => !picked.includes(o) && o.toLowerCase().includes(q))];
+  const noMatch = q !== "" && !options.some((o) => o.toLowerCase().includes(q));
+  const full = picked.length >= MAX_CATEGORIES;
+  const toggle = (tag: string) => setPicked((p) => (p.includes(tag) ? p.filter((t) => t !== tag) : [...p, tag]));
+  const add = () => {
+    const typed = (adding ?? "").replace(/,/g, " ").replace(/\s+/g, " ").trim();
+    if (!typed) return;
+    const tag = options.find((o) => o.toLowerCase() === typed.toLowerCase()) ?? typed;
+    if (!options.includes(tag)) setAdded((a) => [...a, tag]);
+    if (!picked.includes(tag) && !full) setPicked((p) => [...p, tag]);
+    setAdding(null);
+    setQuery("");
+  };
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium">Categories</legend>
+      <input type="hidden" name="tags" value={picked.join(", ")} />
+      {options.length === 0 ? <p className="text-sm text-muted-foreground">No categories yet.</p> : (
+        <>
+          <input type="search" aria-label="Search categories" placeholder="Search categories" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} className={inputClass} />
+          <div className="grid max-h-56 gap-1.5 overflow-y-auto rounded-lg border border-[#c2c2c3] p-3">
+            {shown.map((tag) => (
+              <label key={tag} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={picked.includes(tag)} disabled={full && !picked.includes(tag)} onChange={() => toggle(tag)} />
+                {tag}
+              </label>
+            ))}
+            {noMatch ? <p className="text-sm text-muted-foreground">No category matches &quot;{typedQuery}&quot;.</p> : null}
+          </div>
+        </>
+      )}
+      {adding === null ? (
+        <button type="button" disabled={full} onClick={() => setAdding(noMatch ? typedQuery : "")} className="self-start text-sm text-accent-foreground hover:underline disabled:text-muted-foreground disabled:no-underline">{noMatch ? `+ Add "${typedQuery}" as a new category` : "+ Add new category"}</button>
+      ) : (
+        <div className="flex gap-2">
+          <input aria-label="New category name" autoFocus value={adding} maxLength={SITE_LIMITS.tag} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} className={inputClass} />
+          <Button type="button" size="md" onClick={add}>Add</Button>
+          <Button type="button" variant="outline" size="md" onClick={() => setAdding(null)}>Cancel</Button>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">Pick up to {MAX_CATEGORIES}. {picked.length} picked.</p>
+    </fieldset>
+  );
+}
+
+export function PostForm({ values, isNew, library, categories, authors }: { values: { slug: string; title: string; excerpt: string; date: string; author: string; tags: string; colourway: string; body: string; metaTitle: string; metaDescription: string; ogImage: string; status: string; publishAt: string }; isNew: boolean; library: LibraryPicture[]; categories: string[]; authors: string[] }) {
   const { state, onSubmit, pending } = useFormAction(savePostAction, {});
+  // Once a new post is saved, this form edits it: its address is taken now, and a second "create" would be refused.
+  const [created, setCreated] = useState(false);
+  if (isNew && !created && state.saved) setCreated(true);
+  const asNew = isNew && !created;
+  const [ogImage, setOgImage] = useState(values.ogImage);
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
+      <input type="hidden" name="mode" value={asNew ? "create" : "edit"} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card>
           <div className="grid gap-4">
             <Field label="Title" htmlFor="title"><input id="title" name="title" maxLength={SITE_LIMITS.title} defaultValue={values.title} className={inputClass} /></Field>
-            <Field label="Summary" htmlFor="excerpt" hint="Shown on the blog list."><textarea id="excerpt" name="excerpt" rows={2} maxLength={SITE_LIMITS.excerpt} defaultValue={values.excerpt} className={areaClass} /></Field>
+            <CountedField id="excerpt" label="Summary" hint="Shown on the blog cards, so it stays short." rows={2} ideal={SITE_LIMITS.excerpt} defaultValue={values.excerpt} />
             <RichEditor name="body" label="Post text" initial={values.body} library={library} />
           </div>
         </Card>
@@ -197,30 +290,40 @@ export function PostForm({ values, isNew, library }: { values: { slug: string; t
               <Field label="Status" htmlFor="status" hint="A draft is never put on the site."><select id="status" name="status" defaultValue={values.status} className={inputClass}><option value="PUBLISHED">Published</option><option value="DRAFT">Draft</option></select></Field>
               <Field label="Go live at" htmlFor="publishAt" hint="India time. Leave empty for the next publish. A later time schedules it."><input id="publishAt" name="publishAt" type="datetime-local" defaultValue={values.publishAt} className={inputClass} /></Field>
               <Field label="Date shown" htmlFor="date"><input id="date" name="date" type="date" defaultValue={values.date} className={inputClass} /></Field>
-              <Field label="Address" htmlFor="slug" hint={isNew ? "Lower-case letters, numbers and hyphens. It becomes /blog/<address>/." : "Fixed once saved, so links keep working."}><input id="slug" name="slug" defaultValue={values.slug} readOnly={!isNew} className={inputClass} /></Field>
+              <Field label="Address" htmlFor="slug" hint={asNew ? "Lower-case letters, numbers and hyphens. It becomes /blog/<address>/." : "Fixed once saved, so links keep working."}><input id="slug" name="slug" defaultValue={values.slug} readOnly={!asNew} className={inputClass} /></Field>
             </div>
           </Card>
           <Card>
             <h2 className="mb-3 text-sm font-semibold">Details</h2>
             <div className="grid gap-4">
-              <Field label="Author" htmlFor="author"><input id="author" name="author" maxLength={SITE_LIMITS.author} defaultValue={values.author} className={inputClass} /></Field>
-              <Field label="Categories" htmlFor="tags" hint="Separate with commas. At most 6."><input id="tags" name="tags" defaultValue={values.tags} className={inputClass} /></Field>
+              {authors.length === 0 ? (
+                <div className="flex flex-col gap-1.5"><p className="text-sm font-medium">Author</p><p className="text-sm text-muted-foreground"><Link href="/site/authors/new" className="text-accent-foreground hover:underline">Add an author on the Blog page first.</Link></p></div>
+              ) : (
+                <Field label="Author" htmlFor="author" hint="Add or edit authors on the Blog page.">
+                  {/* A post whose author has no row yet shows "Pick an author", so saving asks for one. */}
+                  <select id="author" name="author" defaultValue={authors.includes(values.author) ? values.author : ""} className={inputClass}>
+                    {authors.includes(values.author) ? null : <option value="" disabled>Pick an author</option>}
+                    {authors.map((a) => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                </Field>
+              )}
+              <CategoryPicker initial={values.tags} existing={categories} />
               <Field label="Colour style" htmlFor="colourway"><select id="colourway" name="colourway" defaultValue={values.colourway} className={inputClass}>{["sunrise", "blossom", "citrus", "dusk"].map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>
             </div>
           </Card>
           <Card>
             <h2 className="mb-3 text-sm font-semibold">Search and sharing</h2>
             <div className="grid gap-4">
-              <Field label="Search title" htmlFor="metaTitle" hint="Shown by Google. Empty uses the post title."><input id="metaTitle" name="metaTitle" maxLength={SITE_LIMITS.metaTitle} defaultValue={values.metaTitle} className={inputClass} /></Field>
-              <Field label="Search description" htmlFor="metaDescription" hint="About 150 characters. Empty uses the summary."><textarea id="metaDescription" name="metaDescription" rows={3} maxLength={SITE_LIMITS.metaDescription} defaultValue={values.metaDescription} className={areaClass} /></Field>
-              <Field label="Share picture" htmlFor="ogImage" hint="Shown when the post is shared. Pick one from the library, or paste an https:// address."><input id="ogImage" name="ogImage" list="library-pictures" defaultValue={values.ogImage} className={inputClass} /></Field>
-              <datalist id="library-pictures">{library.map((p) => <option key={p.name} value={p.name}>{p.alt}</option>)}</datalist>
+              <CountedField id="metaTitle" label="Search title" hint={`Shown by Google, with "${TITLE_SUFFIX.trim()}" added after it. Empty uses the post title.`} ideal={SEARCH_IDEAL.metaTitle} max={SITE_LIMITS.metaTitle} over="Google may cut the title off. It still saves." defaultValue={values.metaTitle} />
+              <CountedField id="metaDescription" label="Search description" hint="Shown under the title on Google. Empty uses the summary." rows={3} ideal={SEARCH_IDEAL.metaDescription} max={SITE_LIMITS.metaDescription} over="Google may cut the description off. It still saves." defaultValue={values.metaDescription} />
+              <Field label="Share picture" htmlFor="ogImage" hint="Shown when the post is shared. Pick one from the library, or paste an https:// address."><input id="ogImage" name="ogImage" value={ogImage} onChange={(e) => setOgImage(e.target.value)} className={inputClass} /></Field>
+              <PicturePicker library={toPicker(library)} value={ogImage.replace(/^\/uploads\//, "")} onPick={setOgImage} removable />
             </div>
           </Card>
         </div>
       </div>
       <Feedback state={state} />
-      <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : isNew ? "Add post" : "Save"}</Button></div>
+      <div><Button type="submit" disabled={pending || authors.length === 0}>{pending ? "Saving…" : asNew ? "Add post" : "Save"}</Button></div>
     </form>
   );
 }
@@ -244,17 +347,109 @@ export function LegalForm({ values, library }: { values: { slug: string; title: 
   );
 }
 
-export function RenameCategoryForm({ tag }: { tag: string }) {
+/** One row of the Categories table. Rename opens the name for editing in the row; Remove asks first, because it takes the category
+ * off every post that has it (the server treats a blank new name as remove). */
+export function CategoryRow({ tag, posts }: { tag: string; posts: number }) {
   const { state, onSubmit, pending } = useFormAction(renameCategoryAction, {});
+  const [editing, setEditing] = useState(false);
+  const onPosts = `${posts} post${posts === 1 ? "" : "s"}`;
   return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2">
-      <input type="hidden" name="from" value={tag} />
-      <input name="to" aria-label={`Rename ${tag}`} defaultValue={tag} maxLength={SITE_LIMITS.tag} className={`${inputClass} max-w-52`} />
-      <Button type="submit" size="md" variant="outline" disabled={pending}>Rename</Button>
-      <Button type="submit" size="md" variant="danger" disabled={pending} onClick={(e) => { (e.currentTarget.form!.elements.namedItem("to") as HTMLInputElement).value = ""; }}>Remove</Button>
-      {state.error ? <span role="alert" className="text-sm text-destructive">{state.error}</span> : null}
-      {state.saved ? <span role="status" className="text-sm text-success">{state.saved}</span> : null}
+    <tr>
+      <td colSpan={editing ? 2 : 1}>
+        {editing ? (
+          <form id={`rename-${tag}`} onSubmit={(e) => { onSubmit(e); setEditing(false); }} className="flex items-center gap-2">
+            <input type="hidden" name="from" value={tag} />
+            <input name="to" aria-label={`New name for ${tag}`} autoFocus required defaultValue={tag} maxLength={SITE_LIMITS.tag} onKeyDown={(e) => { if (e.key === "Escape") setEditing(false); }} className={`${inputClass} max-w-72`} />
+          </form>
+        ) : <span className="font-medium">{tag}</span>}
+        {state.error ? <p role="alert" className="mt-1 text-xs text-destructive">{state.error}</p> : null}
+      </td>
+      {editing ? null : <td className="text-muted-foreground">{onPosts}</td>}
+      <td>
+        <div className="flex justify-end gap-2">
+          {editing ? (
+            <>
+              <Button type="submit" form={`rename-${tag}`} size="md" disabled={pending}>Save</Button>
+              <Button type="button" size="md" variant="outline" disabled={pending} onClick={() => setEditing(false)}>Cancel</Button>
+            </>
+          ) : (
+            <form onSubmit={(e) => { if (!window.confirm(`Remove "${tag}" from ${onPosts}? The posts stay; only the category goes.`)) e.preventDefault(); else onSubmit(e); }}>
+              <input type="hidden" name="from" value={tag} />
+              <input type="hidden" name="to" value="" />
+              <div className="flex gap-2">
+                <Button type="button" size="md" variant="outline" aria-label={`Rename ${tag}`} disabled={pending} onClick={() => setEditing(true)}>Rename</Button>
+                <Button type="submit" size="md" variant="danger" aria-label={`Remove ${tag}`} disabled={pending}>{pending ? "Removing…" : "Remove"}</Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+/** The same rule as the server's address check: lower case, each run of other characters as one hyphen. */
+const toAddress = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+function AuthorPhoto({ name, photo, size }: { name: string; photo: string | null; size: string }) {
+  if (photo) return <img src={`/uploads/${photo}`} alt="" className={`${size} shrink-0 rounded-full object-cover`} />;
+  const initials = name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  return <span aria-hidden className={`${size} grid shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground`}>{initials}</span>;
+}
+
+/** Only the name is needed. While new, the address follows the name until it is typed in; once saved it is fixed. */
+export function AuthorForm({ values, isNew, library }: { values: { slug: string; name: string; role: string; bio: string; photo: string; linkedin: string }; isNew: boolean; library: LibraryPicture[] }) {
+  const { state, onSubmit, pending } = useFormAction(saveAuthorAction, {});
+  // Once a new author is saved, this form edits them: their address is taken now, and a second "create" would be refused.
+  const [created, setCreated] = useState(false);
+  if (isNew && !created && state.saved) setCreated(true);
+  const asNew = isNew && !created;
+  const [address, setAddress] = useState(values.slug);
+  const [typedAddress, setTypedAddress] = useState(!isNew);
+  return (
+    <form onSubmit={onSubmit} className="grid max-w-2xl gap-4">
+      <input type="hidden" name="mode" value={asNew ? "create" : "edit"} />
+      <Card>
+        <div className="grid gap-4">
+          <CountedField id="name" label="Name" hint="Shown on every post they wrote." ideal={SITE_LIMITS.author} defaultValue={values.name} onChange={(name) => { if (!typedAddress) setAddress(toAddress(name)); }} />
+          <Field label="Address" htmlFor="slug" hint={asNew ? "Their page becomes /blog/author/<address>/." : "Fixed once saved, so links keep working."}>
+            <input id="slug" name="slug" value={address} readOnly={!asNew} onChange={(e) => { setTypedAddress(true); setAddress(e.target.value); }} className={inputClass} />
+          </Field>
+          <Field label="Role" htmlFor="role" hint="Optional, such as Founder, Platterly."><input id="role" name="role" maxLength={SITE_LIMITS.authorRole} defaultValue={values.role} className={inputClass} /></Field>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-medium">Photo</p>
+            <PicturePicker library={toPicker(library)} name="photo" initial={values.photo.replace(/^\/uploads\//, "")} buttonLabel="Choose a photo" removable />
+            <p className="text-xs text-muted-foreground">Optional. Upload it on the Pictures tab first.</p>
+          </div>
+          <CountedField id="bio" label="Bio" hint="Optional. Shown in the box after each post and on their page." rows={4} ideal={SITE_LIMITS.authorBio} defaultValue={values.bio} />
+          <Field label="LinkedIn" htmlFor="linkedin" hint="Optional. Shown only when filled."><input id="linkedin" name="linkedin" type="url" placeholder="https://www.linkedin.com/in/…" maxLength={SITE_LIMITS.authorLinkedin} defaultValue={values.linkedin} className={inputClass} /></Field>
+        </div>
+      </Card>
+      <Feedback state={state} />
+      <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : asNew ? "Add author" : "Save"}</Button></div>
     </form>
+  );
+}
+
+/** One row of the Authors table. Delete asks first, and the server refuses it while a post still names the author. */
+export function AuthorRow({ slug, name, role, photo, posts }: { slug: string; name: string; role: string; photo: string | null; posts: number }) {
+  const { state, onSubmit, pending } = useFormAction(deleteAuthorAction, {});
+  return (
+    <tr>
+      <td><AuthorPhoto name={name} photo={photo} size="size-10" /></td>
+      <td><span className="font-medium">{name}</span>{state.error ? <p role="alert" className="mt-1 text-xs text-destructive">{state.error}</p> : null}</td>
+      <td className="text-muted-foreground">{role}</td>
+      <td className="text-muted-foreground">{posts} post{posts === 1 ? "" : "s"}</td>
+      <td>
+        <div className="flex justify-end gap-2">
+          <LinkButton href={`/site/authors/${slug}`} size="md" variant="outline" aria-label={`Edit ${name}`}>Edit</LinkButton>
+          <form onSubmit={(e) => { if (!window.confirm(`Delete the author ${name}?`)) e.preventDefault(); else onSubmit(e); }}>
+            <input type="hidden" name="slug" value={slug} />
+            <Button type="submit" size="md" variant="danger" aria-label={`Delete ${name}`} disabled={pending}>{pending ? "Deleting…" : "Delete"}</Button>
+          </form>
+        </div>
+      </td>
+    </tr>
   );
 }
 

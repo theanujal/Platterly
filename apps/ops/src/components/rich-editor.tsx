@@ -7,7 +7,7 @@ import { Markdown } from "@tiptap/markdown";
 import Image from "@tiptap/extension-image";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Bold, Code2, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Strikethrough, Table2, Undo2, Unlink, type LucideIcon } from "lucide-react";
-import { inputClass } from "@/components/ui";
+import { PicturePicker } from "@/components/picture-picker";
 
 export interface LibraryPicture {
   name: string;
@@ -123,10 +123,10 @@ export function RichEditor({ name, label, initial, library = [], hint }: { name:
           <ToolButton title="Undo" icon={Undo2} off={off} disabled={!state?.canUndo} on={() => chain().undo().run()} />
           <ToolButton title="Redo" icon={Redo2} off={off} disabled={!state?.canRedo} on={() => chain().redo().run()} />
           {library.length > 0 ? (
-            <select aria-label="Insert a picture from the library" disabled={raw} value="" onChange={(e) => { const pic = library.find((p) => p.name === e.target.value); if (pic && editor) editor.chain().focus().setImage({ src: `/uploads/${pic.name}`, alt: pic.alt }).run(); }} className={`${inputClass} ml-auto h-8! w-48! text-[13px]`}>
-              <option value="">Insert from library…</option>
-              {library.map((p) => <option key={p.name} value={p.name}>{p.alt || p.name}</option>)}
-            </select>
+            <div className="ml-auto">
+              <PicturePicker library={library.map((p) => ({ name: p.name, label: p.alt || p.name }))} value="" buttonLabel="Insert from library" disabled={raw} floating
+                onPick={(picked) => { const pic = library.find((p) => p.name === picked); if (pic && editor) editor.chain().focus().setImage({ src: `/uploads/${pic.name}`, alt: pic.alt }).run(); }} />
+            </div>
           ) : null}
         </div>
         <input ref={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" aria-label="Picture file" tabIndex={-1} onChange={(e) => upload(e.target.files?.[0])} />

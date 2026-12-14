@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { AuthorBox, AuthorPhoto, authorPath, personLd } from "@/components/author";
 import { JsonLd } from "@/components/json-ld";
 import { Markdown } from "@/components/markdown";
 import { ButtonLink } from "@/components/ui";
 import { OPEN_GRAPH, SITE } from "@/content/site";
 import type { PostDoc } from "@/content/types";
-import { formatDate, getPost, getPosts } from "@/lib/content";
+import { formatDate, getAuthorByName, getPost, getPosts } from "@/lib/content";
 
 export const dynamicParams = false;
 
@@ -31,6 +32,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const post = await getPost((await params).slug);
   if (!post) notFound();
   const related = (await getPosts()).filter((p) => p.slug !== post.slug).slice(0, 2);
+  // No author row (older Ops, or this repo's files): the byline stays plain text and Google sees the team.
+  const author = await getAuthorByName(post.author);
   const url = `${SITE.url}/blog/${post.slug}/`;
   const ld = {
     "@context": "https://schema.org",
@@ -41,7 +44,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     datePublished: post.date,
     // Posts carry no separate edit date, so the publish date stands in.
     dateModified: post.date,
-    author: { "@type": "Organization", name: post.author },
+    author: author ? personLd(author) : { "@type": "Organization", name: post.author },
     publisher: { "@type": "Organization", name: "Platterly", url: SITE.url, logo: { "@type": "ImageObject", url: `${SITE.url}/platterly-logo.png` } },
     mainEntityOfPage: url,
   };
@@ -70,8 +73,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                 {post.title}
               </h1>
               <p className="mt-6 text-lg leading-relaxed sm:text-xl">{post.excerpt}</p>
+              {/* Plain inline text, so a narrow screen wraps it at a space like any sentence. */}
               <p className="mt-6 text-sm">
-                {post.author} · {formatDate(post.date)} · {post.readingMinutes} min read
+                {author ? (
+                  <Link href={authorPath(author)} className="inline-flex items-center gap-2 align-middle font-medium hover:underline">
+                    <AuthorPhoto author={author} size={28} />
+                    {author.name}
+                  </Link>
+                ) : post.author}{" "}
+                · {formatDate(post.date)} · {post.readingMinutes} min read
               </p>
             </div>
           </div>
@@ -80,6 +90,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <div className="prose-legal mx-auto w-full max-w-3xl px-5 py-16 sm:px-8 md:py-24">
           <Markdown>{post.body}</Markdown>
         </div>
+        {author ? <AuthorBox author={author} /> : null}
       </article>
       <section aria-label="Try Caterly by Platterly" className="mx-auto w-full max-w-3xl px-5 sm:px-8">
         <div className="flex flex-col items-start justify-between gap-6 rounded-[28px] bg-badge-fill ring-1 ring-brand/10 p-8 sm:flex-row sm:items-center sm:p-10">
@@ -87,7 +98,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             <p className="h-sub">Run your next event in one place</p>
             <p className="mt-2 text-slate-gray">Seven days free, no card needed.</p>
           </div>
-          <ButtonLink href={SITE.appUrl}>Start your 7-day free trial</ButtonLink>
+          <ButtonLink href={SITE.appUrl} track="trial">Start your 7-day free trial</ButtonLink>
         </div>
       </section>
       {related.length > 0 && (

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/session";
 import { MediaError, deleteMedia, updateMediaAlt } from "@/modules/site-content/media";
 import {
-  SiteContentError, deleteSitePost, deleteSiteRelease, renameCategory, saveLegalPage, deleteSiteScript, saveSiteContact, saveSiteNotice, saveSitePost, saveSiteRelease, saveSiteScript, setSiteScriptEnabled,
+  SiteContentError, deleteSiteAuthor, deleteSitePost, deleteSiteRelease, renameCategory, saveLegalPage, deleteSiteScript, saveSiteAuthor, saveSiteContact, saveSiteNotice, saveSitePost, saveSiteRelease, saveSiteScript, setSiteScriptEnabled,
 } from "@/modules/site-content/site-content";
 import { SitePublishError, publishSite } from "@/modules/site-content/publish";
 
@@ -54,7 +54,7 @@ export async function deleteScriptAction(formData: FormData) {
 }
 
 export const saveReleaseAction = async (_prev: SiteFormState, f: FormData) =>
-  run("Saved. Publish to put it on the site.", (id) => saveSiteRelease({ id: text(f, "id"), date: text(f, "date"), title: text(f, "title"), body: text(f, "body"), kind: text(f, "kind") }, id), ["/site", "/site/releases"]);
+  run("Saved. Publish to put it on the site.", (id) => saveSiteRelease({ id: text(f, "id"), date: text(f, "date"), title: text(f, "title"), body: text(f, "body"), kind: text(f, "kind") }, id, text(f, "mode") === "edit" ? "edit" : "create"), ["/site", "/site/releases"]);
 
 export async function deleteReleaseAction(formData: FormData) {
   const staff = await requireStaff();
@@ -64,7 +64,7 @@ export async function deleteReleaseAction(formData: FormData) {
 }
 
 export const savePostAction = async (_prev: SiteFormState, f: FormData) =>
-  run("Saved. Publish to put it on the site.", (id) => saveSitePost({ slug: text(f, "slug"), title: text(f, "title"), excerpt: text(f, "excerpt"), date: text(f, "date"), author: text(f, "author"), tags: text(f, "tags"), colourway: text(f, "colourway"), body: text(f, "body"), metaTitle: text(f, "metaTitle"), metaDescription: text(f, "metaDescription"), ogImage: text(f, "ogImage"), status: text(f, "status") || "PUBLISHED", publishAt: text(f, "publishAt") }, id), ["/site", "/site/posts"]);
+  run("Saved. Publish to put it on the site.", (id) => saveSitePost({ slug: text(f, "slug"), title: text(f, "title"), excerpt: text(f, "excerpt"), date: text(f, "date"), author: text(f, "author"), tags: text(f, "tags"), colourway: text(f, "colourway"), body: text(f, "body"), metaTitle: text(f, "metaTitle"), metaDescription: text(f, "metaDescription"), ogImage: text(f, "ogImage"), status: text(f, "status") || "PUBLISHED", publishAt: text(f, "publishAt") }, id, text(f, "mode") === "edit" ? "edit" : "create"), ["/site", "/site/posts"]);
 
 export async function deletePostAction(formData: FormData) {
   const staff = await requireStaff();
@@ -85,6 +85,13 @@ export const renameCategoryAction = async (_prev: SiteFormState, f: FormData) =>
     throw error;
   }
 };
+
+export const saveAuthorAction = async (_prev: SiteFormState, f: FormData) =>
+  run("Saved. Publish to put it on the site.", (id) => saveSiteAuthor({ slug: text(f, "slug"), name: text(f, "name"), role: text(f, "role"), bio: text(f, "bio"), photo: text(f, "photo"), linkedin: text(f, "linkedin") }, id, text(f, "mode") === "edit" ? "edit" : "create"), ["/site", "/site/posts"]);
+
+/** Refused while a post still names the author; the message shows in the author's row. */
+export const deleteAuthorAction = async (_prev: SiteFormState, f: FormData) =>
+  run("Deleted. Publish to take it off the site.", (id) => deleteSiteAuthor(text(f, "slug"), id), ["/site", "/site/posts"]);
 
 export const saveLegalAction = async (_prev: SiteFormState, f: FormData) =>
   run("Saved. Publish to put it on the site.", (id) => saveLegalPage({ slug: text(f, "slug"), title: text(f, "title"), summary: text(f, "summary"), updated: text(f, "updated"), body: text(f, "body") }, id), ["/site", "/site/pages"]);

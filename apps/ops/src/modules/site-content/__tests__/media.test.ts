@@ -30,6 +30,7 @@ afterAll(async () => {
   await prisma.siteMedia.createMany({ data: saved.media });
   await prisma.sitePost.createMany({ data: saved.posts });
   await prisma.sitePublish.createMany({ data: saved.publishes });
+  await prisma.siteAuthor.deleteMany({ where: { slug: "mediatest-author" } });
   delete process.env.SITE_MEDIA_DIR;
   await rm(dir, { recursive: true, force: true });
 });
@@ -37,6 +38,8 @@ beforeEach(async () => {
   await prisma.siteMedia.deleteMany();
   await prisma.sitePost.deleteMany();
   await prisma.sitePublish.deleteMany();
+  // A post must name an author from the list.
+  await prisma.siteAuthor.upsert({ where: { name: post.author }, create: { slug: "mediatest-author", name: post.author }, update: {} });
   for (const f of await readdir(dir)) await rm(join(dir, f), { force: true });
 });
 
@@ -77,12 +80,12 @@ describe("pictures", () => {
 
   it("will not delete a picture a post still uses, but deletes one nothing uses", async () => {
     const row = await storeMedia(PNG, "x.png", null);
-    await saveSitePost({ ...post, body: `Text ![a](/uploads/${row.name}) more` }, null);
+    await saveSitePost({ ...post, body: `Text ![a](/uploads/${row.name}) more` }, null, "create");
     expect(await mediaUsage(row.name)).toEqual(["Post: T"]);
     await expect(deleteMedia(row.name, null)).rejects.toThrow(/Still used by Post: T/);
     expect((await listMedia()).length).toBe(1);
-    await saveSitePost({ ...post, body: "No picture now" }, null);
-    await saveSitePost({ ...post, slug: "mediatest-og", ogImage: row.name }, null);
+    await saveSitePost({ ...post, body: "No picture now" }, null, "edit");
+    await saveSitePost({ ...post, slug: "mediatest-og", ogImage: row.name }, null, "create");
     expect((await mediaUsage(row.name)).length).toBe(1); // as a share picture
     await prisma.sitePost.deleteMany({ where: { slug: "mediatest-og" } });
     await deleteMedia(row.name, null);
@@ -100,16 +103,19 @@ describe("post details: search, sharing and publishing", () => {
     expect(() => cleanPost({ ...post, ogImage: "../x.png" })).toThrow(/share image/);
     expect(() => cleanPost({ ...post, status: "ARCHIVED" })).toThrow(/Draft or Published/);
     expect(() => cleanPost({ ...post, publishAt: "tomorrow" })).toThrow(/date and a time/);
-    expect(() => cleanPost({ ...post, metaTitle: "x".repeat(71) })).toThrow(/at most 70/);
-    expect(() => cleanPost({ ...post, metaDescription: "x".repeat(161) })).toThrow(/at most 160/);
+    // Past Google's ideal is allowed (the editor only warns); past the hard cap is refused.
+    expect(cleanPost({ ...post, metaTitle: "x".repeat(70), metaDescription: "x".repeat(200) })).toMatchObject({ metaTitle: "x".repeat(70), metaDescription: "x".repeat(200) });
+    expect(() => cleanPost({ ...post, metaTitle: "x".repeat(121) })).toThrow(/at most 120/);
+    expect(() => cleanPost({ ...post, metaDescription: "x".repeat(301) })).toThrow(/at most 300/);
+    expect(() => cleanPost({ ...post, excerpt: "x".repeat(161) })).toThrow(/at most 160/);
   });
 
   it("keeps drafts and not-yet-due posts out of the site's content, and lists the library", async () => {
     const now = new Date("2026-10-15T10:00:00Z");
-    await saveSitePost({ ...post, slug: "live" }, null);
-    await saveSitePost({ ...post, slug: "draft", status: "DRAFT" }, null);
-    await saveSitePost({ ...post, slug: "later", publishAt: "2026-10-20T09:00" }, null);
-    await saveSitePost({ ...post, slug: "due", publishAt: "2026-10-10T09:00" }, null);
+    await saveSitePost({ ...post, slug: "live" }, null, "create");
+    await saveSitePost({ ...post, slug: "draft", status: "DRAFT" }, null, "create");
+    await saveSitePost({ ...post, slug: "later", publishAt: "2026-10-20T09:00" }, null, "create");
+    await saveSitePost({ ...post, slug: "due", publishAt: "2026-10-10T09:00" }, null, "create");
     const picture = await storeMedia(PNG, "p.png", null);
     const bundle = await buildBundle(now);
     expect(bundle.posts.map((p) => p.slug).sort()).toEqual(["due", "live"]);
@@ -125,7 +131,7 @@ describe("post details: search, sharing and publishing", () => {
     process.env.SITE_DEPLOY_HOOK_URL = `http://127.0.0.1:${(hook.address() as AddressInfo).port}/hook`;
     try {
       const now = new Date("2026-10-15T10:00:00Z");
-      await saveSitePost({ ...post, slug: "sched", publishAt: "2026-10-20T09:00" }, null);
+      await saveSitePost({ ...post, slug: "sched", publishAt: "2026-10-20T09:00" }, null, "create");
       expect(await publishDueScheduled(now)).toBe(false); // not due yet
       expect(await publishDueScheduled(new Date("2026-10-21T00:00:00Z"))).toBe(true); // due: a publish was started
       expect(await prisma.sitePublish.count()).toBe(1);

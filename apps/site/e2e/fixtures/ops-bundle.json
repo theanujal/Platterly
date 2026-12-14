@@ -15,6 +15,7 @@
   "posts": [
     { "slug": "fixture-post", "title": "Fixture post", "excerpt": "A fixed post for the tests.", "date": "2026-10-01", "author": "The Platterly team", "tags": ["Fixture"], "colourway": "sunrise", "body": "Hello from the fixture.", "metaTitle": null, "metaDescription": null, "ogImage": null }
   ],
+  "authors": [{"slug":"the-platterly-team","name":"The Platterly team","role":"Fixture role, Platterly","bio":"Fixture bio: we build tools for catering kitchens.","photo":null,"linkedin":"https://www.linkedin.com/company/fixture-platterly"},{"slug":"fixture-writer","name":"Fixture Writer","role":"","bio":"","photo":null,"linkedin":null}],
   "media": [],
   "pages": [],
   "plans": [

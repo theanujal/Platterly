@@ -9,6 +9,7 @@ const EMAIL = `e2e-site-${randomBytes(4).toString("hex")}@platterly.local`;
 const PASSWORD = "E2e-Only-Pass-2026";
 const SLUG = `e2e-post-${randomBytes(3).toString("hex")}`;
 const RELEASE = `e2e-release-${randomBytes(3).toString("hex")}`;
+const AUTHOR = `E2E Author ${randomBytes(3).toString("hex")}`;
 const root = path.join(__dirname, "..");
 
 function envValue(name: string): string {
@@ -33,6 +34,7 @@ test.afterAll(async () => {
     else await pool.query("delete from site_setting where key = $1", [key]);
   }
   await pool.query("delete from site_post where slug = $1", [SLUG]);
+  await pool.query("delete from site_author where name = $1", [AUTHOR]);
   await pool.query("delete from site_release where id = $1", [RELEASE]);
   await pool.query('delete from "user" where email = $1', [EMAIL]);
   await pool.end();
@@ -86,20 +88,45 @@ test("staff edit the notice bar, add an update and a post with categories, and s
   await expect(page.locator("p[role=status]")).toContainText("Saved");
   await page.reload();
   await expect(page.getByText("E2E update")).toBeVisible();
+  // A second new update at the same address is refused, and the first one stays as it was.
+  await page.locator("input[name=id]").first().fill(RELEASE);
+  await page.getByLabel("Title").first().fill("Should not replace");
+  await page.getByLabel("Text").first().fill("Other text.");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.locator("p[role=alert]")).toContainText(`An update already uses the address ${RELEASE}.`);
+  await page.reload();
+  await expect(page.getByText("Should not replace")).toHaveCount(0);
+
+  // An author first: a post picks its author from the list.
+  await page.getByRole("link", { name: "Blog" }).click();
+  await page.getByRole("link", { name: "Add author" }).click();
+  await expect(page).toHaveURL(/\/site\/authors\/new$/);
+  await page.getByLabel("Name", { exact: true }).fill(AUTHOR);
+  await expect(page.getByLabel("Address")).toHaveValue(AUTHOR.toLowerCase().replace(/ /g, "-"));
+  await page.getByLabel("Role").fill("Head chef");
+  await page.getByLabel("Bio").fill("Cooks for weddings.");
+  await page.getByRole("button", { name: "Add author" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("Saved");
 
   await page.getByRole("link", { name: "Blog" }).click();
   await page.getByRole("link", { name: "New post" }).click();
   await page.getByLabel("Address").fill(SLUG);
+  await page.getByLabel("Author").selectOption(AUTHOR);
   await page.getByLabel("Title", { exact: true }).fill("E2E post");
   await page.getByLabel("Summary").fill("A short summary.");
-  await page.getByLabel("Categories").fill("E2E Cat, Kitchen");
+  for (const category of ["E2E Cat", "Kitchen"]) {
+    await page.getByRole("button", { name: "+ Add new category" }).click();
+    await page.getByLabel("New category name").fill(category);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+  }
   await page.getByRole("textbox", { name: "Post text" }).click();
   await page.keyboard.type("Body text.");
   await page.getByRole("button", { name: "Add post" }).click();
   await expect(page.locator("p[role=status]")).toContainText("Saved");
   await page.goto("/site/posts");
   await expect(page.getByRole("link", { name: "E2E post" })).toBeVisible();
-  await expect(page.getByLabel("Rename E2E Cat")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rename E2E Cat" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: AUTHOR })).toContainText("1 post");
 
   await page.getByRole("link", { name: "Legal pages" }).click();
   await expect(page.getByRole("link", { name: "Terms of service" })).toBeVisible();
