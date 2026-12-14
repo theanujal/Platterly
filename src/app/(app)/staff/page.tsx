@@ -6,6 +6,7 @@ import { listStaffMembers } from "@/modules/employees/staff-member";
 import { listAssignableMembers, listUpcomingSchedule } from "@/modules/employees/assignment";
 import { SCHEDULE_RANGES as RANGE_OPTIONS, STAFF_DUTY_LABEL, STAFFING_STATUS_LABEL, type StaffingStatus } from "@/modules/employees/duty";
 import { roleLabel } from "@/lib/auth/role-metadata";
+import { formatPhoneDisplay } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -210,7 +211,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   {staff.map((s) => (
                     <TableRow key={s.id}>
                       <TableCell className={`${CELL} font-semibold`}>{s.name}</TableCell>
-                      <TableCell className={CELL}>{s.phone ?? "—"}</TableCell>
+                      <TableCell className={CELL}>{formatPhoneDisplay(s.phone)}</TableCell>
                       <TableCell className={CELL}>{STAFF_DUTY_LABEL[s.defaultDuty]}</TableCell>
                       <TableCell className={CELL}>{s._count.assignments}</TableCell>
                       <TableCell className={CELL}>

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Phone, User } from "lucide-react";
+import { User } from "lucide-react";
 import { AddDrawer, DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { CatalogCardMenu } from "@/components/catalog/catalog-card-menu";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ALL_STAFF_DUTIES, STAFF_DUTY_LABEL } from "@/modules/employees/duty";
@@ -46,7 +47,7 @@ function StaffMemberForm({ initialValues, submitLabel, onSubmit, onSuccess, onCa
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="staff-phone">Phone</Label>
-        <IconInput icon={Phone} id="staff-phone" type="tel" value={values.phone} onChange={(e) => set("phone", e.target.value)} />
+        <PhoneInput id="staff-phone" value={values.phone} onChange={(v) => set("phone", v)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="staff-duty">Usual duty</Label>
