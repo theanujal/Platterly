@@ -12,7 +12,8 @@
     },
     "android": {
       "package": "in.platterly.caterly",
-      "allowBackup": false
+      "allowBackup": false,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",

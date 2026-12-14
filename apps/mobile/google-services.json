@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "583544135387",
+    "project_id": "caterly-8d8d9",
+    "storage_bucket": "caterly-8d8d9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:583544135387:android:bfe31451550937de9fb6fe",
+        "android_client_info": {
+          "package_name": "in.platterly.caterly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCu34Cz78DZT-7socAD7FTc8fw2h_n9xVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
