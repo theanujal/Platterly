@@ -55,8 +55,8 @@ const cron = (page: Page) => page.request.post(`${AUTH}/api/cron/paid-signups`, 
 /** The pricing button of Caterly's marketing page for the yearly Premium plan: it goes to Caterly's start, which carries the plan to the central sign-in. */
 async function startPaidSignUp(page: Page, email: string, interval: "ANNUAL" | "MONTHLY" = "ANNUAL") {
   await page.goto(`${CATERLY}/api/platform/sso/start?plan=premium&interval=${interval}`);
-  await expect(page).toHaveURL(/auth\.localhost:3300\/sign-in\?/);
-  await page.getByRole("link", { name: "Create an account" }).click();
+  // A paid-plan button opens the central page on sign-up, not sign-in (#178).
+  await expect(page).toHaveURL(/auth\.localhost:3300\/sign-up\?/);
   await fill(page, "First name", "Asha");
   await fill(page, "Last name", "Rao");
   await fill(page, "Business phone number", "9800000123");

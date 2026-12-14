@@ -14,7 +14,8 @@ import { ChefHatIcon, EyeIcon, EyeOffIcon, LockIcon, MailIcon, QrCodeIcon, Shiel
 // F4.1.1 / F4.1.2 pages on the auth host. They talk only to the identity provider's own endpoints (same origin, /api/auth/*). Messages are the same
 // whether or not an address is registered (no enumeration), and never say more than "check your details" for a wrong password.
 const PASSWORD_MIN = 8;
-const OWN_PARAMS = ["email", "verified", "sent", "reset", "recovery"];
+// `stay`: set on every link back to sign-in, so a sign-up button's hint (`screen_hint=signup`, #178) does not send the person to sign-up again.
+const OWN_PARAMS = ["email", "verified", "sent", "reset", "recovery", "stay"];
 
 /** The provider's signed sign-in query (`sig`, `exp`, ...), without this page's own parameters, so it can be handed back to the provider unchanged. */
 function providerQuery(params: URLSearchParams): string {
@@ -228,6 +229,7 @@ function useQuery() {
 const withCarry = (path: string, carry: string, extra: Record<string, string> = {}) => {
   const q = new URLSearchParams(carry);
   for (const [k, v] of Object.entries(extra)) q.set(k, v);
+  if (path === "/sign-in" && q.has("screen_hint")) q.set("stay", "1");
   const s = q.toString();
   return s ? `${path}?${s}` : path;
 };

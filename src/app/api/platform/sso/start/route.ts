@@ -26,6 +26,8 @@ export async function GET(request: Request) {
     target.searchParams.set("plan", plan);
     target.searchParams.set("interval", interval);
   }
+  // The site's sign-up buttons (`?signup=1`) and every paid-plan button are for new people: the central page opens on sign-up, not sign-in (#178). Signed like the plan.
+  if (params.get("signup") === "1" || target.searchParams.has("plan")) target.searchParams.set("screen_hint", "signup");
   // A team invitation sends the person here to create an account only so they can join the inviter's business: the mark rides on the signed address too, so the
   // Account makes no business of their own for it (the same rule `provisionTenantForNewUser` applies to Caterly's own tenant).
   if (asked && next === asked && /^\/invitations\/[^/?#]+\/accept$/.test(next)) target.searchParams.set("invite", "1");

@@ -25,6 +25,14 @@ export function queryFromSearchParams(searchParams: Record<string, string | stri
   return params.toString();
 }
 
+/**
+ * #178: a product's sign-up or paid-plan button adds `screen_hint=signup` to the authorize address (signed with the rest), so the sign-in page opens the sign-up
+ * page first, with the same query. The auth pages' own links back to sign-in add `stay=1` ("Already have an account?"), which keeps the person on sign-in.
+ */
+export function signUpFirst(searchParams: Record<string, string | string[] | undefined>): string | null {
+  return searchParams.screen_hint === "signup" && !searchParams.stay ? `/sign-up?${queryFromSearchParams(searchParams)}` : null;
+}
+
 /** What a paid-plan sign-up link adds to the signed address: a plan code and a billing interval. Only well-formed values count; anything else is a trial sign-up. */
 export type SignUpOrigin = { clientId: string; plan: { code: string; interval: "MONTHLY" | "ANNUAL" } | null; invited: boolean };
 

@@ -7,6 +7,8 @@ export const SITE = {
   url: "https://platterly.in",
   /** The kitchen sign-in and sign-up screen lives at the root of the catering host. */
   appUrl: "https://catering.platterly.in/",
+  /** The free-trial buttons: the same start, but the central page opens on sign-up instead of sign-in (#178). "Log in" keeps `appUrl`. */
+  signupUrl: "https://catering.platterly.in/api/platform/sso/start?signup=1",
   /** Where an existing customer manages their plan and pays (the Platterly Store) and their own details (the Platterly Account). Sign-up still starts at the product. */
   storeUrl: "https://store.platterly.in/",
   accountUrl: "https://account.platterly.in/",

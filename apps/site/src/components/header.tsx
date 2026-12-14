@@ -131,7 +131,7 @@ function Actions({ open, setOpen, close }: { open: string | null; setOpen: (v: s
           <Link href="/talk-to-us/" onClick={close} className={TOP}>
             Contact Sales
           </Link>
-          <ButtonLink href={SITE.appUrl} className="!min-h-10 !rounded-full !px-5 !py-1.5" track="trial">
+          <ButtonLink href={SITE.signupUrl} className="!min-h-10 !rounded-full !px-5 !py-1.5" track="trial">
             Get Started
           </ButtonLink>
         </>
@@ -164,7 +164,7 @@ function MobileActions() {
       <ButtonLink href="/talk-to-us/" variant="outline" className="!rounded-full">
         Contact Sales
       </ButtonLink>
-      <ButtonLink href={SITE.appUrl} className="!rounded-full" track="trial">
+      <ButtonLink href={SITE.signupUrl} className="!rounded-full" track="trial">
         Get Started
       </ButtonLink>
     </div>

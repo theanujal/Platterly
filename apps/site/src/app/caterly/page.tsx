@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   ...pageLinks("/caterly/"),
 };
 
-/** A paid plan's button starts a paid sign-up (no trial: sign up, pay in the Store, then into Caterly); the trial and the built-in fallback cards go to Caterly as before. */
+/** A paid plan's button starts a paid sign-up (no trial: sign up, pay in the Store, then into Caterly); the trial and the built-in fallback cards start a sign-up (`SITE.signupUrl`, #178). */
 function planHref(code: string | undefined, interval: "MONTHLY" | "ANNUAL"): string {
-  return code ? `${SITE.appUrl}api/platform/sso/start?plan=${encodeURIComponent(code)}&interval=${interval}` : SITE.appUrl;
+  return code ? `${SITE.appUrl}api/platform/sso/start?plan=${encodeURIComponent(code)}&interval=${interval}` : SITE.signupUrl;
 }
 
 export default async function CateringPage() {
@@ -238,7 +238,7 @@ export default async function CateringPage() {
       <ClosingBand eyebrow="Get started" title={CATERING.cta.title}>
         <p className="text-slate-gray">{CATERING.cta.copy}</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <ButtonLink href={SITE.appUrl} track="trial">
+          <ButtonLink href={SITE.signupUrl} track="trial">
             Start your 7-day free trial <ArrowRight className="size-5" aria-hidden />
           </ButtonLink>
           <ButtonLink href="/talk-to-us/" variant="outline">Book a demo</ButtonLink>

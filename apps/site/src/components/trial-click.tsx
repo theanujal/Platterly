@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 /**
  * Sends `trial_click` to Tag Manager when a free-trial button (`data-track="trial"`, see ButtonLink) is clicked. The trial
- * buttons and "Log in" open the same address (catering.platterly.in), so without this Analytics cannot tell a new trial from a
+ * buttons and "Log in" both lead into Caterly (the trial ones open on sign-up, #178), so without this Analytics cannot tell a new trial from a
  * customer logging in. It counts clicks only: real sign-ups are in Caterly. Like whatsapp_click, it reaches Google only once
  * Tag Manager is loaded and the visitor's consent allows it.
  */

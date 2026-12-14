@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const APP = "https://catering.platterly.in/";
+const SIGNUP = "https://catering.platterly.in/api/platform/sso/start?signup=1";
 const STORE = "https://store.platterly.in/";
 const ACCOUNT = "https://account.platterly.in/";
 
@@ -20,7 +21,7 @@ test("home: the headline, the Products menu, and the calls to action", async ({ 
   // Sign in and Get Started Free both open the app's sign-in and sign-up screen
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Contact Sales" })).toHaveAttribute("href", "/talk-to-us/");
-  await expect(header.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", APP);
+  await expect(header.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", SIGNUP);
   // Products opens a menu with Catering, which goes to the Catering page
   await header.getByRole("button", { name: "Product" }).click();
   await header.getByRole("link", { name: /Caterly by Platterly/ }).click();
@@ -39,7 +40,7 @@ test("existing customers are sent to the Account and the Store: the footer, the 
   await expect(header.getByRole("link", { name: "Your Account" })).toHaveAttribute("href", ACCOUNT);
   await expect(header.getByRole("link", { name: "Store", exact: true })).toHaveAttribute("href", STORE);
   await expect(page.getByRole("link", { name: "Change or renew your plan in the Store" })).toHaveAttribute("href", STORE);
-  await expect(header.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", APP);
+  await expect(header.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", SIGNUP);
 });
 
 test("a free-trial button sends trial_click to Tag Manager; Log in, to the same address, sends nothing", async ({ page }) => {
@@ -93,7 +94,7 @@ test("catering: every section, the pricing figures and the ten questions", async
   await expect(questions.first()).toHaveAttribute("aria-expanded", "true");
   await questions.first().click();
   await expect(questions.first()).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("link", { name: "Start your 7-day free trial" }).first()).toHaveAttribute("href", APP);
+  await expect(page.getByRole("link", { name: "Start your 7-day free trial" }).first()).toHaveAttribute("href", SIGNUP);
 });
 
 test("the gradient loads, and the product visuals are the real screens, each with a description", async ({ page, request }) => {
@@ -190,7 +191,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Open menu" }).click();
     const mobile = page.locator("#mobile-menu");
     await expect(mobile.getByRole("link", { name: "Caterly by Platterly" })).toBeVisible();
-    await expect(mobile.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", APP);
+    await expect(mobile.getByRole("link", { name: "Get Started", exact: true })).toHaveAttribute("href", SIGNUP);
     await expect(mobile.getByRole("link", { name: "Contact Sales" })).toHaveAttribute("href", "/talk-to-us/");
     await mobile.getByRole("link", { name: "About Platterly" }).click();
     await expect(page).toHaveURL(/\/about\/$/);

@@ -82,6 +82,23 @@ async function signOutOfAccount(page: Page) {
 const caterlySession = async (page: Page) => (await (await page.request.get(`${CATERLY}/api/auth/get-session`)).json()) as { user?: { email: string; id: string } } | null;
 const userCount = async (email: string) => Number((await pool.query('select count(*) from "user" where email = $1', [email])).rows[0].count);
 
+test("the site's free-trial button opens the central page on sign-up; 'Sign in' from there stays on sign-in; a plain visit still signs in (#178)", async ({ page }) => {
+  await page.goto(`${CATERLY}/api/platform/sso/start?signup=1`);
+  await expect(page).toHaveURL(/auth\.localhost:3300\/sign-up\?/);
+  await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+  // An existing person who pressed the trial button by mistake: one click to sign in, and the hint does not send them back.
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
+  await expect(page).toHaveURL(/auth\.localhost:3300\/sign-in\?.*stay=1/);
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  // ...and on to Forgot password and back, still sign-in.
+  await page.getByRole("link", { name: /Forgot (your )?password/ }).first().click();
+  await page.getByRole("link", { name: "Back to sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.goto(`${CATERLY}/`);
+  await expect(page).toHaveURL(/auth\.localhost:3300\/sign-in\?/);
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+});
+
 test("Caterly sends a signed-out visitor to the central page, which looks like Caterly's own sign-in, and a new central person starts Caterly's onboarding", async ({ page }) => {
   const to = newEmail();
   created.push(to);
