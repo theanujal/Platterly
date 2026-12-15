@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -60,6 +61,7 @@ export function FormDrawer({
   // passive effect can lag behind a key press that Base UI handles outside React).
   const dirty = useRef(false);
   const [asking, setAsking] = useState(false);
+  const t = useTranslations("common.discard");
   const pendingAction = useRef<(() => void) | null>(null);
 
   // Stable for the drawer's whole life, so DrawerForm's layout effect only runs when its own `dirty` changes.
@@ -91,11 +93,13 @@ export function FormDrawer({
     <AlertDialog open={asking} onOpenChange={setAsking}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
-          <AlertDialogDescription>What you typed has not been saved and will be lost.</AlertDialogDescription>
+          <AlertDialogTitle>{t("title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("body")}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+        {/* Other languages keep the stacked phone layout on wide screens too: two long labels overflow one row (ta/ml).
+            English keeps its row (Sharath 2026-12-15). */}
+        <AlertDialogFooter className="sm:[&:not(:lang(en))]:flex-col-reverse">
+          <AlertDialogCancel>{t("keep")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
@@ -105,7 +109,7 @@ export function FormDrawer({
               action?.();
             }}
           >
-            Discard changes
+            {t("confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -129,6 +133,7 @@ export function DrawerForm({
   startSlot,
   className,
   dirty = false,
+  requireChange = submitLabel === "Save changes",
   children,
 }: {
   onSubmit: (event: React.FormEvent) => void;
@@ -143,8 +148,11 @@ export function DrawerForm({
   className?: string;
   /** The form differs from how it started (see `useIsDirty`); closing the drawer then asks before discarding. */
   dirty?: boolean;
+  /** An edit drawer: Save stays off until something changed. Defaults to the English label check, so a translated label passes it. */
+  requireChange?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("common");
   const guard = useContext(DrawerGuardContext);
   const setGuardDirty = guard?.setDirty;
   useLayoutEffect(() => {
@@ -160,7 +168,9 @@ export function DrawerForm({
           {error}
         </p>
       )}
-      <div className="flex items-center justify-between gap-3 border-t border-border p-4 sm:px-5">
+      {/* Other languages only: the row wraps when long labels can't share it at 375 px, buttons stay right.
+          English keeps its old one-row layout exactly (Sharath 2026-12-15, live kitchens). */}
+      <div className="flex items-center justify-between gap-3 border-t border-border p-4 sm:px-5 [&:not(:lang(en))]:flex-wrap [&:not(:lang(en))]:gap-x-2">
         <div className="flex items-center gap-4">
           {active && (
             <div className="flex items-center gap-3">
@@ -172,14 +182,14 @@ export function DrawerForm({
           )}
           {startSlot}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 [&:not(:lang(en))]:ml-auto [&:not(:lang(en))]:flex-wrap [&:not(:lang(en))]:justify-end">
           <Button type="button" variant="outline" onClick={() => (guard ? guard.confirmDiscard(onCancel) : onCancel())}>
-            Cancel
+            {t("cancel")}
           </Button>
           {/* An edit drawer (they all say "Save changes") can't save until something changed, so a stray click never
               rewrites a record with what it already held (#14). Add, import and picker drawers keep their own rules. */}
-          <Button type="submit" disabled={pending || (submitLabel === "Save changes" && !dirty)}>
-            {pending ? "Saving…" : submitLabel}
+          <Button type="submit" disabled={pending || (requireChange && !dirty)}>
+            {pending ? t("saving") : submitLabel}
           </Button>
         </div>
       </div>

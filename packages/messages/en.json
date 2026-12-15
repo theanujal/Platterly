@@ -1032,6 +1032,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "working": "Working…",
+    "saving": "Saving…",
     "close": "Close",
     "toggleSidebar": "Toggle Sidebar",
     "sidebar": {
@@ -2174,6 +2175,185 @@
       "DELIVERY": "Delivery",
       "SETUP": "Setup",
       "STORE": "Store"
+    }
+  },
+  "leadSource": {
+    "STOREFRONT": "Public Menu Link",
+    "MANUAL_ENTRY": "Manual Entry",
+    "REFERRAL": "Referral",
+    "WEBSITE": "Website",
+    "SOCIAL_MEDIA": "Social Media",
+    "ADVERTISEMENT": "Advertisement",
+    "COLD_CALL": "Cold Call",
+    "NETWORKING": "Networking",
+    "OTHER": "Other"
+  },
+  "quotationStatus": {
+    "DRAFT": "Draft",
+    "SENT": "Sent",
+    "VIEWED": "Viewed",
+    "CHANGES_REQUESTED": "Changes Requested",
+    "ACCEPTED": "Accepted",
+    "REJECTED": "Rejected",
+    "EXPIRED": "Expired"
+  },
+  "storefrontStep": {
+    "details": "Event Details",
+    "menu": "Build Your Menu",
+    "review": "Review & Submit"
+  },
+  "customers": {
+    "meta": {
+      "list": "Customers — Caterly",
+      "detail": "Customer — Caterly"
+    },
+    "list": {
+      "breadcrumbDashboard": "Dashboard",
+      "title": "Customers",
+      "subtitle": "Leads and customers — every person you've enquired with or catered for, in one place.",
+      "columns": {
+        "customer": "Customer",
+        "contact": "Contact",
+        "status": "Status",
+        "totalOrders": "Total Orders",
+        "lastOrder": "Last Order"
+      },
+      "filters": {
+        "all": "All",
+        "leads": "Leads",
+        "customers": "Customers",
+        "status": "Status",
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "sort": {
+        "newest": "Newest First",
+        "name": "Name (A–Z)"
+      },
+      "search": "Search customers…",
+      "empty": "No customers yet."
+    },
+    "card": {
+      "customer": "Customer",
+      "lead": "Lead",
+      "inactive": "Inactive",
+      "totalOrders": "Total Orders",
+      "lastOrder": "Last Order",
+      "sendMenu": "Send Menu on WhatsApp",
+      "claimLinkFirst": "Claim your public menu link first (Settings → Integration)",
+      "view": "View {name}",
+      "sendMenuTo": "Send menu to {name} on WhatsApp"
+    },
+    "add": {
+      "button": "Add Customer",
+      "tile": "Add New Customer",
+      "tileDescription": "Add someone you've catered for",
+      "title": "New Customer",
+      "submit": "Create customer"
+    },
+    "edit": {
+      "button": "Edit {name}",
+      "title": "Edit Customer",
+      "submit": "Save changes",
+      "notice": "Saving updates {name} everywhere in Platterly: orders, quotations, abandoned orders, the calendar and every other place this customer appears."
+    },
+    "form": {
+      "name": "Name",
+      "phone": "Phone",
+      "email": "Email",
+      "isEnquiry": "Is this an enquiry?",
+      "leadInformation": "Lead Information",
+      "leadSource": "Lead Source",
+      "notes": "Notes",
+      "notesPlaceholder": "Add any notes about this lead...",
+      "active": "Active",
+      "inactive": "Inactive – marked as not currently active"
+    },
+    "profile": {
+      "back": "Back to Customers",
+      "since": "{status, select, CUSTOMER {Customer} other {Lead}} Since <b>{date}</b>",
+      "totalOrders": "Total Orders <b>{count}</b>",
+      "arrivedFrom": "Arrived from <b>{source}</b>",
+      "arrivalWithDetail": "{source} ({detail})",
+      "ip": "IP {ip}",
+      "leadSource": "Lead source",
+      "recentActivity": "Recent Activity"
+    },
+    "tabs": {
+      "orders": "Orders",
+      "quotations": "Quotations",
+      "abandoned": "Abandoned Orders",
+      "notes": "Notes",
+      "activity": "Activity"
+    },
+    "rows": {
+      "title": "{title} ({count})",
+      "allStatus": "All Status",
+      "filterByStatus": "Filter by status",
+      "noMatch": "Nothing matches your search.",
+      "searchOrders": "Search orders…",
+      "searchQuotations": "Search quotations…",
+      "searchAbandoned": "Search abandoned orders…",
+      "noOrders": "No orders yet for this customer.",
+      "noQuotations": "No quotations yet for this customer.",
+      "noAbandoned": "No unfinished orders from the public menu link.",
+      "order": "Order",
+      "quotation": "Quotation",
+      "event": "Event",
+      "eventType": "Event Type",
+      "eventDate": "Event Date",
+      "guests": "Guests",
+      "total": "Total",
+      "stoppedAt": "Stopped at",
+      "created": "Created {date}",
+      "lastActive": "Last active {date}",
+      "veg": "Veg",
+      "nonVeg": "Non-Veg",
+      "draftState": {
+        "IN_PROGRESS": "In progress",
+        "ABANDONED": "Abandoned",
+        "EXPIRED": "Expired"
+      }
+    },
+    "activity": {
+      "customerAdded": "Customer added",
+      "orderCreated": "{number, select, none {Order created} other {Order {number} created}}",
+      "quotationCreated": "Quotation created",
+      "noteAdded": "{author} added a note",
+      "draftStarted": "Started an order on the public menu link"
+    },
+    "notes": {
+      "newNote": "New note",
+      "placeholder": "Add a note: preferences, allergies, how they found you…",
+      "adding": "Adding…",
+      "add": "Add Note",
+      "empty": "No notes yet.",
+      "edited": "edited",
+      "edit": "Edit note",
+      "delete": "Delete note",
+      "save": "Save",
+      "latestOf": "Showing the latest {limit} of {total}. All of them are in the Notes tab.",
+      "deleteTitle": "Delete this note?",
+      "deleteBody": "The note is removed from the customer's profile for good."
+    },
+    "delete": {
+      "button": "Delete {name}",
+      "title": "Delete \"{name}\"?",
+      "body": "This customer and their abandoned-order drafts will be permanently removed. A customer with orders, quotations or events can't be deleted; mark them Inactive instead.",
+      "deleting": "Deleting…"
+    },
+    "errors": {
+      "nameRequired": "Name is required.",
+      "phoneRequired": "Phone is required.",
+      "phoneTaken": "{name} already has this phone number.",
+      "noteEmpty": "Write something first.",
+      "noteTooLong": "Keep a note under {max} characters.",
+      "cannotDelete": "{name} has {parts}, so they can't be deleted. Mark them Inactive instead.",
+      "count": {
+        "orders": "{count, plural, one {{n} order} other {{n} orders}}",
+        "quotations": "{count, plural, one {{n} quotation} other {{n} quotations}}",
+        "events": "{count, plural, one {{n} event} other {{n} events}}"
+      }
     }
   }
 }

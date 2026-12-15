@@ -22,7 +22,7 @@ export interface CustomerInput {
 /** One phone per customer in a kitchen (unique in the database): say who has it, instead of the database's "Something went wrong". */
 async function assertPhoneFree(organizationId: string, phone: string, ownId?: string) {
   const holder = await findCustomerByPhone(organizationId, phone);
-  if (holder && holder.id !== ownId) throw new ValidationError(`${holder.name} already has this phone number.`);
+  if (holder && holder.id !== ownId) throw new ValidationError(`${holder.name} already has this phone number.`, { key: "customers.errors.phoneTaken", params: { name: holder.name } });
 }
 
 export async function createCustomer(organizationId: string, input: CustomerInput, actorUserId?: string) {
@@ -130,7 +130,10 @@ export async function deleteCustomer(organizationId: string, id: string, actorUs
     events > 0 && `${events} event${events === 1 ? "" : "s"}`,
   ].filter(Boolean);
   if (parts.length > 0) {
-    throw new Error(`${before.name} has ${parts.join(", ")}, so they can't be deleted. Mark them Inactive instead.`);
+    throw new ValidationError(`${before.name} has ${parts.join(", ")}, so they can't be deleted. Mark them Inactive instead.`, {
+      key: "customers.errors.cannotDelete",
+      params: { name: before.name, orders, quotations, events },
+    });
   }
 
   await prisma.customer.delete({ where: { id } });

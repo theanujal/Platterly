@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { VISIT_SOURCE_LABEL } from "@/modules/storefront-visits/visit-math";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, ChevronRight, Leaf, Drumstick, Mail, Phone, ShoppingBag, User } from "lucide-react";
@@ -10,40 +9,31 @@ import { canonicalUrl } from "@/lib/seo/canonical";
 import { prefillMenuUrl } from "@/modules/customers/prefill-link";
 import { getCustomer } from "@/modules/customers/customer";
 import { listAbandonedOrders } from "@/modules/menu-approvals/storefront-draft";
-import { stepLabel } from "@/modules/menu-approvals/storefront-draft-constants";
+import { stepKey } from "@/modules/menu-approvals/storefront-draft-constants";
 import { formatAmountExact, getGuestCount } from "@/modules/orders/order-card";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { STATUS_ICON as ORDER_STATUS_ICON, STATUS_VARIANT as ORDER_STATUS_VARIANT } from "../../orders/_components/order-display";
-import { getTranslations } from "next-intl/server";
-import { STATUS_ICON as QUOTE_STATUS_ICON, STATUS_LABEL as QUOTE_STATUS_LABEL, STATUS_VARIANT as QUOTE_STATUS_VARIANT } from "../../quotations/_components/quotation-display";
+import { getLocale, getTranslations } from "next-intl/server";
+import { STATUS_ICON as QUOTE_STATUS_ICON, STATUS_VARIANT as QUOTE_STATUS_VARIANT } from "../../quotations/_components/quotation-display";
 import { EditCustomerDialog } from "../_components/edit-customer-dialog";
 import { CustomerNotes, type NoteRow } from "../_components/customer-notes";
 import { listCustomerNotes } from "@/modules/customers/customer-notes";
 import { DeleteCustomerButton } from "../_components/delete-customer-button";
-import { CustomerAvatar, CustomerStatusBadge, buildMenuMessageHref, formatLastOrder } from "../_components/customer-display";
+import { CustomerAvatar, CustomerStatusBadge, buildMenuMessageHref } from "../_components/customer-display";
+import { formatCustomerDay, formatCustomerWhen } from "../customer-format";
+import { activityTitle, arrivalLabel, type ActivityEntry } from "../profile-text";
+import type { Locale } from "@platterly/messages";
 import { DetailTabs, FilterableRows, type FilterableRow } from "../_components/customer-detail-client";
 import type { CustomerFormValues } from "../_components/customer-form";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = {
-  title: "Customer — Caterly",
-  robots: { index: false, follow: false },
-};
-
-const LEAD_SOURCE_LABEL: Record<string, string> = {
-  STOREFRONT: "Public Menu Link",
-  MANUAL_ENTRY: "Manual Entry",
-  REFERRAL: "Referral",
-  WEBSITE: "Website",
-  SOCIAL_MEDIA: "Social Media",
-  ADVERTISEMENT: "Advertisement",
-  COLD_CALL: "Cold Call",
-  NETWORKING: "Networking",
-  OTHER: "Other",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("customers.meta");
+  return { title: t("detail"), robots: { index: false, follow: false } };
+}
 
 const ACTIVITY_DOT = {
   customer: "bg-info",
@@ -52,16 +42,6 @@ const ACTIVITY_DOT = {
   draft: "bg-tone-teal",
   note: "bg-tone-pink",
 } as const;
-
-function formatWhen(date: Date): string {
-  const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  return `${day}, ${time}`;
-}
-
-function formatDay(date: Date | null): string {
-  return date ? date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-}
 
 function Stat({ caption, children }: { caption: string; children: React.ReactNode }) {
   return (
@@ -95,8 +75,7 @@ async function loadArrival(organizationId: string, customerId: string, showIp: b
   if (!draft?.visitId) return null;
   const visit = await prisma.storefrontVisit.findFirst({ where: { id: draft.visitId, organizationId } });
   if (!visit) return null;
-  const label = VISIT_SOURCE_LABEL[visit.source];
-  return { text: visit.sourceDetail && visit.sourceDetail !== label.toLowerCase() ? `${label} (${visit.sourceDetail})` : label, ip: showIp ? visit.ipAddress : null };
+  return { source: visit.source, detail: visit.sourceDetail, ip: showIp ? visit.ipAddress : null };
 }
 
 export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -104,6 +83,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ customers: ["view"] }, organizationId);
   const tOrder = await getTranslations("orderStatus");
+  const tQuote = await getTranslations("quotationStatus");
+  const tStep = await getTranslations("storefrontStep");
+  const tSource = await getTranslations("leadSource");
+  const t = await getTranslations("customers");
+  const tRoot = (await getTranslations()) as unknown as Parameters<typeof activityTitle>[0];
+  const locale = (await getLocale()) as Locale;
+  const formatDay = (date: Date | null) => formatCustomerDay(date, locale);
   const canSeeIp = await hasPermission({ tenant: ["view"] }, organizationId);
   // Order and quotation totals are order prices (Sensitive data): opening a customer shows none without that right (AJ, 2026-10-17).
   const showPrices = await canSee("orderPrices", organizationId);
@@ -146,17 +132,17 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
       node: (
         <RowShell href={`/orders/${order.id}`} icon={<User className="size-5" />}>
           <div className="flex min-w-0 flex-col">
-            <span className="font-semibold whitespace-nowrap text-primary">{order.orderNumber ?? "Order"}</span>
+            <span className="font-semibold whitespace-nowrap text-primary">{order.orderNumber ?? t("rows.order")}</span>
             <span className="text-xs text-muted-foreground">{formatDay(order.eventStartDate)}</span>
           </div>
-          <Stat caption="Event Type">{order.eventType?.name ?? "—"}</Stat>
-          <Stat caption="Guests">{guests ?? "—"}</Stat>
-          {showPrices && <Stat caption="Total">{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
+          <Stat caption={t("rows.eventType")}>{order.eventType?.name ?? "—"}</Stat>
+          <Stat caption={t("rows.guests")}>{guests ?? "—"}</Stat>
+          {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
           <div className="flex flex-wrap items-center gap-2">
             {order.menuPreference && (
               <span className={cn("flex items-center gap-1 text-xs font-medium", isVeg ? "text-success" : "text-destructive")}>
                 {isVeg ? <Leaf className="size-3.5" /> : <Drumstick className="size-3.5" />}
-                {isVeg ? "Veg" : "Non-Veg"}
+                {isVeg ? t("rows.veg") : t("rows.nonVeg")}
               </span>
             )}
             <Badge variant={ORDER_STATUS_VARIANT[order.status]}>
@@ -182,51 +168,53 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
       node: (
         <RowShell href={`/quotations/${quotation.id}`} icon={<User className="size-5" />}>
           <div className="flex min-w-0 flex-col">
-            <span className="font-semibold">Quotation</span>
-            <span className="text-xs text-muted-foreground">Created {formatDay(quotation.createdAt)}</span>
+            <span className="font-semibold">{t("rows.quotation")}</span>
+            <span className="text-xs text-muted-foreground">{t("rows.created", { date: formatDay(quotation.createdAt) })}</span>
           </div>
-          <Stat caption="Event Type">{quotation.eventType?.name ?? "—"}</Stat>
-          <Stat caption="Event Date">{formatDay(quotation.eventStartDate)}</Stat>
-          {showPrices && <Stat caption="Total">{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
+          <Stat caption={t("rows.eventType")}>{quotation.eventType?.name ?? "—"}</Stat>
+          <Stat caption={t("rows.eventDate")}>{formatDay(quotation.eventStartDate)}</Stat>
+          {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
           <Badge variant={QUOTE_STATUS_VARIANT[quotation.status]}>
             <StatusIcon data-icon="inline-start" />
-            {QUOTE_STATUS_LABEL[quotation.status]}
+            {tQuote(quotation.status)}
           </Badge>
         </RowShell>
       ),
     };
   });
-  const quotationStatusOptions = [...new Set(openQuotations.map((q) => q.status))].map((value) => ({ value, label: QUOTE_STATUS_LABEL[value] }));
+  const quotationStatusOptions = [...new Set(openQuotations.map((q) => q.status))].map((value) => ({ value, label: tQuote(value) }));
 
   const draftRows: FilterableRow[] = drafts.map((draft) => {
     const state = draft.isExpired ? "EXPIRED" : draft.isAbandoned ? "ABANDONED" : "IN_PROGRESS";
     const badge =
-      state === "EXPIRED" ? <Badge variant="neutral">Expired</Badge> : state === "ABANDONED" ? <Badge variant="warning">Abandoned</Badge> : <Badge variant="info">In progress</Badge>;
+      state === "EXPIRED" ? <Badge variant="neutral">{t("rows.draftState.EXPIRED")}</Badge> : state === "ABANDONED" ? <Badge variant="warning">{t("rows.draftState.ABANDONED")}</Badge> : <Badge variant="info">{t("rows.draftState.IN_PROGRESS")}</Badge>;
+    const step = tStep(stepKey(draft.currentStep));
     return {
       id: draft.id,
-      searchText: `${draft.eventTypeName ?? ""} ${stepLabel(draft.currentStep)}`,
+      searchText: `${draft.eventTypeName ?? ""} ${step}`,
       status: state,
       node: (
         <RowShell icon={<ShoppingBag className="size-5" />}>
           <div className="flex min-w-0 flex-col">
-            <span className="font-semibold">{draft.eventTypeName ?? "Event"}</span>
-            <span className="text-xs text-muted-foreground">Last active {formatDay(draft.lastActivityAt)}</span>
+            <span className="font-semibold">{draft.eventTypeName ?? t("rows.event")}</span>
+            <span className="text-xs text-muted-foreground">{t("rows.lastActive", { date: formatDay(draft.lastActivityAt) })}</span>
           </div>
-          <Stat caption="Event Date">{formatDay(new Date(draft.eventDate))}</Stat>
-          <Stat caption="Guests">{draft.guestCount}</Stat>
-          <Stat caption="Stopped at">{stepLabel(draft.currentStep)}</Stat>
+          <Stat caption={t("rows.eventDate")}>{formatDay(new Date(draft.eventDate))}</Stat>
+          <Stat caption={t("rows.guests")}>{draft.guestCount}</Stat>
+          <Stat caption={t("rows.stoppedAt")}>{step}</Stat>
           {badge}
         </RowShell>
       ),
     };
   });
 
+  const entry = (key: string, item: ActivityEntry, at: Date) => ({ key, kind: item.kind, title: activityTitle(tRoot, item), at });
   const activity = [
-    { key: "customer", kind: "customer" as const, title: "Customer added", at: customer.createdAt },
-    ...orders.map((o) => ({ key: `o-${o.id}`, kind: "order" as const, title: `Order ${o.orderNumber ?? ""} created`.replace("  ", " "), at: o.createdAt })),
-    ...quotations.map((q) => ({ key: `q-${q.id}`, kind: "quotation" as const, title: "Quotation created", at: q.createdAt })),
-    ...customerNotes.map((n) => ({ key: `n-${n.id}`, kind: "note" as const, title: `${n.authorName} added a note`, at: n.createdAt })),
-    ...drafts.map((d) => ({ key: `d-${d.id}`, kind: "draft" as const, title: "Started an order on the public menu link", at: d.lastActivityAt })),
+    entry("customer", { kind: "customer" }, customer.createdAt),
+    ...orders.map((o) => entry(`o-${o.id}`, { kind: "order", orderNumber: o.orderNumber }, o.createdAt)),
+    ...quotations.map((q) => entry(`q-${q.id}`, { kind: "quotation" }, q.createdAt)),
+    ...customerNotes.map((n) => entry(`n-${n.id}`, { kind: "note", author: n.authorName }, n.createdAt)),
+    ...drafts.map((d) => entry(`d-${d.id}`, { kind: "draft" }, d.lastActivityAt)),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
 
   const activityList = (items: typeof activity) => (
@@ -237,7 +225,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", ACTIVITY_DOT[entry.kind])} />
           <div className="flex min-w-0 flex-col">
             <span className="text-sm font-medium">{entry.title}</span>
-            <span className="text-xs text-muted-foreground">{formatWhen(entry.at)}</span>
+            <span className="text-xs text-muted-foreground">{formatCustomerWhen(entry.at, locale)}</span>
           </div>
         </li>
       ))}
@@ -247,54 +235,50 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const tabs = [
     {
       key: "orders",
-      label: "Orders",
+      label: t("tabs.orders"),
       count: orders.length,
-      content: <FilterableRows title="Orders" rows={orderRows} statusOptions={orderStatusOptions} searchPlaceholder="Search orders…" emptyLabel="No orders yet for this customer." />,
+      content: <FilterableRows title={t("tabs.orders")} rows={orderRows} statusOptions={orderStatusOptions} searchPlaceholder={t("rows.searchOrders")} emptyLabel={t("rows.noOrders")} />,
     },
     {
       key: "quotations",
-      label: "Quotations",
+      label: t("tabs.quotations"),
       count: openQuotations.length,
-      content: <FilterableRows title="Quotations" rows={quotationRows} statusOptions={quotationStatusOptions} searchPlaceholder="Search quotations…" emptyLabel="No quotations yet for this customer." />,
+      content: <FilterableRows title={t("tabs.quotations")} rows={quotationRows} statusOptions={quotationStatusOptions} searchPlaceholder={t("rows.searchQuotations")} emptyLabel={t("rows.noQuotations")} />,
     },
     {
       key: "abandoned",
-      label: "Abandoned Orders",
+      label: t("tabs.abandoned"),
       count: drafts.length,
       content: (
         <FilterableRows
-          title="Abandoned Orders"
+          title={t("tabs.abandoned")}
           rows={draftRows}
-          statusOptions={[
-            { value: "IN_PROGRESS", label: "In progress" },
-            { value: "ABANDONED", label: "Abandoned" },
-            { value: "EXPIRED", label: "Expired" },
-          ]}
-          searchPlaceholder="Search abandoned orders…"
-          emptyLabel="No unfinished orders from the public menu link."
+          statusOptions={(["IN_PROGRESS", "ABANDONED", "EXPIRED"] as const).map((value) => ({ value, label: t(`rows.draftState.${value}`) }))}
+          searchPlaceholder={t("rows.searchAbandoned")}
+          emptyLabel={t("rows.noAbandoned")}
         />
       ),
     },
     {
       key: "notes",
-      label: "Notes",
+      label: t("tabs.notes"),
       content: (
         <Card>
           <CardContent className="flex flex-col gap-3">
-            <h2 className="text-xl font-semibold">Notes</h2>
+            <h2 className="text-xl font-semibold">{t("tabs.notes")}</h2>
             <CustomerNotes customerId={customer.id} notes={noteRows} canEdit={canEdit} idPrefix="tab" />
           </CardContent>
         </Card>
       ),
     },
-    { key: "activity", label: "Activity", content: <Card><CardContent className="flex flex-col gap-4"><h2 className="text-xl font-semibold">Activity</h2>{activityList(activity)}</CardContent></Card> },
+    { key: "activity", label: t("tabs.activity"), content: <Card><CardContent className="flex flex-col gap-4"><h2 className="text-xl font-semibold">{t("tabs.activity")}</h2>{activityList(activity)}</CardContent></Card> },
   ];
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
       <Link href="/customers" className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
         <ArrowLeft className="size-4" />
-        Back to Customers
+        {t("profile.back")}
       </Link>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -306,7 +290,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="text-3xl font-semibold">{customer.name}</h1>
                   <CustomerStatusBadge status={customer.status} />
-                  {!customer.isActive && <Badge variant="neutral">Inactive</Badge>}
+                  {!customer.isActive && <Badge variant="neutral">{t("card.inactive")}</Badge>}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-muted-foreground">
                   <a href={`tel:${customer.phone}`} className="flex items-center gap-2 hover:text-foreground">
@@ -323,21 +307,21 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
                   <span className="flex items-center gap-2">
                     <CalendarDays className="size-4" />
-                    {customer.status === "CUSTOMER" ? "Customer" : "Lead"} Since <span className="font-medium text-foreground">{formatLastOrder(customer.createdAt)}</span>
+                    {t.rich("profile.since", { status: customer.status, date: formatDay(customer.createdAt), b: (chunks) => <span className="font-medium text-foreground">{chunks}</span> })}
                   </span>
                   <span className="flex items-center gap-2">
                     <ShoppingBag className="size-4" />
-                    Total Orders <span className="font-medium text-foreground">{orders.length}</span>
+                    {t.rich("profile.totalOrders", { count: String(orders.length), b: (chunks) => <span className="font-medium text-foreground">{chunks}</span> })}
                   </span>
                   {arrival && (
                     <span className="flex items-center gap-2" data-testid="customer-arrival">
-                      Arrived from <span className="font-medium text-foreground">{arrival.text}</span>
-                      {arrival.ip && <span className="text-xs">IP {arrival.ip}</span>}
+                      {t.rich("profile.arrivedFrom", { source: arrivalLabel(tRoot, arrival.source, arrival.detail), b: (chunks) => <span className="font-medium text-foreground">{chunks}</span> })}
+                      {arrival.ip && <span className="text-xs">{t("profile.ip", { ip: arrival.ip })}</span>}
                     </span>
                   )}
                   {customer.isEnquiry && (
                     <span className="flex items-center gap-2">
-                      Lead source <Badge variant="outline">{LEAD_SOURCE_LABEL[customer.leadSource ?? ""] ?? "—"}</Badge>
+                      {t("profile.leadSource")} <Badge variant="outline">{customer.leadSource ? tSource(customer.leadSource) : "—"}</Badge>
                     </span>
                   )}
                 </div>
@@ -347,12 +331,12 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               <Button
                 className="bg-[#25D366] text-white hover:bg-[#1FAD54]"
                 disabled={!menuHref}
-                title={menuHref ? undefined : "Claim your public menu link first (Settings → Integration)"}
+                title={menuHref ? undefined : t("card.claimLinkFirst")}
                 render={menuHref ? <a href={menuHref} target="_blank" rel="noreferrer" /> : undefined}
                 nativeButton={!menuHref}
               >
                 <WhatsAppIcon className="size-5" />
-                Send Menu on WhatsApp
+                {t("card.sendMenu")}
               </Button>
               {canEdit && <EditCustomerDialog customerId={customer.id} name={customer.name} initialValues={initialValues} triggerStyle="header" />}
               {canDelete && <DeleteCustomerButton customerId={customer.id} name={customer.name} />}
@@ -365,14 +349,14 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         <aside className="flex flex-col gap-4">
           <Card>
             <CardContent className="flex flex-col gap-4">
-              <h2 className="text-lg font-semibold">Recent Activity</h2>
+              <h2 className="text-lg font-semibold">{t("profile.recentActivity")}</h2>
               {activityList(activity.slice(0, 4))}
             </CardContent>
           </Card>
 
           <Card>
             <CardContent className="flex flex-col gap-3">
-              <h2 className="text-lg font-semibold">Notes</h2>
+              <h2 className="text-lg font-semibold">{t("tabs.notes")}</h2>
               <CustomerNotes customerId={customer.id} notes={noteRows} canEdit={canEdit} idPrefix="side" limit={3} />
             </CardContent>
           </Card>

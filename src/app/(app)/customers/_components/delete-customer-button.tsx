@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,8 @@ import { deleteCustomerAction } from "../actions";
 /** Icon-only delete for the customer profile header. Refused server-side when the customer has orders, quotations or events. */
 export function DeleteCustomerButton({ customerId, name }: { customerId: string; name: string }) {
   const router = useRouter();
+  const t = useTranslations("customers.delete");
+  const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,15 +49,13 @@ export function DeleteCustomerButton({ customerId, name }: { customerId: string;
         if (!next) setError(null);
       }}
     >
-      <AlertDialogTrigger render={<Button variant="outline" size="icon" aria-label={`Delete ${name}`} className="text-destructive" />}>
+      <AlertDialogTrigger render={<Button variant="outline" size="icon" aria-label={t("button", { name })} className="text-destructive" />}>
         <Trash2 className="size-4" />
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete &quot;{name}&quot;?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This customer and their abandoned-order drafts will be permanently removed. A customer with orders, quotations or events can&apos;t be deleted; mark them Inactive instead.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t("title", { name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("body")}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
@@ -62,7 +63,7 @@ export function DeleteCustomerButton({ customerId, name }: { customerId: string;
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={pending}
@@ -72,7 +73,7 @@ export function DeleteCustomerButton({ customerId, name }: { customerId: string;
               void handleDelete();
             }}
           >
-            {pending ? "Deleting…" : "Delete"}
+            {pending ? t("deleting") : tCommon("delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

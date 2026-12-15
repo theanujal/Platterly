@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Info, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormDrawer } from "@/components/catalog/form-drawer";
@@ -19,6 +20,7 @@ interface EditCustomerDialogProps {
 export function EditCustomerDialog({ customerId, name, initialValues, triggerStyle = "ghost" }: EditCustomerDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const t = useTranslations("customers.edit");
 
   return (
     <>
@@ -26,22 +28,21 @@ export function EditCustomerDialog({ customerId, name, initialValues, triggerSty
         type="button"
         variant={triggerStyle === "header" ? "outline" : "ghost"}
         size={triggerStyle === "header" ? "icon" : "icon-sm"}
-        aria-label={`Edit ${name}`}
+        aria-label={t("button", { name })}
         onClick={() => setOpen(true)}
       >
         <Pencil className="size-4" />
       </Button>
-      <FormDrawer open={open} onOpenChange={setOpen} title="Edit Customer">
+      <FormDrawer open={open} onOpenChange={setOpen} title={t("title")}>
         <CustomerForm
           hideNotes
+          requireChange
           initialValues={initialValues}
-          submitLabel="Save changes"
+          submitLabel={t("submit")}
           notice={
             <p role="note" className="flex items-start gap-2 rounded-lg bg-info/10 p-3 text-sm text-info">
               <Info className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Saving updates {name} everywhere in Platterly: orders, quotations, abandoned orders, the calendar and every other place this customer appears.
-              </span>
+              <span>{t("notice", { name })}</span>
             </p>
           }
           onSubmit={(formData) => updateCustomerAction(customerId, formData)}

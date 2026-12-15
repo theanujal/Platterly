@@ -644,6 +644,7 @@
     "cancel": "रद्द करें",
     "delete": "हटाएँ",
     "working": "काम हो रहा है…",
+    "saving": "सेव हो रहा है…",
     "close": "बंद करें",
     "toggleSidebar": "साइडबार खोलें/बंद करें",
     "sidebar": {
@@ -2174,6 +2175,185 @@
       "DELIVERY": "डिलीवरी",
       "SETUP": "सेटअप",
       "STORE": "स्टोर"
+    }
+  },
+  "leadSource": {
+    "STOREFRONT": "पब्लिक मेन्यू लिंक",
+    "MANUAL_ENTRY": "मैन्युअल एंट्री",
+    "REFERRAL": "रेफ़रल",
+    "WEBSITE": "वेबसाइट",
+    "SOCIAL_MEDIA": "सोशल मीडिया",
+    "ADVERTISEMENT": "विज्ञापन",
+    "COLD_CALL": "कोल्ड कॉल",
+    "NETWORKING": "नेटवर्किंग",
+    "OTHER": "अन्य"
+  },
+  "quotationStatus": {
+    "DRAFT": "ड्राफ़्ट",
+    "SENT": "भेजा गया",
+    "VIEWED": "देखा गया",
+    "CHANGES_REQUESTED": "बदलाव माँगे गए",
+    "ACCEPTED": "स्वीकार",
+    "REJECTED": "अस्वीकृत",
+    "EXPIRED": "एक्सपायर"
+  },
+  "storefrontStep": {
+    "details": "इवेंट की जानकारी",
+    "menu": "अपना मेन्यू बनाएँ",
+    "review": "देखें और भेजें"
+  },
+  "customers": {
+    "meta": {
+      "list": "ग्राहक — Caterly",
+      "detail": "ग्राहक — Caterly"
+    },
+    "list": {
+      "breadcrumbDashboard": "डैशबोर्ड",
+      "title": "ग्राहक",
+      "subtitle": "लीड और ग्राहक — हर वह व्यक्ति जिसने आपसे पूछताछ की या जिसके लिए आपने कैटरिंग की, एक ही जगह।",
+      "columns": {
+        "customer": "ग्राहक",
+        "contact": "संपर्क",
+        "status": "स्टेटस",
+        "totalOrders": "कुल ऑर्डर",
+        "lastOrder": "आख़िरी ऑर्डर"
+      },
+      "filters": {
+        "all": "सभी",
+        "leads": "लीड",
+        "customers": "ग्राहक",
+        "status": "स्टेटस",
+        "active": "सक्रिय",
+        "inactive": "निष्क्रिय"
+      },
+      "sort": {
+        "newest": "नए पहले",
+        "name": "नाम (A–Z)"
+      },
+      "search": "ग्राहक खोजें…",
+      "empty": "अभी कोई ग्राहक नहीं।"
+    },
+    "card": {
+      "customer": "ग्राहक",
+      "lead": "लीड",
+      "inactive": "निष्क्रिय",
+      "totalOrders": "कुल ऑर्डर",
+      "lastOrder": "आख़िरी ऑर्डर",
+      "sendMenu": "WhatsApp पर मेन्यू भेजें",
+      "claimLinkFirst": "पहले अपना पब्लिक मेन्यू लिंक लें (सेटिंग्स → इंटीग्रेशन)",
+      "view": "{name} देखें",
+      "sendMenuTo": "{name} को WhatsApp पर मेन्यू भेजें"
+    },
+    "add": {
+      "button": "ग्राहक जोड़ें",
+      "tile": "नया ग्राहक जोड़ें",
+      "tileDescription": "जिनके लिए आपने कैटरिंग की, उन्हें जोड़ें",
+      "title": "नया ग्राहक",
+      "submit": "ग्राहक बनाएँ"
+    },
+    "edit": {
+      "button": "{name} बदलें",
+      "title": "ग्राहक बदलें",
+      "submit": "बदलाव सेव करें",
+      "notice": "सेव करने पर Platterly में हर जगह {name} बदल जाएगा: ऑर्डर, कोटेशन, अधूरे ऑर्डर, कैलेंडर और हर वह जगह जहाँ यह ग्राहक दिखता है।"
+    },
+    "form": {
+      "name": "नाम",
+      "phone": "फ़ोन",
+      "email": "ईमेल",
+      "isEnquiry": "क्या यह पूछताछ है?",
+      "leadInformation": "लीड की जानकारी",
+      "leadSource": "लीड का स्रोत",
+      "notes": "नोट्स",
+      "notesPlaceholder": "इस लीड के बारे में नोट्स लिखें...",
+      "active": "सक्रिय",
+      "inactive": "निष्क्रिय – अभी सक्रिय नहीं"
+    },
+    "profile": {
+      "back": "ग्राहकों पर वापस जाएँ",
+      "since": "<b>{date}</b> से {status, select, CUSTOMER {ग्राहक} other {लीड}}",
+      "totalOrders": "कुल ऑर्डर <b>{count}</b>",
+      "arrivedFrom": "<b>{source}</b> से आए",
+      "arrivalWithDetail": "{source} ({detail})",
+      "ip": "IP {ip}",
+      "leadSource": "लीड का स्रोत",
+      "recentActivity": "हाल की गतिविधि"
+    },
+    "tabs": {
+      "orders": "ऑर्डर",
+      "quotations": "कोटेशन",
+      "abandoned": "अधूरे ऑर्डर",
+      "notes": "नोट्स",
+      "activity": "गतिविधि"
+    },
+    "rows": {
+      "title": "{title} ({count})",
+      "allStatus": "सभी स्टेटस",
+      "filterByStatus": "स्टेटस से फ़िल्टर करें",
+      "noMatch": "आपकी खोज से कुछ नहीं मिला।",
+      "searchOrders": "ऑर्डर खोजें…",
+      "searchQuotations": "कोटेशन खोजें…",
+      "searchAbandoned": "अधूरे ऑर्डर खोजें…",
+      "noOrders": "इस ग्राहक का अभी कोई ऑर्डर नहीं।",
+      "noQuotations": "इस ग्राहक का अभी कोई कोटेशन नहीं।",
+      "noAbandoned": "पब्लिक मेन्यू लिंक से कोई अधूरा ऑर्डर नहीं।",
+      "order": "ऑर्डर",
+      "quotation": "कोटेशन",
+      "event": "इवेंट",
+      "eventType": "इवेंट का प्रकार",
+      "eventDate": "इवेंट की तारीख़",
+      "guests": "मेहमान",
+      "total": "कुल",
+      "stoppedAt": "कहाँ रुके",
+      "created": "{date} को बना",
+      "lastActive": "आख़िरी बार {date} को",
+      "veg": "शाकाहारी",
+      "nonVeg": "मांसाहारी",
+      "draftState": {
+        "IN_PROGRESS": "चल रहा है",
+        "ABANDONED": "अधूरा छोड़ा",
+        "EXPIRED": "एक्सपायर"
+      }
+    },
+    "activity": {
+      "customerAdded": "ग्राहक जोड़ा गया",
+      "orderCreated": "{number, select, none {ऑर्डर बना} other {ऑर्डर {number} बना}}",
+      "quotationCreated": "कोटेशन बना",
+      "noteAdded": "{author} ने एक नोट जोड़ा",
+      "draftStarted": "पब्लिक मेन्यू लिंक पर ऑर्डर शुरू किया"
+    },
+    "notes": {
+      "newNote": "नया नोट",
+      "placeholder": "नोट लिखें: पसंद, एलर्जी, आपके बारे में कैसे पता चला…",
+      "adding": "जोड़ा जा रहा है…",
+      "add": "नोट जोड़ें",
+      "empty": "अभी कोई नोट नहीं।",
+      "edited": "बदला गया",
+      "edit": "नोट बदलें",
+      "delete": "नोट हटाएँ",
+      "save": "सेव करें",
+      "latestOf": "{total} में से नए {limit} दिखाए जा रहे हैं। सभी नोट्स टैब में हैं।",
+      "deleteTitle": "यह नोट हटाएँ?",
+      "deleteBody": "यह नोट ग्राहक की प्रोफ़ाइल से हमेशा के लिए हट जाएगा।"
+    },
+    "delete": {
+      "button": "{name} हटाएँ",
+      "title": "\"{name}\" हटाएँ?",
+      "body": "यह ग्राहक और उनके अधूरे ऑर्डर के ड्राफ़्ट हमेशा के लिए हट जाएँगे। जिस ग्राहक के ऑर्डर, कोटेशन या इवेंट हैं, उसे हटाया नहीं जा सकता; उसे निष्क्रिय कर दें।",
+      "deleting": "हटाया जा रहा है…"
+    },
+    "errors": {
+      "nameRequired": "नाम ज़रूरी है।",
+      "phoneRequired": "फ़ोन ज़रूरी है।",
+      "phoneTaken": "यह फ़ोन नंबर पहले से {name} का है।",
+      "noteEmpty": "पहले कुछ लिखें।",
+      "noteTooLong": "नोट {max} अक्षरों से छोटा रखें।",
+      "cannotDelete": "{name} के {parts} हैं, इसलिए उन्हें हटाया नहीं जा सकता। उन्हें निष्क्रिय कर दें।",
+      "count": {
+        "orders": "{count, plural, one {{n} ऑर्डर} other {{n} ऑर्डर}}",
+        "quotations": "{count, plural, one {{n} कोटेशन} other {{n} कोटेशन}}",
+        "events": "{count, plural, one {{n} इवेंट} other {{n} इवेंट}}"
+      }
     }
   }
 }

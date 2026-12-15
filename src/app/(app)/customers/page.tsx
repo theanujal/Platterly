@@ -11,13 +11,15 @@ import { AddCustomerDialog } from "./_components/add-customer-dialog";
 import { EditCustomerDialog } from "./_components/edit-customer-dialog";
 import { CustomerCard, CustomerListCells, buildMenuMessageHref, type CustomerDisplayData } from "./_components/customer-display";
 import type { CustomerFormValues } from "./_components/customer-form";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Customers — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("customers.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 export default async function CustomersPage() {
+  const t = await getTranslations("customers.list");
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ customers: ["view"] }, organizationId);
   const [customers, organization] = await Promise.all([
@@ -65,34 +67,35 @@ export default async function CustomersPage() {
   const filterOptions: CatalogFilterOption[] = [
     {
       key: "recordStatus",
-      allLabel: "All",
+      allLabel: t("filters.all"),
       options: [
-        { value: "LEAD", label: "Leads" },
-        { value: "CUSTOMER", label: "Customers" },
+        { value: "LEAD", label: t("filters.leads") },
+        { value: "CUSTOMER", label: t("filters.customers") },
       ],
     },
     {
       key: "activeStatus",
-      allLabel: "Status",
+      allLabel: t("filters.status"),
       options: [
-        { value: "ACTIVE", label: "Active" },
-        { value: "INACTIVE", label: "Inactive" },
+        { value: "ACTIVE", label: t("filters.active") },
+        { value: "INACTIVE", label: t("filters.inactive") },
       ],
     },
   ];
 
   const sortOptions: CatalogSortOption[] = [
-    { value: "newest", label: "Newest First", key: "newest", direction: "desc" },
-    { value: "name", label: "Name (A–Z)", key: "name" },
+    { value: "newest", label: t("sort.newest"), key: "newest", direction: "desc" },
+    { value: "name", label: t("sort.name"), key: "name" },
   ];
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Customers" }]} />
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Customers</h1>
-          <p className="text-sm text-muted-foreground">Leads and customers — every person you&apos;ve enquired with or catered for, in one place.</p>
+      <PageBreadcrumb items={[{ label: t("breadcrumbDashboard"), href: "/dashboard" }, { label: t("title") }]} />
+      {/* Wraps only when a one-word heading (Tamil) plus the Add button can't share 375 px. */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex-1">
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <AddCustomerDialog />
       </div>
@@ -101,12 +104,12 @@ export default async function CustomersPage() {
       <CatalogBrowser
         entries={entries}
         addTile={<AddCustomerDialog variant="tile" />}
-        columns={["Customer", "Contact", "Status", "Total Orders", "Last Order", ""]}
+        columns={[t("columns.customer"), t("columns.contact"), t("columns.status"), t("columns.totalOrders"), t("columns.lastOrder"), ""]}
         richList
         defaultView="list"
         gridColumnsClassName="grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
-        searchPlaceholder="Search customers…"
-        emptyLabel="No customers yet."
+        searchPlaceholder={t("search")}
+        emptyLabel={t("empty")}
         filterOptions={filterOptions}
         sortOptions={sortOptions}
       />

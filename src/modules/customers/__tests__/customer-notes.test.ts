@@ -48,8 +48,14 @@ describe("customer notes", () => {
     expect(await prisma.auditLog.count({ where: { organizationId: org.id, action: { startsWith: "customer_note." } } })).toBe(4);
   });
 
-  it("refuses an empty or oversized note", async () => {
+  it("refuses an empty or oversized note with today's English and a catalog key", async () => {
     const { org, actor, customer } = await setup();
+    await expect(addCustomerNote(org.id, customer.id, "   ", { userId: actor.id, name: "x" })).rejects.toMatchObject({ message: "Write something first.", key: "customers.errors.noteEmpty" });
+    await expect(addCustomerNote(org.id, customer.id, "x".repeat(2001), { userId: actor.id, name: "x" })).rejects.toMatchObject({
+      message: "Keep a note under 2000 characters.",
+      key: "customers.errors.noteTooLong",
+      params: { max: "2000" },
+    });
     await expect(addCustomerNote(org.id, customer.id, "   ", { userId: actor.id, name: "x" })).rejects.toBeInstanceOf(CustomerNoteError);
     await expect(addCustomerNote(org.id, customer.id, "x".repeat(2001), { userId: actor.id, name: "x" })).rejects.toBeInstanceOf(CustomerNoteError);
   });

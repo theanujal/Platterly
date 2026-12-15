@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "cn";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -67,6 +68,7 @@ export function FilterableRows({
   searchPlaceholder: string;
   emptyLabel: string;
 }) {
+  const t = useTranslations("customers.rows");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("ALL");
   const needle = query.trim().toLowerCase();
@@ -76,7 +78,7 @@ export function FilterableRows({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">
-          {title} ({rows.length})
+          {t("title", { title, count: String(rows.length) })}
         </h2>
         {rows.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
@@ -85,12 +87,12 @@ export function FilterableRows({
               <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} className="w-56 pl-9" />
             </div>
             {statusOptions && statusOptions.length > 0 && (
-              <Select items={{ ALL: "All Status", ...Object.fromEntries(statusOptions.map((o) => [o.value, o.label])) }} value={status} onValueChange={(value) => setStatus(value ?? "ALL")}>
-                <SelectTrigger aria-label="Filter by status" className="w-44">
+              <Select items={{ ALL: t("allStatus"), ...Object.fromEntries(statusOptions.map((o) => [o.value, o.label])) }} value={status} onValueChange={(value) => setStatus(value ?? "ALL")}>
+                <SelectTrigger aria-label={t("filterByStatus")} className="w-44">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Status</SelectItem>
+                  <SelectItem value="ALL">{t("allStatus")}</SelectItem>
                   {statusOptions.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
@@ -105,7 +107,7 @@ export function FilterableRows({
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{emptyLabel}</p>
       ) : visible.length === 0 ? (
-        <p className="p-8 text-center text-sm text-muted-foreground">Nothing matches your search.</p>
+        <p className="p-8 text-center text-sm text-muted-foreground">{t("noMatch")}</p>
       ) : (
         <div className="@container flex flex-col gap-3">{visible.map((row) => <div key={row.id}>{row.node}</div>)}</div>
       )}

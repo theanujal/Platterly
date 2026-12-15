@@ -1,15 +1,16 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
+import { KeyedError } from "@/lib/errors";
 
-export class CustomerNoteError extends Error {}
+export class CustomerNoteError extends KeyedError {}
 
 const MAX_NOTE_LENGTH = 2000;
 
 function clean(body: string): string {
   const trimmed = body.trim();
-  if (!trimmed) throw new CustomerNoteError("Write something first.");
-  if (trimmed.length > MAX_NOTE_LENGTH) throw new CustomerNoteError(`Keep a note under ${MAX_NOTE_LENGTH} characters.`);
+  if (!trimmed) throw new CustomerNoteError("Write something first.", { key: "customers.errors.noteEmpty" });
+  if (trimmed.length > MAX_NOTE_LENGTH) throw new CustomerNoteError(`Keep a note under ${MAX_NOTE_LENGTH} characters.`, { key: "customers.errors.noteTooLong", params: { max: String(MAX_NOTE_LENGTH) } });
   return trimmed;
 }
 

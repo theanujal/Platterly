@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { TableCell } from "@/components/ui/table";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { formatPhoneDisplay, whatsappDigits } from "@/lib/phone";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { formatCustomerDay } from "../customer-format";
 
 export interface CustomerDisplayData {
   id: string;
@@ -44,11 +47,6 @@ function avatarTone(name: string): string {
   return AVATAR_TONES[hash % AVATAR_TONES.length];
 }
 
-export function formatLastOrder(date: Date | null): string {
-  if (!date) return "—";
-  return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
-
 export function CustomerAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <div className={cn("flex size-12 shrink-0 items-center justify-center rounded-full text-base font-semibold", avatarTone(name), className)}>
@@ -58,7 +56,8 @@ export function CustomerAvatar({ name, className }: { name: string; className?: 
 }
 
 export function CustomerStatusBadge({ status }: { status: CustomerDisplayData["status"] }) {
-  return <Badge variant={status === "CUSTOMER" ? "info" : "warning"}>{status === "CUSTOMER" ? "Customer" : "Lead"}</Badge>;
+  const t = useTranslations("customers.card");
+  return <Badge variant={status === "CUSTOMER" ? "info" : "warning"}>{status === "CUSTOMER" ? t("customer") : t("lead")}</Badge>;
 }
 
 /** Null until the caterer has claimed a real public link — the placeholder slug must never be sent to a customer. */
@@ -69,30 +68,34 @@ export function buildMenuMessageHref(customer: Pick<CustomerDisplayData, "name" 
 }
 
 export function SendMenuButton({ href, className }: { href: string | null; className?: string }) {
+  const t = useTranslations("customers.card");
   return (
     <Button
       size="md"
       className={cn("bg-[#25D366]/15 text-[#128C4A] hover:bg-[#25D366]/25", className)}
       disabled={!href}
-      title={href ? undefined : "Claim your public menu link first (Settings → Integration)"}
+      title={href ? undefined : t("claimLinkFirst")}
       render={href ? <a href={href} target="_blank" rel="noreferrer" /> : undefined}
       nativeButton={!href}
     >
       <WhatsAppIcon className="size-4" />
-      Send Menu on WhatsApp
+      {t("sendMenu")}
     </Button>
   );
 }
 
 export function ViewCustomerButton({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("customers.card");
   return (
-    <Button variant="outline" size="md" className="w-[38px] px-0" aria-label={`View ${name}`} render={<Link href={`/customers/${id}`} />} nativeButton={false}>
+    <Button variant="outline" size="md" className="w-[38px] px-0" aria-label={t("view", { name })} render={<Link href={`/customers/${id}`} />} nativeButton={false}>
       <Eye className="size-4" />
     </Button>
   );
 }
 
 export function CustomerCard({ customer, menuHref, editAction }: { customer: CustomerDisplayData; menuHref: string | null; editAction: React.ReactNode }) {
+  const t = useTranslations("customers.card");
+  const locale = useLocale() as Locale;
   return (
     <div className="flex flex-col gap-4 p-5">
       <div className="flex items-start gap-4">
@@ -104,7 +107,7 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
             </Link>
             <div className="-mt-1 -mr-2 flex shrink-0 items-center gap-1.5">
               <CustomerStatusBadge status={customer.status} />
-              {!customer.isActive && <Badge variant="neutral">Inactive</Badge>}
+              {!customer.isActive && <Badge variant="neutral">{t("inactive")}</Badge>}
               {editAction}
             </div>
           </div>
@@ -125,15 +128,15 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
         <div className="flex items-center gap-3 pr-3">
           <ShoppingBag className="size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground">Total Orders</span>
+            <span className="text-xs text-muted-foreground">{t("totalOrders")}</span>
             <span className="text-base font-semibold">{customer.orderCount}</span>
           </div>
         </div>
         <div className="flex items-center gap-3 pl-4">
           <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground">Last Order</span>
-            <span className="text-base font-semibold whitespace-nowrap">{formatLastOrder(customer.lastOrderAt)}</span>
+            <span className="text-xs text-muted-foreground">{t("lastOrder")}</span>
+            <span className="text-base font-semibold whitespace-nowrap">{formatCustomerDay(customer.lastOrderAt, locale)}</span>
           </div>
         </div>
       </div>
@@ -148,6 +151,8 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
 
 /** The list view's cells — same data as the card, merged the way Orders' rich list merges its own. */
 export function CustomerListCells({ customer, menuHref, editAction }: { customer: CustomerDisplayData; menuHref: string | null; editAction: React.ReactNode }) {
+  const t = useTranslations("customers.card");
+  const locale = useLocale() as Locale;
   return (
     <>
       <TableCell className="px-3 py-3">
@@ -175,7 +180,7 @@ export function CustomerListCells({ customer, menuHref, editAction }: { customer
       <TableCell className="px-3 py-3">
         <div className="flex flex-wrap gap-1.5">
           <CustomerStatusBadge status={customer.status} />
-          {!customer.isActive && <Badge variant="neutral">Inactive</Badge>}
+          {!customer.isActive && <Badge variant="neutral">{t("inactive")}</Badge>}
         </div>
       </TableCell>
       <TableCell className="px-3 py-3">
@@ -187,7 +192,7 @@ export function CustomerListCells({ customer, menuHref, editAction }: { customer
       <TableCell className="px-3 py-3">
         <span className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
           <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
-          {formatLastOrder(customer.lastOrderAt)}
+          {formatCustomerDay(customer.lastOrderAt, locale)}
         </span>
       </TableCell>
       <TableCell className="px-3 py-3">
@@ -195,7 +200,7 @@ export function CustomerListCells({ customer, menuHref, editAction }: { customer
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Send menu to ${customer.name} on WhatsApp`}
+            aria-label={t("sendMenuTo", { name: customer.name })}
             className="text-[#128C4A]"
             disabled={!menuHref}
             render={menuHref ? <a href={menuHref} target="_blank" rel="noreferrer" /> : undefined}
@@ -203,7 +208,7 @@ export function CustomerListCells({ customer, menuHref, editAction }: { customer
           >
             <WhatsAppIcon className="size-4" />
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label={`View ${customer.name}`} render={<Link href={`/customers/${customer.id}`} />} nativeButton={false}>
+          <Button variant="ghost" size="icon-sm" aria-label={t("view", { name: customer.name })} render={<Link href={`/customers/${customer.id}`} />} nativeButton={false}>
             <Eye className="size-4" />
           </Button>
           {editAction}

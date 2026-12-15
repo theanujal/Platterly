@@ -86,6 +86,12 @@ describe("Customer CRUD (Chunk 9 Group 9.2, merged with Lead/Enquiry 2026-09-17)
     await expect(updateCustomer(org.id, other.id, { name: "Ravi Kumar", phone: "9876543210" }, actor.id)).rejects.toThrow("Asha Rao already has this phone number.");
     // Saving a customer with their own number is not a clash.
     await expect(updateCustomer(org.id, other.id, { name: "Ravi K", phone: "9000000000" }, actor.id)).resolves.toMatchObject({ name: "Ravi K" });
+    // Languages L2: the same English, plus a catalog key the web actions translate by.
+    await expect(createCustomer(org.id, { name: "Asha Again", phone: "9876543210" }, actor.id)).rejects.toMatchObject({
+      message: "Asha Rao already has this phone number.",
+      key: "customers.errors.phoneTaken",
+      params: { name: "Asha Rao" },
+    });
   });
 
   it("updateCustomer clears leadSource when isEnquiry is turned back off", async () => {
@@ -218,6 +224,11 @@ describe("getCustomerTimeline (Chunk 9 Group 9.2, now sourced from Order + Event
     await prisma.order.create({ data: { organizationId: org.id, customerId: customer.id, eventStartDate: new Date(), eventEndDate: new Date() } });
 
     await expect(deleteCustomer(org.id, customer.id, actor.id)).rejects.toThrow(/1 order.*Inactive/);
+    await expect(deleteCustomer(org.id, customer.id, actor.id)).rejects.toMatchObject({
+      message: "Has History has 1 order, so they can't be deleted. Mark them Inactive instead.",
+      key: "customers.errors.cannotDelete",
+      params: { name: "Has History", orders: 1, quotations: 0, events: 0 },
+    });
     expect(await getCustomer(org.id, customer.id)).not.toBeNull();
   });
 

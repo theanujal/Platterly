@@ -36,6 +36,11 @@ export function stepLabel(currentStep: number): string {
   return WIZARD_STEPS[Math.min(Math.max(currentStep, 1), WIZARD_STEPS.length) - 1].label;
 }
 
+/** The step's key (`storefrontStep.<key>` in the catalogs), clamped like {@link stepLabel}. */
+export function stepKey(currentStep: number): WizardStepKey {
+  return WIZARD_STEPS[Math.min(Math.max(currentStep, 1), WIZARD_STEPS.length) - 1].key;
+}
+
 /**
  * Whether new visitors' "keep me updated on WhatsApp, incl. offers" box starts
  * ticked. AJ asked for ticked-by-default (2026-09-25). Note for whoever flips

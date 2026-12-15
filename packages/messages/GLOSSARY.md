@@ -274,3 +274,27 @@ Drafts by Claude for `notifications.*` (the bell and the app's Alerts tab); nati
 | Duty (staff on an event) | డ్యూటీ | ಕರ್ತವ್ಯ | பொறுப்பு | ചുമതല | ड्यूटी | Only in "You are on an event" (`… Duty: {duty}`). Draft, needs native review. |
 
 Reviewer flags: the alert's duty names are `notifications.duty.*`, not `staffDuty.*`: English says "Kitchen" there, not "Cooking", so the drafts say Kitchen too; the other five duty words match `staffDuty.*`. "You are on an event" ends with "Duty: {duty}" in every language, so the duty word never has to take a case ending. Typed data (customer, event, task, driver and plan names, order numbers, the address) and amounts arrive as typed; the drafts add the case ending after them with a hyphen in ml (`{customerName}-നുള്ള`) and joined in te (`{eventDate}న`), as the existing drafts do. English "1 days" at the grace-period edge (`planEnded`) reads "1 day" in the drafts' plural. ml and hi have the same word for one and many days, so both branches match.
+
+## Customer terms (languages plan L2, area 6, 2026-12-15)
+
+Drafts by Claude for `customers.*`, `leadSource.*`, `quotationStatus.*` and `storefrontStep.*`; native review needed like every row above. The rows above win: Customer, Lead, Order, Quotation, Event, Guests, Website and Team notes are reused as they are; Abandoned Orders takes the sidebar's word (`shell.nav.abandonedOrders`), Activity the tab's (`shell.nav.tabs.activity`), Veg / Non-Veg the planner's (`menuPlanner.drawer.*`).
+
+| Term | te | kn | ta | ml | hi | Note |
+|---|---|---|---|---|---|---|
+| Enquiry | ఎంక్వైరీ | ವಿಚಾರಣೆ | விசாரணை | അന്വേഷണം | पूछताछ | "Is this an enquiry?" on the customer form. Draft, needs native review. |
+| Lead source | లీడ్ మూలం | ಲೀಡ್ ಮೂಲ | லீட் மூலம் | ലീഡ് ഉറവിടം | लीड का स्रोत | Draft, needs native review. |
+| Public menu link | పబ్లిక్ మెనూ లింక్ | ಸಾರ್ವಜನಿಕ ಮೆನು ಲಿಂಕ್ | பொது மெனு இணைப்பு | പബ്ലിക് മെനു ലിങ്ക് | पब्लिक मेन्यू लिंक | `leadSource.STOREFRONT` and the abandoned-order texts. Draft, needs native review. |
+| Abandoned order | వదిలేసిన ఆర్డర్ | ಕೈಬಿಟ್ಟ ಆರ್ಡರ್ | கைவிடப்பட்ட ஆர்டர் | ഉപേക്ഷിച്ച ഓർഡർ | अधूरा ऑर्डर | As `shell.nav.abandonedOrders`. Draft, needs native review. |
+| Active / Inactive (customer) | యాక్టివ్ / ఇన్‌యాక్టివ్ | ಸಕ್ರಿಯ / ನಿಷ್ಕ್ರಿಯ | செயலில் / செயலற்றது | സജീവം / നിഷ്ക്രിയം | सक्रिय / निष्क्रिय | Active as `shell.userMenu.active`. Draft, needs native review. |
+| Note (customer note) | నోట్ | ಟಿಪ್ಪಣಿ | குறிப்பு | കുറിപ്പ് | नोट | Same word as the menu-approval notes. Draft, needs native review. |
+| Quotation: Draft / Sent / Viewed / Accepted / Rejected / Expired | డ్రాఫ్ట్ / పంపబడింది / చూశారు / అంగీకరించారు / తిరస్కరించారు / గడువు ముగిసింది | ಡ್ರಾಫ್ಟ್ / ಕಳುಹಿಸಲಾಗಿದೆ / ನೋಡಿದ್ದಾರೆ / ಒಪ್ಪಿಕೊಂಡಿದ್ದಾರೆ / ತಿರಸ್ಕರಿಸಲಾಗಿದೆ / ಅವಧಿ ಮುಗಿದಿದೆ | வரைவு / அனுப்பப்பட்டது / பார்க்கப்பட்டது / ஏற்கப்பட்டது / நிராகரிக்கப்பட்டது / காலாவதியானது | ഡ്രാഫ്റ്റ് / അയച്ചു / കണ്ടു / സ്വീകരിച്ചു / നിരസിച്ചു / കാലാവധി കഴിഞ്ഞു | ड्राफ़्ट / भेजा गया / देखा गया / स्वीकार / अस्वीकृत / एक्सपायर | `quotationStatus.*`; Changes Requested as `menuApprovalStatus.CHANGES_REQUESTED`. The Quotations area reuses these. Draft, needs native review. |
+
+Reviewer flags: "Customer Since {date}" puts the date first in kn, ta, ml and hi (`{date} से ग्राहक`), with the status word from an ICU `select`. Counts in the delete refusal use `plural` with the number shown as typed (`{n}`, so 1000 never becomes 1,000); hi says ऑर्डर/कोटेशन/इवेंट for one and many. The WhatsApp "Send Menu" message to the customer stays English (it goes to the customer).
+
+### Customer text that is long for its space (for the reviewer)
+
+| Where | Languages | What happens |
+|---|---|---|
+| `customers.profile.arrivedFrom` in the profile header at 375 px | all, English too | The arrival line is a row of three pieces (label, source, IP), so it wraps into a narrow column ("से / आए", English "Arrived / from"). Layout, not wording. |
+| `customers.profile.since` | hi, kn, ta, ml | The date comes first ("05 नव॰ 2026 से ग्राहक"); check it reads naturally. |
+| `customers.add.button` in the `/customers` header at 375 px | ta, ml | The long drafts (`வாடிக்கையாளரைச் சேர்`, `ഉപഭോക്താവിനെ ചേർക്കുക`) did not wrap (button `whitespace-nowrap`) and pushed the page sideways in every list view (Sharath saw the Tamil one 2026-12-15). Fixed at Sharath's pick by shorter drafts: ta `சேர்`, ml `ചേർക്കുക` ("Add"; the button has a + icon beside the Customers heading). Native reviewers: keep this button to one short word. |
