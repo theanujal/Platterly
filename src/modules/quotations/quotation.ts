@@ -24,10 +24,12 @@ import {
   type MealPlanEntryInput,
 } from "@/modules/orders/order";
 import type { Prisma } from "@/generated/prisma/client";
+import { KeyedError } from "@/lib/errors";
 import type { QuotationStatus, AmountMode, FoodType, OrderKind, PricingMethod, ChildPricingType } from "@/generated/prisma/enums";
 
-export class InvalidQuotationTransitionError extends Error {}
-export class QuotationEventDatesRequiredError extends Error {}
+// Keyed (Languages L2): `message` stays the English the customer's page and the mobile API show; the app's actions word the key in the person's language.
+export class InvalidQuotationTransitionError extends KeyedError {}
+export class QuotationEventDatesRequiredError extends KeyedError {}
 
 export interface QuotationInput {
   customerId: string;
@@ -406,7 +408,7 @@ export async function getOrIssueQuotationLink(organizationId: string, quotationI
 export async function sendQuotation(organizationId: string, id: string, actorUserId: string) {
   const quotation = await prisma.quotation.findFirstOrThrow({ where: { id, organizationId }, include: { customer: true } });
   if (!SENDABLE_STATUSES.includes(quotation.status)) {
-    throw new InvalidQuotationTransitionError(`Cannot send a Quotation with status ${quotation.status}.`);
+    throw new InvalidQuotationTransitionError(`Cannot send a Quotation with status ${quotation.status}.`, { key: "quotations.errors.cannotSend", params: { status: quotation.status } });
   }
 
   const url = await getOrIssueQuotationLink(organizationId, id);
@@ -453,11 +455,11 @@ export async function sendQuotation(organizationId: string, id: string, actorUse
  */
 export async function recallQuotation(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.quotation.findFirstOrThrow({ where: { id, organizationId } });
-  if (!isQuotationRecallable(before.status)) throw new InvalidQuotationTransitionError(`Cannot recall a Quotation with status ${before.status}.`);
+  if (!isQuotationRecallable(before.status)) throw new InvalidQuotationTransitionError(`Cannot recall a Quotation with status ${before.status}.`, { key: "quotations.errors.cannotRecall", params: { status: before.status } });
   const after = await prisma.$transaction(async (tx) => {
     // The status is part of the match, so two recalls at once (or a customer reply a moment earlier) change it once.
     const moved = await tx.quotation.updateMany({ where: { id, organizationId, status: { in: ["SENT", "VIEWED"] } }, data: { status: "DRAFT" } });
-    if (moved.count === 0) throw new InvalidQuotationTransitionError("This quotation was just answered by the customer, so it can't be recalled.");
+    if (moved.count === 0) throw new InvalidQuotationTransitionError("This quotation was just answered by the customer, so it can't be recalled.", { key: "quotations.errors.justAnswered" });
     await tx.secureAccessToken.updateMany({ where: { organizationId, resourceType: "QUOTATION", resourceId: id, revokedAt: null }, data: { revokedAt: new Date() } });
     return tx.quotation.findUniqueOrThrow({ where: { id } });
   });
@@ -469,7 +471,7 @@ export async function recallQuotation(organizationId: string, id: string, actorU
 export async function markQuotationExpired(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.quotation.findFirstOrThrow({ where: { id, organizationId } });
   if (before.status === "ACCEPTED" || before.status === "REJECTED" || before.status === "EXPIRED") {
-    throw new InvalidQuotationTransitionError(`Cannot mark a Quotation with status ${before.status} as Expired.`);
+    throw new InvalidQuotationTransitionError(`Cannot mark a Quotation with status ${before.status} as Expired.`, { key: "quotations.errors.cannotExpire", params: { status: before.status } });
   }
 
   const after = await prisma.quotation.update({ where: { id }, data: { status: "EXPIRED" } });
@@ -515,7 +517,7 @@ const CUSTOMER_ACTIONABLE_STATUSES: QuotationStatus[] = ["SENT", "VIEWED"];
 async function customerTransition(organizationId: string, id: string, status: QuotationStatus, action: string, customerMessage?: string) {
   const before = await prisma.quotation.findFirstOrThrow({ where: { id, organizationId } });
   if (!CUSTOMER_ACTIONABLE_STATUSES.includes(before.status)) {
-    throw new InvalidQuotationTransitionError(`This Quotation can no longer be acted on (status: ${before.status}).`);
+    throw new InvalidQuotationTransitionError(`This Quotation can no longer be acted on (status: ${before.status}).`, { key: "quotations.errors.noLongerActionable", params: { status: before.status } });
   }
 
   const after = await prisma.quotation.update({
@@ -572,12 +574,12 @@ export async function convertQuotationToOrder(organizationId: string, quotationI
     },
   });
   if (quotation.status !== "ACCEPTED") {
-    throw new InvalidQuotationTransitionError("Only an Accepted Quotation can be converted to an Order.");
+    throw new InvalidQuotationTransitionError("Only an Accepted Quotation can be converted to an Order.", { key: "quotations.errors.onlyAccepted" });
   }
   if (!quotation.eventStartDate || !quotation.eventEndDate) {
-    throw new QuotationEventDatesRequiredError("Set this Quotation's Event Start/End Date before converting it to an Order.");
+    throw new QuotationEventDatesRequiredError("Set this Quotation's Event Start/End Date before converting it to an Order.", { key: "quotations.errors.datesRequired" });
   }
-  const ALREADY_CONVERTED = "This quotation has already been converted to an order.";
+  const alreadyConverted = () => new InvalidQuotationTransitionError("This quotation has already been converted to an order.", { key: "quotations.errors.alreadyConverted" });
   // An order already linked here is either a finished conversion (refused below) or one that failed part-way, which a
   // retry finishes instead of refusing, so the quotation never gets stuck.
   const existing = await prisma.order.findFirst({ where: { quotationId, organizationId }, select: { id: true } });
@@ -623,7 +625,7 @@ export async function convertQuotationToOrder(organizationId: string, quotationI
     actorUserId,
   ).catch((error: unknown) => {
     // Two clicks at once: the other request inserted the order first, and nothing else was written for this one.
-    if ((error as { code?: string }).code === "P2002") throw new InvalidQuotationTransitionError(ALREADY_CONVERTED);
+    if ((error as { code?: string }).code === "P2002") throw alreadyConverted();
     throw error;
   });
 
@@ -632,7 +634,7 @@ export async function convertQuotationToOrder(organizationId: string, quotationI
     // A second click waits here for the first, then sees its finished conversion.
     await tx.$queryRaw`SELECT "id" FROM "order" WHERE "id" = ${order.id} AND "organizationId" = ${organizationId} FOR UPDATE`;
     if (await tx.auditLog.findFirst({ where: { organizationId, action: "quotation.convert_to_order", recordType: "Quotation", recordId: quotationId }, select: { id: true } })) {
-      throw new InvalidQuotationTransitionError(ALREADY_CONVERTED);
+      throw alreadyConverted();
     }
 
     for (const entry of quotation.mealPlanEntries) {

@@ -1,5 +1,5 @@
-/** `orderMissingFields`' English field names (src/modules/orders/required-fields.ts) and their keys under `orders.form.fields`. */
-const REQUIRED_FIELD_KEY: Record<string, string> = { "Event Type": "eventType", "Event Date": "eventDate", "Venue / Building Name": "venue", Adults: "adults" };
+/** `orderMissingFields`' and `quotationMissingField`'s English field names (src/modules/{orders,quotations}/required-fields.ts) and their keys under `orders.form.fields`. */
+const REQUIRED_FIELD_KEY: Record<string, string> = { "Event Type": "eventType", "Event Date": "eventDate", "Venue / Building Name": "venue", "Venue Location": "venueLocation", Adults: "adults" };
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 

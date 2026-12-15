@@ -1701,7 +1701,8 @@
         "loadingAccess": "Loading / Access Instructions",
         "liveCounterGas": "Live counter / gas & electric",
         "eventStart": "Event start date",
-        "eventEnd": "Event end date"
+        "eventEnd": "Event end date",
+        "venueLocation": "Venue Location"
       },
       "notSet": "Not set",
       "notSetNeeded": "Not set · needed",
@@ -2201,6 +2202,127 @@
     "details": "Event Details",
     "menu": "Build Your Menu",
     "review": "Review & Submit"
+  },
+  "quotations": {
+    "meta": {
+      "list": "Quotations — Caterly",
+      "new": "New Quotation — Caterly",
+      "detail": "Quotation — Caterly"
+    },
+    "list": {
+      "title": "Quotations",
+      "subtitle": "Send a priced proposal for a customer to approve digitally, before it becomes an Order.",
+      "create": "Create Quotation",
+      "addTileDescription": "Send a priced proposal to a customer",
+      "search": "Search quotations by customer or phone…",
+      "empty": "No quotations yet.",
+      "columns": {
+        "total": "Total",
+        "validUntil": "Valid Until"
+      },
+      "sort": {
+        "customer": "Customer (A–Z)",
+        "totalHigh": "Total (High–Low)",
+        "totalLow": "Total (Low–High)"
+      }
+    },
+    "filter": {
+      "aria": "Quotation status filter"
+    },
+    "detail": {
+      "breadcrumb": "Quotation",
+      "title": "Quotation for {name}",
+      "approvalLink": "Customer approval link:",
+      "customerMessage": "Customer message:"
+    },
+    "actions": {
+      "send": "Send Quotation",
+      "convert": "Convert to Order",
+      "converting": "Converting…",
+      "viewOrder": "View Order",
+      "expire": "Mark Expired",
+      "expiring": "Marking…",
+      "deleteTitle": "Delete this Quotation?",
+      "deleteBody": "Its line items will be permanently removed. Any Order already converted from it is unaffected.",
+      "sentNotice": {
+        "emailed": "Quotation emailed to {email}.",
+        "switchedOff": "Marked as Sent, but no email went out because the Quotation email is switched off in Settings. Copy the link or send it on WhatsApp.",
+        "noEmail": "Marked as Sent, but this customer has no email address. Copy the link or send it on WhatsApp."
+      }
+    },
+    "lock": {
+      "SENT": "The quotation has been sent, so it is read-only.",
+      "VIEWED": "The customer has opened this quotation, so it is read-only.",
+      "ACCEPTED": "The customer accepted this quotation, so it is read-only.",
+      "REJECTED": "The customer rejected this quotation, so it is read-only.",
+      "EXPIRED": "This quotation has expired, so it is read-only.",
+      "recallHint": "Recall it to edit. The customer's link stops working until you send it again.",
+      "convertHint": "Convert it to an order to continue.",
+      "recall": "Recall to edit",
+      "recalling": "Recalling…"
+    },
+    "notices": {
+      "SENT": "This quotation is with the customer, so the menu is read-only. Recall the quotation to change it; send it again afterwards.",
+      "VIEWED": "The customer has opened this quotation, so the menu is read-only. Recall the quotation to change it; send it again afterwards.",
+      "CHANGES_REQUESTED": "{hasMessage, select, yes {The customer asked for changes: “{message}” Update the menu, then send the quotation again.} other {The customer asked for changes. Update the menu, then send the quotation again.}}",
+      "ACCEPTED": "The customer accepted this quotation. Convert it to an order to continue: the menu built here moves into the order's Menu Approval tab.",
+      "REJECTED": "The customer rejected this quotation.",
+      "EXPIRED": "This quotation has expired.",
+      "build": "Build the menu for this quotation: plan the meals for each event date and pick the dishes. The price comes from the Pricing tab, and nothing reaches the customer until you send it.",
+      "noDates": "Set the event date in Order Details first. The menu is planned for each event day.",
+      "outsideDays": "Meals are planned on {days}, outside the event dates. They are still priced; move the event dates or remove those meals.",
+      "noAdults": "No adults are entered, so the menu price is nothing. Add the guests in Order Details."
+    },
+    "new": {
+      "subtitle": "A priced proposal you can send to a customer for digital approval."
+    },
+    "form": {
+      "customerDescription": "Who this quotation is for.",
+      "noCustomers": "No customers yet — add one first",
+      "guestsDescription": "Enter the expected guest count. This will be used for all selected meals.",
+      "staysMulti": "More than one date or meal type, so this stays Multi.",
+      "tooSoonOwner": "This event is less than {days} days away — you can still save this Quotation as an Owner.",
+      "singleAsk": {
+        "title": "Change this quotation to a Single Order?",
+        "body": "It has one event day and one meal, which is a Single Order. Multi Order is for several meals, several dates, or both. Your meal, menu and food items are kept.",
+        "keep": "Keep Multi Order",
+        "change": "Change to Single Order"
+      },
+      "kindNotice": {
+        "dates": "You picked more than one date, so this is now a Multi Order. Menu Planning groups each date into its own event.",
+        "meals": "You picked more than one meal type, so this is now a Multi Order, even on a single day. Menu Planning groups the meals into their own events."
+      },
+      "additionalDescription": "Validity, terms and any special notes.",
+      "selectDate": "Select a date",
+      "validFor": "Valid for",
+      "terms": "Terms",
+      "summaryTitle": "Quotation Summary",
+      "noMeals": "No meals yet. Add meals in Menu Planning.",
+      "childrenFromMenu": "Children are priced from the first Menu assigned in Menu Planning. Assign a Menu to charge them.",
+      "paymentNote": "Payment isn't tracked on a Quotation — once accepted, convert it to an Order to record payment.",
+      "tabs": {
+        "buildMenu": "Build Menu",
+        "pricing": "Pricing"
+      },
+      "errors": {
+        "tooSoon": "Quotations can't normally be created or edited for an event less than {days} days away. Ask an Owner.",
+        "menuPreference": "Choose a Menu Preference (Vegetarian or Non-Vegetarian) before saving the meals.",
+        "emptyMeal": "Select food items for {meal}, or remove the meal.",
+        "emptyMealOn": "Select food items for {meal} on {date}, or remove the meal.",
+        "aMeal": "a meal"
+      }
+    },
+    "errors": {
+      "locked": "This quotation has been sent, so it can't be edited. Recall it to edit it, then send it again.",
+      "cannotSend": "Cannot send a Quotation with status {status}.",
+      "cannotRecall": "Cannot recall a Quotation with status {status}.",
+      "justAnswered": "This quotation was just answered by the customer, so it can't be recalled.",
+      "cannotExpire": "Cannot mark a Quotation with status {status} as Expired.",
+      "noLongerActionable": "This Quotation can no longer be acted on (status: {status}).",
+      "onlyAccepted": "Only an Accepted Quotation can be converted to an Order.",
+      "datesRequired": "Set this Quotation's Event Start/End Date before converting it to an Order.",
+      "alreadyConverted": "This quotation has already been converted to an order."
+    }
   },
   "customers": {
     "meta": {

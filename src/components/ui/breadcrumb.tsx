@@ -11,7 +11,8 @@ export function PageBreadcrumb({ items }: { items: BreadcrumbItem[] }) {
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-muted-foreground">
       {items.map((item, index) => (
-        <span key={item.label} className="flex items-center gap-1.5">
+        // By position: two crumbs can share a word in some languages (hi "कोटेशन" for Quotations and Quotation).
+        <span key={index} className="flex items-center gap-1.5">
           {index > 0 && <ChevronRight className="size-3.5 text-muted-foreground/60" />}
           {item.href ? (
             <Link href={item.href} className="hover:text-foreground">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { QuotationForm, type QuotationFormValues } from "../../_components/quotation-form";
 import { updateQuotationAction } from "../../actions";
 import type { QuotationStatus } from "@/generated/prisma/enums";
@@ -45,6 +46,7 @@ export function EditQuotationClient({
   beforeContent,
 }: EditQuotationClientProps) {
   const router = useRouter();
+  const t = useTranslations("orders.form");
 
   return (
     <QuotationForm
@@ -60,7 +62,7 @@ export function EditQuotationClient({
       status={status}
       quotationId={quotationId}
       customerMessage={customerMessage}
-      submitLabel="Save changes"
+      submitLabel={t("saveChanges")}
       onSubmit={(formData) => updateQuotationAction(quotationId, formData)}
       onSuccess={() => router.refresh()}
     />

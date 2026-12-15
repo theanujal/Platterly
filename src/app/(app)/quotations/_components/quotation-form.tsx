@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
 import { CalendarDays, ClipboardList, FileText, Info, MapPin, Plus, Tag, Trash2, User, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +40,10 @@ import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } 
 import { toLocalIsoDate } from "@/lib/time/local-date";
 import { inrPlain } from "@/modules/invoices/invoice-format";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
-import { quotationMissingField, quotationMissingMessage } from "@/modules/quotations/required-fields";
+import { quotationMissingField } from "@/modules/quotations/required-fields";
+import { formatDateRange } from "@/modules/orders/order-card";
+import { requiredFieldMessage } from "../../orders/_components/required-text";
+import { formatQuotationDay } from "../quotation-format";
 import { MAX_CUSTOM_CHARGES, parseCustomCharges } from "@/modules/orders/custom-charges";
 import { IconTip } from "@/components/ui/icon-tip";
 import { QuotationMenuNotices } from "./quotation-menu-notices";
@@ -67,6 +72,30 @@ import { getMenuForQuotationPickerAction, type ActionResult } from "../actions";
 // 2026-09-19), same rule as Create Order's own. A Quotation's event date is
 // optional, so this is a no-op until one is actually set.
 const MIN_DAYS_BEFORE_EVENT = 2;
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/**
+ * Why the form can't be saved yet, in the person's language, or null: the checks Save runs before it calls the server, first failure wins.
+ * `t` reads the whole catalog. A meal's date stays as stored (YYYY-MM-DD), as it always read.
+ */
+export function quotationFormError(
+  values: QuotationFormValues,
+  ctx: { isNew: boolean; tooSoon: boolean; canBypass: boolean; days: number },
+  t: Translate,
+): string | null {
+  if (!values.customerId) return t("orders.form.errors.customerRequired");
+  // The same four a quotation can never go without (the server checks them too).
+  const missing = quotationMissingField({ eventTypeId: values.eventTypeId, eventStartDate: values.eventStartDate, eventEndDate: values.eventEndDate, venue: values.venue, adultCount: values.adultCount });
+  if (missing) return requiredFieldMessage(missing, t);
+  if (ctx.tooSoon && !ctx.canBypass) return t("quotations.form.errors.tooSoon", { days: MIN_DAYS_BEFORE_EVENT });
+  // Only for a new quotation: older ones saved without a preference stay editable.
+  if (ctx.isNew && values.mealPlanEntries.length > 0 && !values.menuPreference) return t("quotations.form.errors.menuPreference");
+  const emptyMeal = values.mealPlanEntries.find((e) => e.menuId && !e.items.some((i) => i.itemType === "MENU_ITEM"));
+  if (!emptyMeal) return null;
+  const meal = MEAL_TYPES.some((m) => m.value === emptyMeal.mealType) ? t(`mealType.${emptyMeal.mealType}`) : t("quotations.form.errors.aMeal");
+  return ctx.days > 1 ? t("quotations.form.errors.emptyMealOn", { meal, date: emptyMeal.date }) : t("quotations.form.errors.emptyMeal", { meal });
+}
 
 export interface QuotationFormValues {
   customerId: string;
@@ -184,6 +213,18 @@ export function QuotationForm({
     ...EMPTY_QUOTATION_VALUES,
     ...initialValues,
   });
+  // The words the order form already has come from orders.form (Sharath, 2026-12-15, decision 1); the quotation's own from quotations.form.
+  const t = useTranslations("orders.form");
+  const tq = useTranslations("quotations.form");
+  const tAll = useTranslations();
+  const tCommon = useTranslations("common");
+  const tKind = useTranslations("orderKind");
+  const tMeal = useTranslations("mealType");
+  const tCountdown = useTranslations("orders.card.countdown");
+  const locale = useLocale() as Locale;
+  const tf = (key: string) => t(`fields.${key}` as never);
+  const notSet = t("notSet");
+  const mealName = (mealType: string) => (MEAL_TYPES.some((m) => m.value === mealType) ? tMeal(mealType as never) : mealType);
   // Edit mode's already-selected Customer, found once from the full list
   // passed down — CustomerCombobox only needs this single row to seed its
   // display text; it does its own server-side search for anything else.
@@ -371,29 +412,9 @@ export function QuotationForm({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!values.customerId) {
-      setError("A Customer is required.");
-      return;
-    }
-    // The same four a quotation can never go without (the server checks them too).
-    const missing = quotationMissingField({ eventTypeId: values.eventTypeId, eventStartDate: values.eventStartDate, eventEndDate: values.eventEndDate, venue: values.venue, adultCount: values.adultCount });
-    if (missing) {
-      setError(quotationMissingMessage(missing));
-      return;
-    }
-    if (eventDateRestricted && !canBypassDateRestriction) {
-      setError(`Quotations can't normally be created or edited for an event less than ${MIN_DAYS_BEFORE_EVENT} days away. Ask an Owner.`);
-      return;
-    }
-    // Only for a new quotation: older ones saved without a preference stay editable.
-    if (!initialValues && values.mealPlanEntries.length > 0 && !values.menuPreference) {
-      setError("Choose a Menu Preference (Vegetarian or Non-Vegetarian) before saving the meals.");
-      return;
-    }
-    const emptyMeal = values.mealPlanEntries.find((e) => e.menuId && !e.items.some((i) => i.itemType === "MENU_ITEM"));
-    if (emptyMeal) {
-      const label = MEAL_TYPES.find((m) => m.value === emptyMeal.mealType)?.label ?? "a meal";
-      setError(`Select food items for ${label}${days.length > 1 ? ` on ${emptyMeal.date}` : ""}, or remove the meal.`);
+    const invalid = quotationFormError(values, { isNew: !initialValues, tooSoon: eventDateRestricted, canBypass: canBypassDateRestriction, days: days.length }, tAll as unknown as Translate);
+    if (invalid) {
+      setError(invalid);
       return;
     }
     setPending(true);
@@ -407,16 +428,20 @@ export function QuotationForm({
     onSuccess();
   }
 
-  const startsIn = startsInPreview(eventDaysUntil);
+  // startsInPreview's tone and timing, its words from the Orders card's countdown (the same English).
+  const countdown = (d: number | null) => {
+    const preview = startsInPreview(d);
+    return preview && { tone: preview.tone, caption: tCountdown(d === 0 ? "event" : "startsIn"), label: d === 0 ? tCountdown("today") : tCountdown("days", { count: d ?? 0 }) };
+  };
+  const startsIn = countdown(eventDaysUntil);
   // How long the quotation stays valid, in the same chip style as the event's countdown.
-  const validDays = daysUntilPreview(values.validUntil);
-  const validIn = validDays === null ? null : startsInPreview(validDays);
+  const validIn = countdown(daysUntilPreview(values.validUntil));
   const totalGuests = String(guestsComputed);
   const orderKindOptions = [
-    { value: "SINGLE", label: "Single Order", hint: "One date, one meal type" },
-    { value: "MULTI", label: "Multi Order", hint: "Several meals, several dates, or both" },
+    { value: "SINGLE", label: tKind("SINGLE"), hint: tKind("hint.SINGLE") },
+    { value: "MULTI", label: tKind("MULTI"), hint: tKind("hint.MULTI") },
   ] as const;
-  const formatDay = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", opts);
+  const formatDay = (iso: string, opts: Intl.DateTimeFormatOptions) => formatQuotationDay(iso, locale, opts);
   const eventDateText =
     values.eventStartDate && values.eventEndDate
       ? values.eventStartDate === values.eventEndDate
@@ -425,8 +450,10 @@ export function QuotationForm({
             month: "short",
             year: "numeric",
           })
-        : `${formatDay(values.eventStartDate, { day: "numeric", month: "short" })} – ${formatDay(values.eventEndDate, { day: "numeric", month: "short", year: "numeric" })}`
-      : "Not set";
+        : locale === "en"
+          ? `${formatDay(values.eventStartDate, { day: "numeric", month: "short" })} – ${formatDay(values.eventEndDate, { day: "numeric", month: "short", year: "numeric" })}`
+          : formatDateRange(new Date(`${values.eventStartDate}T00:00:00`), new Date(`${values.eventEndDate}T00:00:00`), locale)
+      : notSet;
   const eventTypeName = eventTypes.find((t) => t.id === values.eventTypeId)?.name;
 
   function setIndividualPricing(on: boolean) {
@@ -441,10 +468,10 @@ export function QuotationForm({
   const isMulti = values.orderKind === "MULTI";
 
   const customerSection = (
-    <FormSection icon={User} title="Customer Details" description="Who this quotation is for.">
+    <FormSection icon={User} title={t("sections.customer.title")} description={tq("customerDescription")}>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="quote-customer" required>
-          Customer
+          {tf("customer")}
         </Label>
         <CustomerCombobox
           id="quote-customer"
@@ -462,17 +489,17 @@ export function QuotationForm({
         />
         {customers.length === 0 && (
           <Link href="/customers" className="text-xs text-primary hover:underline">
-            No customers yet — add one first
+            {tq("noCustomers")}
           </Link>
         )}
       </div>
       <div className="grid grid-cols-1 gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quote-customer-email">Email</Label>
-          <Input id="quote-customer-email" readOnly tabIndex={-1} className="bg-muted" value={selectedCustomer?.email ?? ""} placeholder="Filled in from the customer" />
+          <Label htmlFor="quote-customer-email">{tf("email")}</Label>
+          <Input id="quote-customer-email" readOnly tabIndex={-1} className="bg-muted" value={selectedCustomer?.email ?? ""} placeholder={t("filledFromCustomer")} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quote-customer-phone">Phone</Label>
+          <Label htmlFor="quote-customer-phone">{tf("phone")}</Label>
           <PhoneInput id="quote-customer-phone" disabled value={selectedCustomer?.phone ?? ""} onChange={() => {}} />
         </div>
       </div>
@@ -480,10 +507,10 @@ export function QuotationForm({
   );
 
   const eventSection = (
-    <FormSection icon={CalendarDays} title="Event Information" description="The event, its date and where it takes place.">
+    <FormSection icon={CalendarDays} title={t("sections.event.title")} description={t("sections.event.description")}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-2 sm:col-span-2" role="group" aria-label="Order Type">
-          <Label>Order Type</Label>
+        <div className="flex flex-col gap-2 sm:col-span-2" role="group" aria-label={tf("orderType")}>
+          <Label>{tf("orderType")}</Label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {orderKindOptions.map((option) => {
               const selected = values.orderKind === option.value;
@@ -510,21 +537,21 @@ export function QuotationForm({
               );
             })}
           </div>
-          {multiRequired && <p className="text-xs text-muted-foreground">More than one date or meal type, so this stays Multi.</p>}
+          {multiRequired && <p className="text-xs text-muted-foreground">{tq("staysMulti")}</p>}
         </div>
 
         <div className={cn("flex flex-col gap-1.5", isMulti && "sm:col-span-2")}>
           <Label htmlFor="quote-event-type" required>
-            Event Type
+            {tf("eventType")}
           </Label>
           <Select items={Object.fromEntries(eventTypes.map((t) => [t.id, t.name]))} value={values.eventTypeId} onValueChange={(v) => setField("eventTypeId", v ?? values.eventTypeId)}>
             <SelectTrigger id="quote-event-type" className="w-full">
-              <SelectValue placeholder="Not set" />
+              <SelectValue placeholder={notSet} />
             </SelectTrigger>
             <SelectContent>
-              {eventTypes.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name}
+              {eventTypes.map((type) => (
+                <SelectItem key={type.id} value={type.id}>
+                  {type.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -533,17 +560,17 @@ export function QuotationForm({
 
         <div className={cn("flex flex-col gap-1.5", isMulti && "sm:col-span-2")}>
           <Label htmlFor={isMulti ? "quote-event-start" : "quote-event-date"} required>
-            {isMulti ? "Event Dates" : "Event Date"}
+            {isMulti ? tf("eventDates") : tf("eventDate")}
           </Label>
           <div className="flex items-stretch gap-2">
             {isMulti ? (
               <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground">Event start date</span>
+                  <span className="text-xs text-muted-foreground">{tf("eventStart")}</span>
                   <DateRangePicker
                     single
                     id="quote-event-start"
-                    ariaLabel="Event start date"
+                    ariaLabel={tf("eventStart")}
                     startDate={values.eventStartDate}
                     endDate={values.eventStartDate}
                     onChange={(start) => setEventDateRange(start, values.eventEndDate && values.eventEndDate >= start ? values.eventEndDate : start)}
@@ -551,11 +578,11 @@ export function QuotationForm({
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground">Event end date</span>
+                  <span className="text-xs text-muted-foreground">{tf("eventEnd")}</span>
                   <DateRangePicker
                     single
                     id="quote-event-end"
-                    ariaLabel="Event end date"
+                    ariaLabel={tf("eventEnd")}
                     startDate={values.eventEndDate}
                     endDate={values.eventEndDate}
                     onChange={(end) => setEventDateRange(values.eventStartDate || end, end)}
@@ -578,16 +605,14 @@ export function QuotationForm({
           </div>
           {eventDateRestricted && (
             <p className={`text-xs ${canBypassDateRestriction ? "text-warning" : "text-destructive"}`} role={canBypassDateRestriction ? undefined : "alert"}>
-              {canBypassDateRestriction
-                ? `This event is less than ${MIN_DAYS_BEFORE_EVENT} days away — you can still save this Quotation as an Owner.`
-                : `Quotations can't normally be created or edited for an event less than ${MIN_DAYS_BEFORE_EVENT} days away. Ask an Owner.`}
+              {canBypassDateRestriction ? tq("tooSoonOwner", { days: MIN_DAYS_BEFORE_EVENT }) : tq("errors.tooSoon", { days: MIN_DAYS_BEFORE_EVENT })}
             </p>
           )}
         </div>
 
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="quote-venue" required>
-            Venue Location
+            {tf("venueLocation")}
           </Label>
           <IconInput icon={MapPin} id="quote-venue" value={values.venue} onChange={(e) => setField("venue", e.target.value)} />
         </div>
@@ -599,18 +624,18 @@ export function QuotationForm({
     <AlertDialog open={singleAsk} onOpenChange={(open) => !open && setSingleAsk(false)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Change this quotation to a Single Order?</AlertDialogTitle>
-          <AlertDialogDescription>It has one event day and one meal, which is a Single Order. Multi Order is for several meals, several dates, or both. Your meal, menu and food items are kept.</AlertDialogDescription>
+          <AlertDialogTitle>{tq("singleAsk.title")}</AlertDialogTitle>
+          <AlertDialogDescription>{tq("singleAsk.body")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep Multi Order</AlertDialogCancel>
+          <AlertDialogCancel>{tq("singleAsk.keep")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
               setOrderKind("SINGLE");
               setSingleAsk(false);
             }}
           >
-            Change to Single Order
+            {tq("singleAsk.change")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -621,40 +646,36 @@ export function QuotationForm({
     <AlertDialog open={multiNotice !== null} onOpenChange={(open) => !open && setMultiNotice(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{multiNotice === "multiOff" ? "Order Type changed to Single Order" : "Order Type changed to Multi Order"}</AlertDialogTitle>
+          <AlertDialogTitle>{multiNotice === "multiOff" ? t("kindNotice.toSingle") : t("kindNotice.toMulti")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {multiNotice === "multiOff"
-              ? "This is now a Single Order: one date and one meal type."
-              : multiNotice === "dates"
-                ? "You picked more than one date, so this is now a Multi Order. Menu Planning groups each date into its own event."
-                : "You picked more than one meal type, so this is now a Multi Order, even on a single day. Menu Planning groups the meals into their own events."}{" "}
-            {multiNotice === "multiOff" ? "" : "Your meals, menus and food items are kept."}
+            {multiNotice === "multiOff" ? t("kindNotice.multiOff") : multiNotice === "dates" ? tq("kindNotice.dates") : tq("kindNotice.meals")}{" "}
+            {multiNotice === "multiOff" ? "" : t("kindNotice.kept")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction onClick={() => setMultiNotice(null)}>Got it</AlertDialogAction>
+          <AlertDialogAction onClick={() => setMultiNotice(null)}>{t("kindNotice.gotIt")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );
 
   const guestSection = (
-    <FormSection icon={Users} title="Guest Information" description="Enter the expected guest count. This will be used for all selected meals.">
+    <FormSection icon={Users} title={t("sections.guests.title")} description={tq("guestsDescription")}>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quote-adults" required>Adults</Label>
+          <Label htmlFor="quote-adults" required>{tf("adults")}</Label>
           <Input id="quote-adults" type="number" min="0" value={values.adultCount} onChange={(e) => setField("adultCount", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quote-child-below5">Children (Under 5)</Label>
+          <Label htmlFor="quote-child-below5">{tf("childBelow5")}</Label>
           <Input id="quote-child-below5" type="number" min="0" value={values.childBelow5Count} onChange={(e) => setField("childBelow5Count", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quote-child-5to10">Children (5–10)</Label>
+          <Label htmlFor="quote-child-5to10">{tf("child5To10")}</Label>
           <Input id="quote-child-5to10" type="number" min="0" value={values.child5To10Count} onChange={(e) => setField("child5To10Count", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quote-total-guests">Total Guests</Label>
+          <Label htmlFor="quote-total-guests">{tf("totalGuests")}</Label>
           <Input id="quote-total-guests" readOnly tabIndex={-1} className="bg-muted" value={String(guestsComputed)} />
         </div>
       </div>
@@ -697,28 +718,28 @@ export function QuotationForm({
   );
 
   const additionalSection = (
-    <FormSection icon={ClipboardList} title="Additional Details" description="Validity, terms and any special notes.">
+    <FormSection icon={ClipboardList} title={t("sections.additional.title")} description={tq("additionalDescription")}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="col-span-full flex flex-col gap-1.5">
-          <Label htmlFor="quote-valid-until">Valid Until</Label>
+          <Label htmlFor="quote-valid-until">{tAll("quotations.list.columns.validUntil")}</Label>
           <div className="flex items-stretch gap-2">
             <div className="min-w-0 flex-1">
-              <DateRangePicker single id="quote-valid-until" placeholder="Select a date" startDate={values.validUntil} endDate={values.validUntil} onChange={(day) => setField("validUntil", day)} minDate={toLocalIsoDate(new Date())} />
+              <DateRangePicker single id="quote-valid-until" placeholder={tq("selectDate")} startDate={values.validUntil} endDate={values.validUntil} onChange={(day) => setField("validUntil", day)} minDate={toLocalIsoDate(new Date())} />
             </div>
             {validIn && (
               <div className={cn("flex shrink-0 flex-col justify-center rounded-lg px-3 text-xs leading-tight", TONE_SURFACE[validIn.tone])}>
-                <span>Valid for</span>
+                <span>{tq("validFor")}</span>
                 <span className="text-sm font-semibold">{validIn.label}</span>
               </div>
             )}
           </div>
         </div>
         <div className="col-span-full flex flex-col gap-1.5">
-          <Label htmlFor="quote-terms">Terms</Label>
+          <Label htmlFor="quote-terms">{tq("terms")}</Label>
           <Textarea id="quote-terms" value={values.terms} onChange={(e) => setField("terms", e.target.value)} />
         </div>
         <div className="col-span-full flex flex-col gap-1.5">
-          <Label htmlFor="quote-notes">Notes</Label>
+          <Label htmlFor="quote-notes">{tAll("orders.expenses.columns.notes")}</Label>
           <Textarea id="quote-notes" value={values.notes} onChange={(e) => setField("notes", e.target.value)} />
         </div>
       </div>
@@ -726,17 +747,17 @@ export function QuotationForm({
   );
 
   const summaryCard = (
-    <SummaryCard icon={User} title="Quotation Summary">
-      <SummaryRow icon={User} label="Customer">
-        <span className="break-words">{selectedCustomer?.name ?? "Not selected"}</span>
+    <SummaryCard icon={User} title={tq("summaryTitle")}>
+      <SummaryRow icon={User} label={tf("customer")}>
+        <span className="break-words">{selectedCustomer?.name ?? t("notSelected")}</span>
       </SummaryRow>
-      <SummaryRow icon={Users} label="Order Type">
-        {values.orderKind === "MULTI" ? "Multi Order" : "Single Order"}
+      <SummaryRow icon={Users} label={tf("orderType")}>
+        {values.orderKind === "MULTI" ? tKind("MULTI") : tKind("SINGLE")}
       </SummaryRow>
-      <SummaryRow icon={Tag} label="Event Type">
-        {eventTypeName ?? "Not set"}
+      <SummaryRow icon={Tag} label={tf("eventType")}>
+        {eventTypeName ?? notSet}
       </SummaryRow>
-      <SummaryRow icon={CalendarDays} label="Event Date">
+      <SummaryRow icon={CalendarDays} label={tf("eventDate")}>
         <span>{eventDateText}</span>
         {startsIn && (
           <span className={cn("text-xs", TONE_TEXT[startsIn.tone])}>
@@ -744,13 +765,13 @@ export function QuotationForm({
           </span>
         )}
       </SummaryRow>
-      <SummaryRow icon={MapPin} label="Venue">
-        <span className="break-words">{values.venue || "Not set"}</span>
+      <SummaryRow icon={MapPin} label={tf("venueShort")}>
+        <span className="break-words">{values.venue || notSet}</span>
       </SummaryRow>
-      <SummaryRow icon={Users} label="Guests">
+      <SummaryRow icon={Users} label={tf("guests")}>
         <span>{totalGuests}</span>
         <span className="text-xs font-normal text-muted-foreground">
-          ({Number(values.adultCount) || 0} Adults, {Number(values.childBelow5Count) || 0} Children &lt;5, {Number(values.child5To10Count) || 0} Children 5–10)
+          ({tAll("orders.summary.guestBreakdown", { adults: Number(values.adultCount) || 0, below5: Number(values.childBelow5Count) || 0, from5to10: Number(values.child5To10Count) || 0 })})
         </span>
       </SummaryRow>
     </SummaryCard>
@@ -761,15 +782,24 @@ export function QuotationForm({
     .sort((a, b) => a.date.localeCompare(b.date) || MEAL_TYPES.findIndex((m) => m.value === a.mealType) - MEAL_TYPES.findIndex((m) => m.value === b.mealType))
     .map((entry) => {
       const menu = menus.find((m) => m.id === entry.menuId);
-      const mealLabel = MEAL_TYPES.find((m) => m.value === entry.mealType)?.label ?? entry.mealType;
       return {
         key: `${entry.date}|${entry.mealType}`,
         entry,
-        title: `${formatDay(entry.date, { weekday: "short", day: "numeric", month: "short" })} · ${mealLabel}`,
-        menuName: menu?.name ?? "No menu",
+        title: `${formatDay(entry.date, { weekday: "short", day: "numeric", month: "short" })} · ${mealName(entry.mealType)}`,
+        hasMenu: Boolean(menu),
+        menuName: menu?.name ?? t("noMenu"),
         menuPrice: menu?.price ?? 0,
       };
     });
+
+  /** The child-pricing menu's own rates, as words: "₹150 per plate", "Complimentary", "50% of the plate price". */
+  const perPlate = (amount: number) => t("pricing.pricePerPlate", { amount: inrPlain(amount) });
+  const childBelow5Rate = childPricingMenu ? (childPricingMenu.childUnder5Chargeable ? perPlate(childPricingMenu.childUnder5Price ?? 0) : t("pricing.complimentary")) : "";
+  const child5To10Rate = childPricingMenu
+    ? childPricingMenu.child5To10PricingType === "PERCENTAGE"
+      ? t("pricing.percentOfPlate", { percent: childPricingMenu.child5To10PriceValue ?? 0 })
+      : perPlate(childPricingMenu.child5To10PriceValue ?? 0)
+    : "";
 
   /** A small (i) next to a price label, with the explanation on hover (and for a screen reader). */
   const hintIcon = (text: string) => (
@@ -783,7 +813,7 @@ export function QuotationForm({
   const amountGroup = (opts: { label: string; mode: "FIXED" | "PERCENTAGE"; onMode: (mode: "FIXED" | "PERCENTAGE") => void; inputId?: string; inputLabel?: string; value: string; onValue: (value: string) => void }) => (
     <div className="flex items-center">
       <Select items={{ FIXED: "₹", PERCENTAGE: "%" }} value={opts.mode} onValueChange={(v) => opts.onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
-        <SelectTrigger aria-label={`${opts.label} type`} className="w-16 rounded-r-none border-r-0">
+        <SelectTrigger aria-label={t("pricing.typeAria", { label: opts.label })} className="w-16 rounded-r-none border-r-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -806,30 +836,30 @@ export function QuotationForm({
   );
 
   const pricingEditorCard = (
-  <SummaryCard icon={FileText} title="Pricing Details" description="Set per-plate pricing, children charges and additional costs for this event.">
+  <SummaryCard icon={FileText} title={t("pricing.title")} description={t("pricing.description")}>
     <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
       <div className="min-w-0">
-        <p className="text-sm font-semibold">Individual / Custom Pricing</p>
+        <p className="text-sm font-semibold">{t("pricing.individual")}</p>
         <p className="text-sm text-muted-foreground">
-          {individualOn ? "On: set your own per-plate price for each meal and each child age band." : "Off: prices come from each meal's menu. Turn on to set your own."}
+          {individualOn ? t("pricing.individualOn") : t("pricing.individualOff")}
         </p>
       </div>
-      <Switch id="quote-individual-pricing-tab" aria-label="Individual / Custom Pricing" checked={individualOn} onCheckedChange={setIndividualPricing} disabled={locked} />
+      <Switch id="quote-individual-pricing-tab" aria-label={t("pricing.individual")} checked={individualOn} onCheckedChange={setIndividualPricing} disabled={locked} />
     </div>
 
     <div className="flex flex-col gap-3">
       <div>
-        <h3 className="text-base font-semibold">Per Plate Pricing</h3>
-        <p className="text-sm text-muted-foreground">{individualOn ? "Your price per plate for each meal." : "Each meal's per-plate price from its menu."}</p>
+        <h3 className="text-base font-semibold">{t("pricing.perPlate")}</h3>
+        <p className="text-sm text-muted-foreground">{individualOn ? t("pricing.perPlateOwn") : t("pricing.perPlateMenu")}</p>
       </div>
       {pricedMealRows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No meals yet. Add meals in Menu Planning.</p>
+        <p className="text-sm text-muted-foreground">{tq("noMeals")}</p>
       ) : (
         pricedMealRows.map((row) => (
           <div key={row.key} className="flex items-center justify-between gap-3 text-sm" data-testid="per-plate-row">
             <div className="min-w-0">
               <p className="font-medium">{row.title}</p>
-              <p className="text-xs text-muted-foreground">{row.menuName} · {Number(values.adultCount) || 0} adults</p>
+              <p className="text-xs text-muted-foreground">{t("pricing.menuAdults", { menu: row.menuName, count: Number(values.adultCount) || 0 })}</p>
             </div>
             {individualOn ? (
               <div className="flex shrink-0 flex-col items-end gap-1">
@@ -839,7 +869,7 @@ export function QuotationForm({
                     ₹
                   </span>
                   <Input
-                    aria-label={`${row.title} price per plate`}
+                    aria-label={t("pricing.pricePerPlateAria", { meal: row.title })}
                     type="number"
                     min="0"
                     step="0.01"
@@ -848,17 +878,17 @@ export function QuotationForm({
                     onChange={(e) => setField("mealPlanEntries", values.mealPlanEntries.map((m) => (m.date === row.entry.date && m.mealType === row.entry.mealType ? { ...m, price: e.target.value } : m)))}
                   />
                 </div>
-                <span className="text-xs text-muted-foreground">/ plate</span>
+                <span className="text-xs text-muted-foreground">{t("pricing.perPlateUnit")}</span>
               </div>
               {/* What the price was before: the menu's own price, so the team can see what they are changing. */}
-              {row.menuName !== "No menu" && (
+              {row.hasMenu && (
                 <span className="text-xs text-muted-foreground" data-testid="default-plate-price">
-                  Menu price {inrPlain(row.menuPrice)} / plate
+                  {t("pricing.menuPrice", { amount: inrPlain(row.menuPrice) })}
                 </span>
               )}
               </div>
             ) : (
-              <span className="shrink-0 font-medium">{inrPlain(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">/ plate</span></span>
+              <span className="shrink-0 font-medium">{inrPlain(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">{t("pricing.perPlateUnit")}</span></span>
             )}
           </div>
         ))
@@ -870,8 +900,8 @@ export function QuotationForm({
         {/* Each meal's own price is set inline on its card in Menu Planning above, not duplicated here (AJ's reference, 2026-09-29). */}
         {(
           [
-            { id: "quote-individual-below5", label: "Children (Under 5) price", hint: "Charge for children below 5 years.", rate: "individualChildBelow5Rate", type: "individualChildBelow5PricingType" },
-            { id: "quote-individual-5to10", label: "Children (5–10) price", hint: "Charge for children between 5 and 10 years.", rate: "individualChild5To10Rate", type: "individualChild5To10PricingType" },
+            { id: "quote-individual-below5", label: t("pricing.childBelow5Price"), hint: t("pricing.childBelow5Hint"), rate: "individualChildBelow5Rate", type: "individualChildBelow5PricingType" },
+            { id: "quote-individual-5to10", label: t("pricing.child5To10Price"), hint: t("pricing.child5To10Hint"), rate: "individualChild5To10Rate", type: "individualChild5To10PricingType" },
           ] as const
         ).map((row) => (
           <div key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -893,39 +923,34 @@ export function QuotationForm({
         ))}
         {childPricingMenu && (
           <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground" data-testid="menu-child-defaults">
-            <p className="font-medium text-foreground">Menu default ({childPricingMenu.name})</p>
-            <p>Children (Under 5): {childPricingMenu.childUnder5Chargeable ? `${inrPlain(childPricingMenu.childUnder5Price ?? 0)} per plate` : "Complimentary"}</p>
-            <p>
-              Children (5–10):{" "}
-              {childPricingMenu.child5To10PricingType === "PERCENTAGE" ? `${childPricingMenu.child5To10PriceValue ?? 0}% of the plate price` : `${inrPlain(childPricingMenu.child5To10PriceValue ?? 0)} per plate`}
-            </p>
+            <p className="font-medium text-foreground">{t("pricing.menuDefault", { menu: childPricingMenu.name })}</p>
+            <p>{t("pricing.childBelow5Line", { price: childBelow5Rate })}</p>
+            <p>{t("pricing.child5To10Line", { price: child5To10Rate })}</p>
           </div>
         )}
       </div>
     )}
     {!individualOn && childPricingMenu && (
       <div className="flex flex-col gap-1.5 text-sm" data-testid="menu-child-rates">
-        <h3 className="text-base font-semibold">Children</h3>
+        <h3 className="text-base font-semibold">{t("pricing.children")}</h3>
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Children (Under 5)</span>
-          <span className="font-medium">{childPricingMenu.childUnder5Chargeable ? `${inrPlain(childPricingMenu.childUnder5Price ?? 0)} per plate` : "Complimentary"}</span>
+          <span className="text-muted-foreground">{tf("childBelow5")}</span>
+          <span className="font-medium">{childBelow5Rate}</span>
         </div>
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Children (5–10)</span>
-          <span className="font-medium">
-            {childPricingMenu.child5To10PricingType === "PERCENTAGE" ? `${childPricingMenu.child5To10PriceValue ?? 0}% of the plate price` : `${inrPlain(childPricingMenu.child5To10PriceValue ?? 0)} per plate`}
-          </span>
+          <span className="text-muted-foreground">{tf("child5To10")}</span>
+          <span className="font-medium">{child5To10Rate}</span>
         </div>
       </div>
     )}
     <div className="flex flex-col gap-2.5 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground">Total Amount</span>
+        <span className="text-muted-foreground">{t("summary.totalAmount")}</span>
         <span className="text-base font-semibold">{inrPlain(mealItemsSubtotal + mealsSubtotal)}</span>
       </div>
       {(Number(values.childBelow5Count) || 0) + (Number(values.child5To10Count) || 0) > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">Children Charges</span>
+          <span className="text-muted-foreground">{t("summary.childrenCharges")}</span>
           <span>{inrPlain(childrenCharge)}</span>
         </div>
       )}
@@ -936,23 +961,23 @@ export function QuotationForm({
         <span>
           {childPricingMenu
             ? individualOn
-              ? "No child rate is set. Enter the child prices above."
-              : `${childPricingMenu.name} has no child rate set, so children are not charged. Set it on the Menu, or turn on Individual Pricing.`
-            : "Children are priced from the first Menu assigned in Menu Planning. Assign a Menu to charge them."}
+              ? t("pricing.noChildRateIndividual")
+              : t("pricing.noChildRateMenu", { menu: childPricingMenu.name })
+            : tq("childrenFromMenu")}
         </span>
       </p>
     )}
 
     <div className="flex flex-col gap-4 border-t border-border pt-5">
       <div>
-        <h3 className="text-base font-semibold">Additional Costs</h3>
-        <p className="text-sm text-muted-foreground">Add transport charges, service costs, discounts or any other charges.</p>
+        <h3 className="text-base font-semibold">{t("pricing.additional")}</h3>
+        <p className="text-sm text-muted-foreground">{t("pricing.additionalHelp")}</p>
       </div>
       {(
         [
-          { id: "quote-transportation-cost", label: "Transportation Cost", hint: "Cost of getting the food and crew to the venue.", key: "transportationCost", modeKey: "transportationMode" },
-          { id: "quote-other-charges", label: "Extra / Service Cost", hint: "Any extra service charge on top of the meals.", key: "otherCharges", modeKey: "otherChargesMode" },
-          { id: "quote-discount", label: "Discount", hint: "Taken off the total. A percentage is of the meals and children charges.", key: "discount", modeKey: "discountMode" },
+          { id: "quote-transportation-cost", label: t("summary.transportation"), hint: t("pricing.transportationHint"), key: "transportationCost", modeKey: "transportationMode" },
+          { id: "quote-other-charges", label: t("summary.otherCharges"), hint: t("pricing.otherChargesHint"), key: "otherCharges", modeKey: "otherChargesMode" },
+          { id: "quote-discount", label: t("summary.discount"), hint: t("pricing.discountHint"), key: "discount", modeKey: "discountMode" },
         ] as const
       ).map((row) => (
         <div key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -977,25 +1002,25 @@ export function QuotationForm({
     <div className="flex flex-col gap-3 border-t border-border pt-5">
       <div>
         <h3 className="text-base font-semibold">
-          Other Charges <span className="text-sm font-normal text-muted-foreground">(Optional)</span>
+          {t("pricing.otherCharges")} <span className="text-sm font-normal text-muted-foreground">{t("pricing.optional")}</span>
         </h3>
-        <p className="text-sm text-muted-foreground">Add custom charges such as generator, venue service, etc.</p>
+        <p className="text-sm text-muted-foreground">{t("pricing.otherChargesHelp")}</p>
       </div>
       {values.customCharges.map((row, index) => (
         <div key={index} className="flex flex-wrap items-center gap-2">
           <Input
-            aria-label={`Charge ${index + 1} label`}
-            placeholder="Label (e.g. Generator)"
+            aria-label={t("pricing.chargeLabelAria", { number: index + 1 })}
+            placeholder={t("pricing.chargeLabelPlaceholder")}
             maxLength={80}
             className="min-w-40 flex-1 basis-full sm:basis-0"
             value={row.label}
             onChange={(e) => setField("customCharges", values.customCharges.map((c, i) => (i === index ? { ...c, label: e.target.value } : c)))}
           />
           {amountGroup({
-            label: `Charge ${index + 1}`,
+            label: t("pricing.charge", { number: index + 1 }),
             mode: row.mode,
             onMode: (mode) => setField("customCharges", values.customCharges.map((c, i) => (i === index ? { ...c, mode } : c))),
-            inputLabel: `Charge ${index + 1} amount`,
+            inputLabel: t("pricing.chargeAmount", { number: index + 1 }),
             value: row.amount,
             onValue: (value) => setField("customCharges", values.customCharges.map((c, i) => (i === index ? { ...c, amount: value } : c))),
           })}
@@ -1003,7 +1028,7 @@ export function QuotationForm({
             type="button"
             variant="outline"
             size="icon"
-            aria-label={`Remove charge ${index + 1}`}
+            aria-label={t("pricing.removeCharge", { number: index + 1 })}
             onClick={() => setField("customCharges", values.customCharges.filter((_, i) => i !== index))}
           >
             <Trash2 className="size-4" />
@@ -1018,34 +1043,34 @@ export function QuotationForm({
           className="self-start"
           onClick={() => setField("customCharges", [...values.customCharges, { label: "", amount: "", mode: "FIXED" }])}
         >
-          <Plus className="size-4" /> Add charge
+          <Plus className="size-4" /> {t("pricing.addCharge")}
         </Button>
       )}
     </div>
     <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 text-accent-foreground">
       <span className="flex flex-col">
-        <span className="font-semibold">Grand Total</span>
-        <span className="text-xs font-normal">Including all charges and discounts</span>
+        <span className="font-semibold">{t("summary.grandTotal")}</span>
+        <span className="text-xs font-normal">{t("pricing.grandTotalHelp")}</span>
       </span>
       <span className="text-xl font-semibold">{inrPlain(total)}</span>
     </div>
     <div className="flex items-start gap-2 rounded-lg bg-info/10 p-3 text-xs text-info">
       <Info className="mt-0.5 size-4 shrink-0" />
-      <span>Payment isn&apos;t tracked on a Quotation — once accepted, convert it to an Order to record payment.</span>
+      <span>{tq("paymentNote")}</span>
     </div>
   </SummaryCard>
   );
 
   const pricingSummaryCard = (
-    <SummaryCard icon={Wallet} title="Pricing Details">
+    <SummaryCard icon={Wallet} title={t("pricing.title")}>
       <div className="flex flex-col gap-3 text-sm">
         {[
-          { label: "Total Amount", amount: mealItemsSubtotal + mealsSubtotal },
-          ...((Number(values.childBelow5Count) || 0) + (Number(values.child5To10Count) || 0) > 0 ? [{ label: "Children Charges", amount: childrenCharge }] : []),
-          { label: "Transportation Cost", amount: transportationCostNum },
-          { label: "Extra / Service Cost", amount: otherChargesNum },
+          { label: t("summary.totalAmount"), amount: mealItemsSubtotal + mealsSubtotal },
+          ...((Number(values.childBelow5Count) || 0) + (Number(values.child5To10Count) || 0) > 0 ? [{ label: t("summary.childrenCharges"), amount: childrenCharge }] : []),
+          { label: t("summary.transportation"), amount: transportationCostNum },
+          { label: t("summary.otherCharges"), amount: otherChargesNum },
           ...customChargeLines,
-          { label: "Discount", amount: discountNum },
+          { label: t("summary.discount"), amount: discountNum },
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>
@@ -1054,7 +1079,7 @@ export function QuotationForm({
         ))}
       </div>
       <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 font-semibold text-accent-foreground">
-        <span>Grand Total</span>
+        <span>{t("summary.grandTotal")}</span>
         <span className="text-lg">{inrPlain(total)}</span>
       </div>
     </SummaryCard>
@@ -1074,7 +1099,7 @@ export function QuotationForm({
   const tabs: FormTab[] = [
     {
       id: "details",
-      label: "Order Details",
+      label: t("tabs.details"),
       // Customer and guests side by side, the event below them, as on an order.
       panel: (
         <>
@@ -1092,9 +1117,9 @@ export function QuotationForm({
         </>
       ),
     },
-    { id: "menu", label: "Build Menu", panel: buildMenuTab },
-    ...(showPrices ? [{ id: "pricing", label: "Pricing", panel: freeze(pricingEditorCard) }] : []),
-    { id: "additional", label: "Additional Details", panel: freeze(additionalSection) },
+    { id: "menu", label: tq("tabs.buildMenu"), panel: buildMenuTab },
+    ...(showPrices ? [{ id: "pricing", label: tq("tabs.pricing"), panel: freeze(pricingEditorCard) }] : []),
+    { id: "additional", label: t("tabs.additional"), panel: freeze(additionalSection) },
   ];
 
   return (
@@ -1105,11 +1130,11 @@ export function QuotationForm({
           <div className="flex flex-wrap items-center gap-2">
             {headerActions}
             <Button type="button" variant="outline" render={<Link href={cancelHref} />} nativeButton={false}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             {!locked && (
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : submitLabel}
+                {pending ? tCommon("saving") : submitLabel}
               </Button>
             )}
           </div>

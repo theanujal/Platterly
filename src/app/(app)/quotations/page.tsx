@@ -20,21 +20,20 @@ import {
   CatalogAddTileContent,
 } from "@/components/catalog/catalog-browser";
 import { QuotationsFilterBar } from "./_components/quotations-filter-bar";
-import { STATUS_VARIANT, STATUS_ICON, STATUS_LABEL } from "./_components/quotation-display";
+import { STATUS_VARIANT, STATUS_ICON } from "./_components/quotation-display";
 import type { QuotationStatus } from "@/generated/prisma/enums";
 import { inrPlain } from "@/modules/invoices/invoice-format";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { formatQuotationDay } from "./quotation-format";
 
-export const metadata: Metadata = {
-  title: "Quotations — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("quotations.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 // Badge pads its leading edge tighter when it sees this attribute on an icon child (same convention as order-card.tsx).
 const INLINE_START_ICON = { "data-icon": "inline-start" } as LucideProps;
-
-function formatDate(date: Date) {
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
 
 interface QuotationsPageProps {
   searchParams: Promise<{ status?: string }>;
@@ -44,7 +43,9 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ quotations: ["view"] }, organizationId);
   const { status } = await searchParams;
-  const validStatus = status && status in STATUS_LABEL ? (status as QuotationStatus) : undefined;
+  const validStatus = status && status in STATUS_VARIANT ? (status as QuotationStatus) : undefined;
+  const t = await getTranslations();
+  const locale = (await getLocale()) as Locale;
 
   // Totals are order prices (Sensitive data), separate from opening Quotations (AJ, 2026-10-17).
   const showMoney = await canSee("orderPrices", organizationId);
@@ -53,12 +54,12 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
   const timeZone = await getTenantTimeZone(organizationId);
 
   const sortOptions: CatalogSortOption[] = [
-    { value: "newest", label: "Newest First", key: "newest", direction: "desc" },
-    { value: "customer", label: "Customer (A–Z)", key: "customer" },
+    { value: "newest", label: t("customers.list.sort.newest"), key: "newest", direction: "desc" },
+    { value: "customer", label: t("quotations.list.sort.customer"), key: "customer" },
     ...(showMoney
       ? [
-          { value: "total-high", label: "Total (High–Low)", key: "total", direction: "desc" as const },
-          { value: "total-low", label: "Total (Low–High)", key: "total" },
+          { value: "total-high", label: t("quotations.list.sort.totalHigh"), key: "total", direction: "desc" as const },
+          { value: "total-low", label: t("quotations.list.sort.totalLow"), key: "total" },
         ]
       : []),
   ];
@@ -69,12 +70,12 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
   const entries: CatalogEntry[] = quotations.map((quotation) => {
     const StatusIcon = STATUS_ICON[quotation.status];
     const EventTypeIcon = quotation.eventType ? getEventTypeIcon(quotation.eventType.icon) : null;
-    const eventDateLabel = quotation.eventStartDate ? formatEventWhen(quotation.eventStartDate, quotation.eventEndDate ?? quotation.eventStartDate, now, timeZone) : "—";
-    const validUntilLabel = quotation.validUntil ? formatDate(quotation.validUntil) : "—";
+    const eventDateLabel = quotation.eventStartDate ? formatEventWhen(quotation.eventStartDate, quotation.eventEndDate ?? quotation.eventStartDate, now, timeZone, locale, { today: t("orders.card.today"), tomorrow: t("orders.card.tomorrow") }) : "—";
+    const validUntilLabel = quotation.validUntil ? formatQuotationDay(quotation.validUntil, locale) : "—";
     const statusBadge = (
       <Badge variant={STATUS_VARIANT[quotation.status]}>
         <StatusIcon data-icon="inline-start" />
-        {STATUS_LABEL[quotation.status]}
+        {t(`quotationStatus.${quotation.status}`)}
       </Badge>
     );
 
@@ -117,14 +118,14 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
             <div className="flex min-w-0 items-center gap-2.5 pr-3">
               <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-col">
-                <span className="text-xs text-muted-foreground">Event Date</span>
+                <span className="text-xs text-muted-foreground">{t("orders.card.eventDate")}</span>
                 <span className="truncate text-sm font-semibold">{eventDateLabel}</span>
               </div>
             </div>
             <div className="flex min-w-0 items-center gap-2.5 pl-3">
               <Clock className="size-5 shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-col">
-                <span className="text-xs text-muted-foreground">Valid Until</span>
+                <span className="text-xs text-muted-foreground">{t("quotations.list.columns.validUntil")}</span>
                 <span className="truncate text-sm font-semibold">{validUntilLabel}</span>
               </div>
             </div>
@@ -132,7 +133,7 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
 
           {showMoney && (
             <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-4">
-              <span className="text-xs text-muted-foreground">Total Amount</span>
+              <span className="text-xs text-muted-foreground">{t("orders.form.summary.totalAmount")}</span>
               <span className="text-xl font-bold">{inrPlain(Number(quotation.total))}</span>
             </div>
           )}
@@ -177,15 +178,15 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Quotations" }]} />
+      <PageBreadcrumb items={[{ label: t("shell.nav.dashboard"), href: "/dashboard" }, { label: t("quotations.list.title") }]} />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Quotations</h1>
-          <p className="text-sm text-muted-foreground">Send a priced proposal for a customer to approve digitally, before it becomes an Order.</p>
+          <h1 className="text-2xl font-semibold">{t("quotations.list.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("quotations.list.subtitle")}</p>
         </div>
         <Button render={<Link href="/quotations/new" />} nativeButton={false}>
           <Plus className="size-4" />
-          Create Quotation
+          {t("quotations.list.create")}
         </Button>
       </div>
       <Separator />
@@ -194,12 +195,12 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
         entries={entries}
         addTile={
           <Link key="quotations-add-tile" href="/quotations/new" className={CATALOG_ADD_TILE_CLASSNAME}>
-            <CatalogAddTileContent label="Create Quotation" description="Send a priced proposal to a customer" />
+            <CatalogAddTileContent label={t("quotations.list.create")} description={t("quotations.list.addTileDescription")} />
           </Link>
         }
-        columns={["Customer", "Event", ...(showMoney ? ["Total"] : []), "Valid Until", "Status"]}
-        searchPlaceholder="Search quotations by customer or phone…"
-        emptyLabel="No quotations yet."
+        columns={[t("orders.list.columns.customer"), t("orders.list.columns.event"), ...(showMoney ? [t("quotations.list.columns.total")] : []), t("quotations.list.columns.validUntil"), t("orders.list.columns.status")]}
+        searchPlaceholder={t("quotations.list.search")}
+        emptyLabel={t("quotations.list.empty")}
         filters={<QuotationsFilterBar key="quotations-filters" />}
         sortOptions={sortOptions}
         richList

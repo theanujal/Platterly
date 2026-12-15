@@ -11,7 +11,7 @@ import type { PickedItem } from "../food-item-selection-drawer";
 import { createTranslator } from "use-intl";
 import hi from "../../../../packages/messages/hi.json";
 import ta from "../../../../packages/messages/ta.json";
-import { QUOTATION_PLANNER_NAMESPACES } from "@/app/(app)/quotations/quotations-namespaces";
+import { QUOTATIONS_NAMESPACES } from "@/app/(app)/quotations/quotations-namespaces";
 
 type Messages = Record<string, Record<string, unknown>>;
 const EN = areaMessages(en as unknown as Messages, ORDERS_NAMESPACES) as Messages;
@@ -77,8 +77,8 @@ describe("menu planner text (L2 area 4, Task 5)", () => {
   });
 
   it("renders inside the orders provider and the quotation provider", () => {
-    const quote = areaMessages(en as unknown as Messages, QUOTATION_PLANNER_NAMESPACES) as Messages;
-    expect(QUOTATION_PLANNER_NAMESPACES).toEqual(["menuPlanner", "mealType"]);
+    const quote = areaMessages(en as unknown as Messages, QUOTATIONS_NAMESPACES) as Messages;
+    expect(QUOTATIONS_NAMESPACES).toEqual(expect.arrayContaining(["menuPlanner", "mealType"]));
     expect(ORDERS_NAMESPACES).toContain("menuPlanner");
     for (const over of Object.values(CASES)) {
       expect(render(planner(over), quote)).toBe(render(planner(over)));

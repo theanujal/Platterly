@@ -28,12 +28,4 @@ export const STATUS_ICON: Record<QuotationStatus, LucideIcon> = {
   EXPIRED: CalendarX,
 };
 
-export const STATUS_LABEL: Record<QuotationStatus, string> = {
-  DRAFT: "Draft",
-  SENT: "Sent",
-  VIEWED: "Viewed",
-  CHANGES_REQUESTED: "Changes Requested",
-  ACCEPTED: "Accepted",
-  REJECTED: "Rejected",
-  EXPIRED: "Expired",
-};
+// The labels live in the shared `quotationStatus` catalog (packages/messages).

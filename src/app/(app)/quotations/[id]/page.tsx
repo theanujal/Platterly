@@ -18,22 +18,12 @@ import { EditQuotationClient } from "./_components/edit-quotation-client";
 import { QuotationStatusActions } from "./_components/quotation-status-actions";
 import type { QuotationFormValues } from "../_components/quotation-form";
 import type { QuotationStatus } from "@/generated/prisma/enums";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Quotation — Caterly",
-  robots: { index: false, follow: false },
-};
-
-
-const STATUS_LABEL: Record<QuotationStatus, string> = {
-  DRAFT: "Draft",
-  SENT: "Sent",
-  VIEWED: "Viewed",
-  CHANGES_REQUESTED: "Changes Requested",
-  ACCEPTED: "Accepted",
-  REJECTED: "Rejected",
-  EXPIRED: "Expired",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("quotations.meta");
+  return { title: t("detail"), robots: { index: false, follow: false } };
+}
 
 const STATUS_VARIANT: Record<QuotationStatus, "neutral" | "info" | "warning" | "success" | "danger"> = {
   DRAFT: "neutral",
@@ -63,6 +53,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
   ]);
   const showPrices = prices.orderPrices;
   if (!quotation) notFound();
+  const t = await getTranslations();
 
   // The customer link opens the priced quotation, so it is a commercial document: shown only with that right (AJ, 2026-10-17).
   const shareableLink = quotation.status !== "DRAFT" && prices.commercialDocuments ? await getOrIssueQuotationLink(organizationId, id) : null;
@@ -126,11 +117,11 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
         customerMessage={quotation.customerMessage}
         header={
           <div className="flex flex-col gap-4">
-            <PageBreadcrumb items={[{ label: "Quotations", href: "/quotations" }, { label: "Quotation" }]} />
+            <PageBreadcrumb items={[{ label: t("quotations.list.title"), href: "/quotations" }, { label: t("quotations.detail.breadcrumb") }]} />
             <div>
-              <h1 className="text-2xl font-semibold">Quotation for {quotation.customer.name}</h1>
+              <h1 className="text-2xl font-semibold">{t("quotations.detail.title", { name: quotation.customer.name })}</h1>
               <div className="mt-1 flex items-center gap-2">
-                <Badge variant={STATUS_VARIANT[quotation.status]}>{STATUS_LABEL[quotation.status]}</Badge>
+                <Badge variant={STATUS_VARIANT[quotation.status]}>{t(`quotationStatus.${quotation.status}`)}</Badge>
               </div>
             </div>
           </div>
@@ -140,21 +131,21 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
           <>
             {shareableLink && (
               <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-3">
-                <span className="text-sm text-muted-foreground">Customer approval link:</span>
-                <a href={shareableLink} target="_blank" rel="noopener" className="text-sm font-medium text-primary hover:underline">
+                <span className="text-sm text-muted-foreground">{t("quotations.detail.approvalLink")}</span>
+                <a href={shareableLink} target="_blank" rel="noopener" className="min-w-0 text-sm font-medium break-all text-primary hover:underline">
                   {shareableLink}
                 </a>
-                <CopyButton value={shareableLink} label="Copy link" />
+                <CopyButton value={shareableLink} label={t("menuApprovalReview.link.copy")} />
                 {whatsappHref && (
                   <Button variant="outline" size="sm" render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
-                    <WhatsAppIcon className="size-4 text-[#128C4A]" /> Send on WhatsApp
+                    <WhatsAppIcon className="size-4 text-[#128C4A]" /> {t("menuApprovalReview.link.whatsapp")}
                   </Button>
                 )}
               </div>
             )}
             {quotation.customerMessage && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
-                <span className="font-medium">Customer message: </span>
+                <span className="font-medium">{t("quotations.detail.customerMessage")} </span>
                 {quotation.customerMessage}
               </div>
             )}

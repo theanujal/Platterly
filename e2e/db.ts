@@ -465,6 +465,29 @@ export async function seedCustomers(email: string, count: number, from = 1): Pro
   }
 }
 
+/**
+ * Two Draft quotations for one customer (no email, so Send emails no one), 20 days ahead: one complete, one without a venue (Send
+ * refuses it). For the quotations language spec. Returns their ids and the customer's name.
+ */
+export async function seedQuotations(email: string): Promise<{ complete: string; noVenue: string; customerName: string }> {
+  const { rows } = await pool.query<{ organizationId: string }>('SELECT m."organizationId" FROM member m JOIN "user" u ON u.id = m."userId" WHERE u.email = $1 LIMIT 1', [email]);
+  const organizationId = rows[0]?.organizationId;
+  if (!organizationId) throw new Error(`No organization for ${email}`);
+  const tag = `${Date.now()}`;
+  const customerName = "Quote Customer";
+  await pool.query('INSERT INTO customer (id, "organizationId", name, phone, "updatedAt") VALUES ($1, $2, $3, $4, now())', [`cust_q_${tag}`, organizationId, customerName, "+919700099001"]);
+  await pool.query('INSERT INTO event_type (id, "organizationId", name, "updatedAt") VALUES ($1, $2, $3, now())', [`evt_q_${tag}`, organizationId, "Wedding"]);
+  const day = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  const insert = (id: string, venue: string | null) =>
+    pool.query(
+      'INSERT INTO quotation (id, "organizationId", "customerId", "eventTypeId", "eventStartDate", "eventEndDate", venue, "adultCount", "totalParticipants", status, "updatedAt") VALUES ($1, $2, $3, $4, $5, $5, $6, 100, 100, \'DRAFT\', now())',
+      [id, organizationId, `cust_q_${tag}`, `evt_q_${tag}`, day, venue],
+    );
+  await insert(`quo_q_${tag}_ok`, "Lotus Hall");
+  await insert(`quo_q_${tag}_nv`, null);
+  return { complete: `quo_q_${tag}_ok`, noVenue: `quo_q_${tag}_nv`, customerName };
+}
+
 /** Gives an order real meal slots (a day and a meal each), as a team-built order has, so Order Details can list its events. `date` is "YYYY-MM-DD". */
 export async function seedMealSlots(orderId: string, slots: { date: string; mealType: "BREAKFAST" | "LUNCH" | "HITEA" | "DINNER" | "OTHER" }[]): Promise<void> {
   for (const [index, slot] of slots.entries()) {

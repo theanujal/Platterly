@@ -136,13 +136,14 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
           <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col">
             <span className="text-xs text-muted-foreground">{t("lastOrder")}</span>
-            <span className="text-base font-semibold whitespace-nowrap">{formatCustomerDay(customer.lastOrderAt, locale)}</span>
+            <span className="text-base font-semibold whitespace-nowrap [&:not(:lang(en))]:whitespace-normal">{formatCustomerDay(customer.lastOrderAt, locale)}</span>
           </div>
         </div>
       </div>
 
       <div className="flex items-center gap-2">
-        <SendMenuButton href={menuHref} className="flex-1" />
+        {/* Other languages: the long send label wraps instead of pushing the eye button out of the card. */}
+        <SendMenuButton href={menuHref} className="flex-1 [&:not(:lang(en))]:h-auto [&:not(:lang(en))]:min-h-[38px] [&:not(:lang(en))]:min-w-0 [&:not(:lang(en))]:shrink [&:not(:lang(en))]:py-1.5 [&:not(:lang(en))]:text-center [&:not(:lang(en))]:whitespace-normal" />
         <ViewCustomerButton id={customer.id} name={customer.name} />
       </div>
     </div>

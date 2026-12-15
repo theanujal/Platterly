@@ -298,3 +298,22 @@ Reviewer flags: "Customer Since {date}" puts the date first in kn, ta, ml and hi
 | `customers.profile.arrivedFrom` in the profile header at 375 px | all, English too | The arrival line is a row of three pieces (label, source, IP), so it wraps into a narrow column ("से / आए", English "Arrived / from"). Layout, not wording. |
 | `customers.profile.since` | hi, kn, ta, ml | The date comes first ("05 नव॰ 2026 से ग्राहक"); check it reads naturally. |
 | `customers.add.button` in the `/customers` header at 375 px | ta, ml | The long drafts (`வாடிக்கையாளரைச் சேர்`, `ഉപഭോക്താവിനെ ചേർക്കുക`) did not wrap (button `whitespace-nowrap`) and pushed the page sideways in every list view (Sharath saw the Tamil one 2026-12-15). Fixed at Sharath's pick by shorter drafts: ta `சேர்`, ml `ചേർക്കുക` ("Add"; the button has a + icon beside the Customers heading). Native reviewers: keep this button to one short word. |
+| `customers.rows.searchQuotations`, `searchAbandoned` in the profile tabs | ta, ml | The full drafts needed up to 283 px in the search box (190 px after it was widened for other languages). Shortened at Sharath's word (2026-12-15) to the bare verb: ta `தேடு…`, ml `തിരயുക…` ("Search…"); the tab title above names the list. Native reviewers: keep these short. |
+
+## Quotation terms (languages plan L2, area 7, 2026-12-15)
+
+Drafts by Claude for `quotations.*` and `orders.form.fields.venueLocation`; native review needed like every row above. The rows above win: Quotation, Customer, Order, Event, Guests, Venue, Recall (the menu), Owner (`roles.owner`), Single / Multi Order, Menu Preference (`menuPlanner.preference.label`), Settings, Copy link, Send on WhatsApp, the quotation status words (`quotationStatus.*`), and "read-only" as the order page says it (`orders.form.frozen.*`). The form's shared words come from `orders.form.*` (Sharath's decision 1), so they were drafted in area 2.
+
+| Term | te | kn | ta | ml | hi | Note |
+|---|---|---|---|---|---|---|
+| Valid until | చెల్లుబాటు వరకు | ಮಾನ್ಯತೆ ತನಕ | செல்லுபடி வரை | സാധുത വരെ | मान्य तक | List column and form label; "Valid for" (the chip over "20 days") is the first word alone. Draft, needs native review. |
+| Approval link | ఆమోద లింక్ | ಅನುಮೋದನೆ ಲಿಂಕ್ | ஒப்புதல் இணைப்பு | അംഗീകാര ലിങ്ക് | मंज़ूरी लिंक | "Customer approval link:" on a sent quotation. Draft, needs native review. |
+| Convert to order | ఆర్డర్‌గా మార్చండి | ಆರ್ಡರ್ ಆಗಿ ಬದಲಿಸಿ | ஆர்டராக மாற்று | ഓർഡറാക്കി മാറ്റുക | ऑर्डर में बदलें | Draft, needs native review. |
+| Terms | నిబంధనలు | ನಿಯಮಗಳು | நிபந்தனைகள் | നിബന്ധനകൾ | शर्तें | The quotation's terms field. Draft, needs native review. |
+| Build menu (tab) | మెనూ తయారు చేయండి | ಮೆನು ರಚಿಸಿ | மெனு உருவாக்கு | മെനു തയ്യാറാക്കുക | मेन्यू बनाएँ | Draft, needs native review. |
+| Pricing (tab) | ధర | ಬೆಲೆ | விலை | വില | कीमत | The same word as "pricing" in `orders.form.frozen.approved`. Draft, needs native review. |
+| Menu Planning | మెనూ ప్లానింగ్ | ಮೆನು ಯೋಜನೆ | மெனு திட்டமிடல் | മെനു പ്ലാനിംഗ് | मेन्यू प्लानिंग | The planner inside the Build Menu tab, named in the form's notes. Draft, needs native review. |
+| Venue Location | వేదిక ప్రదేశం | ಕಾರ್ಯಕ್ರಮದ ಸ್ಥಳ | நிகழ்வு இடம் | വേദിയുടെ സ്ഥലം | वेन्यू की जगह | `orders.form.fields.venueLocation`, also inside the server's "{field} is required.". Draft, needs native review. |
+| Mark expired | గడువు ముగిసినట్లు గుర్తించండి | ಅವಧಿ ಮುಗಿದಿದೆ ಎಂದು ಗುರುತಿಸಿ | காலாவதி எனக் குறி | കാലാവധി കഴിഞ്ഞതായി മാർക്ക് ചെയ്യുക | एक्सपायर मार्क करें | Expired as `quotationStatus.EXPIRED`. Long in te, kn and ml for a header button: watch at 375 px. Draft, needs native review. |
+
+Reviewer flags: the module's refusals (`quotations.errors.cannotSend`, `cannotRecall`, `cannotExpire`, `noLongerActionable`) get the status as its code (e.g. SENT), as the English always showed it; they are reached only on a race or a stale page. `quotations.notices.CHANGES_REQUESTED` keeps the English ICU `select` (with and without the customer's message, which stays as typed). `quotations.notices.build` words "the price comes from the Pricing tab" as "price, price tab" in te, ta, ml and hi; a native reviewer may find a smoother turn. The send notice after Send Quotation is checked by the unit test only (sending a complete quotation in a local browser run would notify the customer).

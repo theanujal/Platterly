@@ -1,8 +1,11 @@
 "use client";
 
 import { AlertTriangle, Info } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
 import type { QuotationStatus } from "@/generated/prisma/enums";
 import { cn } from "cn";
+import { formatQuotationDay } from "../quotation-format";
 
 const TONE = {
   info: "border-info/30 bg-info/10 text-info",
@@ -13,22 +16,25 @@ const TONE = {
 } as const;
 
 /** The banner a quotation's stage gets above the menu builder, the way a menu approval gets one on the order. */
-export function quotationStageBanner(status: QuotationStatus | undefined, customerMessage?: string | null): { tone: keyof typeof TONE; text: string } {
+export function quotationStageBanner(
+  status: QuotationStatus | undefined,
+  customerMessage: string | null | undefined,
+  t: ReturnType<typeof useTranslations<"quotations.notices">>,
+): { tone: keyof typeof TONE; text: string } {
   switch (status) {
     case "SENT":
-      return { tone: "warning", text: "This quotation is with the customer, so the menu is read-only. Recall the quotation to change it; send it again afterwards." };
     case "VIEWED":
-      return { tone: "warning", text: "The customer has opened this quotation, so the menu is read-only. Recall the quotation to change it; send it again afterwards." };
+      return { tone: "warning", text: t(status) };
     case "CHANGES_REQUESTED":
-      return { tone: "warning", text: `The customer asked for changes${customerMessage ? `: “${customerMessage}”` : "."} Update the menu, then send the quotation again.` };
+      return { tone: "warning", text: t("CHANGES_REQUESTED", { hasMessage: customerMessage ? "yes" : "no", message: customerMessage ?? "" }) };
     case "ACCEPTED":
-      return { tone: "success", text: "The customer accepted this quotation. Convert it to an order to continue: the menu built here moves into the order's Menu Approval tab." };
+      return { tone: "success", text: t("ACCEPTED") };
     case "REJECTED":
-      return { tone: "danger", text: "The customer rejected this quotation." };
+      return { tone: "danger", text: t("REJECTED") };
     case "EXPIRED":
-      return { tone: "neutral", text: "This quotation has expired." };
+      return { tone: "neutral", text: t("EXPIRED") };
     default:
-      return { tone: "info", text: "Build the menu for this quotation: plan the meals for each event date and pick the dishes. The price comes from the Pricing tab, and nothing reaches the customer until you send it." };
+      return { tone: "info", text: t("build") };
   }
 }
 
@@ -49,12 +55,14 @@ export function QuotationMenuNotices({
   /** Meals are planned but no adults are entered, so the menu price is nothing. */
   noAdults: boolean;
 }) {
-  const banner = quotationStageBanner(status, customerMessage);
-  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  const t = useTranslations("quotations.notices");
+  const locale = useLocale() as Locale;
+  const banner = quotationStageBanner(status, customerMessage, t);
+  const day = (iso: string) => formatQuotationDay(iso, locale, { day: "numeric", month: "short" });
   const alerts: string[] = [];
-  if (noDates) alerts.push("Set the event date in Order Details first. The menu is planned for each event day.");
-  if (outsideDays.length > 0) alerts.push(`Meals are planned on ${outsideDays.map(day).join(", ")}, outside the event dates. They are still priced; move the event dates or remove those meals.`);
-  if (noAdults) alerts.push("No adults are entered, so the menu price is nothing. Add the guests in Order Details.");
+  if (noDates) alerts.push(t("noDates"));
+  if (outsideDays.length > 0) alerts.push(t("outsideDays", { days: outsideDays.map(day).join(", ") }));
+  if (noAdults) alerts.push(t("noAdults"));
   return (
     <div className="flex flex-col gap-3" data-testid="quotation-menu-notices">
       <div className={cn("flex items-start gap-2 rounded-xl border p-4 text-sm font-medium", TONE[banner.tone])} data-testid="quotation-stage-banner">

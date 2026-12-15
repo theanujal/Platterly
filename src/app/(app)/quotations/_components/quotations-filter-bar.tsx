@@ -1,19 +1,14 @@
 "use client";
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const STATUS_OPTIONS = [
-  { value: "ALL", label: "All Status" },
-  { value: "DRAFT", label: "Draft" },
-  { value: "SENT", label: "Sent" },
-  { value: "VIEWED", label: "Viewed" },
-  { value: "CHANGES_REQUESTED", label: "Changes Requested" },
-  { value: "ACCEPTED", label: "Accepted" },
-  { value: "REJECTED", label: "Rejected" },
-] as const;
+const STATUSES = ["DRAFT", "SENT", "VIEWED", "CHANGES_REQUESTED", "ACCEPTED", "REJECTED"] as const;
 
 export function QuotationsFilterBar() {
+  const t = useTranslations();
+  const STATUS_OPTIONS = [{ value: "ALL", label: t("orders.list.filters.allStatus") }, ...STATUSES.map((value) => ({ value, label: t(`quotationStatus.${value}`) }))];
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -31,7 +26,7 @@ export function QuotationsFilterBar() {
       value={searchParams.get("status") ?? "ALL"}
       onValueChange={(v) => updateStatus(v ?? "ALL")}
     >
-      <SelectTrigger aria-label="Quotation status filter" className="w-52">
+      <SelectTrigger aria-label={t("quotations.filter.aria")} className="w-52">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

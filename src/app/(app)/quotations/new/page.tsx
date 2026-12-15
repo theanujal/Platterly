@@ -6,11 +6,12 @@ import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { NewQuotationClient } from "./_components/new-quotation-client";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "New Quotation — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("quotations.meta");
+  return { title: t("new"), robots: { index: false, follow: false } };
+}
 
 
 export default async function NewQuotationPage() {
@@ -23,16 +24,17 @@ export default async function NewQuotationPage() {
     hasPermission({ orders: ["bypass_date_restriction"] }, organizationId),
     canSee("orderPrices", organizationId),
   ]);
+  const t = await getTranslations("quotations");
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
       <NewQuotationClient
         header={
           <div className="flex flex-col gap-4">
-            <PageBreadcrumb items={[{ label: "Quotations", href: "/quotations" }, { label: "Create Quotation" }]} />
+            <PageBreadcrumb items={[{ label: t("list.title"), href: "/quotations" }, { label: t("list.create") }]} />
             <div>
-              <h1 className="text-2xl font-semibold">Create Quotation</h1>
-              <p className="text-sm text-muted-foreground">A priced proposal you can send to a customer for digital approval.</p>
+              <h1 className="text-2xl font-semibold">{t("list.create")}</h1>
+              <p className="text-sm text-muted-foreground">{t("new.subtitle")}</p>
             </div>
           </div>
         }

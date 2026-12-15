@@ -18,14 +18,26 @@ import {
 } from "@/modules/quotations/quotation";
 import { isQuotationEditable, QUOTATION_LOCKED_MESSAGE } from "@/modules/quotations/quotation-lock";
 import { quotationMissingField, quotationMissingMessage, type QuotationRequiredInput } from "@/modules/quotations/required-fields";
+import { getTranslations } from "next-intl/server";
+import { userMessage, ValidationError, type Translate } from "@/lib/errors";
+import { requiredFieldKey } from "../orders/_components/required-text";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
 import { syncOrderEvent, type OrderItemCatalogInput, type MealPlanEntryInput } from "@/modules/orders/order";
 import { ensureOrderMenuSelection } from "@/modules/menu-approvals/approval-link";
 import { getMenuPickerData, type MenuPickerData } from "@/modules/menus/menu";
 import type { OrderKind, MealType, FoodType, PricingMethod, ChildPricingType } from "@/generated/prisma/enums";
-import { numberField, stringField, toErrorResult } from "@/lib/form-data";
+import { numberField, stringField } from "@/lib/form-data";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** The person's translator over the whole catalog, loosely typed for keys built at run time (as orders/actions.ts). */
+const translator = async () => (await getTranslations()) as unknown as Translate;
+
+/** A failed action's message in the person's language: our own errors by their key, anything internal as "Something went wrong." */
+async function failure(error: unknown): Promise<{ ok: false; error: string }> {
+  const t = await translator();
+  return { ok: false, error: userMessage(error, t("orders.errors.somethingWrong"), t) };
+}
 
 function dateField(formData: FormData, name: string): Date | undefined {
   const raw = stringField(formData, name);
@@ -61,7 +73,7 @@ function buildMealPlanEntries(formData: FormData): MealPlanEntryInput[] {
 
 function buildInput(formData: FormData): QuotationInput {
   const customerId = stringField(formData, "customerId");
-  if (!customerId) throw new Error("A Customer is required.");
+  if (!customerId) throw new ValidationError("A Customer is required.", { key: "orders.form.errors.customerRequired" });
 
   return {
     customerId,
@@ -127,19 +139,19 @@ async function assertEventDateAllowed(organizationId: string, eventStartDate: Da
   if (daysUntil(eventStartDate) >= MIN_DAYS_BEFORE_EVENT) return;
   const canBypass = await hasPermission({ orders: ["bypass_date_restriction"] }, organizationId);
   if (!canBypass) {
-    throw new Error(`Quotations can't normally be created or edited for an event less than ${MIN_DAYS_BEFORE_EVENT} days away. Ask an Owner.`);
+    throw new ValidationError(`Quotations can't normally be created or edited for an event less than ${MIN_DAYS_BEFORE_EVENT} days away. Ask an Owner.`, { key: "quotations.form.errors.tooSoon", params: { days: MIN_DAYS_BEFORE_EVENT } });
   }
 }
 
 /** A quotation can't be saved, sent or converted without its event type, event date, venue location and guests (AJ, 2026-10-18). */
-function assertQuotationComplete(input: QuotationRequiredInput) {
+function assertQuotationComplete(input: QuotationRequiredInput, t: Translate) {
   const missing = quotationMissingField(input);
-  if (missing) throw new Error(quotationMissingMessage(missing));
+  if (missing) throw new ValidationError(quotationMissingMessage(missing), requiredFieldKey(missing, t));
 }
 
-async function assertStoredQuotationComplete(organizationId: string, id: string) {
+async function assertStoredQuotationComplete(organizationId: string, id: string, t: Translate) {
   const stored = await prisma.quotation.findFirst({ where: { id, organizationId }, select: { eventTypeId: true, eventStartDate: true, eventEndDate: true, venue: true, adultCount: true } });
-  if (stored) assertQuotationComplete(stored);
+  if (stored) assertQuotationComplete(stored, t);
 }
 
 /** Without the order-prices right, a submitted price never sets one: a new quotation starts on the menus' own prices, an edit keeps the pricing it has (AJ, 2026-10-17, D7). */
@@ -155,11 +167,11 @@ export async function createQuotationAction(formData: FormData): Promise<ActionR
   await requirePermission({ quotations: ["create"] }, organizationId);
   try {
     const input = await withAuthorizedPricing(organizationId, buildInput(formData));
-    assertQuotationComplete(input);
+    assertQuotationComplete(input, await translator());
     await assertEventDateAllowed(organizationId, input.eventStartDate);
     await createQuotation(organizationId, input, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
   revalidatePath("/quotations");
   return { ok: true };
@@ -172,12 +184,12 @@ export async function updateQuotationAction(id: string, formData: FormData): Pro
     const input = await withAuthorizedPricing(organizationId, buildInput(formData), id);
     // A sent quotation is locked: what the customer sees is what is on file. Recall it to edit.
     const stored = await prisma.quotation.findFirst({ where: { id, organizationId }, select: { status: true } });
-    if (stored && !isQuotationEditable(stored.status)) throw new Error(QUOTATION_LOCKED_MESSAGE);
-    assertQuotationComplete(input);
+    if (stored && !isQuotationEditable(stored.status)) throw new ValidationError(QUOTATION_LOCKED_MESSAGE, { key: "quotations.errors.locked" });
+    assertQuotationComplete(input, await translator());
     await assertEventDateAllowed(organizationId, input.eventStartDate);
     await updateQuotation(organizationId, id, input, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
   revalidatePath("/quotations");
   revalidatePath(`/quotations/${id}`);
@@ -190,7 +202,7 @@ export async function deleteQuotationAction(id: string): Promise<ActionResult> {
   try {
     await deleteQuotation(organizationId, id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
   revalidatePath("/quotations");
   return { ok: true };
@@ -201,15 +213,16 @@ export async function sendQuotationAction(id: string): Promise<ActionResult & { 
   await requirePermission({ quotations: ["edit"] }, organizationId);
   let notice: string;
   try {
-    await assertStoredQuotationComplete(organizationId, id);
+    const t = await translator();
+    await assertStoredQuotationComplete(organizationId, id, t);
     const sent = await sendQuotation(organizationId, id, session.user.id);
     notice = sent.emailed
-      ? `Quotation emailed to ${sent.customerEmail}.`
+      ? t("quotations.actions.sentNotice.emailed", { email: sent.customerEmail ?? "" })
       : sent.customerEmail
-        ? "Marked as Sent, but no email went out because the Quotation email is switched off in Settings. Copy the link or send it on WhatsApp."
-        : "Marked as Sent, but this customer has no email address. Copy the link or send it on WhatsApp.";
+        ? t("quotations.actions.sentNotice.switchedOff")
+        : t("quotations.actions.sentNotice.noEmail");
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
   revalidatePath(`/quotations/${id}`);
   return { ok: true, notice };
@@ -221,7 +234,7 @@ export async function recallQuotationAction(id: string): Promise<ActionResult> {
   try {
     await recallQuotation(organizationId, id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
   revalidatePath("/quotations");
   revalidatePath(`/quotations/${id}`);
@@ -234,7 +247,7 @@ export async function markQuotationExpiredAction(id: string): Promise<ActionResu
   try {
     await markQuotationExpired(organizationId, id, session.user.id);
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
   revalidatePath(`/quotations/${id}`);
   return { ok: true };
@@ -244,7 +257,7 @@ export async function convertQuotationToOrderAction(id: string): Promise<ActionR
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ quotations: ["edit"], orders: ["create"] }, organizationId);
   try {
-    await assertStoredQuotationComplete(organizationId, id);
+    await assertStoredQuotationComplete(organizationId, id, await translator());
     const order = await convertQuotationToOrder(organizationId, id, session.user.id);
     await syncOrderEvent(organizationId, order.id, session.user.id);
     await ensureOrderMenuSelection(organizationId, order.id, session.user.id);
@@ -254,6 +267,6 @@ export async function convertQuotationToOrderAction(id: string): Promise<ActionR
     revalidatePath("/orders");
     return { ok: true, orderId: order.id };
   } catch (error) {
-    return toErrorResult(error);
+    return failure(error);
   }
 }

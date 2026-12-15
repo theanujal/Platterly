@@ -2,27 +2,26 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isQuotationRecallable } from "@/modules/quotations/quotation-lock";
 import type { QuotationStatus } from "@/generated/prisma/enums";
 import { recallQuotationAction } from "../actions";
 
-const TEXT: Partial<Record<QuotationStatus, { title: string; body: string }>> = {
-  SENT: { title: "The quotation has been sent, so it is read-only.", body: "Recall it to edit. The customer's link stops working until you send it again." },
-  VIEWED: { title: "The customer has opened this quotation, so it is read-only.", body: "Recall it to edit. The customer's link stops working until you send it again." },
-  ACCEPTED: { title: "The customer accepted this quotation, so it is read-only.", body: "Convert it to an order to continue." },
-  REJECTED: { title: "The customer rejected this quotation, so it is read-only.", body: "" },
-  EXPIRED: { title: "This quotation has expired, so it is read-only.", body: "" },
-};
+/** Each locked status's hint line under the title (`quotations.lock.*`); none for Rejected and Expired. */
+const HINT = { SENT: "recallHint", VIEWED: "recallHint", ACCEPTED: "convertHint", REJECTED: null, EXPIRED: null } as const;
+const isLocked = (status: QuotationStatus): status is keyof typeof HINT => status in HINT;
 
 /** One notice for the whole page, with the way back to editing (Recall), as an order shows while its menu is with the customer. */
 export function QuotationLockBanner({ quotationId, status }: { quotationId: string; status: QuotationStatus }) {
+  const t = useTranslations("quotations.lock");
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const text = TEXT[status];
-  if (!text) return null;
+  if (!isLocked(status)) return null;
+  const hint = HINT[status];
+  const text = { title: t(status), body: hint ? t(hint) : "" };
 
   async function recall() {
     setPending(true);
@@ -49,7 +48,7 @@ export function QuotationLockBanner({ quotationId, status }: { quotationId: stri
       </div>
       {isQuotationRecallable(status) && (
         <Button type="button" size="md" variant="outline" disabled={pending} onClick={() => void recall()}>
-          {pending ? "Recalling…" : "Recall to edit"}
+          {pending ? t("recalling") : t("recall")}
         </Button>
       )}
     </div>

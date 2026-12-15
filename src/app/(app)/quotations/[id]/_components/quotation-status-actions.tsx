@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +30,7 @@ interface QuotationStatusActionsProps {
 }
 
 export function QuotationStatusActions({ quotationId, status, hasOrder }: QuotationStatusActionsProps) {
+  const t = useTranslations();
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function QuotationStatusActions({ quotationId, status, hasOrder }: Quotat
     const result = await action();
     setPending(null);
     if (!result.ok) {
-      setError(result.error ?? "Something went wrong.");
+      setError(result.error ?? t("orders.errors.somethingWrong"));
       return;
     }
     if (result.orderId) {
@@ -58,17 +60,17 @@ export function QuotationStatusActions({ quotationId, status, hasOrder }: Quotat
       <div className="flex flex-wrap items-center gap-2">
         {SENDABLE.includes(status) && (
           <Button disabled={pending !== null} onClick={() => run("send", () => sendQuotationAction(quotationId))}>
-            {pending === "send" ? "Sending…" : "Send Quotation"}
+            {pending === "send" ? t("orders.form.sending") : t("quotations.actions.send")}
           </Button>
         )}
         {status === "ACCEPTED" && !hasOrder && (
           <Button disabled={pending !== null} onClick={() => run("convert", () => convertQuotationToOrderAction(quotationId))}>
-            {pending === "convert" ? "Converting…" : "Convert to Order"}
+            {pending === "convert" ? t("quotations.actions.converting") : t("quotations.actions.convert")}
           </Button>
         )}
         {status === "ACCEPTED" && hasOrder && (
           <Button variant="outline" render={<Link href="/orders" />} nativeButton={false}>
-            View Order
+            {t("quotations.actions.viewOrder")}
           </Button>
         )}
         {EXPIRABLE.includes(status) && (
@@ -77,21 +79,21 @@ export function QuotationStatusActions({ quotationId, status, hasOrder }: Quotat
             disabled={pending !== null}
             onClick={() => run("expire", () => markQuotationExpiredAction(quotationId))}
           >
-            {pending === "expire" ? "Marking…" : "Mark Expired"}
+            {pending === "expire" ? t("quotations.actions.expiring") : t("quotations.actions.expire")}
           </Button>
         )}
         <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
           <AlertDialogTrigger render={<Button variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" />}>
             <Trash2 data-icon="inline-start" />
-            Delete
+            {t("common.delete")}
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete this Quotation?</AlertDialogTitle>
-              <AlertDialogDescription>Its line items will be permanently removed. Any Order already converted from it is unaffected.</AlertDialogDescription>
+              <AlertDialogTitle>{t("quotations.actions.deleteTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{t("quotations.actions.deleteBody")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 disabled={pending !== null}
@@ -101,7 +103,7 @@ export function QuotationStatusActions({ quotationId, status, hasOrder }: Quotat
                   return result;
                 })}
               >
-                {pending === "delete" ? "Deleting…" : "Delete"}
+                {pending === "delete" ? t("orders.cardMenu.deleting") : t("common.delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

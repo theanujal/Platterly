@@ -84,11 +84,11 @@ export function FilterableRows({
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} className="w-56 pl-9" />
+              <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} className="w-56 pl-9 [&:not(:lang(en))]:w-72" />
             </div>
             {statusOptions && statusOptions.length > 0 && (
               <Select items={{ ALL: t("allStatus"), ...Object.fromEntries(statusOptions.map((o) => [o.value, o.label])) }} value={status} onValueChange={(value) => setStatus(value ?? "ALL")}>
-                <SelectTrigger aria-label={t("filterByStatus")} className="w-44">
+                <SelectTrigger aria-label={t("filterByStatus")} className="w-44 [&:not(:lang(en))]:w-auto [&:not(:lang(en))]:min-w-44">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

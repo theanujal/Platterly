@@ -5,7 +5,6 @@ import en from "../../../../../packages/messages/en.json";
 import { areaMessages } from "@/i18n/client-messages";
 import { EnquiryLeadSource, QuotationStatus } from "@/generated/prisma/enums";
 import { WIZARD_STEPS } from "@/modules/menu-approvals/storefront-draft-constants";
-import { STATUS_LABEL as QUOTE_STATUS_LABEL } from "../../quotations/_components/quotation-display";
 import { ORDERS_NAMESPACES } from "../../orders/orders-namespaces";
 import { CUSTOMERS_NAMESPACES } from "../customers-namespaces";
 
@@ -31,8 +30,9 @@ describe("customers text (L2 area 6)", () => {
     expect(Object.keys(messages.leadSource).sort()).toEqual(Object.values(EnquiryLeadSource).sort());
   });
 
+  // The quotations page's former STATUS_LABEL, word for word (the page now reads this catalog).
   it("has a quotation-status catalog equal to the quotations page's labels", () => {
-    expect(messages.quotationStatus).toEqual(QUOTE_STATUS_LABEL);
+    expect(messages.quotationStatus).toEqual({ DRAFT: "Draft", SENT: "Sent", VIEWED: "Viewed", CHANGES_REQUESTED: "Changes Requested", ACCEPTED: "Accepted", REJECTED: "Rejected", EXPIRED: "Expired" });
     expect(Object.keys(messages.quotationStatus).sort()).toEqual(Object.values(QuotationStatus).sort());
   });
 

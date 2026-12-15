@@ -301,6 +301,8 @@ describe("Quotation CRUD (Chunk 10 Group 10.1 + item-picker parity, 2026-09-28)"
 
     // A Draft can't be recalled; once sent it can, and the customer's old link stops working.
     await expect(recallQuotation(org.id, quotation.id, actor.id)).rejects.toThrow(InvalidQuotationTransitionError);
+    // The English stays as it was; the key lets the action word it in the person's language (Languages L2).
+    await expect(recallQuotation(org.id, quotation.id, actor.id)).rejects.toMatchObject({ message: "Cannot recall a Quotation with status DRAFT.", key: "quotations.errors.cannotRecall", params: { status: "DRAFT" } });
     const { url } = await sendQuotation(org.id, quotation.id, actor.id);
     const token = url.split("/quote/")[1];
     expect(await resolveQuotationToken(token)).not.toBeNull();
@@ -508,6 +510,7 @@ describe("sendQuotation / getOrIssueQuotationLink (PRD §20's Draft -> Sent)", (
     await sendQuotation(org.id, quotation.id, actor.id);
 
     await expect(sendQuotation(org.id, quotation.id, actor.id)).rejects.toThrow(InvalidQuotationTransitionError);
+    await expect(sendQuotation(org.id, quotation.id, actor.id)).rejects.toMatchObject({ message: "Cannot send a Quotation with status SENT.", key: "quotations.errors.cannotSend", params: { status: "SENT" } });
   });
 
   it("is sendable again from CHANGES_REQUESTED", async () => {
@@ -544,6 +547,7 @@ describe("markQuotationExpired (admin escalation)", () => {
     await markQuotationExpired(org.id, quotation.id, actor.id);
 
     await expect(markQuotationExpired(org.id, quotation.id, actor.id)).rejects.toThrow(InvalidQuotationTransitionError);
+    await expect(markQuotationExpired(org.id, quotation.id, actor.id)).rejects.toMatchObject({ message: "Cannot mark a Quotation with status EXPIRED as Expired.", key: "quotations.errors.cannotExpire", params: { status: "EXPIRED" } });
   });
 });
 
@@ -621,6 +625,7 @@ describe("Customer token actions — accept/reject/request changes (PRD §20 dig
     await acceptQuotation(resolved.organizationId, resolved.quotationId);
 
     await expect(acceptQuotation(resolved.organizationId, resolved.quotationId)).rejects.toThrow(InvalidQuotationTransitionError);
+    await expect(acceptQuotation(resolved.organizationId, resolved.quotationId)).rejects.toMatchObject({ message: "This Quotation can no longer be acted on (status: ACCEPTED).", key: "quotations.errors.noLongerActionable", params: { status: "ACCEPTED" } });
   });
 
   it("resolveQuotationToken returns null for a bogus token", async () => {
@@ -768,6 +773,7 @@ describe("convertQuotationToOrder — item-picker parity (2026-09-28): real Meal
     const quotation = await createQuotation(org.id, { customerId: customer.id, eventStartDate: new Date(), eventEndDate: new Date() }, actor.id);
 
     await expect(convertQuotationToOrder(org.id, quotation.id, actor.id)).rejects.toThrow(InvalidQuotationTransitionError);
+    await expect(convertQuotationToOrder(org.id, quotation.id, actor.id)).rejects.toMatchObject({ message: "Only an Accepted Quotation can be converted to an Order.", key: "quotations.errors.onlyAccepted" });
   });
 
   it("a conversion that fails part-way can be retried, and the retry finishes the same order", async () => {
@@ -799,6 +805,7 @@ describe("convertQuotationToOrder — item-picker parity (2026-09-28): real Meal
 
     await convertQuotationToOrder(org.id, quotation.id, actor.id);
     await expect(convertQuotationToOrder(org.id, quotation.id, actor.id)).rejects.toThrow(/already been converted/);
+    await expect(convertQuotationToOrder(org.id, quotation.id, actor.id)).rejects.toMatchObject({ message: "This quotation has already been converted to an order.", key: "quotations.errors.alreadyConverted" });
     expect(await prisma.order.count({ where: { organizationId: org.id } })).toBe(1);
   });
 
@@ -829,5 +836,6 @@ describe("convertQuotationToOrder — item-picker parity (2026-09-28): real Meal
     await acceptQuotation(resolved.organizationId, resolved.quotationId);
 
     await expect(convertQuotationToOrder(org.id, quotation.id, actor.id)).rejects.toThrow(QuotationEventDatesRequiredError);
+    await expect(convertQuotationToOrder(org.id, quotation.id, actor.id)).rejects.toMatchObject({ message: "Set this Quotation's Event Start/End Date before converting it to an Order.", key: "quotations.errors.datesRequired" });
   });
 });
