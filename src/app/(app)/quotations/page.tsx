@@ -86,8 +86,8 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
       sortValues: { customer: quotation.customer.name, ...(showMoney ? { total: Number(quotation.total) } : {}), newest: quotation.createdAt.getTime() },
       card: (
         <div key={`card-${quotation.id}`} className="flex h-full flex-col gap-4 p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 basis-24 items-center gap-3">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <User className="size-5" />
               </div>
@@ -179,7 +179,7 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
       <PageBreadcrumb items={[{ label: t("shell.nav.dashboard"), href: "/dashboard" }, { label: t("quotations.list.title") }]} />
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{t("quotations.list.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("quotations.list.subtitle")}</p>

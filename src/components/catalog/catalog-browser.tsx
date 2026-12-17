@@ -286,7 +286,7 @@ export function CatalogBrowser({
             <SelectTrigger aria-label={t("filterBy", { label: filter.allLabel })} className={filter.className ?? "w-40"}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="w-auto min-w-(--anchor-width)">
               <SelectItem value="ALL">{filter.allLabel}</SelectItem>
               {filter.options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
@@ -313,7 +313,7 @@ export function CatalogBrowser({
               <SelectTrigger aria-label={t("sortBy")} className="w-40">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="w-auto min-w-(--anchor-width)">
                 {sortOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}

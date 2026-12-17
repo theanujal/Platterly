@@ -34,7 +34,7 @@ export function QuotationLockBanner({ quotationId, status }: { quotationId: stri
 
   return (
     <div role="status" className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-info/30 bg-info/10 p-4 text-sm" data-testid="quotation-locked-banner">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex min-w-0 flex-1 basis-32 items-start gap-3">
         <Lock className="mt-0.5 size-4 shrink-0 text-info" />
         <div>
           <p className="font-semibold">{text.title}</p>
