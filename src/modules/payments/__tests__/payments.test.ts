@@ -546,6 +546,24 @@ describe("one payment at a time per order (#123)", () => {
   });
 });
 
+describe("a customer who pays twice (two open checkouts)", () => {
+  it("both payments are kept, and the team is told the order got more than its total, once", async () => {
+    const { org, actor, order } = await makeOrderWithTotal(10000);
+    await prisma.member.create({ data: { id: crypto.randomUUID(), organizationId: org.id, userId: actor.id, role: "owner", createdAt: new Date() } });
+    // The link opened from email and from WhatsApp: each Pay click makes its own Razorpay order, and both get captured.
+    for (const id of ["order_dbl1", "order_dbl2"]) await recordPayment({ organizationId: org.id, orderId: order.id, amount: 10000, type: "FINAL", method: "UPI", source: "RAZORPAY", status: "PENDING", razorpayOrderId: id });
+    await confirmRazorpayPayment(org.id, "order_dbl1", "pay_dbl1", "upi", 1000000);
+    expect(await prisma.notification.count({ where: { organizationId: org.id, event: "payment.overpaid" } })).toBe(0); // the first payment is just paid in full
+    await confirmRazorpayPayment(org.id, "order_dbl2", "pay_dbl2", "upi", 1000000);
+    await confirmRazorpayPayment(org.id, "order_dbl2", "pay_dbl2", "upi", 1000000); // the webhook arrives again: no second warning
+
+    expect(await prisma.payment.count({ where: { orderId: order.id, status: "CONFIRMED" } })).toBe(2);
+    const warned = await prisma.notification.findMany({ where: { organizationId: org.id, event: "payment.overpaid", channel: "IN_APP" }, select: { payload: true } });
+    expect(warned).toHaveLength(1);
+    expect(warned[0]!.payload).toMatchObject({ textKey: "paymentOverpaid", title: "Paid more than the order total", message: expect.stringContaining("₹20,000") });
+  }, 20_000);
+});
+
 describe("money safety (issues 75, 79, 81, 86)", () => {
   it("a Razorpay retry after a failed attempt on the same order is still recorded (75)", async () => {
     const { org, order } = await makeOrderWithTotal(10000);

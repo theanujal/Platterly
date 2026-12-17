@@ -2105,6 +2105,10 @@
       "title": "உறுதிப்படுத்த வேண்டிய UPI கட்டணம்",
       "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} க்கு }}{amount} செலுத்தியதாகக் கூறுகிறார்."
     },
+    "paymentOverpaid": {
+      "title": "மொத்தத் தொகையை விட அதிகம் செலுத்தப்பட்டது",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} க்கு }}{paid} செலுத்தியுள்ளார், இது ஆர்டரின் மொத்தத் தொகை {total} ஐ விட அதிகம். இரண்டாவது கட்டணம் உள்ளதா எனப் பார்த்து, கூடுதல் தொகையைத் திருப்பிக் கொடுங்கள்."
+    },
     "staffAssigned": {
       "title": "நீங்கள் ஒரு நிகழ்வில் இருக்கிறீர்கள்",
       "message": "{eventDate, select, none {} other {{eventDate} அன்று }}{customerName} க்கான {orderNumber, select, none {{eventName}} other {{orderNumber}}} இல் நீங்கள் நியமிக்கப்பட்டுள்ளீர்கள். பொறுப்பு: {duty}."

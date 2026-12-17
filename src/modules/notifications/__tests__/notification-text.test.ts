@@ -39,6 +39,8 @@ const ROWS: [NotificationKey, TextParams, string, string][] = [
   ["paymentReceived", { customerName: A, amount: "₹12,500.00" }, "Payment received", "Asha Rao paid ₹12,500.00."],
   ["paymentUpiClaimed", { ...ORD, amount: "₹12,500.00" }, "UPI payment to confirm", "Asha Rao says they paid ₹12,500.00 for ORD-0001."],
   ["paymentUpiClaimed", { customerName: A, amount: "₹12,500.00" }, "UPI payment to confirm", "Asha Rao says they paid ₹12,500.00."],
+  ["paymentOverpaid", { ...ORD, paid: "₹25,000.00", total: "₹12,500.00" }, "Paid more than the order total", "Asha Rao has paid ₹25,000.00 for ORD-0001, more than the order total of ₹12,500.00. Check for a second payment and refund the extra."],
+  ["paymentOverpaid", { customerName: A, paid: "₹25,000.00", total: "₹12,500.00" }, "Paid more than the order total", "Asha Rao has paid ₹25,000.00, more than the order total of ₹12,500.00. Check for a second payment and refund the extra."],
   ["staffAssigned", { ...ORDEV, eventDate: "2031-12-23", duty: "DELIVERY" }, "You are on an event", "You are scheduled for ORD-0001 for Asha Rao on 23 Dec 2031 as Delivery."],
   ["staffAssigned", { ...WED, eventDate: "2031-12-22", duty: "EVENT_MANAGER" }, "You are on an event", "You are scheduled for Wedding for Asha Rao on 22 Dec 2031 as Event Manager."],
   ["staffAssigned", { ...WED, eventDate: "2031-12-22", duty: "KITCHEN" }, "You are on an event", "You are scheduled for Wedding for Asha Rao on 22 Dec 2031 as Kitchen."],
@@ -77,7 +79,7 @@ const ROWS: [NotificationKey, TextParams, string, string][] = [
 
 describe("notification text (L2 area 5)", () => {
   it("has every key under notifications in English, with a title and a message", () => {
-    expect(CORE_KEYS).toHaveLength(32);
+    expect(CORE_KEYS).toHaveLength(33);
     for (const key of CORE_KEYS) expect(Object.keys((en.notifications as Record<string, object>)[key]).sort(), key).toEqual(["message", "title"]);
     expect(Object.keys(en.notifications.duty)).toEqual(["EVENT_MANAGER", "KITCHEN", "SERVING", "DELIVERY", "SETUP", "STORE"]);
     // te kn ta ml hi: `npm run check:messages` lists every missing key (a missing translation is reported, not a failure).
@@ -137,6 +139,7 @@ const PINNED_ARGUMENTS: Record<string, string[]> = {
   quotationChangesRequested: ["customerName"],
   paymentReceived: ["amount", "customerName", "orderNumber"],
   paymentUpiClaimed: ["amount", "customerName", "orderNumber"],
+  paymentOverpaid: ["customerName", "orderNumber", "paid", "total"],
   staffAssigned: ["customerName", "duty", "eventDate", "eventName", "orderNumber"],
   taskAssigned: ["customerName", "dueDate", "eventName", "orderNumber", "taskTitle"],
   foodDispatched: ["customerName", "driverName", "eventName", "eventTitle", "orderNumber"],

@@ -2105,6 +2105,10 @@
       "title": "സ്ഥിരീകരിക്കേണ്ട UPI പേയ്‌മെന്റ്",
       "message": "{customerName} {orderNumber, select, none {} other {{orderNumber}-ന് }}{amount} അടച്ചതായി പറയുന്നു."
     },
+    "paymentOverpaid": {
+      "title": "ആകെ തുകയേക്കാൾ കൂടുതൽ അടച്ചു",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber}-ന് }}{paid} അടച്ചു, ഇത് ഓർഡറിന്റെ ആകെ തുകയായ {total}-നേക്കാൾ കൂടുതലാണ്. രണ്ടാമതൊരു പേയ്‌മെന്റ് ഉണ്ടോ എന്ന് നോക്കി, അധിക തുക തിരികെ നൽകുക."
+    },
     "staffAssigned": {
       "title": "നിങ്ങൾ ഒരു ഇവന്റിലുണ്ട്",
       "message": "{eventDate, select, none {} other {{eventDate}-ന് }}{customerName}-നുള്ള {orderNumber, select, none {{eventName}} other {{orderNumber}}}-ൽ നിങ്ങളെ നിയോഗിച്ചു. ചുമതല: {duty}."

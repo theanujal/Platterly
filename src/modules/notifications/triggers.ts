@@ -321,6 +321,20 @@ export function onPaymentActivity(organizationId: string, orderId: string, amoun
   });
 }
 
+/** The order's confirmed payments now add up to more than its total (a customer paid twice through two open checkouts): the team checks and refunds. In-app + push only (no email or WhatsApp template for it); each payment still sends its own "Payment received". */
+export function onOrderOverpaid(organizationId: string, orderId: string, paid: number, total: number) {
+  return safely("onOrderOverpaid", async () => {
+    const c = await loadOrderContext(organizationId, orderId);
+    await notifyTeam({
+      organizationId,
+      event: "payment.overpaid",
+      requires: "paymentDetails",
+      text: notificationText("paymentOverpaid", { customerName: c.customerName, orderNumber: c.orderNumber, paid: formatInr(paid), total: formatInr(total) }),
+      payload: emailPayload(c, { paid, total }),
+    });
+  });
+}
+
 // --- staffing, tasks and dispatch (Chunk 19) --------------------------------------------------------------
 
 /** In-app + push to one person (not the whole team): "you were scheduled", "a task is yours". */

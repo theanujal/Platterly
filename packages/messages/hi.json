@@ -2105,6 +2105,10 @@
       "title": "पुष्टि के लिए UPI भुगतान",
       "message": "{customerName} का कहना है कि उन्होंने {orderNumber, select, none {} other {{orderNumber} के लिए }}{amount} का भुगतान किया है।"
     },
+    "paymentOverpaid": {
+      "title": "कुल रकम से ज़्यादा भुगतान",
+      "message": "{customerName} ने {orderNumber, select, none {} other {{orderNumber} के लिए }}{paid} का भुगतान किया है, जो ऑर्डर की कुल रकम {total} से ज़्यादा है। दूसरा भुगतान देखें और अतिरिक्त रकम वापस करें।"
+    },
     "staffAssigned": {
       "title": "आप एक इवेंट पर हैं",
       "message": "आपको {eventDate, select, none {} other {{eventDate} को }}{customerName} के {orderNumber, select, none {{eventName}} other {{orderNumber}}} के लिए रखा गया है। ड्यूटी: {duty}।"

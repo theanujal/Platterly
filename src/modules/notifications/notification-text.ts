@@ -18,6 +18,7 @@ const OPTIONAL: Partial<Record<NotificationKey, string[]>> = {
   venueDetailsReceived: ["orderNumber"],
   paymentReceived: ["orderNumber"],
   paymentUpiClaimed: ["orderNumber"],
+  paymentOverpaid: ["orderNumber"],
   staffAssigned: ["orderNumber", "eventDate"],
   taskAssigned: ["orderNumber", "dueDate"],
   foodDispatched: ["orderNumber", "eventTitle", "driverName"],

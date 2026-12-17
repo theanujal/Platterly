@@ -2105,6 +2105,10 @@
       "title": "నిర్ధారించాల్సిన UPI చెల్లింపు",
       "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} కోసం }}{amount} చెల్లించామని చెబుతున్నారు."
     },
+    "paymentOverpaid": {
+      "title": "ఆర్డర్ మొత్తం కంటే ఎక్కువ చెల్లించారు",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} కోసం }}{paid} చెల్లించారు, ఇది ఆర్డర్ మొత్తం {total} కంటే ఎక్కువ. రెండో చెల్లింపు ఉందేమో చూసి, అదనపు మొత్తాన్ని తిరిగి ఇవ్వండి."
+    },
     "staffAssigned": {
       "title": "మీకు ఒక ఈవెంట్ ఉంది",
       "message": "{eventDate, select, none {} other {{eventDate}న }}{customerName} కోసం {orderNumber, select, none {{eventName}} other {{orderNumber}}}కి మిమ్మల్ని నియమించారు. డ్యూటీ: {duty}."

@@ -1,9 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
-import { onPaymentActivity } from "@/modules/notifications/triggers";
+import { onOrderOverpaid, onPaymentActivity } from "@/modules/notifications/triggers";
 import { sendReceiptForPayment } from "@/modules/invoices/invoice-send";
-import { completeConfirmedPayment, PaymentError, recordPayment } from "./payment";
+import { completeConfirmedPayment, orderBalance, PaymentError, recordPayment } from "./payment";
 import type { ResolvedPaymentLink } from "./payment-links";
 import { getRazorpayCredentials } from "./payment-settings";
 import { createRazorpayOrder } from "./razorpay";
@@ -67,6 +67,9 @@ export async function confirmRazorpayPayment(organizationId: string, razorpayOrd
   // The customer paid through the link, so they get the receipt without anyone clicking anything.
   await sendReceiptForPayment(organizationId, payment.id);
   await onPaymentActivity(organizationId, payment.orderId, Number(payment.amount), "received");
+  // Both payments are real money, so both stay; but the kitchen must hear it got more than the total, to refund (only this claiming call warns).
+  const { total, paid } = await orderBalance(organizationId, payment.orderId);
+  if (paid > total + 0.005) await onOrderOverpaid(organizationId, payment.orderId, paid, total);
   await audit({ organizationId, action: "payment.razorpay_confirmed", recordType: "Payment", recordId: payment.id, after: { amount: Number(payment.amount), razorpayPaymentId } });
   return prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
 }

@@ -2105,6 +2105,10 @@
       "title": "UPI payment to confirm",
       "message": "{customerName} says they paid {amount}{orderNumber, select, none {} other { for {orderNumber}}}."
     },
+    "paymentOverpaid": {
+      "title": "Paid more than the order total",
+      "message": "{customerName} has paid {paid}{orderNumber, select, none {} other { for {orderNumber}}}, more than the order total of {total}. Check for a second payment and refund the extra."
+    },
     "staffAssigned": {
       "title": "You are on an event",
       "message": "You are scheduled for {orderNumber, select, none {{eventName}} other {{orderNumber}}} for {customerName}{eventDate, select, none {} other { on {eventDate}}} as {duty}."

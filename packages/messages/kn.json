@@ -2105,6 +2105,10 @@
       "title": "ಖಚಿತಪಡಿಸಬೇಕಾದ UPI ಪಾವತಿ",
       "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} ಗಾಗಿ }}{amount} ಪಾವತಿಸಿರುವುದಾಗಿ ಹೇಳುತ್ತಾರೆ."
     },
+    "paymentOverpaid": {
+      "title": "ಒಟ್ಟು ಮೊತ್ತಕ್ಕಿಂತ ಹೆಚ್ಚು ಪಾವತಿಯಾಗಿದೆ",
+      "message": "{customerName} {orderNumber, select, none {} other {{orderNumber} ಗಾಗಿ }}{paid} ಪಾವತಿಸಿದ್ದಾರೆ, ಇದು ಆರ್ಡರ್‌ನ ಒಟ್ಟು ಮೊತ್ತ {total} ಕ್ಕಿಂತ ಹೆಚ್ಚು. ಎರಡನೇ ಪಾವತಿ ಇದೆಯೇ ಎಂದು ನೋಡಿ, ಹೆಚ್ಚುವರಿ ಮೊತ್ತವನ್ನು ಹಿಂದಿರುಗಿಸಿ."
+    },
     "staffAssigned": {
       "title": "ನೀವು ಒಂದು ಈವೆಂಟ್‌ನಲ್ಲಿದ್ದೀರಿ",
       "message": "{eventDate, select, none {} other {{eventDate} ರಂದು }}{customerName} ಅವರ {orderNumber, select, none {{eventName}} other {{orderNumber}}} ಗೆ ನಿಮ್ಮನ್ನು ನಿಯೋಜಿಸಲಾಗಿದೆ. ಕರ್ತವ್ಯ: {duty}."
