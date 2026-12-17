@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTranslator } from "use-intl";
 import { overlay, type Tree } from "../index";
-import { notificationLine } from "../notification-line";
+import { displayParams, notificationLine } from "../notification-line";
 import en from "../en.json";
 import hi from "../hi.json";
 import ta from "../ta.json";
@@ -67,5 +67,19 @@ describe("notificationLine", () => {
     for (const bad of ["20-12-2031", "x"]) {
       expect(notificationLine(t, "hi", { ...STORED, textKey: "orderNew", textParams: { ...ok, eventDate: bad } })).toEqual(STORED);
     }
+  });
+});
+
+describe("displayParams (the one copy the web text, pushes and the app share)", () => {
+  it("hi: date in hi-IN, duty code as the Hindi duty word, none and an unknown duty kept as they are", () => {
+    const t = translator("hi");
+    const date = new Intl.DateTimeFormat("hi-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date("2026-12-25T00:00:00Z"));
+    expect(displayParams(t, "hi", { eventDate: "2026-12-25", dueDate: "none", duty: "KITCHEN", customerName: "Ravi" })).toEqual({ eventDate: date, dueDate: "none", duty: t("notifications.duty.KITCHEN"), customerName: "Ravi" });
+    expect(t("notifications.duty.KITCHEN")).not.toBe("Kitchen");
+    expect(displayParams(t, "hi", { duty: "OTHER_DUTY" })).toEqual({ duty: "OTHER_DUTY" });
+  });
+
+  it("en: dates as 25 Dec 2026, duty as its English word", () => {
+    expect(displayParams(translator("en"), "en", { eventDate: "2026-12-25", duty: "EVENT_MANAGER" })).toEqual({ eventDate: "25 Dec 2026", duty: "Event Manager" });
   });
 });

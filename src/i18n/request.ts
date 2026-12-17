@@ -1,16 +1,10 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
-import { allowedLocales, overlay, type Tree } from "@platterly/messages";
+import { allowedLocales, fallbackFrom, overlay, type Tree } from "@platterly/messages";
 import en from "../../packages/messages/en.json";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db";
 import { localeForRequest } from "@/i18n/resolve";
-
-/** The English text for a key no catalog could format (never a blank or a raw key, unless English lacks it too). */
-function englishFor(path: string): string {
-  const found = path.split(".").reduce<string | Tree | undefined>((node, part) => (typeof node === "object" ? node[part] : undefined), en as Tree);
-  return typeof found === "string" ? found : path;
-}
 
 /**
  * The language of every Caterly page (languages plan, Part B; no locale in the URL). Signed-out pages (storefront, customer links, sign-in)
@@ -29,6 +23,7 @@ export default getRequestConfig(async () => {
     messages: overlay(en as Tree, translated),
     // The business runs in India; day-only dates are stored as UTC midnight and keep formatting with their own timeZone option.
     timeZone: "Asia/Kolkata",
-    getMessageFallback: ({ namespace, key }) => englishFor(namespace ? `${namespace}.${key}` : key),
+    // A key no catalog could format shows its English text, never a blank or a raw key.
+    getMessageFallback: fallbackFrom(en as Tree),
   };
 });

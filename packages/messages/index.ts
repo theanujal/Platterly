@@ -24,3 +24,15 @@ export function overlay(base: Tree, over: Tree): Tree {
   }
   return out;
 }
+
+/**
+ * The translator's `getMessageFallback` for a key no catalog could format: the text at that path in `base` (English), else the path
+ * itself (never a blank). One copy for the page translator (src/i18n/request.ts) and the one outside requests (src/i18n/translator.ts).
+ */
+export function fallbackFrom(base: Tree) {
+  return ({ namespace, key }: { namespace?: string; key: string }): string => {
+    const path = namespace ? `${namespace}.${key}` : key;
+    const found = path.split(".").reduce<string | Tree | undefined>((node, part) => (typeof node === "object" ? node[part] : undefined), base);
+    return typeof found === "string" ? found : path;
+  };
+}

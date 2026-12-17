@@ -3,18 +3,30 @@ import { getLocales } from "expo-localization";
 import { IntlProvider } from "use-intl";
 import { allowedLocales, overlay, type Locale, type Tree } from "../../../../packages/messages/index";
 import en from "../../../../packages/messages/en.json";
-import te from "../../../../packages/messages/te.json";
-import kn from "../../../../packages/messages/kn.json";
-import ta from "../../../../packages/messages/ta.json";
-import ml from "../../../../packages/messages/ml.json";
-import hi from "../../../../packages/messages/hi.json";
 import { useAuth } from "./auth";
 import { pickLocale } from "./locale";
 
 // Times show in the phone's own zone; day-only order dates are stored as UTC midnight, so screens format those with timeZone "UTC".
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const CATALOGS: Record<Locale, Tree> = { en: {}, te, kn, ta, ml, hi };
+/**
+ * The catalogs a release build ships: one per READY language besides English (none today). When a language joins READY, require its
+ * file here too; `i18n.test.ts` fails until it is.
+ */
+export const RELEASE_CATALOGS: Partial<Record<Locale, Tree>> = {};
+
+// Development builds get every draft. Metro folds `__DEV__` to false before it collects a release build's files, so these ~1 MB stay out of it.
+const DEV_CATALOGS: Partial<Record<Locale, Tree>> = __DEV__
+  ? {
+      te: require("../../../../packages/messages/te.json"),
+      kn: require("../../../../packages/messages/kn.json"),
+      ta: require("../../../../packages/messages/ta.json"),
+      ml: require("../../../../packages/messages/ml.json"),
+      hi: require("../../../../packages/messages/hi.json"),
+    }
+  : {};
+
+const CATALOGS: Partial<Record<Locale, Tree>> = { ...RELEASE_CATALOGS, ...DEV_CATALOGS };
 
 /** The languages this build offers: all 6 in development, the ready ones (English alone today) in a release build, as on the web. */
 export const APP_LOCALES = allowedLocales(!__DEV__);
@@ -31,7 +43,7 @@ export function useAppLocale(): Locale {
 /** Every screen's text in that language, laid over English so a key a draft lacks shows English, never a raw key. Sits inside AuthProvider. */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const locale = useAppLocale();
-  const messages = useMemo(() => overlay(en as Tree, CATALOGS[locale]), [locale]);
+  const messages = useMemo(() => overlay(en as Tree, CATALOGS[locale] ?? {}), [locale]);
   return (
     <IntlProvider locale={formatLocale(locale)} messages={messages} timeZone={timeZone}>
       {children}
