@@ -24,6 +24,8 @@ let baseUrl = "";
 let outboundSecret = "";
 let inboundSecret = "";
 let commands: { id: string | undefined; body: Record<string, unknown> }[] = [];
+/** Runs once when the next command arrives, before the product answers: lets a test change data while ops is mid-run. */
+let onNextCommand: (() => Promise<unknown>) | null = null;
 
 const businessId = () => `biz_${Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32)}`;
 
@@ -46,9 +48,14 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
-    req.on("end", () => {
+    req.on("end", async () => {
       // The cron also asks every product for library candidates (a GET with no body); only commands are recorded here.
       if (req.url === "/api/ops/commands") commands.push({ id: req.headers["x-platterly-event-id"] as string | undefined, body: JSON.parse(body) });
+      if (req.url === "/api/ops/commands" && onNextCommand) {
+        const hook = onNextCommand;
+        onNextCommand = null;
+        await hook();
+      }
       const reply = JSON.stringify({ ok: true, applied: true });
       res.writeHead(200, signedHeaders(inboundSecret, newId("command"), reply));
       res.end(reply);
@@ -64,6 +71,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clean();
   commands = [];
+  onNextCommand = null;
   const { secrets } = await registerProduct({ key: KEY, name: "Snap Test", baseUrl, actorUserId: null });
   outboundSecret = secrets.outbound;
   inboundSecret = secrets.inbound;
@@ -221,6 +229,31 @@ describe("subscriptions", () => {
     expect(await prisma.notification.count({ where: { productKey: KEY, kind: "plan.overdue" } })).toBe(1);
   });
 
+  it("a payment that lands while the sweep is busy with another business keeps that plan ACTIVE: the lock checks the row again", async () => {
+    const pro = await createPlan(planInput(), null);
+    const [a, b] = [await makeBusiness(), await makeBusiness()];
+    const subs = [await assignPlan({ businessId: a, productKey: KEY, planId: pro.id, actorUserId: null }), await assignPlan({ businessId: b, productKey: KEY, planId: pro.id, actorUserId: null })];
+    for (const [i, sub] of subs.entries()) {
+      await prisma.subscription.update({ where: { id: sub.id }, data: { currentPeriodEnd: new Date(Date.now() - 8 * DAY), razorpaySubscriptionId: `sub_race${i}`, autoPay: "ACTIVE" } });
+    }
+    // The race: while the sweep sends the first locked business's snapshot, an auto-pay charge renews the business it has not reached yet.
+    let paid = 0;
+    onNextCommand = async () => {
+      paid = (await prisma.subscription.updateMany({ where: { productKey: KEY, status: "ACTIVE" }, data: { currentPeriodEnd: new Date(Date.now() + 20 * DAY) } })).count;
+    };
+    commands = [];
+    const locked = await sweepExpired(new Date(), KEY);
+    expect(paid).toBe(1); // the payment really landed mid-sweep, on the business not yet locked
+
+    const after = await prisma.subscription.findMany({ where: { id: { in: subs.map((s) => s.id) } }, select: { businessId: true, status: true, autoPay: true } });
+    const lockedRow = after.find((s) => s.status === "LOCKED")!;
+    const renewed = after.find((s) => s.businessId !== lockedRow.businessId)!;
+    expect(locked).toBe(1);
+    expect(renewed).toMatchObject({ status: "ACTIVE", autoPay: "ACTIVE" }); // not locked, auto-pay not stopped
+    expect(await prisma.messageLog.count({ where: { productKey: KEY, businessId: renewed.businessId, template: "plan_locked" } })).toBe(0);
+    expect(commands.map((x) => (x.body.payload as { snapshot: { status: string } }).snapshot.status)).toEqual(["LOCKED"]);
+  });
+
   it("trial notices go out at 3 days and at 1 day, once each, and never for an ended, paid or far-off trial", async () => {
     const trial = await createPlan(planInput({ code: "trial", name: "Trial", isTrial: true, trialDurationDays: 30, priceMonthly: null, priceAnnual: null, entitlements: {} }), null);
     const [a, b, c] = [await makeBusiness(), await makeBusiness(), await makeBusiness()];
@@ -326,5 +359,26 @@ describe("snapshots", () => {
     const res = await cronGET(new Request(`http://127.0.0.1:3200/api/cron?product=${KEY}`, { headers: { authorization: "Bearer cron-6b-secret" } }));
     expect(await res.json()).toMatchObject({ locked: 1 });
     delete process.env.CRON_SECRET;
+  });
+
+  it("a second cron run while one is busy answers busy and does nothing", async () => {
+    process.env.CRON_SECRET = "cron-6b-secret";
+    try {
+      const { biz } = await subscribed();
+      await prisma.subscription.updateMany({ where: { businessId: biz, endDate: null }, data: { status: "TRIALING", trialEndsAt: new Date(Date.now() - DAY) } });
+      const call = () => cronGET(new Request(`http://127.0.0.1:3200/api/cron?product=${KEY}`, { headers: { authorization: "Bearer cron-6b-secret" } }));
+      // The first run is mid-sweep (waiting on the product's answer) when the server's next minute starts the second.
+      let second: unknown = null;
+      onNextCommand = async () => {
+        second = await (await call()).json();
+      };
+      commands = [];
+      const first = await (await call()).json();
+      expect(second).toEqual({ busy: true });
+      expect(first).toMatchObject({ locked: 1 });
+      expect(await prisma.auditLog.count({ where: { action: "subscription.locked", subject: biz } })).toBe(1);
+    } finally {
+      delete process.env.CRON_SECRET;
+    }
   });
 });

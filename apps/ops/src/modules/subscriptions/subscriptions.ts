@@ -69,12 +69,17 @@ export async function startTrial(businessId: string, productKey: string, now: Da
  * `productKey` limits the sweep to one product (the cron accepts it, and tests use it so they never touch real data).
  */
 export async function sweepExpired(now: Date = new Date(), productKey?: string): Promise<number> {
+  const isDue = { endDate: null, OR: [{ status: "TRIALING" as const, trialEndsAt: { lte: now } }, { status: "ACTIVE" as const, currentPeriodEnd: { lte: new Date(now.getTime() - PAID_GRACE_DAYS * DAY) } }] };
   const due = await prisma.subscription.findMany({
-    where: { endDate: null, ...(productKey ? { productKey } : {}), OR: [{ status: "TRIALING", trialEndsAt: { lte: now } }, { status: "ACTIVE", currentPeriodEnd: { lte: new Date(now.getTime() - PAID_GRACE_DAYS * DAY) } }] },
+    where: { ...isDue, ...(productKey ? { productKey } : {}) },
     select: { id: true, businessId: true, productKey: true, status: true, razorpaySubscriptionId: true, autoPay: true },
   });
+  let locked = 0;
   for (const sub of due) {
-    await prisma.subscription.update({ where: { id: sub.id }, data: { status: "LOCKED", ...(sub.razorpaySubscriptionId ? { autoPay: "CANCELLED" as const } : {}) } });
+    // Checked again in the write: a payment that lands after the read (the loop calls Razorpay and the product per row) has moved the period end, so the row no longer qualifies.
+    const { count } = await prisma.subscription.updateMany({ where: { id: sub.id, ...isDue }, data: { status: "LOCKED", ...(sub.razorpaySubscriptionId ? { autoPay: "CANCELLED" as const } : {}) } });
+    if (count === 0) continue;
+    locked += 1;
     // A locked kitchen is never charged by a late Razorpay retry: its auto-pay stops here, and it sets up again to come back.
     if (sub.razorpaySubscriptionId && sub.autoPay !== "CANCELLED") await stopAutoPay({ businessId: sub.businessId, productKey: sub.productKey, razorpaySubscriptionId: sub.razorpaySubscriptionId }, false);
     await audit({ actorUserId: null, action: "subscription.locked", subject: sub.businessId, detail: { productKey: sub.productKey, subscriptionId: sub.id } });
@@ -90,7 +95,7 @@ export async function sweepExpired(now: Date = new Date(), productKey?: string):
       await tellOwner({ businessId: sub.businessId, productKey: sub.productKey, template: "plan_locked", dedupeKey: `plan:${sub.id}:paused` });
     }
   }
-  return due.length;
+  return locked;
 }
 
 /**

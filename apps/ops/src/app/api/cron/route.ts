@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { prisma } from "@/lib/db";
 import { runDueCommands } from "@/modules/commands/outbox";
 import { runDueMessages } from "@/modules/messages/messages";
 import { syncNotices } from "@/modules/notices/notices";
@@ -29,6 +30,21 @@ function authorised(request: Request): boolean {
 async function run(request: Request) {
   if (!process.env.CRON_SECRET) return new Response("Not found", { status: 404 });
   if (!authorised(request)) return new Response("Unauthorized", { status: 401 });
+
+  // One run at a time, as catering's cron (#121): the server's curl gives up after 50 s but a slow run goes on, and the next
+  // minute's run would lock the same plans and call Razorpay again. The transaction only holds the lock; the jobs use the global
+  // client. pg_try_advisory_xact_lock is released on commit, rollback or connection loss, so no `finally`.
+  return prisma.$transaction(
+    async (tx) => {
+      const [{ locked }] = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtextextended('ops-cron', 0)) AS locked`;
+      if (!locked) return Response.json({ busy: true });
+      return runJobs(request);
+    },
+    { maxWait: 5_000, timeout: 15 * 60_000 },
+  );
+}
+
+async function runJobs(request: Request) {
   const now = new Date();
   const product = new URL(request.url).searchParams.get("product") ?? undefined;
   const locked = await sweepExpired(now, product);
