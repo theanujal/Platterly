@@ -11,6 +11,8 @@
  * - Lot, invoice number and notes are optional, with a length limit.
  */
 
+import { todayStartInZone } from "@/lib/time/timezone";
+
 export class ReceiptError extends Error {}
 
 /** Categories whose items track expiry by default when an item is created (the item's own "Tracks expiry" setting is what is enforced). */
@@ -59,6 +61,8 @@ export interface ReceiptHeaderCheck {
   today: Date;
   /** When the order was raised (any time on that day counts). */
   orderPlacedAt: Date;
+  /** The kitchen's zone, which decides the day the order was raised (India by default; never the server's clock zone). */
+  timeZone?: string;
   invoiceNumber?: string | null;
   notes?: string | null;
   idempotencyKey: string;
@@ -68,7 +72,7 @@ export function checkReceiptHeader(h: ReceiptHeaderCheck) {
   if (!h.idempotencyKey || h.idempotencyKey.length > 100) throw new ReceiptError("This receipt could not be identified. Close the window and try again.");
   if (Number.isNaN(h.receivedDate.getTime())) throw new ReceiptError("Enter the date the stock was received.");
   if (day(h.receivedDate) > day(h.today)) throw new ReceiptError("The received date cannot be in the future.");
-  if (day(h.receivedDate) < day(new Date(Date.UTC(h.orderPlacedAt.getFullYear(), h.orderPlacedAt.getMonth(), h.orderPlacedAt.getDate())))) {
+  if (day(h.receivedDate) < day(todayStartInZone(h.orderPlacedAt, h.timeZone))) {
     throw new ReceiptError("The received date cannot be before the order was raised.");
   }
   if ((h.invoiceNumber?.length ?? 0) > MAX_INVOICE_LENGTH) throw new ReceiptError(`The invoice number is too long (at most ${MAX_INVOICE_LENGTH} characters).`);

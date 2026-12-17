@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { StockBatchSource, StockBatchStatus } from "@/generated/prisma/enums";
 import { planFifo, type PlanBatch } from "./fifo-plan";
 import { round3 } from "@/modules/payments/payment-math";
+import { DEFAULT_TIME_ZONE, todayStartInZone } from "@/lib/time/timezone";
 
 /**
  * Stock batches: stock that arrived together at one cost and one expiry date (AJ, 2026-10-15).
@@ -41,9 +42,9 @@ export class InsufficientStockError extends Error {
 
 export class BatchError extends Error {}
 
-/** Today's calendar date at UTC midnight, the form `@db.Date` columns are compared in. */
-export function todayDate(now = new Date()): Date {
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+/** Today's calendar date in the kitchen's zone (India by default, never the server's own clock zone) at UTC midnight, the form `@db.Date` columns are compared in. */
+export function todayDate(now = new Date(), timeZone: string = DEFAULT_TIME_ZONE): Date {
+  return todayStartInZone(now, timeZone);
 }
 
 /** Expired once the day after the expiry date has begun; the expiry day itself is still usable. */

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { setKitchenRules } from "@/modules/kitchen/kitchen-rules";
 import { prisma } from "@/lib/db";
 import {
@@ -637,6 +637,34 @@ describe("listKitchenProductionBoard (Chunk 11 Group 11.5 redesign, AJ 2026-09-1
     expect(boardIds).not.toContain(tooFar.id); // outside the +2-day window
     expect(boardIds).toContain(completedInWindow.id); // DELIVERED is the 4th column (AJ, 2026-09-30)
     expect(boardIds).not.toContain(cancelledInWindow.id); // Cancelled is not the kitchen's concern
+  });
+
+  it("the window starts at the kitchen's today, whatever the server's clock zone", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    const eventType = await createEventType(org.id, { name: "Wedding" }, actor.id);
+    // Event dates are stored as UTC midnight of their day.
+    const lockedOn = async (phone: string, iso: string) => {
+      const { event } = await submitEventDetails(org.id, intakeInput(eventType.id, { phone, eventDate: new Date(Date.now() + 10 * 86_400_000) }));
+      const selection = await lockThroughWorkflow(org.id, event.id, actor.id);
+      await prisma.event.update({ where: { id: event.id }, data: { startDate: new Date(`${iso}T00:00:00Z`), endDate: new Date(`${iso}T00:00:00Z`) } });
+      return selection;
+    };
+    const yesterday = await lockedOn("2000000011", "2026-12-17");
+    const today = await lockedOn("2000000012", "2026-12-18");
+    const lastDay = await lockedOn("2000000013", "2026-12-20"); // today + the default 2 days
+    // 01:30 on 18 Dec in India; a UTC server still says the 17th.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T20:00:00Z"));
+    let ids: string[];
+    try {
+      ids = (await listKitchenProductionBoard(org.id)).map((s) => s.id);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(ids).toContain(today.id);
+    expect(ids).toContain(lastDay.id);
+    expect(ids).not.toContain(yesterday.id);
   });
 });
 

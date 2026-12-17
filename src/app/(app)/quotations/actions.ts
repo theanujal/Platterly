@@ -27,6 +27,8 @@ import { ensureOrderMenuSelection } from "@/modules/menu-approvals/approval-link
 import { getMenuPickerData, type MenuPickerData } from "@/modules/menus/menu";
 import type { OrderKind, MealType, FoodType, PricingMethod, ChildPricingType } from "@/generated/prisma/enums";
 import { numberField, stringField } from "@/lib/form-data";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { daysFromToday } from "@/modules/orders/event-date-rule";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -127,16 +129,10 @@ export async function getMenuForQuotationPickerAction(menuId: string): Promise<M
 // Quotation's event date is optional (early-stage sales artifact).
 const MIN_DAYS_BEFORE_EVENT = 2;
 
-function daysUntil(date: Date): number {
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfEvent = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return Math.round((startOfEvent.getTime() - startOfToday.getTime()) / 86_400_000);
-}
-
 async function assertEventDateAllowed(organizationId: string, eventStartDate: Date | null | undefined) {
   if (!eventStartDate) return;
-  if (daysUntil(eventStartDate) >= MIN_DAYS_BEFORE_EVENT) return;
+  // Counted from the kitchen's today, not the server's (the same day rule as orders, #159).
+  if (daysFromToday(eventStartDate, await getTenantTimeZone(organizationId)) >= MIN_DAYS_BEFORE_EVENT) return;
   const canBypass = await hasPermission({ orders: ["bypass_date_restriction"] }, organizationId);
   if (!canBypass) {
     throw new ValidationError(`Quotations can't normally be created or edited for an event less than ${MIN_DAYS_BEFORE_EVENT} days away. Ask an Owner.`, { key: "quotations.form.errors.tooSoon", params: { days: MIN_DAYS_BEFORE_EVENT } });

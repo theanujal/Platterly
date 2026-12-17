@@ -19,6 +19,15 @@ describe("receipt header rules", () => {
     expect(() => checkReceiptHeader(header({ notes: "x".repeat(1001) }))).toThrow(/notes/);
     expect(() => checkReceiptHeader(header({ receivedDate: new Date(Number.NaN) }))).toThrow(/date/);
   });
+  it("the day an order was raised is the kitchen's calendar day, whatever the server's clock zone", () => {
+    // 01:30 on 18 Dec in India is still 17 Dec on a UTC server: a delivery dated the 17th is before the order.
+    const raised = new Date("2026-12-17T20:00:00Z");
+    const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    expect(() => checkReceiptHeader(header({ orderPlacedAt: raised, receivedDate: at("2026-12-17"), today: at("2026-12-18") }))).toThrow(/before the order/);
+    expect(() => checkReceiptHeader(header({ orderPlacedAt: raised, receivedDate: at("2026-12-18"), today: at("2026-12-18") }))).not.toThrow();
+    // A kitchen in London raised it on the 17th.
+    expect(() => checkReceiptHeader(header({ orderPlacedAt: raised, receivedDate: at("2026-12-17"), today: at("2026-12-18"), timeZone: "Europe/London" }))).not.toThrow();
+  });
 });
 
 describe("receipt line rules", () => {

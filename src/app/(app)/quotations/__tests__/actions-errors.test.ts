@@ -21,6 +21,7 @@ vi.mock("@/lib/auth/require-session", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/db", () => ({ prisma: { quotation: { findFirst: stubs.findFirst } } }));
+vi.mock("@/lib/settings/timezone", () => ({ getTenantTimeZone: async () => "Asia/Kolkata" }));
 vi.mock("@/modules/notifications/triggers", () => ({ onQuotationConverted: async () => undefined }));
 vi.mock("@/modules/roles/keep-pricing", () => ({ DEFAULT_PRICING: {}, savedQuotationMealPrices: async () => new Map(), savedQuotationPricing: async () => ({}), withSavedMealPrices: (e: unknown) => e }));
 vi.mock("@/modules/roles/redact", () => ({ pickerWithoutPrices: (p: unknown) => p }));
@@ -120,6 +121,17 @@ describe("quotation form actions: errors in the person's language (Review Focus 
     expect(r.hi).toEqual({ ok: false, error: "2 दिन से कम दूर के कार्यक्रम का कोटेशन नहीं बनता। मालिक से कहें।" });
     stubs.hasPermission.mockResolvedValue(true);
     expect(await createQuotationAction(form({ ...OK_FORM, eventStartDate: "2026-12-16", eventEndDate: "2026-12-16" }))).toEqual({ ok: true });
+  });
+
+  it("counts the 2 days from the kitchen's today, whatever the server's clock zone", async () => {
+    // 01:30 on 16 Dec in India; a UTC server still says the 15th. An event on the 17th is 1 day away: refused.
+    vi.setSystemTime(new Date("2026-12-15T20:00:00Z"));
+    try {
+      expect(await createQuotationAction(form({ ...OK_FORM, eventStartDate: "2026-12-17", eventEndDate: "2026-12-17" }))).toEqual({ ok: false, error: "Quotations can't normally be created or edited for an event less than 2 days away. Ask an Owner." });
+      expect(await createQuotationAction(form({ ...OK_FORM, eventStartDate: "2026-12-18", eventEndDate: "2026-12-18" }))).toEqual({ ok: true });
+    } finally {
+      vi.setSystemTime(new Date("2026-12-15T10:00:00+05:30"));
+    }
   });
 
   it("a locked quotation", async () => {

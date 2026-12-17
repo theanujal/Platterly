@@ -7,6 +7,8 @@ import type { StaffDuty } from "@/generated/prisma/enums";
 import { isAnyStaffDuty, staffingStatus } from "./duty";
 import { onStaffAssigned } from "@/modules/notifications/triggers";
 import { bookingsOf } from "./availability";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { todayStartInZone } from "@/lib/time/timezone";
 
 export class StaffAssignmentError extends Error {}
 
@@ -111,10 +113,9 @@ export async function listEventAssignments(organizationId: string, eventId: stri
 
 /** Events in the next `days` days with who and how many each needs, so the kitchen team can see what still needs filling. */
 export async function listUpcomingSchedule(organizationId: string, days = 3) {
-  // Event dates are stored as calendar days at UTC midnight, so the window is today's calendar date in UTC terms too.
-  const now = new Date();
-  const start = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days + 1));
+  // Event dates are stored as calendar days at UTC midnight, so the window is the kitchen's today (not the server's) in UTC terms too.
+  const start = todayStartInZone(new Date(), await getTenantTimeZone(organizationId));
+  const end = new Date(start.getTime() + (days + 1) * 86_400_000);
   const events = await prisma.event.findMany({
     where: { organizationId, endDate: { gte: start }, startDate: { lt: end }, OR: [{ orderId: null }, { order: { status: { notIn: ["CANCELLED", "COMPLETED"] } } }] },
     orderBy: { startDate: "asc" },

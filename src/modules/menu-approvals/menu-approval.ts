@@ -570,6 +570,8 @@ export async function listMenuSelectionsForKitchen(organizationId: string, statu
 export { KITCHEN_PRODUCTION_STATUS_LABEL, KITCHEN_PRODUCTION_BOARD_STAGES } from "./kitchen-production-status";
 import { KITCHEN_PRODUCTION_BOARD_STAGES, cookQuantity } from "./kitchen-production-status";
 import { getKitchenRules } from "@/modules/kitchen/kitchen-rules";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { todayStartInZone } from "@/lib/time/timezone";
 
 // The board's "Menu name" (bell/utensils icon, AJ's reference screenshot)
 // comes from the Event Type's own assigned Menu(s), not from individual
@@ -606,10 +608,9 @@ export async function listKitchenProductionQueue(organizationId: string, product
  */
 export async function listKitchenProductionBoard(organizationId: string, locationId?: string | null) {
   const { daysBeforeEvent } = await getKitchenRules(organizationId);
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfWindow = new Date(startOfToday);
-  endOfWindow.setDate(endOfWindow.getDate() + daysBeforeEvent + 1); // exclusive upper bound: today + `daysBeforeEvent` full days
+  // The kitchen's today (not the server's clock zone), at UTC midnight like the stored event dates.
+  const startOfToday = todayStartInZone(new Date(), await getTenantTimeZone(organizationId));
+  const endOfWindow = new Date(startOfToday.getTime() + (daysBeforeEvent + 1) * 86_400_000); // exclusive upper bound: today + `daysBeforeEvent` full days
 
   return prisma.menuSelection.findMany({
     where: {

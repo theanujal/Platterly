@@ -227,6 +227,14 @@ describe("FIFO consumption", () => {
   });
 });
 
+describe("today is the kitchen's calendar day", () => {
+  it("whatever the server's clock zone: 01:30 on 18 Dec in India is the 18th, though a UTC server still says the 17th", () => {
+    const now = new Date("2026-12-17T20:00:00Z");
+    expect(todayDate(now).toISOString()).toBe("2026-12-18T00:00:00.000Z");
+    expect(todayDate(now, "Europe/London").toISOString()).toBe("2026-12-17T00:00:00.000Z");
+  });
+});
+
 describe("Expired and quarantined stock", () => {
   async function withBatches() {
     const ctx = await setup("Dairy");

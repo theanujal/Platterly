@@ -5,6 +5,7 @@ import { checkMoney, checkText } from "@/lib/validation";
 import type { PurchaseOrderStatus } from "@/generated/prisma/enums";
 import { sharedOrAt } from "@/modules/locations/scope";
 import { createBatch, todayDate } from "@/modules/inventory/batches";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { remainingQuantity, statusAfterReceipt } from "./po-math";
 import { checkReceiptHeader, checkReceiptLine } from "./receipt-rules";
 
@@ -166,7 +167,8 @@ export async function receiveStock(organizationId: string, id: string, input: Re
   const entries = input.lines.filter((l) => l.quantity > 0);
   if (entries.length === 0) throw new PurchaseOrderError("Enter a quantity for at least one item.");
   if (new Set(entries.map((l) => l.itemId)).size !== entries.length) throw new PurchaseOrderError("Each item can be listed only once.");
-  const today = todayDate();
+  const timeZone = await getTenantTimeZone(organizationId);
+  const today = todayDate(new Date(), timeZone);
 
   // What each line booked, for the audit entry: quantity, cost, the authorised extra and its reason, and the batch it made.
   const lineAudit: { inventoryId: string; item: string; quantity: number; unitCost: number; extraQuantity: number; extraReason: string | null; costNote: string | null; batchId: string }[] = [];
@@ -179,7 +181,7 @@ export async function receiveStock(organizationId: string, id: string, input: Re
       const done = await tx.goodsReceipt.findUnique({ where: { purchaseOrderId_idempotencyKey: { purchaseOrderId: id, idempotencyKey: input.idempotencyKey } }, select: { id: true } });
       if (done) return { number: po.number, status: po.status, receiptId: done.id, duplicate: true };
       if (po.status !== "ORDERED" && po.status !== "PARTIALLY_RECEIVED") throw new PurchaseOrderError("Stock can only be received on an order that has been placed.");
-      checkReceiptHeader({ receivedDate: input.receivedDate, today, orderPlacedAt: po.createdAt, invoiceNumber: input.invoiceNumber, notes: input.notes, idempotencyKey: input.idempotencyKey });
+      checkReceiptHeader({ receivedDate: input.receivedDate, today, orderPlacedAt: po.createdAt, timeZone, invoiceNumber: input.invoiceNumber, notes: input.notes, idempotencyKey: input.idempotencyKey });
 
       const receipt = await tx.goodsReceipt.create({
         data: { organizationId, purchaseOrderId: id, receivedDate: input.receivedDate, invoiceNumber: input.invoiceNumber?.trim() || null, notes: input.notes?.trim() || null, idempotencyKey: input.idempotencyKey, createdByUserId: actorUserId },

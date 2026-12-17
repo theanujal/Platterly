@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { createStaffMember, updateStaffMember, setStaffMemberActive, deleteStaffMember, listStaffMembers, StaffMemberError } from "@/modules/employees/staff-member";
 import { assignStaff, updateAssignment, removeAssignment, listEventAssignments, listAssignableMembers, listUpcomingSchedule, listManagerSuggestions, StaffAssignmentError } from "@/modules/employees/assignment";
@@ -27,6 +27,14 @@ const day = (offset: number) => {
   d.setDate(d.getDate() + offset);
   return d;
 };
+
+async function setupRaw() {
+  const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), name: "Staff Org", slug: `st-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() } });
+  orgIds.push(org.id);
+  const customer = await prisma.customer.create({ data: { organizationId: org.id, name: "Cust", phone: `+9198${Math.floor(10000000 + Math.random() * 89999999)}` } });
+  const eventType = await prisma.eventType.create({ data: { organizationId: org.id, name: "Wedding" } });
+  return { org, customer, eventType };
+}
 
 async function setup() {
   const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), name: "Staff Org", slug: `st-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() } });
@@ -160,6 +168,24 @@ describe("Staff members and scheduling (Chunk 19.2)", () => {
     expect(staffingStatus("Asha", { SERVING: 4 })).toBe("IN_PROGRESS");
     expect(staffingStatus("Asha", { KITCHEN: 2, SERVING: 4 })).toBe("COMPLETE");
     expect(staffingStatus("Asha", { KITCHEN: 2, SERVING: 4, SETUP: 0 })).toBe("COMPLETE");
+  });
+
+  it("the schedule starts at the kitchen's today, whatever the server's clock zone", async () => {
+    const { org, customer, eventType } = await setupRaw();
+    const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    const make = (iso: string) => prisma.event.create({ data: { organizationId: org.id, customerId: customer.id, eventTypeId: eventType.id, name: iso, startDate: at(iso), endDate: at(iso) } });
+    const yesterday = await make("2026-12-17");
+    const today = await make("2026-12-18");
+    // 01:30 on 18 Dec in India; a UTC server still says the 17th.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T20:00:00Z"));
+    try {
+      const ids = (await listUpcomingSchedule(org.id)).map((s) => s.id);
+      expect(ids).toContain(today.id);
+      expect(ids).not.toContain(yesterday.id);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the default window is 3 days, and the suggestions list team and active operational staff", async () => {
