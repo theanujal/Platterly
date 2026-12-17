@@ -4,10 +4,13 @@ import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/notifications/email/zeptomail";
 import { appSignInCodeEmail } from "@/lib/notifications/email/templates";
 import { sendWacrmMessage, wacrmConfig } from "@/lib/notifications/whatsapp/wacrm";
+import { isRateLimited } from "@/lib/rate-limit";
 
 const TTL_MINUTES = 10;
 const RESEND_AFTER_MS = 60_000;
 const MAX_ATTEMPTS = 5;
+/** New codes per email a day: the per-address limits do not stop someone who changes address each minute (5 guesses per code). */
+const CODES_PER_DAY = 10;
 /** Meta "authentication" template; WhatsApp is used only once it is approved and listed in WACRM_TEMPLATES_APPROVED (free text is dropped outside 24 h). */
 export const SIGN_IN_TEMPLATE = "caterly_sign_in_code";
 
@@ -21,7 +24,7 @@ const hashCode = (userId: string, code: string) => createHmac("sha256", process.
  * App sign-in, step 1 (mobile plan decision 1, revised 2026-11-30: a code by email and WhatsApp, no browser). Sends a 6-digit code to a person who is
  * active in at least one kitchen; for anyone else it does nothing, and the caller answers the same either way, so the app never reveals who has an
  * account. A second request within a minute sends nothing new (the code already sent stays valid).
- * Limits: per email (resend cooldown, 5 tries) here; per visitor address in the two routes and in Nginx (`/api/mobile/v1/auth/`).
+ * Limits: per email (resend cooldown, 5 tries, 10 new codes a day) here; per visitor address in the two routes and in Nginx (`/api/mobile/v1/auth/`).
  */
 export async function requestSignInCode(rawEmail: string, now = new Date()): Promise<void> {
   const email = normalise(rawEmail);
@@ -32,6 +35,8 @@ export async function requestSignInCode(rawEmail: string, now = new Date()): Pro
   const identifier = identifierFor(email);
   const existing = await prisma.verification.findFirst({ where: { identifier }, orderBy: { createdAt: "desc" } });
   if (existing && existing.expiresAt > now && now.getTime() - existing.createdAt.getTime() < RESEND_AFTER_MS) return;
+  // shortcut: in-memory, so a restart resets it and it holds for one app process only (as today); move to the DB or Redis if catering runs more than one.
+  if (isRateLimited(`mobile-code:${email}`, CODES_PER_DAY, 86_400_000, now.getTime())) return;
   await prisma.verification.deleteMany({ where: { identifier } });
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");

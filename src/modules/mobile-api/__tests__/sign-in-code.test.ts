@@ -70,6 +70,17 @@ describe("app sign-in by code: sending", () => {
     await requestSignInCode(user.email);
     expect(sent.emails).toHaveLength(1);
   });
+
+  it("sends at most 10 codes a day to one email, however far apart the requests are (fresh addresses each minute)", async () => {
+    const { user } = await person();
+    const start = Date.now();
+    // Past the 1-minute cooldown each time: without a per-email limit every request makes a new code and 5 more guesses.
+    for (let i = 0; i < 12; i++) await requestSignInCode(user.email, new Date(start + i * 61_000));
+    expect(sent.emails).toHaveLength(10);
+    // A day later the person can ask again.
+    await requestSignInCode(user.email, new Date(start + 86_400_000 + 12 * 61_000));
+    expect(sent.emails).toHaveLength(11);
+  });
 });
 
 describe("app sign-in by code: checking", () => {
