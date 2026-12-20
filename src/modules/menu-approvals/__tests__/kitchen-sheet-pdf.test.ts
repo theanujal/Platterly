@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { writeFileSync } from "node:fs";
 import { buildKitchenSheetPdf, type KitchenSheetInput, type KitchenSheetMeal } from "../kitchen-sheet-pdf";
 import { DEFAULT_KITCHEN_SHEET_TEXT, textToPoints } from "@/modules/kitchen/sheet-text";
+import { pdfTextLines } from "../../../../packages/contract/__tests__/pdf-text";
 
 const meal = (title: string, overrides: Partial<KitchenSheetMeal> = {}): KitchenSheetMeal => ({
   title,
@@ -44,6 +45,12 @@ const input = (meals: KitchenSheetMeal[], extra: Partial<KitchenSheetInput> = {}
 const text = (doc: ReturnType<typeof buildKitchenSheetPdf>) => Buffer.from(doc.output("arraybuffer")).toString("latin1");
 
 describe("kitchen sheet PDF", () => {
+  // Worldwide step 0: India's kitchen sheet locked as it is today (text, order and positions on the A4 page).
+  it("India lock: every line of a two-meal sheet is unchanged", () => {
+    const doc = buildKitchenSheetPdf(input([meal("Lunch"), meal("Dinner", { dayLabel: "Day 2" })]));
+    expect(pdfTextLines(doc.output("arraybuffer"))).toMatchSnapshot();
+  });
+
   it("leaves out Cook for when the kitchen wants 0% extra (#132)", () => {
     expect(text(buildKitchenSheetPdf(input([meal("Lunch", { cookFor: 60, extraPercent: 0 })])))).not.toContain("Cook for");
     const withExtra = text(buildKitchenSheetPdf(input([meal("Lunch", { cookFor: 66, extraPercent: 10 })])));

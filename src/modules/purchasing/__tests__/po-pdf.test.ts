@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { poPricing, renderPurchaseOrderPdf, type PoPdfSource } from "../po-pdf";
+import { pdfTextLines } from "../../../../packages/contract/__tests__/pdf-text";
 
 const base = (over: Partial<PoPdfSource> = {}): PoPdfSource => ({
   businessName: "Annapoorna Caterers",
@@ -21,6 +22,12 @@ const text = (po: PoPdfSource) => Buffer.from(renderPurchaseOrderPdf(po)).toStri
 const pages = (pdf: string) => (pdf.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
 
 describe("purchase order PDF", () => {
+  // Worldwide step 0: India's purchase order locked as it is today (Rs., Indian grouping, dates, A4 positions).
+  it("India lock: every line of a priced, part-received order is unchanged", () => {
+    const lines = [{ name: "Basmati Rice", unit: "kg", quantity: 120, receivedQuantity: 40, unitCost: 1234.5 }, { name: "Ghee", unit: "ltr", quantity: 15.5, receivedQuantity: 0, unitCost: 650 }];
+    expect(pdfTextLines(renderPurchaseOrderPdf(base({ status: "PARTIALLY_RECEIVED", lines })))).toMatchSnapshot();
+  });
+
   it("is a PDF with the branding, number, date, status, supplier, items, quantities, units and notes", () => {
     const pdf = text(base());
     expect(pdf.startsWith("%PDF")).toBe(true);

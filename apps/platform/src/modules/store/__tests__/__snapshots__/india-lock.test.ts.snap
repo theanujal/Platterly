@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`India lock: Platform money and date formatters > print exactly today's output 1`] = `
+{
+  "account": [
+    "₹0",
+    "₹7.50",
+    "₹999",
+    "₹60,000",
+    "₹1,21,558.14",
+    "₹12,34,567.89",
+  ],
+  "longDate": [
+    "18 Apr 2027",
+    "31 Dec 2026",
+    "—",
+  ],
+  "store": [
+    "₹0",
+    "₹7.50",
+    "₹999",
+    "₹60,000",
+    "₹1,21,558.14",
+    "₹12,34,567.89",
+  ],
+}
+`;

@@ -1,0 +1,263 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`report export sheets (Chunk 24) > India lock: the sales, finance, about and audit sheets are unchanged 1`] = `
+{
+  "about": {
+    "columns": [
+      "",
+      "",
+    ],
+    "rows": [
+      [
+        "Report",
+        "Sales report",
+      ],
+      [
+        "Kitchen",
+        "Bhandary's",
+      ],
+      [
+        "Location",
+        "All locations",
+      ],
+      [
+        "Period",
+        "2026-10-01 to 2026-10-31",
+      ],
+      [
+        "Made on",
+        "4 Oct 2026, 3:30 pm (India time)",
+      ],
+    ],
+    "title": "About this export",
+  },
+  "audit": [
+    {
+      "columns": [
+        "When (India time)",
+        "Who",
+        "What happened",
+        "Action code",
+        "Record",
+        "Record id",
+        "Changes",
+      ],
+      "rows": [
+        [
+          "5 Oct 2026, 12:30 am",
+          "Anoop",
+          "Order updated",
+          "order.update",
+          "Order",
+          "abc",
+          "Total: 45000 -> 50000",
+        ],
+      ],
+      "title": "Audit log",
+    },
+  ],
+  "finance": [
+    {
+      "columns": [
+        "Measure",
+        "Value",
+      ],
+      "rows": [
+        [
+          "Revenue (order totals, ₹)",
+          1000,
+        ],
+        [
+          "Expenses (₹)",
+          200,
+        ],
+        [
+          "Profit (₹)",
+          800,
+        ],
+        [
+          "Profit margin (%)",
+          80,
+        ],
+        [
+          "Owed to you (₹)",
+          500,
+        ],
+        [
+          "Orders with a balance",
+          1,
+        ],
+        [
+          "You owe suppliers (₹)",
+          300,
+        ],
+      ],
+      "title": "Finance summary",
+    },
+    {
+      "columns": [
+        "Month",
+        "Revenue (₹)",
+        "Expenses (₹)",
+        "Profit (₹)",
+      ],
+      "rows": [
+        [
+          "Oct 2026",
+          1000,
+          200,
+          800,
+        ],
+      ],
+      "title": "Revenue and expenses by month",
+    },
+    {
+      "columns": [
+        "Category",
+        "Amount (₹)",
+      ],
+      "rows": [
+        [
+          "Food",
+          200,
+        ],
+      ],
+      "title": "Expenses by category",
+    },
+    {
+      "columns": [
+        "Age",
+        "Amount (₹)",
+        "Orders",
+      ],
+      "rows": [
+        [
+          "Not yet due",
+          500,
+          1,
+        ],
+      ],
+      "title": "Receivables by age",
+    },
+    {
+      "columns": [
+        "Order",
+        "Customer",
+        "Event date",
+        "Balance (₹)",
+        "Kitchen",
+      ],
+      "rows": [
+        [
+          "ORD-1",
+          "Asha",
+          "2026-12-01",
+          500,
+          undefined,
+        ],
+      ],
+      "title": "Biggest balances",
+    },
+    {
+      "columns": [
+        "Age",
+        "Amount (₹)",
+      ],
+      "rows": [
+        [
+          "0-30 days",
+          300,
+        ],
+      ],
+      "title": "Payables by age",
+    },
+    {
+      "columns": [
+        "Supplier",
+        "Outstanding (₹)",
+        "Oldest unpaid (days)",
+      ],
+      "rows": [
+        [
+          "Fresh Mart",
+          300,
+          5,
+        ],
+      ],
+      "title": "Owed to suppliers",
+    },
+  ],
+  "sales": [
+    {
+      "columns": [
+        "Measure",
+        "Value",
+      ],
+      "rows": [
+        [
+          "Revenue (order totals, ₹)",
+          75000,
+        ],
+        [
+          "Orders (cancelled left out)",
+          2,
+        ],
+        [
+          "Average order value (₹)",
+          37500,
+        ],
+        [
+          "Confirmed orders",
+          1,
+        ],
+        [
+          "Confirmed order value (₹)",
+          45000,
+        ],
+        [
+          "Enquiries",
+          4,
+        ],
+        [
+          "Converted to an order",
+          2,
+        ],
+        [
+          "Conversion rate (%)",
+          50,
+        ],
+        [
+          "Quotations sent",
+          3,
+        ],
+        [
+          "Quotation value (₹)",
+          90000,
+        ],
+        [
+          "Accepted quotation value (₹)",
+          40000,
+        ],
+      ],
+      "title": "Sales summary",
+    },
+    {
+      "columns": [
+        "Month",
+        "Orders",
+        "Guests",
+        "Revenue (₹)",
+      ],
+      "rows": [
+        [
+          "Oct 2026",
+          2,
+          150,
+          75000,
+        ],
+      ],
+      "title": "Revenue by month",
+    },
+  ],
+}
+`;

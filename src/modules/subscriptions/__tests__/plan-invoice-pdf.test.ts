@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { renderPlanInvoicePdf, PRODUCT_NAME, type PlanInvoiceData } from "../plan-invoice-pdf";
+import { pdfTextLines } from "../../../../packages/contract/__tests__/pdf-text";
 
 const logo = new Uint8Array(readFileSync(path.join(process.cwd(), "public", "platterly-logo.png")));
 
@@ -33,6 +34,11 @@ const pdfText = (bytes: ArrayBuffer) => Buffer.from(bytes).toString("latin1");
 const pageCount = (bytes: ArrayBuffer) => (pdfText(bytes).match(/\/Type\s*\/Page\b/g) ?? []).length;
 
 describe("plan invoice PDF", () => {
+  // Worldwide step 0: India's plan invoice locked as it is today (GST split, Rs. amounts, A4 positions).
+  it("India lock: every line of a paid invoice is unchanged", () => {
+    expect(pdfTextLines(renderPlanInvoicePdf(base))).toMatchSnapshot();
+  });
+
   it("renders a one-page PDF for a normal paid invoice", () => {
     const bytes = renderPlanInvoicePdf(base);
     expect(pdfText(bytes).startsWith("%PDF")).toBe(true);

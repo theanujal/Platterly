@@ -72,4 +72,15 @@ describe("report export sheets (Chunk 24)", () => {
     const [sheet] = auditSheets([{ id: "1", createdAt: new Date("2026-10-04T10:00:00Z"), who: "Anoop", summary: "Order updated", action: "order.update", recordType: "Order", recordId: "abc", href: null, changes: [{ field: "Status", before: "Pending", after: "Approved" }] }]);
     expect(sheet.rows[0]).toEqual(["4 Oct 2026, 3:30 pm", "Anoop", "Order updated", "order.update", "Order", "abc", "Status: Pending -> Approved"]);
   });
+
+  // Worldwide step 0: India's report exports locked as they are today (₹ in the column names, India-time dates, numbers as numbers).
+  it("India lock: the sales, finance, about and audit sheets are unchanged", () => {
+    const now = new Date("2026-10-04T10:00:00Z");
+    expect({
+      sales: salesSheets(sales),
+      finance: financeSheets(finance, receivables, payables),
+      about: aboutSheet({ report: "Sales report", kitchen: "Bhandary's", location: null, from: new Date("2026-10-01"), to: new Date("2026-10-31"), now }),
+      audit: auditSheets([{ id: "1", createdAt: new Date("2026-10-04T19:00:00Z"), who: "Anoop", summary: "Order updated", action: "order.update", recordType: "Order", recordId: "abc", href: null, changes: [{ field: "Total", before: "45000", after: "50000" }] }]),
+    }).toMatchSnapshot();
+  });
 });

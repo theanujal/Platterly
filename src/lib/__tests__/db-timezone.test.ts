@@ -15,4 +15,17 @@ describe.skipIf(!process.env.DATABASE_URL)("the database connection agrees with 
     expect(rows[0].back.getTime()).toBe(sent.getTime());
     await prisma.$disconnect();
   });
+
+  // Scripts, psql and `prisma migrate deploy` open plain connections without the app's `-c timezone=UTC`, so the database itself must default to UTC
+  // (worldwide step 0); on an India-time database they stamped `now()` 5 hours 30 minutes late into these timestamp-without-time-zone columns.
+  it("defaults a plain connection (no options) to UTC", async () => {
+    const { Client } = await import("pg");
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      expect((await client.query<{ TimeZone: string }>("show timezone")).rows[0].TimeZone).toBe("UTC");
+    } finally {
+      await client.end();
+    }
+  });
 });
