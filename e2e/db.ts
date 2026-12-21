@@ -354,6 +354,41 @@ export async function seedOrderForBilling(email: string, total: number): Promise
 }
 
 /**
+ * Worldwide step 0 India lock (T0.5): one order with fixed amounts and dates, a GST invoice and an advance receipt, so the spec can check the exact
+ * India strings (Indian grouping, CGST + SGST lines, "16 Dec 2026" dates). Same numbers as the baseline seed (`sharat-docs/runs/2026-12-20-worldwide-baseline/seed-wwb.sql`).
+ * Removed with the kitchen by `cleanupOnboardingTestUser`.
+ */
+export async function seedIndiaLockOrder(email: string): Promise<{ orderId: string; invoiceId: string; receiptId: string }> {
+  const { orderId, organizationId } = await seedOrderForBilling(email, 125000);
+  const suffix = orderId.slice(4);
+  const [invoiceId, receiptId, paymentId] = [`inv_lock_${suffix}`, `rct_lock_${suffix}`, `pay_lock_${suffix}`];
+  await pool.query(
+    `UPDATE organization SET "gstNumber" = '29ABCDE1234F1Z5', "addressLine1" = '14, Residency Road', city = 'Bengaluru', state = 'Karnataka', "postalCode" = '560025', country = 'India', "gstShowOnInvoices" = true WHERE id = $1`,
+    [organizationId],
+  );
+  // 06:30 UTC is noon in India: the same calendar day in either zone.
+  await pool.query(`UPDATE "order" SET "eventStartDate" = '2026-12-16 06:30:00', "eventEndDate" = '2026-12-16 06:30:00', advance = 25000, balance = 100000, "paymentStatus" = 'PARTIALLY_PAID' WHERE id = $1`, [orderId]);
+  await pool.query(`UPDATE meal_plan_entry SET date = '2026-12-16 06:30:00' WHERE "orderId" = $1`, [orderId]);
+  await pool.query(
+    `INSERT INTO payment (id, "organizationId", "orderId", amount, type, method, status, source, "receivedAt", reference, "updatedAt") VALUES ($1, $2, $3, 25000, 'ADVANCE', 'UPI', 'CONFIRMED', 'MANUAL', '2026-12-16 06:30:00', 'UPI-123456', now())`,
+    [paymentId, organizationId, orderId],
+  );
+  const invoiceColumns = `id, "organizationId", "orderId", type, number, status, "issueDate", "dueDate", "customerName", "customerPhone", "businessName", "businessAddress", "businessGstNumber", "gstEnabled", "gstType", "gstRate", "taxableValue", cgst, sgst, igst, total, "receiptForPaymentId", "updatedAt"`;
+  await pool.query(
+    `INSERT INTO invoice (${invoiceColumns}) VALUES
+       ($1, $3, $4, 'INVOICE', 'INV-LOCK-1', 'PARTIALLY_PAID', '2026-12-16', '2026-12-31', 'Billing Customer', '+919800000901', 'India Lock Kitchen', '14, Residency Road, Bengaluru 560025', '29ABCDE1234F1Z5', true, 'CGST_SGST', 5, 119047.62, 2976.19, 2976.19, 0, 125000, NULL, now()),
+       ($2, $3, $4, 'RECEIPT', 'RCT-LOCK-1', 'PAID', '2026-12-16', NULL, 'Billing Customer', '+919800000901', 'India Lock Kitchen', '14, Residency Road, Bengaluru 560025', '29ABCDE1234F1Z5', true, 'CGST_SGST', 5, 23809.52, 595.24, 595.24, 0, 25000, $5, now())`,
+    [invoiceId, receiptId, organizationId, orderId, paymentId],
+  );
+  await pool.query(
+    `INSERT INTO invoice_item (id, "invoiceId", description, "hsnSac", quantity, rate, amount) VALUES
+       ($1, $3, 'Wedding lunch and dinner', '996334', 250, 452.38, 113095.24), ($2, $3, 'Live dosa counter', '996334', 1, 5952.38, 5952.38), ($4, $5, 'Advance', '996334', 1, 23809.52, 23809.52)`,
+    [`ii_lock1_${suffix}`, `ii_lock2_${suffix}`, invoiceId, `ii_lock3_${suffix}`, receiptId],
+  );
+  return { orderId, invoiceId, receiptId };
+}
+
+/**
  * Share order spec: an order whose menu the customer has already approved and whose venue form is in, so the customer's
  * link opens straight on the Confirmation page. Returns the approval link's token and the order id. The kitchen gets a
  * phone number so the shared page has something to show. Event 3 days away.

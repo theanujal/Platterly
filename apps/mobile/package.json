@@ -8,6 +8,7 @@
     "web": "expo start --web --port 8081",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "test:tz": "TZ=America/New_York jest",
     "lint": "expo lint"
   },
   "dependencies": {

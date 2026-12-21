@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:tz": "TZ=America/New_York vitest run",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "ops:create-staff": "node scripts/create-staff.mjs",
