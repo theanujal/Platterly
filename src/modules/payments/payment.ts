@@ -6,8 +6,15 @@ import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, round2 }
 import { longDate } from "@/modules/invoices/invoice-format";
 import type { PaymentMethod, PaymentSource, PaymentType } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { KeyedError } from "@/lib/errors";
 
-export class PaymentError extends Error {}
+// Keyed (Languages L2): `message` stays the English the mobile API and the customer's pages show; the web's actions word the key in the person's language.
+export class PaymentError extends KeyedError {}
+
+export function overBalanceError(balance: number) {
+  const amount = `₹${balance.toLocaleString("en-IN")}`;
+  return new PaymentError(`That is more than the balance of ${amount}.`, { key: "payments.errors.overBalance", params: { amount } });
+}
 
 /**
  * Re-derives an order's money fields from its CONFIRMED payments. Until an order has one, the
@@ -80,7 +87,7 @@ export async function getCustomerPaymentView(organizationId: string, orderId: st
  */
 export async function assertCustomerApproved(organizationId: string, orderId: string) {
   const order = await prisma.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { status: true } });
-  if (!customerHasApproved(order.status)) throw new PaymentError(PAYMENT_BLOCKED_TEXT);
+  if (!customerHasApproved(order.status)) throw new PaymentError(PAYMENT_BLOCKED_TEXT, { key: "payments.blocked" });
 }
 
 export interface RecordPaymentInput {
@@ -105,12 +112,12 @@ export interface RecordPaymentInput {
 /** A payment may only be filed under an invoice of the same kitchen and the same order (the id can come from a browser or the API). */
 export async function assertInvoiceOfOrder(organizationId: string, orderId: string, invoiceId: string | null | undefined) {
   if (!invoiceId) return;
-  if ((await prisma.invoice.count({ where: { id: invoiceId, organizationId, orderId } })) === 0) throw new PaymentError("That invoice doesn't belong to this order.");
+  if ((await prisma.invoice.count({ where: { id: invoiceId, organizationId, orderId } })) === 0) throw new PaymentError("That invoice doesn't belong to this order.", { key: "payments.errors.wrongInvoice" });
 }
 
 export async function recordPayment(input: RecordPaymentInput) {
   const amount = round2(input.amount);
-  if (!Number.isFinite(amount) || amount <= 0) throw new PaymentError("Enter an amount greater than zero.");
+  if (!Number.isFinite(amount) || amount <= 0) throw new PaymentError("Enter an amount greater than zero.", { key: "payments.errors.amountZero" });
   const source = input.source ?? "MANUAL";
   const status = input.status ?? (source === "UPI_QR" ? "PENDING" : "CONFIRMED");
   // One payment at a time per order: the balance check and the save share a lock on the order row, so two payments made at the
@@ -119,7 +126,7 @@ export async function recordPayment(input: RecordPaymentInput) {
     await lockOrder(tx, input.orderId);
     const { balance } = await orderBalance(input.organizationId, input.orderId);
     await assertInvoiceOfOrder(input.organizationId, input.orderId, input.invoiceId);
-    if (amount > balance + 0.005) throw new PaymentError(`That is more than the balance of ₹${balance.toLocaleString("en-IN")}.`);
+    if (amount > balance + 0.005) throw overBalanceError(balance);
     return tx.payment.create({
       data: {
         organizationId: input.organizationId,
@@ -209,14 +216,14 @@ export function parseStagedPayments(raw: string | null | undefined): StagedPayme
   try {
     list = JSON.parse(raw);
   } catch {
-    throw new PaymentError("The payments on this order could not be read. Please add them again.");
+    throw new PaymentError("The payments on this order could not be read. Please add them again.", { key: "payments.errors.unreadable" });
   }
-  if (!Array.isArray(list) || list.length > 20) throw new PaymentError("The payments on this order could not be read. Please add them again.");
+  if (!Array.isArray(list) || list.length > 20) throw new PaymentError("The payments on this order could not be read. Please add them again.", { key: "payments.errors.unreadable" });
   return list.map((item) => {
     const row = item as Partial<StagedPayment>;
     const amount = round2(Number(row.amount));
-    if (!Number.isFinite(amount) || amount <= 0) throw new PaymentError("Enter an amount greater than zero for each payment.");
-    if (!STAGED_TYPES.includes(row.type as PaymentType) || !ADVANCE_METHODS.includes(row.method as PaymentMethod)) throw new PaymentError("Choose a payment type and method for each payment.");
+    if (!Number.isFinite(amount) || amount <= 0) throw new PaymentError("Enter an amount greater than zero for each payment.", { key: "payments.errors.amountZeroEach" });
+    if (!STAGED_TYPES.includes(row.type as PaymentType) || !ADVANCE_METHODS.includes(row.method as PaymentMethod)) throw new PaymentError("Choose a payment type and method for each payment.", { key: "payments.errors.typeMethodEach" });
     const receivedAt = typeof row.receivedAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.receivedAt) ? row.receivedAt : undefined;
     return { amount, type: row.type as PaymentType, method: row.method as PaymentMethod, receivedAt, reference: typeof row.reference === "string" ? row.reference.slice(0, 80) : undefined, sendReceipt: row.sendReceipt === true };
   });
@@ -251,16 +258,16 @@ export async function confirmPayment(organizationId: string, paymentId: string, 
     await completeConfirmedPayment(organizationId, payment);
     return payment;
   }
-  if (payment.status !== "PENDING") throw new PaymentError("Only a payment that is awaiting confirmation can be confirmed.");
+  if (payment.status !== "PENDING") throw new PaymentError("Only a payment that is awaiting confirmation can be confirmed.", { key: "payments.errors.notAwaitingConfirm" });
   // Razorpay rows are confirmed by Razorpay alone; a PENDING one is a checkout that may never have been paid.
-  if (payment.source !== "UPI_QR") throw new PaymentError("Only a UPI payment the customer reported can be confirmed here.");
+  if (payment.source !== "UPI_QR") throw new PaymentError("Only a UPI payment the customer reported can be confirmed here.", { key: "payments.errors.notUpiConfirm" });
   // Same order-row lock as recordPayment (#123). Two people clicking Confirm at once: only the one that flips PENDING goes on to the receipt and audit.
   const claimed = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, payment.orderId);
     // Someone else confirmed it while we waited for the lock: their payment is already in the balance, so don't check it again.
     if ((await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { status: true } })).status !== "PENDING") return { count: 0 };
     const { balance } = await orderBalance(organizationId, payment.orderId);
-    if (Number(payment.amount) > balance + 0.005) throw new PaymentError("Confirming this would take the order past what it owes.");
+    if (Number(payment.amount) > balance + 0.005) throw new PaymentError("Confirming this would take the order past what it owes.", { key: "payments.errors.confirmOverBalance" });
     return tx.payment.updateMany({ where: { id: paymentId, organizationId, status: "PENDING" }, data: { status: "CONFIRMED", confirmedAt: new Date() } });
   });
   if (claimed.count === 0) {
@@ -274,8 +281,8 @@ export async function confirmPayment(organizationId: string, paymentId: string, 
 
 export async function rejectPayment(organizationId: string, paymentId: string, actorUserId?: string) {
   const payment = await prisma.payment.findFirstOrThrow({ where: { id: paymentId, organizationId } });
-  if (payment.status !== "PENDING") throw new PaymentError("Only a payment that is awaiting confirmation can be rejected.");
-  if (payment.source !== "UPI_QR") throw new PaymentError("Only a UPI payment the customer reported can be rejected here.");
+  if (payment.status !== "PENDING") throw new PaymentError("Only a payment that is awaiting confirmation can be rejected.", { key: "payments.errors.notAwaitingReject" });
+  if (payment.source !== "UPI_QR") throw new PaymentError("Only a UPI payment the customer reported can be rejected here.", { key: "payments.errors.notUpiReject" });
   const claimed = await prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: "PENDING" }, data: { status: "FAILED" } });
   if (claimed.count === 0) return;
   await audit({ organizationId, actorUserId, action: "payment.reject", recordType: "Payment", recordId: paymentId });

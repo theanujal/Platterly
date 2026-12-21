@@ -14,6 +14,7 @@ import { PaymentRowView, PaymentSummaryCard, PaymentsListCard, RecordPaymentDial
  */
 export function DraftPaymentsPanel({ total, payments, onChange }: { total: number; payments: StagedPaymentDraft[]; onChange: (payments: StagedPaymentDraft[]) => void }) {
   const t = useTranslations("orders.form.payments");
+  const tp = useTranslations("payments.source");
   const [open, setOpen] = useState(false);
   const paid = payments.reduce((sum, p) => sum + p.amount, 0);
   const balance = Math.max(Math.round((total - paid) * 100) / 100, 0);
@@ -45,7 +46,7 @@ export function DraftPaymentsPanel({ total, payments, onChange }: { total: numbe
             type={payment.type}
             method={payment.method}
             receivedAt={payment.receivedAt}
-            sourceText={payment.sendReceipt ? "receipt will be sent" : "recorded by the team"}
+            sourceText={payment.sendReceipt ? tp("staged") : tp("MANUAL")}
             reference={payment.reference || null}
             trailing={
               <Button type="button" variant="ghost" size="icon-sm" aria-label={t("removeAria", { amount: payment.amount })} onClick={() => onChange(payments.filter((p) => p.key !== payment.key))}>

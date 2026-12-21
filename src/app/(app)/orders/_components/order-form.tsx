@@ -556,14 +556,14 @@ export function OrderForm({
   });
   const perHead = (charge: number, count: number) => t("summary.perHead", { count, amount: inrPlain(count > 0 ? charge / count : 0) });
   const priceLines: OrderPriceLine[] = [
-    { label: t("summary.meals"), amount: mealsSubtotal },
-    ...(mealItemsSubtotal > 0 ? [{ label: t("summary.extras"), amount: mealItemsSubtotal }] : []),
-    ...(below5Count > 0 ? [{ label: tf("childBelow5"), detail: childBelow5Charge > 0 ? perHead(childBelow5Charge, below5Count) : t("summary.noCharge", { count: below5Count }), amount: childBelow5Charge }] : []),
-    ...(child5To10Count > 0 ? [{ label: tf("child5To10"), detail: child5To10Charge > 0 ? perHead(child5To10Charge, child5To10Count) : t("summary.noCharge", { count: child5To10Count }), amount: child5To10Charge }] : []),
-    ...(transportationCostNum > 0 ? [{ label: t("summary.transportation"), detail: values.transportationMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.transportationCost }) : undefined, amount: transportationCostNum }] : []),
-    ...(otherChargesNum > 0 ? [{ label: t("summary.otherCharges"), detail: values.otherChargesMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.otherCharges }) : undefined, amount: otherChargesNum }] : []),
+    { label: t("summary.meals"), amount: mealsSubtotal, icon: "meals" },
+    ...(mealItemsSubtotal > 0 ? [{ label: t("summary.extras"), amount: mealItemsSubtotal, icon: "meals" as const }] : []),
+    ...(below5Count > 0 ? [{ label: tf("childBelow5"), detail: childBelow5Charge > 0 ? perHead(childBelow5Charge, below5Count) : t("summary.noCharge", { count: below5Count }), amount: childBelow5Charge, icon: "children" as const }] : []),
+    ...(child5To10Count > 0 ? [{ label: tf("child5To10"), detail: child5To10Charge > 0 ? perHead(child5To10Charge, child5To10Count) : t("summary.noCharge", { count: child5To10Count }), amount: child5To10Charge, icon: "children" as const }] : []),
+    ...(transportationCostNum > 0 ? [{ label: t("summary.transportation"), detail: values.transportationMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.transportationCost }) : undefined, amount: transportationCostNum, icon: "transport" as const }] : []),
+    ...(otherChargesNum > 0 ? [{ label: t("summary.otherCharges"), detail: values.otherChargesMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.otherCharges }) : undefined, amount: otherChargesNum, icon: "other" as const }] : []),
     ...customChargeLines.map((c) => ({ label: c.label, detail: c.mode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: String(c.rate) }) : undefined, amount: c.amount })),
-    ...(discountNum > 0 ? [{ label: t("summary.discount"), detail: values.discountMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.discount }) : undefined, amount: discountNum, negative: true }] : []),
+    ...(discountNum > 0 ? [{ label: t("summary.discount"), detail: values.discountMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.discount }) : undefined, amount: discountNum, negative: true, icon: "discount" as const }] : []),
   ];
 
   function buildFormData(): FormData {

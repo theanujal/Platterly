@@ -103,7 +103,9 @@ describe("GET /api/mobile/v1/orders/:id (the payments panel)", () => {
 describe("POST /api/mobile/v1/orders/:id/payments (record a payment)", () => {
   it("records a cash payment through the shared change: the order's balance follows, a receipt is issued", async () => {
     const k = await kitchen();
-    const res = await record(await person(k.org.id, "accounts"), k.overdue.id, { amount: 1500, type: "PARTIAL", method: "CASH", receivedAt: "2026-11-30", reference: " cash at venue " });
+    const accounts = await person(k.org.id, "accounts");
+    await prisma.user.updateMany({ where: { id: { in: userIds } }, data: { locale: "hi" } }); // a Hindi user still gets English (Task 6)
+    const res = await record(accounts, k.overdue.id, { amount: 1500, type: "PARTIAL", method: "CASH", receivedAt: "2026-11-30", reference: " cash at venue " });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ message: "Payment recorded." });
     const payment = await prisma.payment.findFirstOrThrow({ where: { orderId: k.overdue.id, amount: 1500 }, include: { receipt: true } });
@@ -124,6 +126,8 @@ describe("POST /api/mobile/v1/orders/:id/payments (record a payment)", () => {
   it("refuses (422) a bad type or method, a bad date, more than the balance, and an order the customer hasn't approved; writes nothing", async () => {
     const k = await kitchen();
     const owner = await person(k.org.id, "owner");
+    // A Hindi user: the app's API still answers in today's English (Languages L2 invoices, Task 6); the app words its own errors.
+    await prisma.user.updateMany({ where: { id: { in: userIds } }, data: { locale: "hi" } });
     const refused = async (body: unknown, message: string) => {
       const res = await record(owner, k.overdue.id, body);
       expect(res.status).toBe(422);

@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Search, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ViewToggle } from "@/components/catalog/view-toggle";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -203,6 +203,8 @@ export function CatalogBrowser({
   richList = false,
 }: CatalogBrowserProps) {
   const t = useTranslations("common.catalog");
+  // Indic words run longer: outside English list headers may wrap. (The sort box grows past 160 px for any long label, English "Longest Overdue First" too.)
+  const english = useLocale() === "en";
   const [view, setView] = useState<"grid" | "list">(defaultView);
   const [query, setQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
@@ -310,7 +312,7 @@ export function CatalogBrowser({
                 resetPage();
               }}
             >
-              <SelectTrigger aria-label={t("sortBy")} className="w-40">
+              <SelectTrigger aria-label={t("sortBy")} className="w-auto max-w-full min-w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="w-auto min-w-(--anchor-width)">
@@ -353,7 +355,7 @@ export function CatalogBrowser({
               <TableHeader className={richList ? "bg-muted" : undefined}>
                 <TableRow>
                   {columns.map((column, index) => {
-                    const headClassName = richList ? "h-12 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase" : undefined;
+                    const headClassName = richList ? `h-12 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase${english ? "" : " whitespace-normal"}` : undefined;
                     return index === columns.length - 1 ? (
                       <TableHead key={column} className={headClassName}>
                         <span className="sr-only">{column}</span>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Download, Receipt, Send } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { IconInput } from "@/components/ui/icon-input";
@@ -12,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cancelInvoiceAction, createInvoiceAction, sendInvoiceAction } from "../actions";
 
 export function InvoiceHeaderActions({ invoiceId, type, canSend, canCancel, cancellable }: { invoiceId: string; type: "INVOICE" | "RECEIPT"; canSend: boolean; canCancel: boolean; cancellable: boolean }) {
+  const t = useTranslations("invoices.actions");
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -29,17 +31,17 @@ export function InvoiceHeaderActions({ invoiceId, type, canSend, canCancel, canc
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" size="md" render={<a href={`/invoices/${invoiceId}/pdf`} download />} nativeButton={false}>
           <Download />
-          Download PDF
+          {t("downloadPdf")}
         </Button>
         {canSend && (
-          <Button type="button" variant="outline" size="md" disabled={pending} onClick={() => run(() => sendInvoiceAction(invoiceId), "Sent.")}>
+          <Button type="button" variant="outline" size="md" disabled={pending} onClick={() => run(() => sendInvoiceAction(invoiceId), t("sent"))}>
             <Send />
-            {type === "RECEIPT" ? "Send Receipt" : "Send Invoice"}
+            {type === "RECEIPT" ? t("sendReceipt") : t("sendInvoice")}
           </Button>
         )}
         {canCancel && cancellable && type === "INVOICE" && (
-          <Button type="button" variant="outline" size="md" className="text-destructive" disabled={pending} onClick={() => run(() => cancelInvoiceAction(invoiceId), "Invoice cancelled.")}>
-            Cancel Invoice
+          <Button type="button" variant="outline" size="md" className="text-destructive" disabled={pending} onClick={() => run(() => cancelInvoiceAction(invoiceId), t("cancelled"))}>
+            {t("cancel")}
           </Button>
         )}
       </div>
@@ -54,6 +56,8 @@ export function InvoiceHeaderActions({ invoiceId, type, canSend, canCancel, canc
 
 /** "Create Invoice" on the Order page. GST fields only appear when the kitchen has GST on its invoices. */
 export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defaultGstType = "CGST_SGST", defaultGstRate = 5 }: { orderId: string; gstEnabled: boolean; defaultDueDate: string; defaultGstType?: string; defaultGstRate?: number }) {
+  const t = useTranslations("payments.create");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [gstType, setGstType] = useState(defaultGstType);
@@ -76,38 +80,38 @@ export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defau
     <>
       <Button type="button" variant="outline" size="md" onClick={() => setOpen(true)}>
         <Receipt />
-        Create Invoice
+        {t("button")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Create Invoice</DialogTitle>
-            <DialogDescription>The invoice lists this order&apos;s items and always totals the order amount.</DialogDescription>
+            <DialogTitle className="text-lg font-semibold">{t("title")}</DialogTitle>
+            <DialogDescription>{t("description")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="inv-due">Due date</Label>
+              <Label htmlFor="inv-due">{t("due")}</Label>
               <IconInput icon={Check} id="inv-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
             {gstEnabled && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="inv-gst-type">GST type</Label>
-                  <Select items={{ CGST_SGST: "CGST + SGST", IGST: "IGST" }} value={gstType} onValueChange={(v) => setGstType(v ?? gstType)}>
+                  <Label htmlFor="inv-gst-type">{t("gstType")}</Label>
+                  <Select items={{ CGST_SGST: t("gstTypes.CGST_SGST"), IGST: t("gstTypes.IGST") }} value={gstType} onValueChange={(v) => setGstType(v ?? gstType)}>
                     <SelectTrigger id="inv-gst-type" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="CGST_SGST">CGST + SGST</SelectItem>
-                      <SelectItem value="IGST">IGST</SelectItem>
+                      <SelectItem value="CGST_SGST">{t("gstTypes.CGST_SGST")}</SelectItem>
+                      <SelectItem value="IGST">{t("gstTypes.IGST")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="inv-gst-rate">GST rate (%)</Label>
+                  <Label htmlFor="inv-gst-rate">{t("gstRate")}</Label>
                   <IconInput icon={Check} id="inv-gst-rate" type="number" min={0} max={28} step="0.5" value={gstRate} onChange={(e) => setGstRate(e.target.value)} />
                 </div>
-                <p className="text-xs text-muted-foreground sm:col-span-2">Your prices include GST, so it is shown inside the total, not added on top.</p>
+                <p className="text-xs text-muted-foreground sm:col-span-2">{t("gstNote")}</p>
               </div>
             )}
             {error && (
@@ -118,10 +122,10 @@ export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defau
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button type="button" disabled={pending} onClick={submit}>
-              {pending ? "Creating…" : "Create Invoice"}
+              {pending ? t("creating") : t("button")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -132,15 +136,16 @@ export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defau
 
 /** Once an order has an invoice: a Download invoice button (the PDF), and a small link to the invoice page itself. */
 export function OpenInvoiceLink({ invoiceId, number }: { invoiceId: string; number: string }) {
+  const t = useTranslations("payments.open");
   return (
     <>
       <Button variant="outline" size="md" render={<a href={`/invoices/${invoiceId}/pdf`} download />} nativeButton={false}>
         <Download />
-        Download invoice
+        {t("download")}
       </Button>
       <Link href={`/invoices/${invoiceId}`} className="mt-1.5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline">
         <Receipt className="size-3.5" />
-        View {number}
+        {t("view", { number })}
       </Link>
     </>
   );

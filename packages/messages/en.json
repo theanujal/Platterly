@@ -2481,5 +2481,295 @@
         "events": "{count, plural, one {{n} event} other {{n} events}}"
       }
     }
+  },
+  "invoices": {
+    "meta": {
+      "list": "Invoices — Caterly",
+      "detail": "Invoice — Caterly",
+      "overdue": "Overdue Payments — Caterly"
+    },
+    "list": {
+      "title": "Invoices",
+      "subtitle": "Invoices and receipts for your orders. Create an invoice from an order, then record or collect the payment.",
+      "columns": {
+        "number": "Number",
+        "type": "Type",
+        "customer": "Customer",
+        "order": "Order",
+        "amount": "Amount",
+        "due": "Due",
+        "status": "Status"
+      },
+      "sort": {
+        "newest": "Newest First",
+        "customer": "Customer (A–Z)",
+        "amountHigh": "Amount (High–Low)"
+      },
+      "filter": {
+        "all": "All",
+        "INVOICE": "Invoices",
+        "RECEIPT": "Receipts"
+      },
+      "search": "Search by number, customer or order…",
+      "empty": "No invoices yet. Open an order and choose Create Invoice.",
+      "amount": "Amount",
+      "received": "Payment received",
+      "paid": "{amount} paid",
+      "pending": "{amount} pending",
+      "onReceipt": "On receipt"
+    },
+    "detail": {
+      "for": "For {order} · {customer}",
+      "thisOrder": "this order"
+    },
+    "actions": {
+      "downloadPdf": "Download PDF",
+      "sendInvoice": "Send Invoice",
+      "sendReceipt": "Send Receipt",
+      "cancel": "Cancel Invoice",
+      "sent": "Sent.",
+      "cancelled": "Invoice cancelled."
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "SENT": "Sent",
+      "PARTIALLY_PAID": "Partially Paid",
+      "PAID": "Paid",
+      "OVERDUE": "Overdue",
+      "CANCELLED": "Cancelled"
+    },
+    "type": {
+      "INVOICE": "Invoice",
+      "RECEIPT": "Receipt"
+    },
+    "overdue": {
+      "subtitle": "Orders whose event is over and money is still owed. Cancelled orders are left out. Record a payment here and the order drops off once it is paid in full.",
+      "tiles": {
+        "count": "Overdue orders",
+        "owed": "Total owed",
+        "longest": "Longest overdue"
+      },
+      "days": "{count, plural, one {{n} day overdue} other {{n} days overdue}}",
+      "sort": {
+        "oldest": "Longest Overdue First"
+      },
+      "columns": {
+        "overdue": "Overdue",
+        "total": "Total",
+        "paid": "Paid",
+        "balance": "Balance due",
+        "action": "Action"
+      },
+      "search": "Search by order, customer, phone or venue…",
+      "empty": "No overdue payments. Every finished event is paid in full.",
+      "record": "Record payment",
+      "recordAria": "Record payment for {order}",
+      "orderFallback": "order"
+    },
+    "errors": {
+      "alreadyInvoiced": "This order already has invoice {number}.",
+      "nothingToInvoice": "This order has no amount yet, so there is nothing to invoice.",
+      "gstRate": "GST rate must be between 0 and 28.",
+      "hasPayments": "An invoice with payments on it cannot be cancelled."
+    },
+    "paper": {
+      "cateringServices": "Catering Services",
+      "gstin": "GSTIN {number}",
+      "title": {
+        "INVOICE": "INVOICE",
+        "RECEIPT": "RECEIPT"
+      },
+      "number": {
+        "INVOICE": "Invoice #:",
+        "RECEIPT": "Receipt #:"
+      },
+      "date": "Date:",
+      "dueDate": "Due Date:",
+      "onReceipt": "On receipt",
+      "info": {
+        "INVOICE": "Invoice Information",
+        "RECEIPT": "Receipt Information"
+      },
+      "customer": "Customer Information",
+      "labels": {
+        "orderId": "Order ID",
+        "status": "Status",
+        "name": "Name",
+        "phone": "Phone",
+        "address": "Address"
+      },
+      "statuses": {
+        "UNPAID": "UNPAID",
+        "PARTIALLY_PAID": "PARTIALLY PAID",
+        "PAID": "PAID",
+        "OVERDUE": "OVERDUE",
+        "CANCELLED": "CANCELLED"
+      },
+      "event": "Event Details",
+      "eventType": "Event Type",
+      "eventDate": "Event Date",
+      "eventRange": "{start} – {end}",
+      "guests": "Guests",
+      "venue": "Venue",
+      "menu": "Selected Menu & Food Items",
+      "menuDescription": "Below are the categories and items selected for this event.",
+      "mainMenu": "Main Menu",
+      "charges": "Charges",
+      "columns": {
+        "item": "Item",
+        "hsnSac": "HSN/SAC",
+        "qty": "Qty",
+        "rate": "Rate",
+        "amount": "Amount"
+      },
+      "summary": "Payment Summary",
+      "rows": {
+        "orderTotal": "Order Total",
+        "receivedThis": "Received (this receipt)",
+        "paidSoFar": "Total Paid So Far",
+        "balanceDue": "Balance Due",
+        "original": "Original Amount",
+        "discount": "Discount",
+        "afterDiscount": "Total After Discount",
+        "amountPaid": "Amount Paid"
+      },
+      "taxableValue": "Taxable value",
+      "igst": "IGST {rate}%",
+      "cgst": "CGST {rate}%",
+      "sgst": "SGST {rate}%",
+      "inclusive": "Prices include GST.",
+      "notes": "Notes",
+      "terms": "Terms & Conditions",
+      "total": "Total Amount:",
+      "poweredBy": "Powered by"
+    }
+  },
+  "payments": {
+    "summary": {
+      "title": "Payment Summary",
+      "subtitle": "Live totals for this order.",
+      "overdue": "Overdue",
+      "total": "Total",
+      "paid": "Paid",
+      "balance": "Balance"
+    },
+    "list": {
+      "title": "Payments",
+      "subtitle": "Payments received for this order.",
+      "empty": "No payments yet.",
+      "emptyHint": "Record a payment or create a payment link to get started."
+    },
+    "row": {
+      "line": "{type} · {method} · {date} · {source}",
+      "reference": "Ref {reference}",
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "sendReceipt": "Send receipt",
+      "sendReceiptTitle": "Send receipt {number}"
+    },
+    "source": {
+      "MANUAL": "recorded by the team",
+      "RAZORPAY": "via Razorpay",
+      "UPI_QR": "UPI QR",
+      "staged": "receipt will be sent"
+    },
+    "status": {
+      "PENDING": "Awaiting confirmation",
+      "CONFIRMED": "Confirmed",
+      "FAILED": "Failed"
+    },
+    "blocked": "Payments can be recorded once the customer approves the menu.",
+    "record": {
+      "button": "Record Payment",
+      "title": "Record Payment",
+      "balance": "Balance {balance} of {total}",
+      "amount": "Amount",
+      "type": "Payment Type",
+      "types": {
+        "ADVANCE": "Advance",
+        "PARTIAL": "Partial payment",
+        "FINAL": "Final payment"
+      },
+      "method": "Method",
+      "date": "Date received",
+      "reference": "Reference (optional)",
+      "referencePlaceholder": "UPI transaction ID or cheque number",
+      "only": "Record Only",
+      "send": "Record & Send Receipt",
+      "recording": "Recording…"
+    },
+    "link": {
+      "button": "Create Payment Link",
+      "title": "Create Payment Link",
+      "description": "The customer pays on a page of their own, with no login.",
+      "options": {
+        "ADVANCE": {
+          "title": "Advance",
+          "hint": "Your advance percentage of the order"
+        },
+        "BALANCE": {
+          "title": "Balance",
+          "hint": "What is still unpaid, {amount}"
+        },
+        "CUSTOM": {
+          "title": "Custom amount",
+          "hint": "Partial payment"
+        }
+      },
+      "amount": "Amount",
+      "copyAria": "Copy link",
+      "copy": "Copy Link",
+      "send": "Send Link",
+      "creating": "Creating…",
+      "sending": "Sending…"
+    },
+    "create": {
+      "button": "Create Invoice",
+      "title": "Create Invoice",
+      "description": "The invoice lists this order's items and always totals the order amount.",
+      "due": "Due date",
+      "gstType": "GST type",
+      "gstTypes": {
+        "CGST_SGST": "CGST + SGST",
+        "IGST": "IGST"
+      },
+      "gstRate": "GST rate (%)",
+      "gstNote": "Your prices include GST, so it is shown inside the total, not added on top.",
+      "creating": "Creating…"
+    },
+    "open": {
+      "download": "Download invoice",
+      "view": "View {number}"
+    },
+    "errors": {
+      "amountZero": "Enter an amount greater than zero.",
+      "overBalance": "That is more than the balance of {amount}.",
+      "wrongInvoice": "That invoice doesn't belong to this order.",
+      "unreadable": "The payments on this order could not be read. Please add them again.",
+      "amountZeroEach": "Enter an amount greater than zero for each payment.",
+      "typeMethodEach": "Choose a payment type and method for each payment.",
+      "typeMethod": "Choose a payment type and method.",
+      "notAwaitingConfirm": "Only a payment that is awaiting confirmation can be confirmed.",
+      "notUpiConfirm": "Only a UPI payment the customer reported can be confirmed here.",
+      "confirmOverBalance": "Confirming this would take the order past what it owes.",
+      "notAwaitingReject": "Only a payment that is awaiting confirmation can be rejected.",
+      "notUpiReject": "Only a UPI payment the customer reported can be rejected here.",
+      "paidInFull": "This order is already paid in full.",
+      "linkKind": "Choose what the link is for.",
+      "noReceipt": "This payment has no receipt yet."
+    },
+    "notice": {
+      "done": "Done.",
+      "recorded": "Payment recorded.",
+      "confirmed": "Payment confirmed.",
+      "emailSent": "Sent by email.",
+      "emailNone": "The customer has no email address on file, so nothing was emailed.",
+      "emailQueued": "Queued, but email is not connected yet, so nothing is delivered until it is.",
+      "withNote": "{message} {note}",
+      "linkReady": "{message} {amount}.",
+      "linkReadyFallback": "Payment link ready.",
+      "linkSent": "Payment link sent.",
+      "linkQueued": "Payment link queued. Email is not connected yet, so copy the link to share it now."
+    }
   }
 }

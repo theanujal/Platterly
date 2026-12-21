@@ -72,13 +72,32 @@ export interface InvoiceDocument {
 
 const num = (v: unknown) => Number(v);
 
+/** The paper's status words (English, also in the PDF), by code: the invoice page finds a label's code here to translate it. */
+export const PAPER_STATUS_LABEL = { UNPAID: "UNPAID", PARTIALLY_PAID: "PARTIALLY PAID", PAID: "PAID", OVERDUE: "OVERDUE", CANCELLED: "CANCELLED" } as const;
+export type PaperStatusCode = keyof typeof PAPER_STATUS_LABEL;
+export const paperStatusCode = (label: string) => (Object.keys(PAPER_STATUS_LABEL) as PaperStatusCode[]).find((code) => PAPER_STATUS_LABEL[code] === label);
+
+/** The payment summary's row names (English, also in the PDF), by key. The document keeps only the label, so its shape (and the India lock) is unchanged. */
+export const SUMMARY_LABEL = {
+  orderTotal: "Order Total",
+  receivedThis: "Received (this receipt)",
+  paidSoFar: "Total Paid So Far",
+  balanceDue: "Balance Due",
+  original: "Original Amount",
+  discount: "Discount",
+  afterDiscount: "Total After Discount",
+  amountPaid: "Amount Paid",
+} as const;
+export type SummaryKey = keyof typeof SUMMARY_LABEL;
+export const summaryKey = (label: string) => (Object.keys(SUMMARY_LABEL) as SummaryKey[]).find((key) => SUMMARY_LABEL[key] === label);
+
 const STATUS: Record<string, { label: string; tone: StatusTone }> = {
-  DRAFT: { label: "UNPAID", tone: "info" },
-  SENT: { label: "UNPAID", tone: "info" },
-  PARTIALLY_PAID: { label: "PARTIALLY PAID", tone: "warning" },
-  PAID: { label: "PAID", tone: "success" },
-  OVERDUE: { label: "OVERDUE", tone: "danger" },
-  CANCELLED: { label: "CANCELLED", tone: "neutral" },
+  DRAFT: { label: PAPER_STATUS_LABEL.UNPAID, tone: "info" },
+  SENT: { label: PAPER_STATUS_LABEL.UNPAID, tone: "info" },
+  PARTIALLY_PAID: { label: PAPER_STATUS_LABEL.PARTIALLY_PAID, tone: "warning" },
+  PAID: { label: PAPER_STATUS_LABEL.PAID, tone: "success" },
+  OVERDUE: { label: PAPER_STATUS_LABEL.OVERDUE, tone: "danger" },
+  CANCELLED: { label: PAPER_STATUS_LABEL.CANCELLED, tone: "neutral" },
 };
 
 /** Dishes grouped under the category they belong to, then the add-ons: what the customer is getting. Each dish is listed once. */
@@ -106,17 +125,17 @@ export function buildInvoiceDocument(source: DocumentSource, paid: number, now: 
   // An invoice sums up its own total against what has been paid; a receipt shows the payment it acknowledges against the order.
   const summary: InvoiceDocument["summary"] = isReceipt
     ? [
-        { label: "Order Total", value: orderTotal },
-        { label: "Received (this receipt)", value: total },
-        { label: "Total Paid So Far", value: paid },
-        { label: "Balance Due", value: Math.max(round2(orderTotal - paid), 0), kind: "balance" },
+        { label: SUMMARY_LABEL.orderTotal, value: orderTotal },
+        { label: SUMMARY_LABEL.receivedThis, value: total },
+        { label: SUMMARY_LABEL.paidSoFar, value: paid },
+        { label: SUMMARY_LABEL.balanceDue, value: Math.max(round2(orderTotal - paid), 0), kind: "balance" },
       ]
     : [
-        { label: "Original Amount", value: round2(total + discount) },
-        ...(discount > 0 ? [{ label: "Discount", value: discount, kind: "discount" as const }] : []),
-        { label: "Total After Discount", value: total },
-        { label: "Amount Paid", value: paid },
-        { label: "Balance Due", value: Math.max(round2(total - paid), 0), kind: "balance" },
+        { label: SUMMARY_LABEL.original, value: round2(total + discount) },
+        ...(discount > 0 ? [{ label: SUMMARY_LABEL.discount, value: discount, kind: "discount" as const }] : []),
+        { label: SUMMARY_LABEL.afterDiscount, value: total },
+        { label: SUMMARY_LABEL.amountPaid, value: paid },
+        { label: SUMMARY_LABEL.balanceDue, value: Math.max(round2(total - paid), 0), kind: "balance" },
       ];
 
   return {

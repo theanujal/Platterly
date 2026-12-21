@@ -13,11 +13,14 @@ import { InvoiceHeaderActions } from "../_components/invoice-actions";
 import { InvoicePaper } from "../_components/invoice-paper";
 import { customerHasApproved } from "@/modules/payments/payment-math";
 import { PaymentsPanel, type PaymentRowData } from "../_components/payments-panel";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import type { Translate } from "@/lib/errors";
 
-export const metadata: Metadata = {
-  title: "Invoice — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("invoices.meta");
+  return { title: t("detail"), robots: { index: false, follow: false } };
+}
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,6 +40,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     hasPermission({ payments: ["create"] }, organizationId),
     hasPermission({ payments: ["manage"] }, organizationId),
   ]);
+  const t = await getTranslations();
   const orderTotal = Number(invoice.order.total);
   const status = invoiceDisplayStatus(invoice.status, invoice.dueDate);
   const rows: PaymentRowData[] = payments.map((p) => ({
@@ -53,7 +57,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Invoices", href: "/invoices" }, { label: invoice.number }]} />
+      <PageBreadcrumb items={[{ label: t("shell.nav.dashboard"), href: "/dashboard" }, { label: t("invoices.list.title"), href: "/invoices" }, { label: invoice.number }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold">
@@ -61,15 +65,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <InvoiceStatusBadge status={status} />
             <InvoiceTypeBadge type={invoice.type} />
           </h1>
-          <p className="text-sm text-muted-foreground">
-            For {invoice.order.orderNumber ?? "this order"} · {invoice.customerName}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("invoices.detail.for", { order: invoice.order.orderNumber ?? t("invoices.detail.thisOrder"), customer: invoice.customerName })}</p>
         </div>
         <InvoiceHeaderActions invoiceId={invoice.id} type={invoice.type} canSend={canEditInvoice} canCancel={canDelete} cancellable={invoice.status !== "CANCELLED" && invoice.status !== "PAID" && invoice.status !== "PARTIALLY_PAID"} />
       </div>
       <Separator />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} />
+        <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} t={(await getTranslations("invoices.paper")) as unknown as Translate} locale={(await getLocale()) as Locale} />
         <PaymentsPanel orderId={invoice.orderId} invoiceId={invoice.type === "INVOICE" ? invoice.id : undefined} total={orderTotal} paid={paid} balance={Math.max(orderTotal - paid, 0)} payments={rows} canRecord={canRecord} canManage={canManage} recordBlocked={!customerHasApproved(invoice.order.status)} />
       </div>
     </div>

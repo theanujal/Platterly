@@ -4,11 +4,11 @@ import { prisma } from "@/lib/db";
 import { createOrder } from "@/modules/orders/order";
 import { createCustomer } from "@/modules/customers/customer";
 import { resolveToken } from "@/lib/secure-access/token";
-import { generateInvoiceFromOrder, createInvoiceOnKitchenHandoff, InvoiceError } from "@/modules/invoices/invoice";
+import { cancelInvoice, generateInvoiceFromOrder, createInvoiceOnKitchenHandoff, InvoiceError } from "@/modules/invoices/invoice";
 import { setChannelMessages } from "@/modules/notifications/channel-settings";
 import type { AfterCommit } from "@/lib/after-commit";
 import { sendInvoiceDocument } from "@/modules/invoices/invoice-send";
-import { getCustomerPaymentView, confirmPayment, recordPayment, recordInitialAdvance, parseStagedPayments, recordStagedPayments, rejectPayment, PaymentError } from "../payment";
+import { assertCustomerApproved, assertInvoiceOfOrder, getCustomerPaymentView, confirmPayment,recordPayment, recordInitialAdvance, parseStagedPayments, recordStagedPayments, rejectPayment, PaymentError } from "../payment";
 import { createPaymentLink, resolvePaymentLink } from "../payment-links";
 import { getPaymentSettingsView, getRazorpayCredentials, saveAdvancePercent, saveGstSettings, setAutoInvoice, saveRazorpay, saveUpi, setMethodEnabled, buildUpiUri, PaymentSettingsError } from "../payment-settings";
 import { decryptSecret, encryptSecret } from "../secret-box";
@@ -167,6 +167,21 @@ describe("recording payments", () => {
     const { org, order } = await makeOrderWithTotal(10000);
     await expect(recordPayment({ organizationId: org.id, orderId: order.id, amount: 10001, type: "FINAL", method: "CASH" })).rejects.toBeInstanceOf(PaymentError);
     await expect(recordPayment({ organizationId: org.id, orderId: order.id, amount: 0, type: "FINAL", method: "CASH" })).rejects.toBeInstanceOf(PaymentError);
+    // Languages L2 (invoices, Task 6): the English stays the message; the key and its values let the web word it in the person's language.
+    await expect(recordPayment({ organizationId: org.id, orderId: order.id, amount: 10001, type: "FINAL", method: "CASH" })).rejects.toMatchObject({ message: "That is more than the balance of ₹10,000.", key: "payments.errors.overBalance", params: { amount: "₹10,000" } });
+    await expect(recordPayment({ organizationId: org.id, orderId: order.id, amount: 0, type: "FINAL", method: "CASH" })).rejects.toMatchObject({ message: "Enter an amount greater than zero.", key: "payments.errors.amountZero" });
+  });
+
+  it("names the key of an unapproved order and of another order's invoice", async () => {
+    const a = await makeOrderWithTotal(10000);
+    const b = await makeOrderWithTotal(10000);
+    const other = await prisma.invoice.create({ data: { organizationId: a.org.id, orderId: a.order.id, number: "INV-X", status: "SENT", customerName: "A", businessName: "K", total: 1 } });
+    await expect(assertInvoiceOfOrder(b.org.id, b.order.id, other.id)).rejects.toMatchObject({ message: "That invoice doesn't belong to this order.", key: "payments.errors.wrongInvoice" });
+    await prisma.order.update({ where: { id: a.order.id }, data: { status: "PENDING_REVIEW" } });
+    await expect(assertCustomerApproved(a.org.id, a.order.id)).rejects.toMatchObject({ message: "Payments can be recorded once the customer approves the menu.", key: "payments.blocked" });
+    const claim = await recordPayment({ organizationId: b.org.id, orderId: b.order.id, amount: 5000, type: "PARTIAL", method: "UPI", source: "UPI_QR" });
+    await recordPayment({ organizationId: b.org.id, orderId: b.order.id, amount: 6000, type: "PARTIAL", method: "CASH" });
+    await expect(confirmPayment(b.org.id, claim.id)).rejects.toMatchObject({ message: "Confirming this would take the order past what it owes.", key: "payments.errors.confirmOverBalance" });
   });
 
   it("a UPI QR claim waits for confirmation and changes nothing until then; a rejected one never counts", async () => {
@@ -183,6 +198,8 @@ describe("recording payments", () => {
     await rejectPayment(org.id, second.id, actor.id);
     expect(Number((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).advance)).toBe(5000);
     await expect(confirmPayment(org.id, second.id)).rejects.toBeInstanceOf(PaymentError);
+    await expect(confirmPayment(org.id, second.id)).rejects.toMatchObject({ message: "Only a payment that is awaiting confirmation can be confirmed.", key: "payments.errors.notAwaitingConfirm" });
+    await expect(rejectPayment(org.id, second.id)).rejects.toMatchObject({ message: "Only a payment that is awaiting confirmation can be rejected.", key: "payments.errors.notAwaitingReject" });
   });
 
   it("the same Razorpay payment id can only ever make one payment (webhook idempotency)", async () => {
@@ -218,6 +235,18 @@ describe("invoices", () => {
     expect(invoice.items.reduce((s, i) => s + Number(i.amount), 0)).toBeCloseTo(12345.67, 2);
     expect(invoice.gstEnabled).toBe(false);
     await expect(generateInvoiceFromOrder(org.id, order.id)).rejects.toBeInstanceOf(InvoiceError);
+    await expect(generateInvoiceFromOrder(org.id, order.id)).rejects.toMatchObject({ message: "This order already has invoice INV-0001.", key: "invoices.errors.alreadyInvoiced", params: { number: "INV-0001" } });
+  });
+
+  it("its refusals carry their catalog keys, the English unchanged (Languages L2 invoices, Task 6)", async () => {
+    const { org, actor, order } = await makeOrderWithTotal(10000, true);
+    await expect(generateInvoiceFromOrder(org.id, order.id, { gstRate: 30 })).rejects.toMatchObject({ message: "GST rate must be between 0 and 28.", key: "invoices.errors.gstRate" });
+    const invoice = await generateInvoiceFromOrder(org.id, order.id);
+    await recordPayment({ organizationId: org.id, orderId: order.id, invoiceId: invoice.id, amount: 100, type: "ADVANCE", method: "CASH" });
+    await expect(cancelInvoice(org.id, invoice.id, actor.id)).rejects.toMatchObject({ message: "An invoice with payments on it cannot be cancelled.", key: "invoices.errors.hasPayments" });
+    const empty = await makeOrderWithTotal(10000);
+    await prisma.order.update({ where: { id: empty.order.id }, data: { total: 0 } });
+    await expect(generateInvoiceFromOrder(empty.org.id, empty.order.id)).rejects.toMatchObject({ message: "This order has no amount yet, so there is nothing to invoice.", key: "invoices.errors.nothingToInvoice" });
   });
 
   it("GST is carved out of the inclusive total: CGST+SGST or IGST, and the total never changes", async () => {
@@ -271,8 +300,11 @@ describe("payment links", () => {
     await expect(createPaymentLink({ organizationId: org.id, orderId: order.id, kind: "CUSTOM", amount: 6001 })).rejects.toBeInstanceOf(PaymentError);
     const token = balanceLink.url.split("/pay/")[1];
     expect(await resolvePaymentLink(token)).not.toBeNull();
+    await expect(createPaymentLink({ organizationId: org.id, orderId: order.id, kind: "CUSTOM", amount: 6001 })).rejects.toMatchObject({ message: "That is more than the balance of ₹6,000.", key: "payments.errors.overBalance", params: { amount: "₹6,000" } });
+    await expect(createPaymentLink({ organizationId: org.id, orderId: order.id, kind: "CUSTOM", amount: 0 })).rejects.toMatchObject({ key: "payments.errors.amountZero" });
     await recordPayment({ organizationId: org.id, orderId: order.id, amount: 6000, type: "FINAL", method: "CASH" });
     expect(await resolvePaymentLink(token)).toBeNull();
+    await expect(createPaymentLink({ organizationId: org.id, orderId: order.id, kind: "BALANCE" })).rejects.toMatchObject({ message: "This order is already paid in full.", key: "payments.errors.paidInFull" });
   });
 
   it("a link token resolves only to its own tenant's link, and a wrong token to nothing", async () => {
@@ -382,6 +414,17 @@ describe("payments added on the New Order page are recorded when the order is sa
     expect(() => parseStagedPayments("{not json")).toThrow(PaymentError);
     expect(() => parseStagedPayments(JSON.stringify([{ amount: 0, type: "ADVANCE", method: "UPI" }]))).toThrow(/greater than zero/);
     expect(() => parseStagedPayments(JSON.stringify([{ amount: 5, type: "NOPE", method: "UPI" }]))).toThrow(/type and method/);
+    const thrown = (raw: string) => {
+      try {
+        parseStagedPayments(raw);
+      } catch (error) {
+        return error;
+      }
+    };
+    expect(thrown("{not json")).toMatchObject({ key: "payments.errors.unreadable" });
+    expect(thrown("{}")).toMatchObject({ key: "payments.errors.unreadable" });
+    expect(thrown(JSON.stringify([{ amount: 0, type: "ADVANCE", method: "UPI" }]))).toMatchObject({ key: "payments.errors.amountZeroEach" });
+    expect(thrown(JSON.stringify([{ amount: 5, type: "NOPE", method: "UPI" }]))).toMatchObject({ key: "payments.errors.typeMethodEach" });
   });
 
   it("records each as a confirmed payment, in order, and the order follows", async () => {
@@ -583,6 +626,8 @@ describe("money safety (issues 75, 79, 81, 86)", () => {
     expect((await getCustomerPaymentView(org.id, order.id)).awaiting).toBe(500);
     await expect(confirmPayment(org.id, opened.id)).rejects.toBeInstanceOf(PaymentError);
     await expect(rejectPayment(org.id, opened.id)).rejects.toBeInstanceOf(PaymentError);
+    await expect(confirmPayment(org.id, opened.id)).rejects.toMatchObject({ message: "Only a UPI payment the customer reported can be confirmed here.", key: "payments.errors.notUpiConfirm" });
+    await expect(rejectPayment(org.id, opened.id)).rejects.toMatchObject({ message: "Only a UPI payment the customer reported can be rejected here.", key: "payments.errors.notUpiReject" });
   });
 
   it("two confirms of the same UPI claim at once make one receipt and one audit entry (81)", async () => {

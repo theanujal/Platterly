@@ -21,6 +21,8 @@ export interface OrderPriceLine {
   amount: number;
   /** A deduction, shown with a minus sign. */
   negative?: boolean;
+  /** The kind of a built-in line, for its icon (the label is translated, so it can't be matched). Custom charges leave it out. */
+  icon?: "meals" | "children" | "transport" | "other" | "discount";
 }
 
 /** The order form's priced lines, so the Payment summary can list them above the totals (AJ, 2026-10-16). Empty outside the form. */

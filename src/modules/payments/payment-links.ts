@@ -6,7 +6,7 @@ import { issueToken, resolveToken } from "@/lib/secure-access/token";
 import { emailPayload, loadOrderContext, notifyCustomer } from "@/modules/notifications/triggers";
 import { getChannelSettings } from "@/modules/notifications/channel-settings";
 import { advanceAmount, round2 } from "./payment-math";
-import { PaymentError, assertInvoiceOfOrder, orderBalance } from "./payment";
+import { PaymentError, assertInvoiceOfOrder, orderBalance, overBalanceError } from "./payment";
 import { getPaymentSettingsView, getRazorpayCredentials } from "./payment-settings";
 import type { PaymentType } from "@/generated/prisma/enums";
 
@@ -25,7 +25,7 @@ export type PaymentLinkKind = "ADVANCE" | "BALANCE" | "CUSTOM";
 /** A link for an advance (the kitchen's advance %), the balance, or any amount up to the balance. */
 export async function createPaymentLink(params: { organizationId: string; orderId: string; kind: PaymentLinkKind; amount?: number; invoiceId?: string | null; actorUserId?: string }) {
   const { total, paid, balance } = await orderBalance(params.organizationId, params.orderId);
-  if (balance <= 0) throw new PaymentError("This order is already paid in full.");
+  if (balance <= 0) throw new PaymentError("This order is already paid in full.", { key: "payments.errors.paidInFull" });
   await assertInvoiceOfOrder(params.organizationId, params.orderId, params.invoiceId);
   const settings = await getPaymentSettingsView(params.organizationId);
 
@@ -41,8 +41,8 @@ export async function createPaymentLink(params: { organizationId: string; orderI
     amount = round2(params.amount ?? 0);
     type = amount + 0.005 >= balance ? (paid > 0 ? "FINAL" : "ADVANCE") : paid > 0 ? "PARTIAL" : "ADVANCE";
   }
-  if (!(amount > 0)) throw new PaymentError("Enter an amount greater than zero.");
-  if (amount > balance + 0.005) throw new PaymentError(`That is more than the balance of ₹${balance.toLocaleString("en-IN")}.`);
+  if (!(amount > 0)) throw new PaymentError("Enter an amount greater than zero.", { key: "payments.errors.amountZero" });
+  if (amount > balance + 0.005) throw overBalanceError(balance);
 
   const link = await prisma.paymentLink.create({
     data: { organizationId: params.organizationId, orderId: params.orderId, invoiceId: params.invoiceId ?? null, type, amount, createdByUserId: params.actorUserId },

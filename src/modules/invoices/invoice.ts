@@ -10,13 +10,15 @@ import { parseCustomCharges, type CustomCharge } from "@/modules/orders/custom-c
 import { sendInvoiceAutomatically } from "./invoice-send";
 import { computeInvoiceStatus, splitInclusiveGst } from "./invoice-status";
 import { round2 } from "@/modules/payments/payment-math";
+import { KeyedError } from "@/lib/errors";
 
 const INVOICE_TERMS_KEY = "communication.invoiceTerms";
 export { DEFAULT_GST_RATE };
 // Outdoor catering services.
 const DEFAULT_SAC = "996333";
 
-export class InvoiceError extends Error {}
+// Keyed (Languages L2): `message` stays the English the mobile API shows; the web's actions word the key in the person's language.
+export class InvoiceError extends KeyedError {}
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -112,16 +114,16 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
     getSetting<string>(organizationId, INVOICE_TERMS_KEY),
   ]);
   const existing = await db.invoice.findFirst({ where: { organizationId, orderId, type: "INVOICE", status: { not: "CANCELLED" } } });
-  if (existing) throw new InvoiceError(`This order already has invoice ${existing.number}.`);
+  if (existing) throw new InvoiceError(`This order already has invoice ${existing.number}.`, { key: "invoices.errors.alreadyInvoiced", params: { number: existing.number } });
 
   const total = Number(order.total);
-  if (total <= 0) throw new InvoiceError("This order has no amount yet, so there is nothing to invoice.");
+  if (total <= 0) throw new InvoiceError("This order has no amount yet, so there is nothing to invoice.", { key: "invoices.errors.nothingToInvoice" });
 
   const gstEnabled = organization.gstShowOnInvoices === true;
   // The kitchen's saved rate and type (Settings -> Payments) are the defaults; a manual Create Invoice can override them.
   const gstDefaults = await getGstSettings(organizationId);
   const gstRate = gstEnabled ? (options.gstRate ?? gstDefaults.rate) : 0;
-  if (gstRate < 0 || gstRate > 28) throw new InvoiceError("GST rate must be between 0 and 28.");
+  if (gstRate < 0 || gstRate > 28) throw new InvoiceError("GST rate must be between 0 and 28.", { key: "invoices.errors.gstRate" });
   const gstType = options.gstType ?? gstDefaults.type;
   const split = splitInclusiveGst(total, gstRate, gstType);
 
@@ -287,7 +289,7 @@ export async function createInvoiceOnKitchenHandoff(organizationId: string, orde
 
 export async function cancelInvoice(organizationId: string, id: string, actorUserId: string) {
   const invoice = await prisma.invoice.findFirstOrThrow({ where: { id, organizationId, type: "INVOICE" } });
-  if (invoice.status === "PAID" || invoice.status === "PARTIALLY_PAID") throw new InvoiceError("An invoice with payments on it cannot be cancelled.");
+  if (invoice.status === "PAID" || invoice.status === "PARTIALLY_PAID") throw new InvoiceError("An invoice with payments on it cannot be cancelled.", { key: "invoices.errors.hasPayments" });
   await prisma.invoice.update({ where: { id }, data: { status: "CANCELLED" } });
   await audit({ organizationId, actorUserId, action: "invoice.cancel", recordType: "Invoice", recordId: id, before: { status: invoice.status } });
 }
