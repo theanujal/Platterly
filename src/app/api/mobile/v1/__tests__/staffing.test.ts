@@ -142,6 +142,17 @@ describe("POST /staffing/events/:id/assignments and DELETE /staffing/assignments
     const theirs = await prisma.staffAssignment.create({ data: { organizationId: other.org.id, eventId: other.n1.id, staffMemberId: other.ravi.id, duty: "SERVING" } });
     expect((await call(unpickRoute, owner.token, `staffing/assignments/${theirs.id}`, theirs.id, { method: "DELETE" })).status).toBe(404);
   });
+
+  // Languages L2 area 6, decision 2: the web words staffing refusals in the person's language; the app passes no translator and stays English.
+  it("answers a Hindi user's refusal in English", async () => {
+    const k = await kitchen();
+    const owner = await person(k.org.id, "owner");
+    await prisma.user.updateMany({ where: { name: owner.name, id: { in: userIds } }, data: { locale: "hi" } });
+    await prisma.staffMember.update({ where: { id: k.ravi.id }, data: { isActive: false } });
+    const refused = await pick(owner.token, k.n1.id, { person: { staffMemberId: k.ravi.id }, duty: "SERVING" });
+    expect(refused.status).toBe(422);
+    expect((await refused.json()).error.message).toBe("Ravi is marked inactive.");
+  });
 });
 
 describe("GET /api/mobile/v1/staffing/mine", () => {

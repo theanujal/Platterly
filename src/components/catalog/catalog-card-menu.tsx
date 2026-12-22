@@ -20,6 +20,54 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkIt
 
 type Result = { ok: true; name?: string } | { ok: false; error: string };
 
+/** Every word the menu shows. A text with the record's (or entity's) name in it is a function of that name. */
+export interface CatalogMenuLabels {
+  edit: string;
+  editName: (name: string) => string;
+  editEntity: (entity: string) => string;
+  duplicate: string;
+  duplicateName: (name: string) => string;
+  delete: string;
+  deleteName: (name: string) => string;
+  actionsFor: (name: string) => string;
+  activate: string;
+  deactivate: string;
+  deleteTitle: (name: string) => string;
+  cancel: string;
+  deleting: string;
+  duplicateTitle: (name: string) => string;
+  duplicateBody: (name: string) => string;
+  duplicating: string;
+  duplicated: string;
+  createdBody: (name: string) => string;
+  ok: string;
+  failed: string;
+}
+
+/** Today's English. Pages not yet translated pass no labels and render exactly as before (L2 area 6, decision 3). */
+export const DEFAULT_CATALOG_MENU_LABELS: CatalogMenuLabels = {
+  edit: "Edit",
+  editName: (name) => `Edit ${name}`,
+  editEntity: (entity) => `Edit ${entity}`,
+  duplicate: "Duplicate",
+  duplicateName: (name) => `Duplicate ${name}`,
+  delete: "Delete",
+  deleteName: (name) => `Delete ${name}`,
+  actionsFor: (name) => `Actions for ${name}`,
+  activate: "Activate",
+  deactivate: "Deactivate",
+  deleteTitle: (name) => `Delete "${name}"?`,
+  cancel: "Cancel",
+  deleting: "Deleting…",
+  duplicateTitle: (name) => `Duplicate "${name}"?`,
+  duplicateBody: (name) => `A copy called "${name} (Copy)" will be created.`,
+  duplicating: "Duplicating…",
+  duplicated: "Duplicated",
+  createdBody: (name) => `Created "${name}". It is in the list now.`,
+  ok: "OK",
+  failed: "That didn't work",
+};
+
 interface CatalogCardMenuProps {
   /** The record's own name, for aria-labels and the delete prompt. */
   name: string;
@@ -39,6 +87,8 @@ interface CatalogCardMenuProps {
   onSetActive?: (active: boolean) => Promise<Result>;
   onDelete: () => Promise<Result>;
   deleteDescription: string;
+  /** A translated page's words; any left out stay English. */
+  labels?: Partial<CatalogMenuLabels>;
 }
 
 /**
@@ -59,7 +109,9 @@ export function CatalogCardMenu({
   onSetActive,
   onDelete,
   deleteDescription,
+  labels,
 }: CatalogCardMenuProps) {
+  const L = { ...DEFAULT_CATALOG_MENU_LABELS, ...labels };
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -115,30 +167,30 @@ export function CatalogCardMenu({
             </Button>
           </IconTip>
         ))}
-        <IconTip label="Edit">
+        <IconTip label={L.edit}>
           {editHref ? (
-            <Button variant="ghost" size="icon-sm" aria-label={`Edit ${name}`} render={<Link href={editHref} />} nativeButton={false}>
+            <Button variant="ghost" size="icon-sm" aria-label={L.editName(name)} render={<Link href={editHref} />} nativeButton={false}>
               <Pencil className="size-4" />
             </Button>
           ) : (
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit ${name}`} onClick={onEdit}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={L.editName(name)} onClick={onEdit}>
               <Pencil className="size-4" />
             </Button>
           )}
         </IconTip>
         {onDuplicate && (
-          <IconTip label="Duplicate">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Duplicate ${name}`} onClick={() => setDuplicateOpen(true)}>
+          <IconTip label={L.duplicate}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={L.duplicateName(name)} onClick={() => setDuplicateOpen(true)}>
               <Copy className="size-4" />
             </Button>
           </IconTip>
         )}
-        <IconTip label="Delete">
+        <IconTip label={L.delete}>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={`Delete ${name}`}
+            aria-label={L.deleteName(name)}
             onClick={() => {
               setDeleteError(null);
               setConfirmOpen(true);
@@ -156,7 +208,7 @@ export function CatalogCardMenu({
               variant="outline"
               size="icon"
               className="size-10 border-transparent bg-background text-foreground shadow-sm hover:bg-background/90"
-              aria-label={`Actions for ${name}`}
+              aria-label={L.actionsFor(name)}
             />
           }
         >
@@ -166,12 +218,12 @@ export function CatalogCardMenu({
           {editHref ? (
             <DropdownMenuLinkItem render={<Link href={editHref} />}>
               <Pencil />
-              Edit {entityLabel}
+              {L.editEntity(entityLabel)}
             </DropdownMenuLinkItem>
           ) : (
             <DropdownMenuItem onClick={onEdit}>
               <Pencil />
-              Edit {entityLabel}
+              {L.editEntity(entityLabel)}
             </DropdownMenuItem>
           )}
           {extraActions.map((action) => (
@@ -183,13 +235,13 @@ export function CatalogCardMenu({
           {onDuplicate && (
             <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
               <Copy />
-              Duplicate
+              {L.duplicate}
             </DropdownMenuItem>
           )}
           {onSetActive && (
             <DropdownMenuItem onClick={() => void run(() => onSetActive(!isActive))}>
               {isActive ? <EyeOff /> : <Eye />}
-              {isActive ? "Deactivate" : "Activate"}
+              {isActive ? L.deactivate : L.activate}
             </DropdownMenuItem>
           )}
           <div role="separator" className="-mx-1 my-1 h-px bg-border" />
@@ -201,7 +253,7 @@ export function CatalogCardMenu({
             }}
           >
             <Trash2 />
-            Delete
+            {L.delete}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -214,7 +266,7 @@ export function CatalogCardMenu({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete &quot;{name}&quot;?</AlertDialogTitle>
+            <AlertDialogTitle>{L.deleteTitle(name)}</AlertDialogTitle>
             <AlertDialogDescription>{deleteDescription}</AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && (
@@ -223,9 +275,9 @@ export function CatalogCardMenu({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{L.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={pending} onClick={handleDelete}>
-              {pending ? "Deleting…" : "Delete"}
+              {pending ? L.deleting : L.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -234,11 +286,11 @@ export function CatalogCardMenu({
       <AlertDialog open={duplicateOpen} onOpenChange={(open) => !pending && setDuplicateOpen(open)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Duplicate &quot;{name}&quot;?</AlertDialogTitle>
-            <AlertDialogDescription>A copy called &quot;{name} (Copy)&quot; will be created.</AlertDialogDescription>
+            <AlertDialogTitle>{L.duplicateTitle(name)}</AlertDialogTitle>
+            <AlertDialogDescription>{L.duplicateBody(name)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={pending}>{L.cancel}</AlertDialogCancel>
             <AlertDialogAction
               disabled={pending}
               onClick={(event) => {
@@ -246,7 +298,7 @@ export function CatalogCardMenu({
                 void handleDuplicate();
               }}
             >
-              {pending ? "Duplicating…" : "Duplicate"}
+              {pending ? L.duplicating : L.duplicate}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -255,11 +307,11 @@ export function CatalogCardMenu({
       <AlertDialog open={created !== null} onOpenChange={(open) => !open && setCreated(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Duplicated</AlertDialogTitle>
-            <AlertDialogDescription>Created &quot;{created}&quot;. It is in the list now.</AlertDialogDescription>
+            <AlertDialogTitle>{L.duplicated}</AlertDialogTitle>
+            <AlertDialogDescription>{L.createdBody(created ?? "")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogAction onClick={() => setCreated(null)}>OK</AlertDialogAction>
+            <AlertDialogAction onClick={() => setCreated(null)}>{L.ok}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -267,11 +319,11 @@ export function CatalogCardMenu({
       <AlertDialog open={notice !== null} onOpenChange={(open) => !open && setNotice(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>That didn&apos;t work</AlertDialogTitle>
+            <AlertDialogTitle>{L.failed}</AlertDialogTitle>
             <AlertDialogDescription>{notice}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogAction onClick={() => setNotice(null)}>OK</AlertDialogAction>
+            <AlertDialogAction onClick={() => setNotice(null)}>{L.ok}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

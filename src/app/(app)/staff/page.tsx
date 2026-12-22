@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Users } from "lucide-react";
 import { requireActiveOrganization, requirePermission, hasPermission } from "@/lib/auth/require-session";
 import { listStaffMembers } from "@/modules/employees/staff-member";
 import { listAssignableMembers, listUpcomingSchedule } from "@/modules/employees/assignment";
-import { SCHEDULE_RANGES as RANGE_OPTIONS, STAFF_DUTY_LABEL, STAFFING_STATUS_LABEL, type StaffingStatus } from "@/modules/employees/duty";
+import { SCHEDULE_RANGES as RANGE_OPTIONS, type StaffingStatus } from "@/modules/employees/duty";
 import { roleLabel } from "@/lib/auth/role-metadata";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { intlLocale } from "@/lib/format/locale";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("list"), robots: { index: false, follow: false } };
 }
 
-const formatDate = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const formatDate = (d: Date, locale: Locale) => d.toLocaleDateString(intlLocale(locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 const PAGE_SIZE = 10;
 // Shared list styling (design system: rich list): muted header row with small uppercase headings, roomy cells.
@@ -64,6 +66,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     // The Team privacy settings hide teammates from people who cannot manage the team, so the plain list follows them.
     hasPermission({ users: ["view"] }, organizationId),
   ]);
+  const [t, tr, locale] = await Promise.all([getTranslations("staff"), getTranslations(), getLocale() as Promise<Locale>]);
+  const activeLabels = { active: t("active.active"), inactive: t("active.inactive") };
 
   const needle = q.toLowerCase();
   const schedule = needle ? upcoming.filter((e) => [e.orderNumber, e.name, e.customer].some((v) => v?.toLowerCase().includes(needle))) : upcoming;
@@ -83,53 +87,53 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Staff" }]} />
+      <PageBreadcrumb items={[{ label: tr("shell.nav.dashboard"), href: "/dashboard" }, { label: tr("shell.nav.staff") }]} />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Staff</h1>
-          <p className="text-sm text-muted-foreground">Manage operational staff and track staffing readiness for upcoming events.</p>
+          <h1 className="text-2xl font-semibold">{tr("shell.nav.staff")}</h1>
+          <p className="text-sm text-muted-foreground">{t("page.subtitle")}</p>
         </div>
         {canCreate && <AddStaffMemberDialog />}
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="staff-stats">
-        <StatCard icon={CalendarDays} tile="bg-info/10 text-info" value={schedule.length} label="Upcoming Events">
-          <span className="text-xs text-muted-foreground">In next {days} days</span>
+        <StatCard icon={CalendarDays} tile="bg-info/10 text-info" value={schedule.length} label={t("stats.upcoming")}>
+          <span className="text-xs text-muted-foreground">{t("stats.inNextDays", { days })}</span>
         </StatCard>
-        <StatCard icon={Users} tile="bg-warning/10 text-warning" value={incomplete} label="Staffing Incomplete">
+        <StatCard icon={Users} tile="bg-warning/10 text-warning" value={incomplete} label={t("stats.incomplete")}>
           {incomplete > 0 && (
             <Badge variant="warning" className="w-fit">
-              Needs attention
+              {t("stats.needsAttention")}
             </Badge>
           )}
         </StatCard>
-        <StatCard icon={Users} tile="bg-success/10 text-success" value={guests} label="Total Guests">
-          <span className="text-xs text-muted-foreground">Across upcoming events</span>
+        <StatCard icon={Users} tile="bg-success/10 text-success" value={guests} label={t("stats.guests")}>
+          <span className="text-xs text-muted-foreground">{t("stats.acrossUpcoming")}</span>
         </StatCard>
       </div>
 
       <Card>
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
-            <CardTitle>Upcoming Events (Next {days} Days)</CardTitle>
-            <p className="text-sm text-muted-foreground">Events and their staffing status. Click &ldquo;Manage Staffing&rdquo; to assign or update staff for each event.</p>
+            <CardTitle>{t("schedule.title", { days })}</CardTitle>
+            <p className="text-sm text-muted-foreground">{t("schedule.intro")}</p>
           </div>
           <ScheduleFilters days={days} q={q} />
         </CardHeader>
         <CardContent>
           {schedule.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{q ? "No events match your search." : `No events in the next ${days} days.`}</p>
+            <p className="text-sm text-muted-foreground">{q ? t("schedule.noMatch") : t("schedule.none", { days })}</p>
           ) : (
             <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
             <Table>
               <TableHeader className="bg-muted">
                 <TableRow>
-                  <TableHead className={HEAD}>Event / Order ID</TableHead>
-                  <TableHead className={HEAD}>Date</TableHead>
-                  <TableHead className={HEAD}>Guests</TableHead>
-                  <TableHead className={HEAD}>Event Manager</TableHead>
-                  <TableHead className={HEAD}>Staffing Status</TableHead>
-                  <TableHead className={`${HEAD} text-right`}>Actions</TableHead>
+                  <TableHead className={HEAD}>{t("schedule.columns.event")}</TableHead>
+                  <TableHead className={HEAD}>{t("schedule.columns.date")}</TableHead>
+                  <TableHead className={HEAD}>{t("schedule.columns.guests")}</TableHead>
+                  <TableHead className={HEAD}>{t("schedule.columns.manager")}</TableHead>
+                  <TableHead className={HEAD}>{t("schedule.columns.status")}</TableHead>
+                  <TableHead className={`${HEAD} text-right`}>{t("schedule.columns.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -139,16 +143,16 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       <div className="font-semibold">{e.customer}</div>
                       <div className="text-xs text-muted-foreground">{e.orderNumber ?? e.name}</div>
                     </TableCell>
-                    <TableCell className={CELL}>{formatDate(e.startDate)}</TableCell>
+                    <TableCell className={CELL}>{formatDate(e.startDate, locale)}</TableCell>
                     <TableCell className={CELL}>{e.guestCount ?? "—"}</TableCell>
                     <TableCell className={CELL}>{e.eventManagerName ?? "—"}</TableCell>
                     <TableCell className={CELL}>
-                      <Badge variant={STATUS_TONE[e.staffing]}>{STAFFING_STATUS_LABEL[e.staffing]}</Badge>
+                      <Badge variant={STATUS_TONE[e.staffing]}>{tr(`staffingStatus.${e.staffing}`)}</Badge>
                     </TableCell>
                     <TableCell className={CELL}>
                       <div className="flex justify-end">
                         <Button variant="outline" size="md" render={<Link href={`/staff/events/${e.id}`} />} nativeButton={false}>
-                          Manage Staffing
+                          {t("schedule.manage")}
                         </Button>
                       </div>
                     </TableCell>
@@ -161,17 +165,17 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           {schedule.length > PAGE_SIZE && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground" data-testid="staff-paging">
               <span>
-                Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, schedule.length)} of {schedule.length}
+                {t("schedule.showing", { from: (page - 1) * PAGE_SIZE + 1, to: Math.min(page * PAGE_SIZE, schedule.length), total: schedule.length })}
               </span>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="md" disabled={page <= 1} render={<Link href={pageHref(page - 1)} />} nativeButton={false} aria-label="Previous page">
-                  <ChevronLeft className="size-4" aria-hidden /> Previous
+                <Button variant="outline" size="md" disabled={page <= 1} render={<Link href={pageHref(page - 1)} />} nativeButton={false} aria-label={t("schedule.previousPage")}>
+                  <ChevronLeft className="size-4" aria-hidden /> {t("schedule.previous")}
                 </Button>
                 <span>
-                  Page {page} of {pages}
+                  {t("schedule.page", { page, pages })}
                 </span>
-                <Button variant="outline" size="md" disabled={page >= pages} render={<Link href={pageHref(page + 1)} />} nativeButton={false} aria-label="Next page">
-                  Next <ChevronRight className="size-4" aria-hidden />
+                <Button variant="outline" size="md" disabled={page >= pages} render={<Link href={pageHref(page + 1)} />} nativeButton={false} aria-label={t("schedule.nextPage")}>
+                  {t("schedule.next")} <ChevronRight className="size-4" aria-hidden />
                 </Button>
               </div>
             </div>
@@ -179,33 +183,34 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      {/* #179: always stacked, so the staff table gets the full width (Sharath 2026-12-22). */}
+      <div className="grid grid-cols-1 items-start gap-4">
         <Card>
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <CardTitle>Operational Staff</CardTitle>
-                <p className="text-sm text-muted-foreground">Floor staff such as serving and setup crew. They do not sign in.</p>
+                <CardTitle>{t("operational.title")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("operational.intro")}</p>
               </div>
               <Badge variant="neutral">
-                {staff.length} {staff.length === 1 ? "member" : "members"}
+                {t("operational.members", { count: staff.length })}
               </Badge>
             </div>
           </CardHeader>
           <CardContent>
             {staff.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No staff added yet.</p>
+              <p className="text-sm text-muted-foreground">{t("operational.empty")}</p>
             ) : (
               <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
               <Table>
                 <TableHeader className="bg-muted">
                   <TableRow>
-                    <TableHead className={HEAD}>Name</TableHead>
-                    <TableHead className={HEAD}>Phone</TableHead>
-                    <TableHead className={HEAD}>Usual duty</TableHead>
-                    <TableHead className={HEAD}>Events</TableHead>
-                    <TableHead className={HEAD}>Status</TableHead>
-                    <TableHead className={`${HEAD} text-right`}>Actions</TableHead>
+                    <TableHead className={HEAD}>{t("operational.columns.name")}</TableHead>
+                    <TableHead className={HEAD}>{t("operational.columns.phone")}</TableHead>
+                    <TableHead className={HEAD}>{t("operational.columns.duty")}</TableHead>
+                    <TableHead className={HEAD}>{t("operational.columns.events")}</TableHead>
+                    <TableHead className={HEAD}>{t("operational.columns.status")}</TableHead>
+                    <TableHead className={`${HEAD} text-right`}>{t("operational.columns.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -213,10 +218,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <TableRow key={s.id}>
                       <TableCell className={`${CELL} font-semibold`}>{s.name}</TableCell>
                       <TableCell className={CELL}>{formatPhoneDisplay(s.phone)}</TableCell>
-                      <TableCell className={CELL}>{STAFF_DUTY_LABEL[s.defaultDuty]}</TableCell>
+                      <TableCell className={CELL}>{tr(`staffDuty.${s.defaultDuty}`)}</TableCell>
                       <TableCell className={CELL}>{s._count.assignments}</TableCell>
                       <TableCell className={CELL}>
-                        <ActiveBadge active={s.isActive} />
+                        <ActiveBadge active={s.isActive} labels={activeLabels} />
                       </TableCell>
                       <TableCell className={CELL}>
                         <div className="flex justify-end">
@@ -237,11 +242,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <CardTitle>Team Members with Access</CardTitle>
-                  <p className="text-sm text-muted-foreground">Kitchen administrators and managers who can sign in to Platterly.</p>
+                  <CardTitle>{t("team.title")}</CardTitle>
+                  <p className="text-sm text-muted-foreground">{t("team.intro")}</p>
                 </div>
                 <Badge variant="neutral">
-                  {members.length} {members.length === 1 ? "member" : "members"}
+                  {t("team.members", { count: members.length })}
                 </Badge>
               </div>
             </CardHeader>
@@ -250,10 +255,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <Table>
                 <TableHeader className="bg-muted">
                   <TableRow>
-                    <TableHead className={HEAD}>Name</TableHead>
-                    <TableHead className={HEAD}>Role</TableHead>
-                    <TableHead className={HEAD}>Status</TableHead>
-                    <TableHead className={`${HEAD} text-right`}>Actions</TableHead>
+                    <TableHead className={HEAD}>{t("team.columns.name")}</TableHead>
+                    <TableHead className={HEAD}>{t("team.columns.role")}</TableHead>
+                    <TableHead className={HEAD}>{t("team.columns.status")}</TableHead>
+                    <TableHead className={`${HEAD} text-right`}>{t("team.columns.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -262,12 +267,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       <TableCell className={`${CELL} font-semibold`}>{m.name}</TableCell>
                       <TableCell className={CELL}>{roleLabel(m.role)}</TableCell>
                       <TableCell className={CELL}>
-                        <ActiveBadge active />
+                        <ActiveBadge active labels={activeLabels} />
                       </TableCell>
                       <TableCell className={CELL}>
                         <div className="flex justify-end">
-                          <IconTip label="Edit in Team settings">
-                            <Button variant="ghost" size="icon" render={<Link href="/settings/team" />} nativeButton={false} aria-label={`Manage ${m.name} in Team settings`}>
+                          <IconTip label={t("team.editTip")}>
+                            <Button variant="ghost" size="icon" render={<Link href="/settings/team" />} nativeButton={false} aria-label={t("team.manage", { name: m.name })}>
                             <Pencil className="size-4" aria-hidden />
                           </Button>
                           </IconTip>

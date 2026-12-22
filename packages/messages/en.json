@@ -2776,9 +2776,193 @@
     "meta": {
       "list": "Staff — Caterly",
       "event": "Event Staffing — Caterly"
+    },
+    "page": {
+      "subtitle": "Manage operational staff and track staffing readiness for upcoming events."
+    },
+    "stats": {
+      "upcoming": "Upcoming Events",
+      "inNextDays": "In next {days} days",
+      "incomplete": "Staffing Incomplete",
+      "needsAttention": "Needs attention",
+      "guests": "Total Guests",
+      "acrossUpcoming": "Across upcoming events"
+    },
+    "filters": {
+      "searchLabel": "Search events",
+      "searchPlaceholder": "Search event, order ID or customer…",
+      "rangeLabel": "Date range",
+      "range": "Next {days} days"
+    },
+    "schedule": {
+      "title": "Upcoming Events (Next {days} Days)",
+      "intro": "Events and their staffing status. Click “Manage Staffing” to assign or update staff for each event.",
+      "noMatch": "No events match your search.",
+      "none": "No events in the next {days} days.",
+      "columns": {
+        "event": "Event / Order ID",
+        "date": "Date",
+        "guests": "Guests",
+        "manager": "Event Manager",
+        "status": "Staffing Status",
+        "actions": "Actions"
+      },
+      "manage": "Manage Staffing",
+      "showing": "Showing {from}–{to} of {total}",
+      "page": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
+      "previousPage": "Previous page",
+      "nextPage": "Next page"
+    },
+    "operational": {
+      "title": "Operational Staff",
+      "intro": "Floor staff such as serving and setup crew. They do not sign in.",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "empty": "No staff added yet.",
+      "columns": {
+        "name": "Name",
+        "phone": "Phone",
+        "duty": "Usual duty",
+        "events": "Events",
+        "status": "Status",
+        "actions": "Actions"
+      }
+    },
+    "team": {
+      "title": "Team Members with Access",
+      "intro": "Kitchen administrators and managers who can sign in to Platterly.",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "columns": {
+        "name": "Name",
+        "role": "Role",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "editTip": "Edit in Team settings",
+      "manage": "Manage {name} in Team settings"
+    },
+    "active": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "drawer": {
+      "button": "Add Staff Member",
+      "tileDescription": "Someone with no login",
+      "title": "New Staff Member",
+      "description": "A person who works events but does not sign in to Platterly.",
+      "editTitle": "Edit Staff Member",
+      "add": "Add staff member",
+      "save": "Save changes",
+      "activeOn": "Active (can be scheduled)",
+      "activeOff": "Inactive (not offered for scheduling)",
+      "name": "Name",
+      "phone": "Phone",
+      "duty": "Usual duty",
+      "notes": "Notes"
+    },
+    "menu": {
+      "edit": "Edit",
+      "editName": "Edit {name}",
+      "delete": "Delete",
+      "deleteName": "Delete {name}",
+      "deleteTitle": "Delete \"{name}\"?",
+      "deleting": "Deleting…",
+      "deleteDescription": "Only possible while they have not been scheduled on an event. Otherwise mark them inactive."
+    },
+    "errors": {
+      "cannotDelete": "You cannot delete staff.",
+      "scheduled": "\"{name}\" has been scheduled on {count, plural, other {# event(s)}}. Mark them inactive instead."
+    },
+    "event": {
+      "dateRange": "{from} to {to}",
+      "guests": "{count} guests"
     }
   },
-  "staffing": {},
+  "staffing": {
+    "counts": {
+      "title": "{count, plural, one {Staffing (# person)} other {Staffing (# people)}}",
+      "description": "Assign the event manager and enter the number of people needed for cooking, serving and setup.",
+      "managerPlaceholder": "Select event manager",
+      "managerSearch": "Search team members and Event Managers…",
+      "managerEmpty": "No team member or Event Manager staff found. Add a staff member with the duty Event Manager.",
+      "note": "These numbers help with kitchen planning and on-site coordination. You can update them later if needed.",
+      "heading": "Staff Count",
+      "hint": "Enter how many people are needed for each activity, then add who is going.",
+      "save": "Save staffing",
+      "saved": "Saved."
+    },
+    "picks": {
+      "picked": "{count} of {planned} picked",
+      "pickedOnly": "{count} picked",
+      "remove": "Remove {name}",
+      "add": "Add person",
+      "addPlaceholder": "+ Add person",
+      "search": "Search staff and team members…",
+      "empty": "Nobody left to add. Add staff on the Staff page.",
+      "free": "free",
+      "booked": "booked: {list}",
+      "alsoBooked": "Also booked: {list}",
+      "couldNotSave": "Couldn't save. Check your connection and try again."
+    },
+    "logistics": {
+      "title": "Logistics",
+      "descriptionPerEvent": "Vehicle, driver, dispatch and setup details for each event.",
+      "description": "Vehicle, driver, dispatch and setup details for this event.",
+      "completed": "The order is completed, so logistics is read-only.",
+      "notYet": "Logistics opens once the order is sent to the kitchen.",
+      "events": "{count} events, each delivered and set up on its own.",
+      "eventsNav": "Logistics events",
+      "venuePending": "Venue details pending",
+      "copy": "Copy vehicle & driver from another event",
+      "previousEvent": "Previous event",
+      "nextEvent": "Next event",
+      "address": "Delivery address (from the order)",
+      "noVenue": "No venue details on the order yet.",
+      "contact": "Contact: {contact}",
+      "vehicle": "Vehicle Details",
+      "driver": "Driver Details",
+      "schedule": "Schedule & Status",
+      "vehicleType": "Vehicle type",
+      "vehicleTypePlaceholder": "Select vehicle type",
+      "vehicleNumber": "Vehicle number",
+      "vehicleNumberPlaceholder": "E.g. KA01AB1234",
+      "driverName": "Driver name",
+      "driverNamePlaceholder": "Enter driver name",
+      "driverPhone": "Driver phone",
+      "driverPhonePlaceholder": "Enter phone number",
+      "leavesAt": "Leaves at",
+      "dispatchStatus": "Dispatch status",
+      "setupStatus": "Setup status",
+      "setupTime": "Setup time",
+      "differentDay": "Different day",
+      "left": "Left {when}.",
+      "delivered": "Delivered {when}.",
+      "saveEvent": "Save {title}",
+      "event": "event",
+      "save": "Save logistics",
+      "saved": "Saved"
+    },
+    "errors": {
+      "chooseDuty": "Choose a duty.",
+      "chooseOne": "Choose one person.",
+      "personNotFound": "That person was not found.",
+      "memberNotFound": "That team member was not found.",
+      "inactive": "{name} is marked inactive.",
+      "duplicate": "{name} is already on this event.",
+      "managerTooLong": "Keep the Event Manager name under 100 characters.",
+      "managerFromList": "Pick the Event Manager from the list: a team member with access, or a staff member whose duty is Event Manager.",
+      "dutyFromList": "Choose a duty from the list.",
+      "wholeNumber": "Enter a whole number from 0 to {max}.",
+      "chooseStatus": "Choose a status.",
+      "chooseDispatch": "Choose a dispatch status.",
+      "chooseSetup": "Choose a setup status.",
+      "validDateTime": "Enter a valid date and time.",
+      "notOpen": "Logistics can be filled in once the order is sent to the kitchen.",
+      "chooseEvent": "Choose which event this is for.",
+      "singleEvent": "This order has a single event."
+    }
+  },
   "staffingStatus": {
     "NOT_STARTED": "Not started",
     "IN_PROGRESS": "In progress",

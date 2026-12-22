@@ -1,7 +1,8 @@
 "use server";
 
 import { assertEventAtMyLocationById } from "@/modules/locations/active-location";
-import { userMessage } from "@/lib/errors";
+import { getTranslations } from "next-intl/server";
+import { userMessage, ValidationError, type Translate } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { saveStaffCounts, saveEventManager } from "@/modules/employees/staff-counts";
@@ -13,7 +14,14 @@ import type { DispatchStatus, SetupStatus, StaffDuty } from "@/generated/prisma/
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
-const fail = (error: unknown): { ok: false; error: string } => ({ ok: false, error: userMessage(error, "Something went wrong.") });
+/** The person's translator over the whole catalog, loosely typed for keys carried by the errors (as invoices/actions.ts). */
+const translator = async () => (await getTranslations()) as unknown as Translate;
+
+/** A refusal in the person's language by its key; anything internal as "Something went wrong." (L2 area 6, Task 4). */
+const fail = async (error: unknown): Promise<{ ok: false; error: string }> => {
+  const t = await translator();
+  return { ok: false, error: userMessage(error, t("orders.errors.somethingWrong"), t) };
+};
 
 function refresh(orderId: string | null) {
   if (orderId) revalidatePath(`/orders/${orderId}`);
@@ -37,7 +45,7 @@ export async function saveStaffCountsAction(orderId: string | null, eventId: str
     await saveEventManager(organizationId, eventId, eventManager, session.user.id);
     await saveStaffCounts(organizationId, eventId, counts, session.user.id);
   } catch (error) {
-    return fail(error);
+    return await fail(error);
   }
   refresh(orderId);
   return { ok: true };
@@ -60,7 +68,7 @@ export async function saveLogisticsAction(orderId: string | null, eventId: strin
   await requirePermission({ staffing: ["edit"] }, organizationId);
   await assertEventAtMyLocationById(organizationId, session.user.id, eventId);
   try {
-    if (!DISPATCH_STATUSES.includes(form.dispatchStatus as DispatchStatus) || !SETUP_STATUSES.includes(form.setupStatus as SetupStatus)) throw new Error("Choose a status.");
+    if (!DISPATCH_STATUSES.includes(form.dispatchStatus as DispatchStatus) || !SETUP_STATUSES.includes(form.setupStatus as SetupStatus)) throw new ValidationError("Choose a status.", { key: "staffing.errors.chooseStatus" });
     await saveLogistics(
       organizationId,
       eventId,
@@ -78,7 +86,7 @@ export async function saveLogisticsAction(orderId: string | null, eventId: strin
       slotKey,
     );
   } catch (error) {
-    return fail(error);
+    return await fail(error);
   }
   refresh(orderId);
   return { ok: true };
@@ -88,7 +96,7 @@ export async function saveLogisticsAction(orderId: string | null, eventId: strin
 export async function assignStaffAction(orderId: string | null, eventId: string, person: PersonRef, duty: StaffDuty): Promise<PickResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ staffing: ["edit"] }, organizationId);
-  const result = await pickPerson(organizationId, session.user.id, eventId, { person, duty });
+  const result = await pickPerson(organizationId, session.user.id, eventId, { person, duty }, await translator());
   if (result.ok) refresh(orderId);
   return result;
 }
@@ -96,7 +104,7 @@ export async function assignStaffAction(orderId: string | null, eventId: string,
 export async function removeAssignmentAction(orderId: string | null, assignmentId: string): Promise<ActionResult> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ staffing: ["edit"] }, organizationId);
-  const result = await unpickPerson(organizationId, session.user.id, assignmentId);
+  const result = await unpickPerson(organizationId, session.user.id, assignmentId, await translator());
   if (result.ok) refresh(orderId);
   return result;
 }

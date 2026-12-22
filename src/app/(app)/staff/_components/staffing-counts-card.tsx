@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { ChefHat, ConciergeBell, Info, Settings, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { STAFF_DUTIES, STAFF_DUTY_LABEL } from "@/modules/employees/duty";
+import { STAFF_DUTIES } from "@/modules/employees/duty";
 import { MAX_STAFF_COUNT } from "@/modules/employees/staff-count-limits";
 import type { StaffDuty } from "@/generated/prisma/enums";
 import { SummaryCard } from "../../orders/_components/order-form-parts";
@@ -40,6 +41,9 @@ export function StaffingCountsCard({
   picks?: PickedPerson[];
   people?: PickOption[];
 }) {
+  const t = useTranslations("staffing.counts");
+  const tDuty = useTranslations("staffDuty");
+  const tCommon = useTranslations("common");
   const [manager, setManager] = useState(eventManager);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(STAFF_DUTIES.map((d) => [d, initial[d] ? String(initial[d]) : ""])));
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -63,20 +67,20 @@ export function StaffingCountsCard({
     <div data-testid="staffing-counts-card" className="@container min-w-0">
       <SummaryCard
         icon={Users}
-        title={`Staffing (${total} ${total === 1 ? "person" : "people"})`}
-        description="Assign the event manager and enter the number of people needed for cooking, serving and setup."
+        title={t("title", { count: total })}
+        description={t("description")}
       >
         {/* Full width card: the Event Manager and the note on the left, a divider, the staff counts as three tiles on the right (stacked on a narrow card). */}
         <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)]">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <Label className="text-base font-semibold">Event Manager</Label>
+              <Label className="text-base font-semibold">{tDuty("EVENT_MANAGER")}</Label>
               <SearchableSelect
-                aria-label="Event Manager"
+                aria-label={tDuty("EVENT_MANAGER")}
                 disabled={!canEdit}
-                placeholder="Select event manager"
-                searchPlaceholder="Search team members and Event Managers…"
-                emptyLabel="No team member or Event Manager staff found. Add a staff member with the duty Event Manager."
+                placeholder={t("managerPlaceholder")}
+                searchPlaceholder={t("managerSearch")}
+                emptyLabel={t("managerEmpty")}
                 options={(eventManager && !suggestions.includes(eventManager) ? [eventManager, ...suggestions] : suggestions).map((name) => ({ value: name, label: name }))}
                 value={manager}
                 onValueChange={(v) => {
@@ -87,7 +91,7 @@ export function StaffingCountsCard({
             </div>
             <p className="flex items-start gap-3 rounded-lg bg-info/10 p-4 text-sm text-info">
               <Info className="mt-0.5 size-5 shrink-0" />
-              <span>These numbers help with kitchen planning and on-site coordination. You can update them later if needed.</span>
+              <span>{t("note")}</span>
             </p>
           </div>
 
@@ -95,8 +99,8 @@ export function StaffingCountsCard({
 
           <div className="flex flex-col gap-4">
             <div>
-              <h3 className="text-base font-semibold">Staff Count</h3>
-              <p className="text-sm text-muted-foreground">Enter how many people are needed for each activity, then add who is going.</p>
+              <h3 className="text-base font-semibold">{t("heading")}</h3>
+              <p className="text-sm text-muted-foreground">{t("hint")}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 @sm:grid-cols-3">
               {STAFF_DUTIES.map((duty) => {
@@ -107,7 +111,7 @@ export function StaffingCountsCard({
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                         <Icon className="size-4" />
                       </span>
-                      <Label htmlFor={`staff-${duty}`} className="text-base">{STAFF_DUTY_LABEL[duty]}</Label>
+                      <Label htmlFor={`staff-${duty}`} className="text-base">{tDuty(duty)}</Label>
                     </div>
                     <Input
                       id={`staff-${duty}`}
@@ -146,11 +150,11 @@ export function StaffingCountsCard({
         {canEdit && (
           <div className="flex items-center gap-3 border-t border-border pt-5">
             <Button type="button" onClick={() => void save()} disabled={state === "saving"}>
-              {state === "saving" ? "Saving…" : "Save staffing"}
+              {state === "saving" ? tCommon("saving") : t("save")}
             </Button>
             {state === "saved" && (
               <span role="status" className="text-sm text-success">
-                Saved.
+                {t("saved")}
               </span>
             )}
           </div>

@@ -107,11 +107,12 @@ export function CatalogNameCell({ name, description, src, icon }: { name: string
   );
 }
 
-export function ActiveBadge({ active }: { active: boolean }) {
+/** `labels`: a translated page's words (L2 area 6, decision 3); without them, today's English. */
+export function ActiveBadge({ active, labels = { active: "Active", inactive: "Inactive" } }: { active: boolean; labels?: { active: string; inactive: string } }) {
   return (
     <Badge variant={active ? "success" : "neutral"}>
       <span className="size-1.5 rounded-full bg-current" />
-      {active ? "Active" : "Inactive"}
+      {active ? labels.active : labels.inactive}
     </Badge>
   );
 }

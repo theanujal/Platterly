@@ -1,6 +1,7 @@
 import { assertEventOrderNotCompleted } from "@/modules/orders/order-guard";
 import "server-only";
 import { prisma } from "@/lib/db";
+import { KeyedError } from "@/lib/errors";
 import { MEAL_TYPE_LABEL } from "@/modules/menu-approvals/approval-snapshot";
 import { audit } from "@/lib/audit/audit";
 import { RULES, validateInput, checkPhone } from "@/lib/validation";
@@ -9,7 +10,8 @@ import { onDispatchChanged } from "@/modules/notifications/triggers";
 import { buildEventSlots } from "@/modules/orders/event-slots";
 import { DISPATCH_STATUSES, SETUP_STATUSES } from "./labels";
 
-export class LogisticsError extends Error {}
+/** A refusal for people; `key` words it in their language on the web (L2 area 6, decision 2), `message` stays English. */
+export class LogisticsError extends KeyedError {}
 
 export interface LogisticsInput {
   vehicleType?: string;
@@ -49,16 +51,16 @@ export async function saveLogistics(organizationId: string, eventId: string, inp
   await assertEventOrderNotCompleted(organizationId, eventId);
   validateInput(input, RULES.eventLogistics);
   if (input.driverPhone?.trim()) checkPhone(input.driverPhone, "driver phone");
-  if (!DISPATCH_STATUSES.includes(input.dispatchStatus)) throw new LogisticsError("Choose a dispatch status.");
-  if (!SETUP_STATUSES.includes(input.setupStatus)) throw new LogisticsError("Choose a setup status.");
-  for (const d of [input.dispatchPlannedAt, input.setupTime]) if (d && Number.isNaN(d.getTime())) throw new LogisticsError("Enter a valid date and time.");
+  if (!DISPATCH_STATUSES.includes(input.dispatchStatus)) throw new LogisticsError("Choose a dispatch status.", { key: "staffing.errors.chooseDispatch" });
+  if (!SETUP_STATUSES.includes(input.setupStatus)) throw new LogisticsError("Choose a setup status.", { key: "staffing.errors.chooseSetup" });
+  for (const d of [input.dispatchPlannedAt, input.setupTime]) if (d && Number.isNaN(d.getTime())) throw new LogisticsError("Enter a valid date and time.", { key: "staffing.errors.validDateTime" });
   await prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { id: true } });
   // Logistics opens once the order is with the kitchen (AJ, 2026-10-18). An event with no order (older data) is not held to it.
   const { orderStatus, slots } = await getLogisticsSlots(organizationId, eventId);
-  if (orderStatus !== null && orderStatus !== "SENT_TO_KITCHEN") throw new LogisticsError(LOGISTICS_NOT_OPEN_MESSAGE);
+  if (orderStatus !== null && orderStatus !== "SENT_TO_KITCHEN") throw new LogisticsError(LOGISTICS_NOT_OPEN_MESSAGE, { key: "staffing.errors.notOpen" });
   // A venue that differs by event: each event is tracked on its own, under its own key; otherwise there is one record for the event.
   const slot = slots.find((candidate) => candidate.key === slotKey);
-  if (slots.length >= 2 ? !slot : slotKey !== "") throw new LogisticsError(slots.length >= 2 ? "Choose which event this is for." : "This order has a single event.");
+  if (slots.length >= 2 ? !slot : slotKey !== "") throw new LogisticsError(slots.length >= 2 ? "Choose which event this is for." : "This order has a single event.", { key: slots.length >= 2 ? "staffing.errors.chooseEvent" : "staffing.errors.singleEvent" });
 
   const before = await prisma.eventLogistics.findUnique({ where: { eventId_slotKey: { eventId, slotKey } } });
   const now = new Date();

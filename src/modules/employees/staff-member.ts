@@ -1,11 +1,13 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { KeyedError } from "@/lib/errors";
 import { audit } from "@/lib/audit/audit";
 import { RULES, validateInput, checkPhone } from "@/lib/validation";
 import type { StaffDuty } from "@/generated/prisma/enums";
 import { isAnyStaffDuty } from "./duty";
 
-export class StaffMemberError extends Error {}
+/** A refusal for people; `key` words it in their language on the web (L2 area 6, decision 2), `message` stays English. */
+export class StaffMemberError extends KeyedError {}
 
 export interface StaffMemberInput {
   name: string;
@@ -18,7 +20,7 @@ export interface StaffMemberInput {
 function clean(input: StaffMemberInput) {
   validateInput(input, RULES.staffMember);
   if (input.phone?.trim()) checkPhone(input.phone);
-  if (!isAnyStaffDuty(input.defaultDuty)) throw new StaffMemberError("Choose a duty.");
+  if (!isAnyStaffDuty(input.defaultDuty)) throw new StaffMemberError("Choose a duty.", { key: "staffing.errors.chooseDuty" });
   return { name: input.name.trim(), phone: input.phone?.trim() || null, defaultDuty: input.defaultDuty, notes: input.notes?.trim() || null };
 }
 
@@ -47,7 +49,7 @@ export async function setStaffMemberActive(organizationId: string, id: string, i
 export async function deleteStaffMember(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.staffMember.findFirstOrThrow({ where: { id, organizationId } });
   const used = await prisma.staffAssignment.count({ where: { staffMemberId: id } });
-  if (used > 0) throw new StaffMemberError(`"${before.name}" has been scheduled on ${used} event(s). Mark them inactive instead.`);
+  if (used > 0) throw new StaffMemberError(`"${before.name}" has been scheduled on ${used} event(s). Mark them inactive instead.`, { key: "staff.errors.scheduled", params: { name: before.name, count: used } });
   await prisma.staffMember.delete({ where: { id } });
   await audit({ organizationId, actorUserId, action: "staff_member.delete", recordType: "StaffMember", recordId: id, before: { name: before.name } });
 }

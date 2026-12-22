@@ -1,6 +1,7 @@
 import { assertEventOrderNotCompleted, assertAssignmentOrderNotCompleted } from "@/modules/orders/order-guard";
 import "server-only";
 import { prisma } from "@/lib/db";
+import { KeyedError } from "@/lib/errors";
 import { audit } from "@/lib/audit/audit";
 import { RULES, validateInput } from "@/lib/validation";
 import type { StaffDuty } from "@/generated/prisma/enums";
@@ -10,7 +11,8 @@ import { bookingsOf } from "./availability";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { todayStartInZone } from "@/lib/time/timezone";
 
-export class StaffAssignmentError extends Error {}
+/** A refusal for people; `key` words it in their language on the web (L2 area 6, decision 2), `message` stays English for the app. */
+export class StaffAssignmentError extends KeyedError {}
 
 export interface AssignInput {
   /** Exactly one of these. */
@@ -40,24 +42,24 @@ async function findConflicts(organizationId: string, eventId: string, person: { 
 export async function assignStaff(organizationId: string, eventId: string, input: AssignInput, actorUserId: string) {
   await assertEventOrderNotCompleted(organizationId, eventId);
   validateInput(input, RULES.staffAssignment);
-  if (!isAnyStaffDuty(input.duty)) throw new StaffAssignmentError("Choose a duty.");
-  if (Boolean(input.staffMemberId) === Boolean(input.memberId)) throw new StaffAssignmentError("Choose one person.");
+  if (!isAnyStaffDuty(input.duty)) throw new StaffAssignmentError("Choose a duty.", { key: "staffing.errors.chooseDuty" });
+  if (Boolean(input.staffMemberId) === Boolean(input.memberId)) throw new StaffAssignmentError("Choose one person.", { key: "staffing.errors.chooseOne" });
   await prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { id: true } });
 
   let label: string;
   if (input.staffMemberId) {
     const person = await prisma.staffMember.findFirst({ where: { id: input.staffMemberId, organizationId } });
-    if (!person) throw new StaffAssignmentError("That person was not found.");
-    if (!person.isActive) throw new StaffAssignmentError(`${person.name} is marked inactive.`);
+    if (!person) throw new StaffAssignmentError("That person was not found.", { key: "staffing.errors.personNotFound" });
+    if (!person.isActive) throw new StaffAssignmentError(`${person.name} is marked inactive.`, { key: "staffing.errors.inactive", params: { name: person.name } });
     label = person.name;
   } else {
     const member = await prisma.member.findFirst({ where: { id: input.memberId, organizationId, disabledAt: null }, include: { user: { select: { firstName: true, lastName: true, name: true } } } });
-    if (!member) throw new StaffAssignmentError("That team member was not found.");
+    if (!member) throw new StaffAssignmentError("That team member was not found.", { key: "staffing.errors.memberNotFound" });
     label = memberName(member.user);
   }
 
   const duplicate = await prisma.staffAssignment.findFirst({ where: { eventId, ...(input.staffMemberId ? { staffMemberId: input.staffMemberId } : { memberId: input.memberId }) }, select: { id: true } });
-  if (duplicate) throw new StaffAssignmentError(`${label} is already on this event.`);
+  if (duplicate) throw new StaffAssignmentError(`${label} is already on this event.`, { key: "staffing.errors.duplicate", params: { name: label } });
 
   // The check above and this create are not atomic: a second pick at the same moment hits the unique key, and gets the same answer.
   const assignment = await prisma.staffAssignment
@@ -65,7 +67,7 @@ export async function assignStaff(organizationId: string, eventId: string, input
       data: { organizationId, eventId, staffMemberId: input.staffMemberId ?? null, memberId: input.memberId ?? null, duty: input.duty, notes: input.notes?.trim() || null, createdByUserId: actorUserId },
     })
     .catch((error: unknown) => {
-      if ((error as { code?: string }).code === "P2002") throw new StaffAssignmentError(`${label} is already on this event.`);
+      if ((error as { code?: string }).code === "P2002") throw new StaffAssignmentError(`${label} is already on this event.`, { key: "staffing.errors.duplicate", params: { name: label } });
       throw error;
     });
   await audit({ organizationId, actorUserId, action: "staff_assignment.create", recordType: "StaffAssignment", recordId: assignment.id, after: { eventId, person: label, duty: input.duty } });
@@ -76,7 +78,7 @@ export async function assignStaff(organizationId: string, eventId: string, input
 export async function updateAssignment(organizationId: string, id: string, input: { duty: StaffDuty; notes?: string }, actorUserId: string) {
   await assertAssignmentOrderNotCompleted(organizationId, id);
   validateInput(input, RULES.staffAssignment);
-  if (!isAnyStaffDuty(input.duty)) throw new StaffAssignmentError("Choose a duty.");
+  if (!isAnyStaffDuty(input.duty)) throw new StaffAssignmentError("Choose a duty.", { key: "staffing.errors.chooseDuty" });
   const before = await prisma.staffAssignment.findFirstOrThrow({ where: { id, organizationId } });
   const after = await prisma.staffAssignment.update({ where: { id }, data: { duty: input.duty, notes: input.notes?.trim() || null } });
   await audit({ organizationId, actorUserId, action: "staff_assignment.update", recordType: "StaffAssignment", recordId: id, before: { duty: before.duty }, after: { duty: after.duty } });

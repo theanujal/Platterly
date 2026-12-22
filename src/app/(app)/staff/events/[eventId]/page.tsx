@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { assertKitchenAtMyLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
@@ -25,12 +27,13 @@ export default async function EventStaffingPage({ params }: { params: Promise<{ 
   if (!event) notFound();
   await assertKitchenAtMyLocation(organizationId, session.user.id, event.assignedKitchenId);
 
-  const dates = event.startDate.getTime() === event.endDate.getTime() ? [event.startDate] : [event.startDate, event.endDate];
-  const when = dates.map((d) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })).join(" to ");
+  const [t, locale] = await Promise.all([getTranslations(), getLocale() as Promise<Locale>]);
+  const day = (d: Date) => d.toLocaleDateString(intlLocale(locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const when = event.startDate.getTime() === event.endDate.getTime() ? day(event.startDate) : t("staff.event.dateRange", { from: day(event.startDate), to: day(event.endDate) });
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Staff", href: "/staff" }, { label: event.order?.orderNumber ?? event.name }]} />
+      <PageBreadcrumb items={[{ label: t("shell.nav.dashboard"), href: "/dashboard" }, { label: t("shell.nav.staff"), href: "/staff" }, { label: event.order?.orderNumber ?? event.name }]} />
       <div>
         <h1 className="text-2xl font-semibold">
           {event.order?.orderNumber ? `${event.order.orderNumber} · ` : ""}
@@ -38,7 +41,7 @@ export default async function EventStaffingPage({ params }: { params: Promise<{ 
         </h1>
         <p className="text-sm text-muted-foreground">
           {when}
-          {event.guestCount ? ` · ${event.guestCount} guests` : ""}
+          {event.guestCount ? ` · ${t("staff.event.guests", { count: String(event.guestCount) })}` : ""}
           {event.venue ? ` · ${event.venue}` : ""}
         </p>
       </div>

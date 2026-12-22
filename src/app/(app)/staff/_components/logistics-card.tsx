@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,14 +14,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DISPATCH_STATUSES, DISPATCH_STATUS_LABEL, DISPATCH_STATUS_TONE, SETUP_STATUSES, SETUP_STATUS_LABEL } from "@/modules/logistics/labels";
+import { DISPATCH_STATUSES, DISPATCH_STATUS_TONE, SETUP_STATUSES } from "@/modules/logistics/labels";
 import type { DispatchStatus } from "@/generated/prisma/enums";
 import { cn } from "cn";
 import { SummaryCard } from "../../orders/_components/order-form-parts";
 import { DateTile } from "../../orders/_components/event-venues-editor";
 import { saveLogisticsAction, type LogisticsForm } from "../event-ops-actions";
 
-/** The vehicle types offered; a type typed in earlier (free text) is kept and shown too. */
+/** The vehicle types offered; a type typed in earlier (free text) is kept and shown too. English in every language (Sharath 2026-12-22, L2 area 6 decision 4). */
 const VEHICLE_TYPES = ["Tempo", "Van", "Mini truck", "Truck", "Car", "Other"];
 
 const EMPTY_FORM: LogisticsForm = { vehicleType: "", vehicleNumber: "", driverName: "", driverPhone: "", dispatchPlannedAt: "", dispatchStatus: "NOT_DISPATCHED", setupStatus: "NOT_STARTED", setupTime: "" };
@@ -35,8 +38,8 @@ export interface LogisticsAddress extends Venue {
   days: (Venue & { key: string; date: string; meal: string })[];
 }
 
-const dayText = (isoDay: string) => new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const dayText = (isoDay: string, locale: Locale) => new Date(`${isoDay}T00:00:00Z`).toLocaleDateString(intlLocale(locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const stamp = (iso: string, locale: Locale) => new Date(iso).toLocaleString(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const place = (v: Venue) => [v.venue, v.address].filter(Boolean).join(", ");
 
 /**
@@ -65,6 +68,13 @@ export function LogisticsCard({
   state: "open" | "notYet" | "completed";
 }) {
   const router = useRouter();
+  const t = useTranslations("staffing.logistics");
+  const tDispatch = useTranslations("dispatchStatus");
+  const tSetup = useTranslations("setupStatus");
+  const tCommon = useTranslations("common");
+  const locale = useLocale() as Locale;
+  const dispatchLabels = Object.fromEntries(DISPATCH_STATUSES.map((s) => [s, tDispatch(s)]));
+  const setupLabels = Object.fromEntries(SETUP_STATUSES.map((s) => [s, tSetup(s)]));
   const perEvent = slots.length >= 2;
   const keys = perEvent ? slots.map((slot) => slot.key) : [""];
   const editable = canEdit && state === "open";
@@ -123,7 +133,7 @@ export function LogisticsCard({
           <Input id={id} type="datetime-local" disabled={!editable} value={value} onChange={(e) => set(key, e.target.value)} />
         ) : (
           <div className="flex items-center gap-3">
-            <span className="shrink-0 text-sm text-muted-foreground">{dayText(day)}</span>
+            <span className="shrink-0 text-sm text-muted-foreground">{dayText(day, locale)}</span>
             <Input id={id} type="time" disabled={!editable} value={timeOfValue(value)} onChange={(e) => set(key, joinSlotTime(day, e.target.value))} />
           </div>
         )}
@@ -136,7 +146,7 @@ export function LogisticsCard({
                 if (checked !== true && value) set(key, joinSlotTime(day, timeOfValue(value)));
               }}
             />
-            Different day
+            {t("differentDay")}
           </Label>
         )}
       </div>
@@ -169,17 +179,17 @@ export function LogisticsCard({
     </div>
   );
   const toneOf = (value: string) => DISPATCH_STATUS_TONE[value as DispatchStatus] ?? "neutral";
-  const labelOf = (value: string) => DISPATCH_STATUS_LABEL[value as DispatchStatus] ?? value;
+  const labelOf = (value: string) => dispatchLabels[value] ?? value;
 
   const here = addressFor(active);
   const addressBlock = here && (
     <div className="rounded-lg bg-muted p-3 text-sm" data-testid="delivery-address">
-      <p className="font-medium">Delivery address (from the order)</p>
+      <p className="font-medium">{t("address")}</p>
       <p className="mt-1 flex items-start gap-2">
         <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <span>{place(here) || "No venue details on the order yet."}</span>
+        <span>{place(here) || t("noVenue")}</span>
       </p>
-      {here.contact && <p className="text-muted-foreground">Contact: {here.contact}</p>}
+      {here.contact && <p className="text-muted-foreground">{t("contact", { contact: here.contact })}</p>}
       {here.instructions && <p className="text-muted-foreground">{here.instructions}</p>}
     </div>
   );
@@ -188,21 +198,21 @@ export function LogisticsCard({
     <div data-testid="logistics-card" className="@container min-w-0" onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()}>
       <SummaryCard
         icon={Truck}
-        title="Logistics"
+        title={t("title")}
         titleExtra={!perEvent ? <Badge variant={toneOf(form.dispatchStatus)}>{labelOf(form.dispatchStatus)}</Badge> : undefined}
-        description={perEvent ? "Vehicle, driver, dispatch and setup details for each event." : "Vehicle, driver, dispatch and setup details for this event."}
+        description={perEvent ? t("descriptionPerEvent") : t("description")}
       >
         {state !== "open" && (
           <div role="status" className="flex items-start gap-3 rounded-lg border border-info/30 bg-info/10 p-3 text-sm" data-testid="logistics-closed">
             <Lock className="mt-0.5 size-4 shrink-0 text-info" />
-            <p>{state === "completed" ? "The order is completed, so logistics is read-only." : "Logistics opens once the order is sent to the kitchen."}</p>
+            <p>{state === "completed" ? t("completed") : t("notYet")}</p>
           </div>
         )}
 
         {perEvent && (
           <div className="flex flex-col gap-3" data-testid="logistics-events">
-            <p className="text-sm text-muted-foreground">{slots.length} events, each delivered and set up on its own.</p>
-            <nav aria-label="Logistics events" className="flex gap-2 overflow-x-auto pb-1">
+            <p className="text-sm text-muted-foreground">{t("events", { count: slots.length })}</p>
+            <nav aria-label={t("eventsNav")} className="flex gap-2 overflow-x-auto pb-1">
               {slots.map((item) => {
                 const isActive = item.key === active;
                 const there = addressFor(item.key);
@@ -223,7 +233,7 @@ export function LogisticsCard({
                       </span>
                       <span className={cn("mt-1 flex items-start gap-1.5 text-xs", there && place(there) ? "text-muted-foreground" : "text-warning")}>
                         <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                        <span className="line-clamp-2">{there && place(there) ? place(there) : "Venue details pending"}</span>
+                        <span className="line-clamp-2">{there && place(there) ? place(there) : t("venuePending")}</span>
                       </span>
                     </span>
                   </button>
@@ -238,7 +248,7 @@ export function LogisticsCard({
                   <DropdownMenu>
                     <DropdownMenuTrigger render={<Button type="button" variant="outline" size="md" />}>
                       <Copy />
-                      <span className="max-sm:sr-only">Copy vehicle & driver from another event</span>
+                      <span className="max-sm:sr-only">{t("copy")}</span>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       {slots.map((item) =>
@@ -258,10 +268,10 @@ export function LogisticsCard({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
-                <Button type="button" variant="outline" size="icon" aria-label="Previous event" disabled={activeIndex === 0} onClick={() => setActiveKey(keys[activeIndex - 1])}>
+                <Button type="button" variant="outline" size="icon" aria-label={t("previousEvent")} disabled={activeIndex === 0} onClick={() => setActiveKey(keys[activeIndex - 1])}>
                   <ChevronLeft />
                 </Button>
-                <Button type="button" variant="outline" size="icon" aria-label="Next event" disabled={activeIndex === keys.length - 1} onClick={() => setActiveKey(keys[activeIndex + 1])}>
+                <Button type="button" variant="outline" size="icon" aria-label={t("nextEvent")} disabled={activeIndex === keys.length - 1} onClick={() => setActiveKey(keys[activeIndex + 1])}>
                   <ChevronRight />
                 </Button>
               </div>
@@ -274,13 +284,13 @@ export function LogisticsCard({
         {/* Divs, not a form: this card also sits inside the order page's own form. */}
         <div className="grid grid-cols-1 gap-x-5 @xl:grid-cols-2">
         {section(
-          "Vehicle Details",
+          t("vehicle"),
           <>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lg-vehicle-type">Vehicle type</Label>
+              <Label htmlFor="lg-vehicle-type">{t("vehicleType")}</Label>
               <Select items={Object.fromEntries(vehicleOptions.map((v) => [v, v]))} value={form.vehicleType} disabled={!editable} onValueChange={(v) => set("vehicleType", v ?? "")}>
                 <SelectTrigger id="lg-vehicle-type" className="w-full">
-                  <SelectValue placeholder="Select vehicle type" />
+                  <SelectValue placeholder={t("vehicleTypePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {vehicleOptions.map((v) => (
@@ -291,32 +301,32 @@ export function LogisticsCard({
                 </SelectContent>
               </Select>
             </div>
-            {field("lg-vehicle-number", "Vehicle number", "vehicleNumber", { placeholder: "E.g. KA01AB1234" })}
+            {field("lg-vehicle-number", t("vehicleNumber"), "vehicleNumber", { placeholder: t("vehicleNumberPlaceholder") })}
           </>,
         )}
         {section(
-          "Driver Details",
+          t("driver"),
           <>
-            {field("lg-driver", "Driver name", "driverName", { placeholder: "Enter driver name" })}
-            {field("lg-driver-phone", "Driver phone", "driverPhone", { type: "tel", placeholder: "Enter phone number" })}
+            {field("lg-driver", t("driverName"), "driverName", { placeholder: t("driverNamePlaceholder") })}
+            {field("lg-driver-phone", t("driverPhone"), "driverPhone", { type: "tel", placeholder: t("driverPhonePlaceholder") })}
           </>,
         )}
         </div>
         {section(
-          "Schedule & Status",
+          t("schedule"),
           <>
-            {timeField("lg-planned", "Leaves at", "dispatchPlannedAt")}
-            {status("lg-dispatch", "Dispatch status", "dispatchStatus", DISPATCH_STATUS_LABEL, DISPATCH_STATUSES)}
-            {status("lg-setup", "Setup status", "setupStatus", SETUP_STATUS_LABEL, SETUP_STATUSES)}
-            {timeField("lg-setup-time", "Setup time", "setupTime")}
+            {timeField("lg-planned", t("leavesAt"), "dispatchPlannedAt")}
+            {status("lg-dispatch", t("dispatchStatus"), "dispatchStatus", dispatchLabels, DISPATCH_STATUSES)}
+            {status("lg-setup", t("setupStatus"), "setupStatus", setupLabels, SETUP_STATUSES)}
+            {timeField("lg-setup-time", t("setupTime"), "setupTime")}
           </>,
           true,
         )}
 
         {(entry.dispatchedAt || entry.deliveredAt) && (
           <p className="text-sm text-muted-foreground">
-            {entry.dispatchedAt && <>Left {stamp(entry.dispatchedAt)}. </>}
-            {entry.deliveredAt && <>Delivered {stamp(entry.deliveredAt)}.</>}
+            {entry.dispatchedAt && <>{t("left", { when: stamp(entry.dispatchedAt, locale) })} </>}
+            {entry.deliveredAt && t("delivered", { when: stamp(entry.deliveredAt, locale) })}
           </p>
         )}
         {error && (
@@ -327,11 +337,11 @@ export function LogisticsCard({
         {editable && (
           <div className="flex items-center gap-3">
             <Button type="button" disabled={pending} onClick={() => void save()}>
-              {pending ? "Saving…" : perEvent ? `Save ${slot?.title ?? "event"}` : "Save logistics"}
+              {pending ? tCommon("saving") : perEvent ? t("saveEvent", { title: slot?.title ?? t("event") }) : t("save")}
             </Button>
             {savedKey === active && (
               <span role="status" className="text-sm text-muted-foreground">
-                Saved
+                {t("saved")}
               </span>
             )}
           </div>

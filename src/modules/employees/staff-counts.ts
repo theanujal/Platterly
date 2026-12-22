@@ -32,11 +32,11 @@ export async function totalsByEvent(organizationId: string, eventIds: string[]):
 export async function saveEventManager(organizationId: string, eventId: string, name: string, actorUserId: string) {
   await assertEventOrderNotCompleted(organizationId, eventId);
   const next = name.trim();
-  if (next.length > 100) throw new ValidationError("Keep the Event Manager name under 100 characters.");
+  if (next.length > 100) throw new ValidationError("Keep the Event Manager name under 100 characters.", { key: "staffing.errors.managerTooLong" });
   const before = await prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { eventManagerName: true } });
   if ((before.eventManagerName ?? "") === next) return;
   // A new name must be a team member with access or a staff member whose duty is Event Manager (AJ, 2026-10-16); clearing it is always allowed.
-  if (next && !(await listManagerSuggestions(organizationId)).includes(next)) throw new ValidationError("Pick the Event Manager from the list: a team member with access, or a staff member whose duty is Event Manager.");
+  if (next && !(await listManagerSuggestions(organizationId)).includes(next)) throw new ValidationError("Pick the Event Manager from the list: a team member with access, or a staff member whose duty is Event Manager.", { key: "staffing.errors.managerFromList" });
   await prisma.event.update({ where: { id: eventId }, data: { eventManagerName: next || null } });
   await audit({ organizationId, actorUserId, action: "event.event_manager_updated", recordType: "Event", recordId: eventId, before: { eventManagerName: before.eventManagerName }, after: { eventManagerName: next || null } });
 }
@@ -46,8 +46,8 @@ export async function saveStaffCounts(organizationId: string, eventId: string, i
   await assertEventOrderNotCompleted(organizationId, eventId);
   const entries = Object.entries(input);
   for (const [duty, count] of entries) {
-    if (!isStaffDuty(duty)) throw new ValidationError("Choose a duty from the list.");
-    if (!Number.isInteger(count) || count < 0 || count > MAX_STAFF_COUNT) throw new ValidationError(`Enter a whole number from 0 to ${MAX_STAFF_COUNT}.`);
+    if (!isStaffDuty(duty)) throw new ValidationError("Choose a duty from the list.", { key: "staffing.errors.dutyFromList" });
+    if (!Number.isInteger(count) || count < 0 || count > MAX_STAFF_COUNT) throw new ValidationError(`Enter a whole number from 0 to ${MAX_STAFF_COUNT}.`, { key: "staffing.errors.wholeNumber", params: { max: MAX_STAFF_COUNT } });
   }
   await prisma.event.findFirstOrThrow({ where: { id: eventId, organizationId }, select: { id: true } });
   const before = await getStaffCounts(organizationId, eventId);

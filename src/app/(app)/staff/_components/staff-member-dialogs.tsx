@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { User } from "lucide-react";
 import { AddDrawer, DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { CatalogCardMenu } from "@/components/catalog/catalog-card-menu";
@@ -10,12 +11,15 @@ import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ALL_STAFF_DUTIES, STAFF_DUTY_LABEL } from "@/modules/employees/duty";
+import { ALL_STAFF_DUTIES } from "@/modules/employees/duty";
 import { createStaffMemberAction, deleteStaffMemberAction, updateStaffMemberAction, type ActionResult, type StaffMemberPayload } from "../actions";
 
 const EMPTY: StaffMemberPayload = { name: "", phone: "", defaultDuty: "SERVING", notes: "", isActive: true };
 
-function StaffMemberForm({ initialValues, submitLabel, onSubmit, onSuccess, onCancel }: { initialValues: StaffMemberPayload; submitLabel: string; onSubmit: (p: StaffMemberPayload) => Promise<ActionResult>; onSuccess: () => void; onCancel: () => void }) {
+export function StaffMemberForm({ initialValues, submitLabel, requireChange, onSubmit, onSuccess, onCancel }: { initialValues: StaffMemberPayload; submitLabel: string; requireChange?: boolean; onSubmit: (p: StaffMemberPayload) => Promise<ActionResult>; onSuccess: () => void; onCancel: () => void }) {
+  const t = useTranslations("staff.drawer");
+  const tDuty = useTranslations("staffDuty");
+  const dutyLabel = Object.fromEntries(ALL_STAFF_DUTIES.map((d) => [d, tDuty(d)]));
   const [values, setValues] = useState(initialValues);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -38,34 +42,35 @@ function StaffMemberForm({ initialValues, submitLabel, onSubmit, onSuccess, onCa
       error={error}
       pending={pending}
       submitLabel={submitLabel}
+      requireChange={requireChange}
       onCancel={onCancel}
-      active={{ id: "staff-active", checked: values.isActive, onChange: (c) => set("isActive", c), onLabel: "Active (can be scheduled)", offLabel: "Inactive (not offered for scheduling)" }}
+      active={{ id: "staff-active", checked: values.isActive, onChange: (c) => set("isActive", c), onLabel: t("activeOn"), offLabel: t("activeOff") }}
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="staff-name">Name</Label>
+        <Label htmlFor="staff-name">{t("name")}</Label>
         <IconInput icon={User} id="staff-name" required value={values.name} onChange={(e) => set("name", e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="staff-phone">Phone</Label>
+        <Label htmlFor="staff-phone">{t("phone")}</Label>
         <PhoneInput id="staff-phone" value={values.phone} onChange={(v) => set("phone", v)} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="staff-duty">Usual duty</Label>
-        <Select items={STAFF_DUTY_LABEL} value={values.defaultDuty} onValueChange={(v) => set("defaultDuty", v ?? values.defaultDuty)}>
+        <Label htmlFor="staff-duty">{t("duty")}</Label>
+        <Select items={dutyLabel} value={values.defaultDuty} onValueChange={(v) => set("defaultDuty", v ?? values.defaultDuty)}>
           <SelectTrigger id="staff-duty" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {ALL_STAFF_DUTIES.map((d) => (
               <SelectItem key={d} value={d}>
-                {STAFF_DUTY_LABEL[d]}
+                {dutyLabel[d]}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="staff-notes">Notes</Label>
+        <Label htmlFor="staff-notes">{t("notes")}</Label>
         <Textarea id="staff-notes" value={values.notes} onChange={(e) => set("notes", e.target.value)} />
       </div>
     </DrawerForm>
@@ -74,12 +79,13 @@ function StaffMemberForm({ initialValues, submitLabel, onSubmit, onSuccess, onCa
 
 export function AddStaffMemberDialog() {
   const router = useRouter();
+  const t = useTranslations("staff.drawer");
   return (
-    <AddDrawer buttonLabel="Add Staff Member" tileLabel="Add Staff Member" tileDescription="Someone with no login" title="New Staff Member" description="A person who works events but does not sign in to Platterly.">
+    <AddDrawer buttonLabel={t("button")} tileLabel={t("button")} tileDescription={t("tileDescription")} title={t("title")} description={t("description")}>
       {(close) => (
         <StaffMemberForm
           initialValues={EMPTY}
-          submitLabel="Add staff member"
+          submitLabel={t("add")}
           onSubmit={createStaffMemberAction}
           onCancel={close}
           onSuccess={() => {
@@ -95,6 +101,8 @@ export function AddStaffMemberDialog() {
 export function StaffMemberRowActions({ id, name, initialValues, canEdit, canDelete }: { id: string; name: string; initialValues: StaffMemberPayload; canEdit: boolean; canDelete: boolean }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
+  const t = useTranslations("staff");
+  const tCommon = useTranslations("common");
   if (!canEdit && !canDelete) return null;
   return (
     <>
@@ -102,15 +110,25 @@ export function StaffMemberRowActions({ id, name, initialValues, canEdit, canDel
         name={name}
         entityLabel="Staff Member"
         variant="plain"
+        labels={{
+          edit: t("menu.edit"),
+          editName: (n) => t("menu.editName", { name: n }),
+          delete: t("menu.delete"),
+          deleteName: (n) => t("menu.deleteName", { name: n }),
+          deleteTitle: (n) => t("menu.deleteTitle", { name: n }),
+          cancel: tCommon("cancel"),
+          deleting: t("menu.deleting"),
+        }}
         onEdit={() => (canEdit ? setEditOpen(true) : undefined)}
-        onDelete={() => (canDelete ? deleteStaffMemberAction(id) : Promise.resolve({ ok: false as const, error: "You cannot delete staff." }))}
-        deleteDescription="Only possible while they have not been scheduled on an event. Otherwise mark them inactive."
+        onDelete={() => (canDelete ? deleteStaffMemberAction(id) : Promise.resolve({ ok: false as const, error: t("errors.cannotDelete") }))}
+        deleteDescription={t("menu.deleteDescription")}
       />
-      <FormDrawer open={editOpen} onOpenChange={setEditOpen} title="Edit Staff Member">
+      <FormDrawer open={editOpen} onOpenChange={setEditOpen} title={t("drawer.editTitle")}>
         <StaffMemberForm
           key={JSON.stringify(initialValues)}
           initialValues={initialValues}
-          submitLabel="Save changes"
+          submitLabel={t("drawer.save")}
+          requireChange
           onSubmit={(p) => updateStaffMemberAction(id, p)}
           onCancel={() => setEditOpen(false)}
           onSuccess={() => {

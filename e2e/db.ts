@@ -1079,6 +1079,12 @@ export async function setUserLocale(email: string, locale: "en" | "te" | "kn" | 
   await pool.query('UPDATE "user" SET locale = $2 WHERE email = $1', [email, locale]);
 }
 
+/** Languages L2 Staff: the dispatch status saved for a seeded order's event (null until logistics is saved). */
+export async function getDispatchStatus(orderId: string): Promise<string | null> {
+  const { rows } = await pool.query<{ dispatchStatus: string }>('SELECT l."dispatchStatus" FROM event_logistics l JOIN event e ON e.id = l."eventId" WHERE e."orderId" = $1', [orderId]);
+  return rows[0]?.dispatchStatus ?? null;
+}
+
 /** Removes every meal (and its dishes) from a seeded order, so "Send Menu for Approval" meets the "Select at least one meal." refusal. */
 export async function removeOrderMeals(orderId: string): Promise<void> {
   await pool.query('DELETE FROM order_item WHERE "orderId" = $1', [orderId]);

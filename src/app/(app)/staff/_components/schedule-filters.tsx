@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { CalendarDays, Search } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { SCHEDULE_RANGES as RANGE_OPTIONS } from "@/modules/employees/duty";
-
-const RANGE_LABEL: Record<string, string> = Object.fromEntries(RANGE_OPTIONS.map((d) => [String(d), `Next ${d} days`]));
 
 /** Search and date window for the upcoming-events list. Both live in the URL so the list stays a server page; a change returns to page 1. */
 export function ScheduleFilters({ days, q }: { days: number; q: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const [text, setText] = useState(q);
+  const t = useTranslations("staff.filters");
+  const RANGE_LABEL: Record<string, string> = Object.fromEntries(RANGE_OPTIONS.map((d) => [String(d), t("range", { days: d })]));
 
   function go(next: { days?: number; q?: string }) {
     const params = new URLSearchParams();
@@ -31,8 +32,8 @@ export function ScheduleFilters({ days, q }: { days: number; q: string }) {
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <input
           type="search"
-          aria-label="Search events"
-          placeholder="Search event, order ID or customer…"
+          aria-label={t("searchLabel")}
+          placeholder={t("searchPlaceholder")}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && go({ q: e.currentTarget.value })}
@@ -41,7 +42,7 @@ export function ScheduleFilters({ days, q }: { days: number; q: string }) {
         />
       </div>
       <Select items={RANGE_LABEL} value={String(days)} onValueChange={(v) => go({ days: Number(v) })}>
-        <SelectTrigger aria-label="Date range" className="w-44">
+        <SelectTrigger aria-label={t("rangeLabel")} className="w-auto min-w-44">
           <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
           <SelectValue />
         </SelectTrigger>

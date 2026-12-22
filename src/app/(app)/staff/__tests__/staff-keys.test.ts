@@ -47,8 +47,8 @@ describe("staff + staffing text (L2 area 6)", () => {
     expect(messages.staffDuty).toEqual(STAFF_DUTY_LABEL);
   });
 
-  // Turned on in Task 5: every date in the area goes through intlLocale(locale).
-  it.skip("leaves no en-IN date call, 'en-GB' or 'en-US' in the area", () => {
+  // Every date in the area goes through intlLocale(locale) (on since Task 5).
+  it("leaves no en-IN date call, 'en-GB' or 'en-US' in the area", () => {
     const staff = join(__dirname, "..");
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? (f === "__tests__" ? [] : walk(join(d, f))) : /\.tsx?$/.test(f) ? [join(d, f)] : []));
     const offenders = walk(staff)

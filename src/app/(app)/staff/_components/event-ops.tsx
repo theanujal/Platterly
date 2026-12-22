@@ -1,9 +1,11 @@
+import { getTranslations } from "next-intl/server";
 import { hasPermission } from "@/lib/auth/require-session";
 import { listEventAssignments, listManagerSuggestions } from "@/modules/employees/assignment";
 import { listPickablePeople } from "@/modules/employees/availability";
 import { prisma } from "@/lib/db";
 import { getStaffCounts } from "@/modules/employees/staff-counts";
 import { getDeliveryAddress, getLogisticsSlots, listLogistics } from "@/modules/logistics/logistics";
+import { MEAL_LABEL } from "@/modules/orders/event-slots";
 import { StaffingCountsCard } from "./staffing-counts-card";
 import { LogisticsCard, type LogisticsEntry } from "./logistics-card";
 
@@ -28,6 +30,11 @@ export async function EventOps({ organizationId, eventId, orderId }: { organizat
     // Only someone who may pick needs the list of people and their bookings.
     canEdit ? listPickablePeople(organizationId, eventId) : Promise.resolve([]),
   ]);
+  // The events' titles ("Day 1 · Lunch", or just "Lunch" on one day) in the person's language; the server's own copy stays English.
+  const [t, tMeal] = await Promise.all([getTranslations("orders.form"), getTranslations("mealType")]);
+  const slotDates = [...new Set(slots.map((slot) => slot.date))];
+  const meal = (mealType: string) => (mealType in MEAL_LABEL ? tMeal(mealType as Parameters<typeof tMeal>[0]) : mealType);
+  const slotTitle = (slot: (typeof slots)[number]) => (slotDates.length > 1 ? t("slotTitle", { day: slotDates.indexOf(slot.date) + 1, meal: meal(slot.mealType) }) : meal(slot.mealType));
 
   const entries: Record<string, LogisticsEntry> = Object.fromEntries(
     rows.map((row) => [
@@ -62,7 +69,7 @@ export async function EventOps({ organizationId, eventId, orderId }: { organizat
         canEdit={canEdit}
         // Logistics opens once the order is sent to the kitchen; an event with no order is not held to it.
         state={orderStatus === null || orderStatus === "SENT_TO_KITCHEN" ? "open" : orderStatus === "COMPLETED" ? "completed" : "notYet"}
-        slots={slots.map((slot) => ({ key: slot.key, date: slot.date, title: slot.title }))}
+        slots={slots.map((slot) => ({ key: slot.key, date: slot.date, title: slotTitle(slot) }))}
         // Event dates are stored as UTC midnight: the ISO day is the event's own day (#138).
         eventDate={event.startDate.toISOString().slice(0, 10)}
         entries={entries}
