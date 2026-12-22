@@ -7,6 +7,7 @@ import type { ChannelRow, StorefrontReport } from "./storefront-math";
 import { EXPENSE_CATEGORY_LABEL, type OrderExpenseCategory, type Profitability } from "@/modules/expenses/profitability";
 import type { ExpenseListRow } from "@/modules/expenses/expense";
 import type { AuditEntry } from "@/modules/audit/audit-log";
+import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 
 /**
  * Chunk 24 — turns each report into sheets for the CSV and Excel export. The figures are the ones the page shows (the
@@ -213,26 +214,29 @@ export function expensesSheets(rows: ExpenseListRow[]): Sheet[] {
   ];
 }
 
-const IST = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+// A moment in the kitchen's zone, and the zone's name for the column heading ("India time", as before, for India).
+const stamp = (d: Date, timeZone: string) => instant(d, timeZone, "en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+const zoneName = (timeZone: string) => (timeZone === DEFAULT_TIME_ZONE ? "India time" : timeZone);
 
 /** The audit log with each change on its own line of text, so a bookkeeper can read who changed what without opening the app. */
-export function auditSheets(entries: AuditEntry[]): Sheet[] {
+export function auditSheets(entries: AuditEntry[], timeZone: string = DEFAULT_TIME_ZONE): Sheet[] {
   return [
     {
       title: "Audit log",
-      columns: ["When (India time)", "Who", "What happened", "Action code", "Record", "Record id", "Changes"],
-      rows: entries.map((e) => [IST.format(e.createdAt), e.who, e.summary, e.action, e.recordType, e.recordId, e.changes.map((c) => `${c.field}: ${c.before ?? "-"} -> ${c.after ?? "-"}`).join("; ") || null]),
+      columns: [`When (${zoneName(timeZone)})`, "Who", "What happened", "Action code", "Record", "Record id", "Changes"],
+      rows: entries.map((e) => [stamp(e.createdAt, timeZone), e.who, e.summary, e.action, e.recordType, e.recordId, e.changes.map((c) => `${c.field}: ${c.before ?? "-"} -> ${c.after ?? "-"}`).join("; ") || null]),
     },
   ];
 }
 
 /** The first sheet of every report export: what it is, for whom, for which period and when it was made. */
-export function aboutSheet(info: { report: string; kitchen?: string; location?: string | null; from?: Date | null; to?: Date | null; note?: string; now?: Date }): Sheet {
+export function aboutSheet(info: { report: string; kitchen?: string; location?: string | null; from?: Date | null; to?: Date | null; note?: string; now?: Date; timeZone?: string }): Sheet {
+  const timeZone = info.timeZone ?? DEFAULT_TIME_ZONE;
   const period = info.from || info.to ? `${info.from ? iso(info.from) : "the beginning"} to ${info.to ? iso(info.to) : "today"}` : "All time";
   const pairs: [string, string | number | null][] = [["Report", info.report]];
   if (info.kitchen) pairs.push(["Kitchen", info.kitchen]);
   if (info.location !== undefined) pairs.push(["Location", info.location ?? "All locations"]);
-  pairs.push(["Period", period], ["Made on", IST.format(info.now ?? new Date()) + " (India time)"]);
+  pairs.push(["Period", period], ["Made on", `${stamp(info.now ?? new Date(), timeZone)} (${zoneName(timeZone)})`]);
   if (info.note) pairs.push(["Note", info.note]);
   return { title: "About this export", columns: ["", ""], rows: pairs };
 }

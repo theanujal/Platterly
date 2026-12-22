@@ -62,7 +62,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
             <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
               <span className="font-medium">{c.name}</span>
               <span className="flex items-center gap-3 text-muted-foreground">
-                {c.kitchenCount} kitchens{c.decidedAt ? ` · ${c.decidedAt.toLocaleDateString("en-IN")}` : ""}
+                {c.kitchenCount} kitchens{c.decidedAt ? ` · ${c.decidedAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}` : ""}
                 {status !== "PENDING" && !(status === "APPROVED" && kind === "PHOTO") ? (
                   <form action={undoAction}>
                     <input type="hidden" name="id" value={c.id} />

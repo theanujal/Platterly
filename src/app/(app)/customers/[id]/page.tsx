@@ -15,14 +15,14 @@ import { formatPhoneDisplay } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { STATUS_ICON as ORDER_STATUS_ICON, STATUS_VARIANT as ORDER_STATUS_VARIANT } from "../../orders/_components/order-display";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTimeZone, getTranslations } from "next-intl/server";
 import { STATUS_ICON as QUOTE_STATUS_ICON, STATUS_VARIANT as QUOTE_STATUS_VARIANT } from "../../quotations/_components/quotation-display";
 import { EditCustomerDialog } from "../_components/edit-customer-dialog";
 import { CustomerNotes, type NoteRow } from "../_components/customer-notes";
 import { listCustomerNotes } from "@/modules/customers/customer-notes";
 import { DeleteCustomerButton } from "../_components/delete-customer-button";
 import { CustomerAvatar, CustomerStatusBadge, buildMenuMessageHref } from "../_components/customer-display";
-import { formatCustomerDay, formatCustomerWhen } from "../customer-format";
+import { formatCustomerDay, formatCustomerEventDay, formatCustomerWhen } from "../customer-format";
 import { activityTitle, arrivalLabel, type ActivityEntry } from "../profile-text";
 import type { Locale } from "@platterly/messages";
 import { DetailTabs, FilterableRows, type FilterableRow } from "../_components/customer-detail-client";
@@ -89,7 +89,9 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const t = await getTranslations("customers");
   const tRoot = (await getTranslations()) as unknown as Parameters<typeof activityTitle>[0];
   const locale = (await getLocale()) as Locale;
-  const formatDay = (date: Date | null) => formatCustomerDay(date, locale);
+  const timeZone = await getTimeZone();
+  const formatDay = (date: Date | null) => formatCustomerDay(date, locale, timeZone);
+  const formatEventDay = (date: Date | null) => formatCustomerEventDay(date, locale);
   const canSeeIp = await hasPermission({ tenant: ["view"] }, organizationId);
   // Order and quotation totals are order prices (Sensitive data): opening a customer shows none without that right (AJ, 2026-10-17).
   const showPrices = await canSee("orderPrices", organizationId);
@@ -133,7 +135,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         <RowShell href={`/orders/${order.id}`} icon={<User className="size-5" />}>
           <div className="flex min-w-0 flex-col">
             <span className="font-semibold whitespace-nowrap text-primary">{order.orderNumber ?? t("rows.order")}</span>
-            <span className="text-xs text-muted-foreground">{formatDay(order.eventStartDate)}</span>
+            <span className="text-xs text-muted-foreground">{formatEventDay(order.eventStartDate)}</span>
           </div>
           <Stat caption={t("rows.eventType")}>{order.eventType?.name ?? "—"}</Stat>
           <Stat caption={t("rows.guests")}>{guests ?? "—"}</Stat>
@@ -172,7 +174,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             <span className="text-xs text-muted-foreground">{t("rows.created", { date: formatDay(quotation.createdAt) })}</span>
           </div>
           <Stat caption={t("rows.eventType")}>{quotation.eventType?.name ?? "—"}</Stat>
-          <Stat caption={t("rows.eventDate")}>{formatDay(quotation.eventStartDate)}</Stat>
+          <Stat caption={t("rows.eventDate")}>{formatEventDay(quotation.eventStartDate)}</Stat>
           {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
           <Badge variant={QUOTE_STATUS_VARIANT[quotation.status]}>
             <StatusIcon data-icon="inline-start" />
@@ -199,7 +201,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             <span className="font-semibold">{draft.eventTypeName ?? t("rows.event")}</span>
             <span className="text-xs text-muted-foreground">{t("rows.lastActive", { date: formatDay(draft.lastActivityAt) })}</span>
           </div>
-          <Stat caption={t("rows.eventDate")}>{formatDay(new Date(draft.eventDate))}</Stat>
+          <Stat caption={t("rows.eventDate")}>{formatEventDay(new Date(draft.eventDate))}</Stat>
           <Stat caption={t("rows.guests")}>{draft.guestCount}</Stat>
           <Stat caption={t("rows.stoppedAt")}>{step}</Stat>
           {badge}
@@ -225,7 +227,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", ACTIVITY_DOT[entry.kind])} />
           <div className="flex min-w-0 flex-col">
             <span className="text-sm font-medium">{entry.title}</span>
-            <span className="text-xs text-muted-foreground">{formatCustomerWhen(entry.at, locale)}</span>
+            <span className="text-xs text-muted-foreground">{formatCustomerWhen(entry.at, locale, timeZone)}</span>
           </div>
         </li>
       ))}

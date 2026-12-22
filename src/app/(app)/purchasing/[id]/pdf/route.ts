@@ -3,6 +3,7 @@ import { requireActiveOrganization, requirePermission, canSee } from "@/lib/auth
 import { assertSharedOrAtMyLocation } from "@/modules/locations/active-location";
 import { getPurchaseOrder } from "@/modules/purchasing/purchase-order";
 import { renderPurchaseOrderPdf } from "@/modules/purchasing/po-pdf";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 
 /** The purchase order as a PDF download. Read-only: it changes no status, stock or record, and sends nothing to the supplier. Same permission as the page. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     notes: po.notes,
     supplier,
     lines: po.items.map((i) => ({ name: i.inventory.name, unit: i.inventory.unit, quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: showCosts ? Number(i.unitCost) : 0 })),
-  });
+  }, await getTenantTimeZone(organizationId));
   return new Response(Buffer.from(pdf), {
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${po.number}.pdf"`, "Cache-Control": "private, no-store" },
   });

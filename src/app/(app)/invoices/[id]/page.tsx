@@ -13,7 +13,7 @@ import { InvoiceHeaderActions } from "../_components/invoice-actions";
 import { InvoicePaper } from "../_components/invoice-paper";
 import { customerHasApproved } from "@/modules/payments/payment-math";
 import { PaymentsPanel, type PaymentRowData } from "../_components/payments-panel";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTimeZone, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import type { Translate } from "@/lib/errors";
 
@@ -71,7 +71,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       </div>
       <Separator />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} t={(await getTranslations("invoices.paper")) as unknown as Translate} locale={(await getLocale()) as Locale} />
+        <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} t={(await getTranslations("invoices.paper")) as unknown as Translate} locale={(await getLocale()) as Locale} timeZone={await getTimeZone()} />
         <PaymentsPanel orderId={invoice.orderId} invoiceId={invoice.type === "INVOICE" ? invoice.id : undefined} total={orderTotal} paid={paid} balance={Math.max(orderTotal - paid, 0)} payments={rows} canRecord={canRecord} canManage={canManage} recordBlocked={!customerHasApproved(invoice.order.status)} />
       </div>
     </div>

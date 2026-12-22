@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { dateOnly } from "@/lib/time/timezone";
 import { getMenuSelection, listMenuApprovalNotes } from "./menu-approval";
 import { listStatusChanges } from "./status-history";
 import { getActiveApprovalUrl, getApprovalFreshness } from "./approval-link";
@@ -131,11 +132,11 @@ export async function loadMenuApprovalReviewData(
   );
   const savedCustomCharges = sumCustomCharges(parseCustomCharges(order.customCharges));
   const totalGuests = order.totalParticipants ?? (order.adultCount ?? 0) + (order.childBelow5Count ?? 0) + (order.child5To10Count ?? 0);
-  const eventDate = order.eventStartDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const eventDate = dateOnly(order.eventStartDate, "en-IN");
   const eventDateText =
     order.eventStartDate.getTime() === order.eventEndDate.getTime()
       ? eventDate
-      : `${order.eventStartDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} – ${order.eventEndDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`;
+      : `${dateOnly(order.eventStartDate, "en-IN", { day: "numeric", month: "short" })} – ${dateOnly(order.eventEndDate, "en-IN")}`;
 
   return {
     menuSelectionId: menuSelection.id,

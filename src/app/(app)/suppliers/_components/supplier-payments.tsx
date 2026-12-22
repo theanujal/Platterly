@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { formatRupees } from "@/components/catalog/catalog-display";
 import { deleteSupplierPaymentAction, recordSupplierPaymentAction } from "../../purchasing/actions";
-import { todayLocalIso } from "@/lib/time/local-date";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 
 const METHODS: Record<string, string> = { NONE: "Not specified", UPI: "UPI", CARD: "Card", NET_BANKING: "Net Banking", CASH: "Cash", BANK_TRANSFER: "Bank Transfer" };
 
@@ -105,8 +105,9 @@ export function SupplierPayments({ supplierId, payments, canRecord, canDelete }:
 // The form lives inside the drawer so its state starts fresh every time the drawer opens (and a discard really discards).
 function RecordPaymentForm({ supplierId, onClose }: { supplierId: string; onClose: () => void }) {
   const router = useRouter();
+  const kitchenToday = useKitchenToday();
   const [amount, setAmount] = useState("");
-  const [paidAt, setPaidAt] = useState(todayLocalIso());
+  const [paidAt, setPaidAt] = useState(kitchenToday);
   const [method, setMethod] = useState("NONE");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);

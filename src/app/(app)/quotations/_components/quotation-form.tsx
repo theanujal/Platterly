@@ -37,7 +37,7 @@ import { FormSection, SummaryCard, SummaryRow } from "../../orders/_components/o
 import { FormTabs, type FormTab } from "../../orders/_components/form-tabs";
 import { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardChildPricingMenuId, priceMeals, type ChildPricingType } from "@/modules/orders/meal-pricing";
 import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } from "@/components/orders/form-helpers";
-import { toLocalIsoDate } from "@/lib/time/local-date";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { inrPlain } from "@/modules/invoices/invoice-format";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { quotationMissingField } from "@/modules/quotations/required-fields";
@@ -222,6 +222,7 @@ export function QuotationForm({
   const tMeal = useTranslations("mealType");
   const tCountdown = useTranslations("orders.card.countdown");
   const locale = useLocale() as Locale;
+  const todayIso = useKitchenToday();
   const tf = (key: string) => t(`fields.${key}` as never);
   const notSet = t("notSet");
   const mealName = (mealType: string) => (MEAL_TYPES.some((m) => m.value === mealType) ? tMeal(mealType as never) : mealType);
@@ -325,7 +326,7 @@ export function QuotationForm({
         )
       : computeChildrenCharge(childPricingMenu ? { ...childPricingMenu, pricePerPlate: childPricingMenu.price } : null, Number(values.childBelow5Count) || 0, Number(values.child5To10Count) || 0);
   const pricedMealsAmount = mealItemsSubtotal + mealsSubtotal; // children are added in reviewTotals
-  const eventDaysUntil = daysUntilPreview(values.eventStartDate);
+  const eventDaysUntil = daysUntilPreview(values.eventStartDate, todayIso);
   const eventDateRestricted = eventDaysUntil !== null && eventDaysUntil < MIN_DAYS_BEFORE_EVENT;
   const distinctMealTypes = new Set(values.mealPlanEntries.map((e) => e.mealType)).size;
   const multiRequired = days.length > 1 || distinctMealTypes > 1;
@@ -435,7 +436,7 @@ export function QuotationForm({
   };
   const startsIn = countdown(eventDaysUntil);
   // How long the quotation stays valid, in the same chip style as the event's countdown.
-  const validIn = countdown(daysUntilPreview(values.validUntil));
+  const validIn = countdown(daysUntilPreview(values.validUntil, todayIso));
   const totalGuests = String(guestsComputed);
   const orderKindOptions = [
     { value: "SINGLE", label: tKind("SINGLE"), hint: tKind("hint.SINGLE") },
@@ -724,7 +725,7 @@ export function QuotationForm({
           <Label htmlFor="quote-valid-until">{tAll("quotations.list.columns.validUntil")}</Label>
           <div className="flex items-stretch gap-2">
             <div className="min-w-0 flex-1">
-              <DateRangePicker single id="quote-valid-until" placeholder={tq("selectDate")} startDate={values.validUntil} endDate={values.validUntil} onChange={(day) => setField("validUntil", day)} minDate={toLocalIsoDate(new Date())} />
+              <DateRangePicker single id="quote-valid-until" placeholder={tq("selectDate")} startDate={values.validUntil} endDate={values.validUntil} onChange={(day) => setField("validUntil", day)} minDate={todayIso} />
             </div>
             {validIn && (
               <div className={cn("flex shrink-0 flex-col justify-center rounded-lg px-3 text-xs leading-tight", TONE_SURFACE[validIn.tone])}>

@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { cancelPurchaseOrderAction, deletePurchaseOrderAction, markOrderedAction, receiveStockAction, type ActionResult } from "../actions";
 
@@ -251,17 +252,13 @@ interface LineValues {
 
 const EMPTY_LINE: LineValues = { quantity: "", unitCost: "", costNote: "", expiryDate: "", lotNumber: "", authoriseExtra: false, extraReason: "" };
 
-const todayInput = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: string; number: string; lines: ReceiveLine[]; orderPlacedOn: string; onClose: () => void }) {
   const router = useRouter();
+  const today = useKitchenToday();
   // One key per opening of the drawer: if the same submission is sent twice (a double click, a retry after a lost reply)
   // the second one is recognised and adds nothing.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const [header, setHeader] = useState({ receivedDate: todayInput(), invoiceNumber: "", notes: "" });
+  const [header, setHeader] = useState({ receivedDate: today, invoiceNumber: "", notes: "" });
   const [values, setValues] = useState<Record<string, LineValues>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -269,7 +266,6 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
   const open = lines.filter((l) => l.remaining > 0);
   const valueOf = (itemId: string): LineValues => values[itemId] ?? EMPTY_LINE;
   const setLine = (itemId: string, patch: Partial<LineValues>) => setValues((v) => ({ ...v, [itemId]: { ...valueOf(itemId), ...patch } }));
-  const today = todayInput();
   // A delivery cannot already have expired: the earliest expiry is today, or the received date if that is later.
   const earliestExpiry = header.receivedDate > today ? header.receivedDate : today;
 

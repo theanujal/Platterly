@@ -4,7 +4,8 @@ import type { Locale } from "@platterly/messages";
 import en from "../../../../../packages/messages/en.json";
 import { Badge } from "@/components/ui/badge";
 import type { Translate } from "@/lib/errors";
-import { inr, longDate } from "@/modules/invoices/invoice-format";
+import { inr, longDate, longDay } from "@/modules/invoices/invoice-format";
+import { DEFAULT_TIME_ZONE, sameDateOnly } from "@/lib/time/timezone";
 import { paperStatusCode, summaryKey, type InvoiceDocument } from "@/modules/invoices/invoice-document";
 import { cn } from "cn";
 
@@ -61,10 +62,10 @@ function EventCell({ icon: Icon, label, value, wrap = false }: { icon: LucideIco
  * and customer information, the event, the menu with its dishes by category, the charges, the payment summary, notes, the
  * total, and "Powered by Platterly" at the foot. The same document feeds the PDF.
  */
-export function InvoicePaper({ doc, t = ENGLISH, locale = "en" }: { doc: InvoiceDocument; t?: Translate; locale?: Locale }) {
+export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAULT_TIME_ZONE }: { doc: InvoiceDocument; t?: Translate; locale?: Locale; timeZone?: string }) {
   const half = doc.gst.rate / 2;
   const date = (d: Date) => longDate(d, locale);
-  const eventDate = doc.event.start.toDateString() === doc.event.end.toDateString() ? date(doc.event.start) : t("eventRange", { start: date(doc.event.start), end: date(doc.event.end) });
+  const eventDate = sameDateOnly(doc.event.start, doc.event.end) ? date(doc.event.start) : t("eventRange", { start: date(doc.event.start), end: date(doc.event.end) });
   const statusCode = paperStatusCode(doc.status.label);
   const english = locale === "en";
   const rowLabel = (label: string) => {
@@ -91,7 +92,7 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en" }: { doc: Invoice
             </div>
             <div className="flex gap-3">
               <dt className="text-muted-foreground">{t("date")}</dt>
-              <dd className="font-medium">{date(doc.issueDate)}</dd>
+              <dd className="font-medium">{longDay(doc.issueDate, timeZone, locale)}</dd>
             </div>
             {doc.type === "INVOICE" && (
               <div className="flex gap-3">

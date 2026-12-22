@@ -7,6 +7,7 @@ import { buildApprovalView } from "@/modules/menu-approvals/approval-view";
 import { buildQuotationSnapshot } from "@/modules/quotations/quotation-snapshot";
 import { QuotationReview } from "./_components/quotation-review";
 import type { QuotationStatus } from "@/generated/prisma/enums";
+import { dateOnly } from "@/lib/time/timezone";
 
 export const metadata: Metadata = {
   title: "Quotation — Caterly",
@@ -93,7 +94,7 @@ export default async function PublicQuotationPage({ params }: { params: Promise<
 
   const isExpiredByDate = isQuotationPastValidity(quotation.validUntil);
   const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation));
-  const validUntil = quotation.validUntil ? quotation.validUntil.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null;
+  const validUntil = quotation.validUntil ? dateOnly(quotation.validUntil, "en-IN") : null;
   const statusMessage =
     quotation.status === "ACCEPTED"
       ? "You've accepted this quotation. Your caterer will follow up shortly."

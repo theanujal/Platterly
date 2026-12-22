@@ -4,9 +4,11 @@ import { prisma } from "@/lib/db";
 import { exportResponse, parseFormat } from "@/lib/export/tabular";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { resolveRange } from "@/modules/expenses/date-range";
+import { todayStartInZone } from "@/lib/time/timezone";
 import { loadEventsReport, loadSalesReport } from "@/modules/reports/reports";
 import { loadFinanceReport, loadInventoryReport, loadMenuReport, loadStorefrontReport } from "@/modules/reports/more-reports";
 import { aboutSheet, eventsSheets, financeSheets, inventorySheets, menuSheets, salesSheets, storefrontSheets } from "@/modules/reports/export-sheets";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 
 /**
  * Chunk 24 — the Reports page as a CSV or Excel file: the same tab, period and location the page shows, from the same
@@ -24,7 +26,7 @@ export async function GET(request: Request) {
   // A tab with revenue, order values, finance or stock costs is exported only to someone who may see it on the page (AJ, 2026-10-17).
   const allowed = allowedReportTabs({ inventory: canInventory, expenses: canFinance, financialReports: prices.financialReports, supplierCosts: prices.supplierCosts });
   const tab = allowed.includes(query.tab) ? query.tab : allowed[0];
-  const range = resolveRange(query);
+  const range = resolveRange(query, todayStartInZone(new Date(), await getTenantTimeZone(organizationId)));
   const { locationId } = await getActiveLocation(organizationId, session.user.id);
   const scope = { organizationId, locationId };
   const byLocation = Boolean(locationId);
@@ -39,7 +41,7 @@ export async function GET(request: Request) {
     storefront: byLocation ? "There is one public link for the whole kitchen, so visits are left out; only the orders by channel are shown." : undefined,
     inventory: byLocation ? "Items shared by every location are included." : undefined,
   };
-  const about = aboutSheet({ report: `${tab[0].toUpperCase()}${tab.slice(1)} report`, kitchen: organization.name, location: location?.name ?? null, from: range.from, to: range.to, note: notes[tab] });
+  const about = aboutSheet({ timeZone: await getTenantTimeZone(organizationId), report: `${tab[0].toUpperCase()}${tab.slice(1)} report`, kitchen: organization.name, location: location?.name ?? null, from: range.from, to: range.to, note: notes[tab] });
 
   let sheets;
   if (tab === "events") sheets = eventsSheets(await loadEventsReport(scope, range));

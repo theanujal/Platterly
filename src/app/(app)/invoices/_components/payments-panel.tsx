@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { CalendarDays, Clock, Copy, CreditCard, FileText, Hourglass, Link2, Receipt, Send, Star, Tag, Truck, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { inr, longDate } from "@/modules/invoices/invoice-format";
+import { inr, longDay } from "@/modules/invoices/invoice-format";
 import { cn } from "cn";
 import { useLiveOrderTotal, useOrderPriceLines, type OrderPriceLine } from "@/modules/orders/live-total";
 import { confirmPaymentAction, createPaymentLinkAction, recordPaymentAction, rejectPaymentAction, sendReceiptAction, type ActionResult } from "../actions";
 import { Badge } from "@/components/ui/badge";
 import { PaymentStatusBadge } from "./invoice-badges";
-import { todayLocalIso } from "@/lib/time/local-date";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 
 export interface PaymentRowData {
   id: string;
@@ -178,12 +179,13 @@ export function PaymentRowView({
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   return (
     <li key={id} className="flex flex-wrap items-center gap-2 py-2.5 first:pt-0 last:pb-0" data-testid="payment-row">
       <div className="min-w-36 flex-1">
         <span className="block font-semibold tabular-nums">{inr(amount)}</span>
         <span className="block text-xs text-muted-foreground">
-          {t("payments.row.line", { type: t(`paymentType.${type}`), method: t(`paymentMethod.${method}`), date: longDate(new Date(receivedAt), locale), source: sourceText })}
+          {t("payments.row.line", { type: t(`paymentType.${type}`), method: t(`paymentMethod.${method}`), date: longDay(new Date(receivedAt), timeZone, locale), source: sourceText })}
         </span>
         {reference && <span className="block text-xs text-muted-foreground">{t("payments.row.reference", { reference })}</span>}
       </div>
@@ -353,7 +355,8 @@ export function RecordPaymentDialog({
   const [amount, setAmount] = useState(String(balance));
   const [type, setType] = useState(paid > 0 ? "FINAL" : "ADVANCE");
   const [method, setMethod] = useState("UPI");
-  const [receivedAt, setReceivedAt] = useState(todayLocalIso());
+  const today = useKitchenToday();
+  const [receivedAt, setReceivedAt] = useState(today);
   const [reference, setReference] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"only" | "send" | null>(null);
@@ -398,7 +401,7 @@ export function RecordPaymentDialog({
             <SelectField id="pay-method" label={t("payments.record.method")} value={method} onChange={setMethod} options={Object.fromEntries(PAYMENT_METHODS.map((k) => [k, t(`paymentMethod.${k}`)]))} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="pay-date">{t("payments.record.date")}</Label>
-              <IconInput icon={CalendarDays} id="pay-date" type="date" value={receivedAt} max={todayLocalIso()} onChange={(e) => setReceivedAt(e.target.value)} />
+              <IconInput icon={CalendarDays} id="pay-date" type="date" value={receivedAt} max={today} onChange={(e) => setReceivedAt(e.target.value)} />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">

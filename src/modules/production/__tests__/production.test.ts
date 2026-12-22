@@ -1,4 +1,6 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { setSetting } from "@/lib/settings/settings";
+import { TIME_ZONE_SETTING_KEY, todayStartInZone } from "@/lib/time/timezone";
 import { prisma } from "@/lib/db";
 import { createCustomer } from "@/modules/customers/customer";
 import { createOrder, createEventForOrder, deleteOrder } from "@/modules/orders/order";
@@ -29,7 +31,8 @@ afterEach(async () => {
 });
 
 /** 100 guests, default 10% extra = 110 servings. Paneer recipe: 2 kg per 10 servings = 22 kg. */
-async function setup(stock: number, guests: number | null = 100, eventDate: Date = new Date()) {
+// The default event day is today as stored: UTC midnight of the kitchen's (India's) day.
+async function setup(stock: number, guests: number | null = 100, eventDate: Date = todayStartInZone(new Date())) {
   const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), name: "Prod Org", slug: `prod-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() } });
   orgIds.push(org.id);
   const actor = await prisma.user.create({ data: { id: crypto.randomUUID(), name: "Owner", email: `o-${crypto.randomUUID()}@example.test`, emailVerified: true } });
@@ -228,5 +231,23 @@ describe("Production planning and stock take (Chunk 18.4)", () => {
     const far = await setup(10, 100, new Date(Date.now() + 30 * 86400000));
     await sendToKitchen(far.order.id);
     expect((await getProductionPlan(far.org.id)).orders).toHaveLength(0);
+  });
+
+  it("the plan's window starts on the kitchen's own day, not the server's (W3)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-23T20:00:00Z")); // 01:30 on 24 Dec in India, 15:00 on 23 Dec in New York
+    try {
+      const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+      const indiaYesterday = await setup(10, 100, day("2026-12-23"));
+      const indiaToday = await setup(10, 100, day("2026-12-24"));
+      const newYork = await setup(10, 100, day("2026-12-23"));
+      await setSetting(newYork.org.id, TIME_ZONE_SETTING_KEY, "America/New_York");
+      for (const k of [indiaYesterday, indiaToday, newYork]) await sendToKitchen(k.order.id);
+      expect((await getProductionPlan(indiaYesterday.org.id)).orders).toHaveLength(0);
+      expect((await getProductionPlan(indiaToday.org.id)).orders).toHaveLength(1);
+      expect((await getProductionPlan(newYork.org.id)).orders).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

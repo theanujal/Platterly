@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import type { Locale } from "@platterly/messages";
 import { formatCustomerWhen } from "../customer-format";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -31,6 +32,7 @@ export function CustomerNotes({ customerId, notes, canEdit, idPrefix, limit }: {
   const t = useTranslations("customers.notes");
   const tCommon = useTranslations("common");
   const locale = useLocale() as Locale;
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -76,7 +78,7 @@ export function CustomerNotes({ customerId, notes, canEdit, idPrefix, limit }: {
           <li key={note.id} className="flex flex-col gap-1.5 rounded-lg border border-border p-3" data-testid="customer-note">
             <div className="flex items-start justify-between gap-2">
               <span className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{note.authorName}</span> · {formatCustomerWhen(new Date(note.createdAt), locale)}
+                <span className="font-medium text-foreground">{note.authorName}</span> · {formatCustomerWhen(new Date(note.createdAt), locale, timeZone)}
                 {note.updatedAt !== note.createdAt && new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 1000 && ` · ${t("edited")}`}
               </span>
               {canEdit && editingId !== note.id && (

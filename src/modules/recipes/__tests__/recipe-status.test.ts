@@ -9,6 +9,7 @@ import { findStockMismatches, todayDate, usableQueues } from "@/modules/inventor
 import { costRecipe } from "@/modules/recipes/recipe-cost-math";
 import { getOrderInventory, getProductionPlan, sendOrderItems, StockTakeError } from "@/modules/production/production";
 import { startKitchen } from "@/modules/production/__tests__/kitchen-started";
+import { todayStartInZone } from "@/lib/time/timezone";
 
 /** Recipe lifecycle: Draft until explicitly activated. Approval is separate from cost verification and never touches stock. */
 
@@ -47,7 +48,7 @@ async function setup() {
   const paneer = await createInventoryItem(org.id, { name: "Paneer", category: "Dairy", unit: "kg" }, actor.id);
   const dish = await createMenuItem(org.id, { name: "Paneer Masala", foodType: "VEGETARIAN", price: 100 }, actor.id);
   await saveRecipe(org.id, dish.id, { yieldServings: 10, ingredients: [{ inventoryId: paneer.id, quantity: 2 }] }, actor.id);
-  const date = new Date();
+  const date = todayStartInZone(new Date()); // today as stored: UTC midnight of the kitchen's (India's) day
   const order = await createOrder(org.id, { customerId: customer.id, eventStartDate: date, eventEndDate: date, totalParticipants: 100, mealPlanEntries: [{ date, mealType: "LUNCH", items: [{ itemType: "MENU_ITEM", catalogId: dish.id, quantity: 1 }] }] }, actor.id);
   await prisma.order.update({ where: { id: order.id }, data: { status: "APPROVED" } });
   await startKitchen(org.id, order.id);

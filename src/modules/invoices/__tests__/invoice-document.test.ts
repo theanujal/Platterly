@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { buildInvoiceDocument, menuForDocument, type DocumentSource } from "../invoice-document";
 import { renderInvoicePdf } from "../invoice-pdf";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { InvoicePaper } from "@/app/(app)/invoices/_components/invoice-paper";
 
 const order = (overrides: Partial<DocumentSource["order"]> = {}): DocumentSource["order"] => ({
   orderNumber: "ORD-0001",
@@ -103,5 +106,15 @@ describe("invoice document", () => {
     const text = Buffer.from(bytes).toString("latin1");
     expect(text.startsWith("%PDF")).toBe(true);
     for (const needle of ["test kitchen", "Powered by", "Platterly", "Selected Menu & Food Items", "Payment Summary", "INV-0001"]) expect(text).toContain(needle);
+  });
+
+  it("the paper and the PDF print an invoice issued at a moment on the kitchen's own day (W3)", () => {
+    const doc = buildInvoiceDocument(source({ issueDate: new Date("2026-11-30T19:30:00Z") }), 0); // 01:00 on 1 Dec in India, 14:30 on 30 Nov in New York
+    const pdf = (zone?: string) => Buffer.from(renderInvoicePdf(doc, zone)).toString("latin1");
+    const paper = (zone?: string) => renderToStaticMarkup(createElement(InvoicePaper, { doc, timeZone: zone }));
+    expect(pdf()).toContain("1 Dec 2026");
+    expect(pdf("America/New_York")).toContain("30 Nov 2026");
+    expect(paper()).toContain("1 Dec 2026");
+    expect(paper("America/New_York")).toContain("30 Nov 2026");
   });
 });

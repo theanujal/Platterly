@@ -1,5 +1,6 @@
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
+import { dateOnly } from "@/lib/time/timezone";
 
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
 
@@ -9,6 +10,5 @@ const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: 
  */
 export function formatQuotationDay(date: Date | string, locale: Locale, opts: Intl.DateTimeFormatOptions = DAY): string {
   const tag = locale === "en" ? "en-IN" : intlLocale(locale);
-  if (typeof date === "string") return new Date(`${date}T00:00:00.000Z`).toLocaleDateString(tag, { ...opts, timeZone: "UTC" });
-  return date.toLocaleDateString(tag, opts);
+  return dateOnly(typeof date === "string" ? `${date}T00:00:00.000Z` : date, tag, opts);
 }

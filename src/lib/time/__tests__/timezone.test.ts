@@ -1,8 +1,29 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_TIME_ZONE, isValidTimeZone, todayStartInZone } from "@/lib/time/timezone";
+import { DEFAULT_TIME_ZONE, dateOnly, instant, isValidTimeZone, sameDateOnly, todayStartInZone } from "@/lib/time/timezone";
 import { formatEventWhen, getEventCountdown } from "@/modules/orders/order-card";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+describe("calendar days and instants (W3)", () => {
+  const hm: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+
+  it("prints a calendar day as its own day in any server zone", () => {
+    expect(dateOnly(new Date("2026-12-08T00:00:00Z"), "en-IN")).toBe("8 Dec 2026");
+    expect(dateOnly("2026-12-08T00:00:00.000Z", "en-IN", { day: "numeric", month: "short" })).toBe("8 Dec");
+  });
+
+  it("prints an instant in the kitchen's zone, and in India for a broken zone", () => {
+    const at = new Date("2026-12-22T15:16:00Z");
+    expect(instant(at, "Asia/Kolkata", "en-IN", hm)).toBe("8:46 pm");
+    expect(instant(at, "America/New_York", "en-IN", hm)).toBe("10:16 am");
+    expect(instant(at, "Not/AZone", "en-IN", hm)).toBe("8:46 pm");
+  });
+
+  it("compares calendar days in UTC", () => {
+    expect(sameDateOnly(new Date("2026-12-08T00:00:00Z"), new Date("2026-12-08T00:00:00Z"))).toBe(true);
+    expect(sameDateOnly(new Date("2026-12-08T00:00:00Z"), new Date("2026-12-09T00:00:00Z"))).toBe(false);
+  });
+});
 
 describe("business time zone", () => {
   it("defaults to India", () => {

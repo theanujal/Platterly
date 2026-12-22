@@ -8,17 +8,6 @@ import { getGuestCount } from "@/modules/orders/order-card";
 import { getOrderCountsByDay } from "@/modules/orders/calendar";
 import type { MealType, OrderStatus } from "@/generated/prisma/enums";
 
-/**
- * Local calendar-day key (YYYY-MM-DD) built from a Date's own local
- * year/month/day components — never `toISOString().slice(0, 10)`, which
- * round-trips through UTC and silently shifts the date backward in any
- * positive-UTC-offset timezone (the exact bug fixed in order-form.tsx's
- * `toLocalIsoDate`, documented in .claude/STATUS.md; this machine is IST).
- */
-function dateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 const DAY_MS = 86_400_000;
 /** Closed orders: neither of these is "active" any more. */
 const CLOSED: OrderStatus[] = ["COMPLETED", "CANCELLED"];
@@ -104,8 +93,6 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
   // Chunk 23: with a location chosen (or held), every figure below is that location's. Quotations have no location, so they drop out.
   const atOrder = orderAt(locationId);
   const now = new Date();
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
   const timeZone = await getTenantTimeZone(organizationId);
   const todayUtc = todayStartInZone(now, timeZone);
   const todayIso = dayKeyInZone(now, timeZone);
@@ -122,8 +109,9 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
   const eventInRange = { gte: eventFrom, lt: eventToExcl };
   // Calendar window: 1 month back to 3 months forward (+/- a week for the faded adjacent-month days), so the Orders
   // Calendar's month navigation stays in the browser with no extra request.
-  const calendarStart = new Date(startOfToday.getFullYear(), startOfToday.getMonth() - 1, -6);
-  const calendarEnd = new Date(startOfToday.getFullYear(), startOfToday.getMonth() + 4, 8);
+  // Built in UTC from the kitchen's today, so the day keys below never shift with the server's zone.
+  const calendarStart = new Date(Date.UTC(todayUtc.getUTCFullYear(), todayUtc.getUTCMonth() - 1, -6));
+  const calendarEnd = new Date(Date.UTC(todayUtc.getUTCFullYear(), todayUtc.getUTCMonth() + 4, 8));
   const activeWhere = { organizationId, ...atOrder, status: { notIn: CLOSED } };
   const notCancelled = { organizationId, ...atOrder, status: { not: "CANCELLED" as const } };
 
@@ -185,7 +173,7 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
     }),
     getInventoryOverviewStats(organizationId, locationId),
     listLowStockItems(organizationId, locationId),
-    getOrderCountsByDay(organizationId, dateKey(calendarStart), dateKey(calendarEnd), locationId),
+    getOrderCountsByDay(organizationId, calendarStart.toISOString().slice(0, 10), calendarEnd.toISOString().slice(0, 10), locationId),
   ]);
 
   // Order activity: one row per day (oldest first) of orders created in the range, their value and their guests. The chart

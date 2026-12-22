@@ -73,7 +73,7 @@ describe("kitchen board text (L2 area 3, Task 2)", () => {
   });
 
   it("formats the date as before in English and in the person's language otherwise", () => {
-    expect(formatDate(new Date(Date.UTC(2026, 2, 5)), "en")).toBe(new Date(Date.UTC(2026, 2, 5)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }));
+    expect(formatDate(new Date(Date.UTC(2026, 2, 5)), "en")).toBe(new Date(Date.UTC(2026, 2, 5)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }));
     expect(formatDate(new Date(Date.UTC(2026, 2, 5)), "ta")).not.toContain("Mar");
   });
 

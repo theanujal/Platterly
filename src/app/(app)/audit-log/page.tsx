@@ -10,6 +10,8 @@ import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { AuditFilters } from "./_components/audit-filters";
 import { AuditTable } from "./_components/audit-table";
+import { getTimeZone } from "next-intl/server";
+import { instant } from "@/lib/time/timezone";
 
 export const metadata: Metadata = {
   title: "Audit Log — Caterly",
@@ -18,7 +20,7 @@ export const metadata: Metadata = {
 
 type Query = { q?: string; type?: string; who?: string; from?: string; to?: string; page?: string };
 
-const WHEN = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const WHEN: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" };
 
 // Chunk 17.2: who changed what, and when. Owners and managers only (the `audit` permission).
 export default async function AuditLogPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -26,6 +28,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
   await requirePermission({ audit: ["view"] }, organizationId);
   const canExport = await hasPermission({ reports: ["export"] }, organizationId);
   const query = await searchParams;
+  const timeZone = await getTimeZone();
 
   // The history shows who changed a price, total or payment, and when, but the figures only to someone who may see financial data (AJ, 2026-10-17).
   const showMoney = await canSee("financialReports", organizationId);
@@ -64,7 +67,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
       <AuditTable
         rows={(showMoney ? log.entries : withoutMoneyFigures(log.entries)).map((e) => ({
           id: e.id,
-          when: WHEN.format(e.createdAt),
+          when: instant(e.createdAt, timeZone, "en-IN", WHEN),
           who: e.who,
           summary: e.summary,
           action: e.action,

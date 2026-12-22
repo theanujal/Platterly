@@ -36,3 +36,16 @@ export function todayStartInZone(now: Date, timeZone: string = DEFAULT_TIME_ZONE
   const pick = (type: string) => Number(parts.find((p) => p.type === type)?.value);
   return new Date(Date.UTC(pick("year"), pick("month") - 1, pick("day")));
 }
+
+const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+
+/** A calendar day (a `@db.Date` column or an event date stored as UTC midnight): printed in UTC, so it never moves a day. */
+export const dateOnly = (d: Date | string, locale: string, opts: Intl.DateTimeFormatOptions = DAY): string =>
+  new Date(d).toLocaleDateString(locale, { ...opts, timeZone: "UTC" });
+
+/** A moment in time (`createdAt`, a payment): printed in the kitchen's zone, India when the zone is not a real one. */
+export const instant = (d: Date | string, timeZone: string, locale: string, opts: Intl.DateTimeFormatOptions = DAY): string =>
+  new Date(d).toLocaleString(locale, { ...opts, timeZone: isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE });
+
+/** Two calendar days are the same day (UTC parts, not the server's). */
+export const sameDateOnly = (a: Date, b: Date): boolean => a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);

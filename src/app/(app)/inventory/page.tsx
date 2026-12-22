@@ -19,6 +19,7 @@ import { AddInventoryMenu } from "./_components/add-inventory-menu";
 import { listIngredientCatalog } from "@/modules/inventory/catalog/catalog";
 import { InventoryCardActions } from "./_components/inventory-card-actions";
 import type { InventoryFormValues } from "./_components/inventory-form";
+import { dateOnly } from "@/lib/time/timezone";
 
 export const metadata: Metadata = {
   title: "Inventory — Caterly",
@@ -38,9 +39,7 @@ function toDateInputValue(date: Date | null) {
   return date ? date.toISOString().slice(0, 10) : "";
 }
 
-function formatDate(date: Date) {
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
+const formatDate = (date: Date) => dateOnly(date, "en-IN");
 
 const formatRupeesPlain = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

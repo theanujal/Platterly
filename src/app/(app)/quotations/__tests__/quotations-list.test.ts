@@ -33,7 +33,7 @@ const render = (el: ReactElement, messages: Messages = EN, locale: Locale = "en"
 describe("quotation dates (quotation-format.ts)", () => {
   it("keeps today's English en-IN format exactly", () => {
     const d = new Date("2026-12-08T00:00:00Z");
-    expect(formatQuotationDay(d, "en")).toBe(d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }));
+    expect(formatQuotationDay(d, "en")).toBe(d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }));
     expect(formatQuotationDay(d, "en")).toBe("8 Dec 2026");
   });
 

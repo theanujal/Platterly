@@ -10,9 +10,10 @@ import type { VariantProps } from "class-variance-authority";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
+import { dateOnly } from "@/lib/time/timezone";
 
 export function formatDate(date: Date, locale: Locale) {
-  return date.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" });
+  return dateOnly(date, intlLocale(locale));
 }
 
 // Shared neutral/info/warning/success/danger legend (AJ, 2026-09-19) — Today

@@ -3,6 +3,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { PO_STATUS_LABEL, orderedValue } from "./po-math";
 import { inrPdf } from "@/modules/invoices/invoice-format";
+import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 
 /**
  * A purchase order as an A4 PDF, built only from the saved order: the quantities and unit costs on its lines, never the current
@@ -30,8 +31,8 @@ const BAR: Rgb = [243, 244, 246];
 
 // The standard PDF font has no ₹ glyph, so INR is written "Rs.".
 const quantity = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumFractionDigits: 3 })} ${unit}`;
-/** A timestamp is a moment, shown as the calendar day in India; a date-only column (expected delivery) is shown as stored. */
-const day = (d: Date, timeZone: "Asia/Kolkata" | "UTC") => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone });
+/** A timestamp is a moment, shown as the calendar day in the kitchen's zone; a date-only column (expected delivery) is shown as stored. */
+const day = (d: Date, timeZone: string) => instant(d, timeZone, "en-IN");
 
 const LEFT = 40;
 const RIGHT = 555;
@@ -43,7 +44,7 @@ export function poPricing(lines: PoPdfSource["lines"]) {
   return { anyPriced: pricedLines > 0, allPriced: pricedLines === lines.length && lines.length > 0, total: pricedLines === lines.length && lines.length > 0 ? orderedValue(lines) : null };
 }
 
-export function renderPurchaseOrderPdf(po: PoPdfSource): Uint8Array {
+export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAULT_TIME_ZONE): Uint8Array {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const pricing = poPricing(po.lines);
@@ -63,8 +64,8 @@ export function renderPurchaseOrderPdf(po: PoPdfSource): Uint8Array {
   doc.setFontSize(22).text("Purchase Order", RIGHT, y + 10, { align: "right" });
   const meta: [string, string][] = [
     ["PO #:", po.number],
-    ["Date:", day(po.createdAt, "Asia/Kolkata")],
-    ...(po.orderedAt ? ([["Ordered on:", day(po.orderedAt, "Asia/Kolkata")]] as [string, string][]) : []),
+    ["Date:", day(po.createdAt, timeZone)],
+    ...(po.orderedAt ? ([["Ordered on:", day(po.orderedAt, timeZone)]] as [string, string][]) : []),
     ...(po.expectedDate ? ([["Expected:", day(po.expectedDate, "UTC")]] as [string, string][]) : []),
     ["Status:", PO_STATUS_LABEL[po.status]],
   ];

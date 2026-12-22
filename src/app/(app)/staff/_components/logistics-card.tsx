@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
+import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,7 +40,7 @@ export interface LogisticsAddress extends Venue {
 }
 
 const dayText = (isoDay: string, locale: Locale) => new Date(`${isoDay}T00:00:00Z`).toLocaleDateString(intlLocale(locale), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const stamp = (iso: string, locale: Locale) => new Date(iso).toLocaleString(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const stamp = (iso: string, locale: Locale, timeZone: string) => instant(iso, timeZone, intlLocale(locale), { dateStyle: "medium", timeStyle: "short" });
 const place = (v: Venue) => [v.venue, v.address].filter(Boolean).join(", ");
 
 /**
@@ -73,6 +74,7 @@ export function LogisticsCard({
   const tSetup = useTranslations("setupStatus");
   const tCommon = useTranslations("common");
   const locale = useLocale() as Locale;
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   const dispatchLabels = Object.fromEntries(DISPATCH_STATUSES.map((s) => [s, tDispatch(s)]));
   const setupLabels = Object.fromEntries(SETUP_STATUSES.map((s) => [s, tSetup(s)]));
   const perEvent = slots.length >= 2;
@@ -325,8 +327,8 @@ export function LogisticsCard({
 
         {(entry.dispatchedAt || entry.deliveredAt) && (
           <p className="text-sm text-muted-foreground">
-            {entry.dispatchedAt && <>{t("left", { when: stamp(entry.dispatchedAt, locale) })} </>}
-            {entry.deliveredAt && t("delivered", { when: stamp(entry.deliveredAt, locale) })}
+            {entry.dispatchedAt && <>{t("left", { when: stamp(entry.dispatchedAt, locale, timeZone) })} </>}
+            {entry.deliveredAt && t("delivered", { when: stamp(entry.deliveredAt, locale, timeZone) })}
           </p>
         )}
         {error && (

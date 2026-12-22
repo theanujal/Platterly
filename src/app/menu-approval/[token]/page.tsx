@@ -18,6 +18,8 @@ import { ContactLinks } from "./_components/contact-links";
 import { getCustomerPaymentView, orderBalance } from "@/modules/payments/payment";
 import { advanceAmount } from "@/modules/payments/payment-math";
 import { getPaymentSettingsView } from "@/modules/payments/payment-settings";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { instant } from "@/lib/time/timezone";
 
 // The tab names the order ("Order ORD-0002 – Kitchen name") so the customer can find it again; an order created before numbering keeps the generic title.
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -54,14 +56,15 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   }
 
   // What is owed and how the customer can pay: the pop-up after the venue details, and the Payment card once confirmed.
-  const [paymentSettings, money, paymentView, tokenRow] = await Promise.all([
+  const [paymentSettings, money, paymentView, tokenRow, timeZone] = await Promise.all([
     getPaymentSettingsView(link.organizationId),
     link.orderId ? orderBalance(link.organizationId, link.orderId) : Promise.resolve(null),
     link.orderId ? getCustomerPaymentView(link.organizationId, link.orderId) : Promise.resolve(null),
     prisma.secureAccessToken.findUnique({ where: { token }, select: { expiresAt: true } }),
+    getTenantTimeZone(link.organizationId),
   ]);
   // The last day this link works, shown on the Confirmation (it is pushed out when the customer confirms, see extendApprovedLink).
-  const availableUntil = tokenRow?.expiresAt ? tokenRow.expiresAt.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }) : null;
+  const availableUntil = tokenRow?.expiresAt ? instant(tokenRow.expiresAt, timeZone, "en-IN", { day: "numeric", month: "long", year: "numeric" }) : null;
   const owes = money !== null && money.balance > 0;
   const canPay = owes && paymentSettings.customersCanPay;
   const advance = money ? advanceAmount(money.total, money.paid, paymentSettings.advancePercent) : 0;
@@ -105,7 +108,7 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
         </div>
         <div className="order-1 flex flex-col gap-4 lg:order-2">
           {paymentView && (paymentView.payments.length > 0 || paymentView.balance > 0) && (
-            <PaymentStatusCard view={paymentView} kitchenName={link.organizationName} orderNumber={orderNumber} token={token} pay={venuePayment} contact={link.organizationContact} />
+            <PaymentStatusCard view={paymentView} kitchenName={link.organizationName} orderNumber={orderNumber} token={token} pay={venuePayment} contact={link.organizationContact} timeZone={timeZone} />
           )}
           <PriceSummary rows={view.priceRows} total={view.total} />
           <VenueSummaryCard view={view} venue={link.venue} perEvent={link.venuePerEvent ? link.eventVenues : null} />

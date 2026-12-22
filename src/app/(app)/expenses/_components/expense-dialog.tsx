@@ -26,7 +26,7 @@ import {
   updateRecurringExpenseAction,
   uploadExpenseAttachmentAction,
 } from "../../profitability/actions";
-import { todayLocalIso } from "@/lib/time/local-date";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 
 export interface ExpenseRowData {
   id: string;
@@ -111,13 +111,14 @@ export function ExpenseDialog({
   onDone: (text: string) => void;
 }) {
   const router = useRouter();
+  const kitchenToday = useKitchenToday();
   const row = state.mode === "edit" ? state.row : null;
   const picker = !row && orderOptions !== undefined;
   const [target, setTarget] = useState<string>(orderId ?? COMPANY);
   const forOrder = target !== COMPANY;
   const [category, setCategory] = useState<string>(row?.category ?? (forOrder ? "FOOD" : "RENT"));
   const [amount, setAmount] = useState(row ? String(row.amount) : "");
-  const [spentAt, setSpentAt] = useState(row ? row.spentAt.slice(0, 10) : todayLocalIso());
+  const [spentAt, setSpentAt] = useState(row ? row.spentAt.slice(0, 10) : kitchenToday);
   const [method, setMethod] = useState(row?.paymentMethod ?? "NONE");
   const [supplierId, setSupplierId] = useState(row?.supplierId ?? "");
   const [supplier, setSupplier] = useState(row?.supplierId ? "" : (row?.supplierName ?? ""));

@@ -104,6 +104,6 @@ describe("invoice paper text (L2 area 8, Task 4)", () => {
 
   it("the customer's link page passes no translator, so its paper stays English", () => {
     const page = readFileSync(join(__dirname, "../../../invoice/[token]/page.tsx"), "utf8");
-    expect(page).toContain("<InvoicePaper doc={buildInvoiceDocument(invoice, paid)} />");
+    expect(page).toContain("<InvoicePaper doc={buildInvoiceDocument(invoice, paid)} timeZone={timeZone} />");
   });
 });

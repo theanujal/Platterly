@@ -10,6 +10,8 @@ import { cookQuantity } from "@/modules/menu-approvals/kitchen-production-status
 import { consumeStock, InsufficientStockError, orderStockCost, restoreOrderStock, stockPosition, usableStockMap } from "@/modules/inventory/batches";
 import { aggregateNeeds, quantityToTake, withStock, type PlanDish } from "./production-math";
 import { round3 } from "@/modules/payments/payment-math";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { todayStartInZone } from "@/lib/time/timezone";
 
 export class StockTakeError extends Error {}
 
@@ -341,11 +343,10 @@ export async function returnAllOrderItemsInTransaction(tx: Prisma.TransactionCli
  * kitchen with an event in that window, its needs, and the combined shortfall for orders whose stock is not taken yet.
  */
 export async function getProductionPlan(organizationId: string, locationId?: string | null) {
-  const { daysBeforeEvent, extraPercent } = await getKitchenRules(organizationId);
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + daysBeforeEvent + 1);
+  const [{ daysBeforeEvent, extraPercent }, timeZone] = await Promise.all([getKitchenRules(organizationId), getTenantTimeZone(organizationId)]);
+  // The same window as the Kitchen board: event days are UTC midnights, counted from the kitchen's own today.
+  const start = todayStartInZone(new Date(), timeZone);
+  const end = new Date(start.getTime() + (daysBeforeEvent + 1) * 86_400_000);
 
   const orders = await prisma.order.findMany({
     where: { organizationId, ...orderAt(locationId), status: "SENT_TO_KITCHEN", eventStartDate: { gte: start, lt: end } },

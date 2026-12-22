@@ -15,6 +15,8 @@ import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatRupees } from "@/components/catalog/catalog-display";
 import { PurchaseOrderActions } from "../_components/purchase-order-actions";
+import { dayKeyInZone } from "@/lib/time/date-range";
+import { getTimeZone } from "next-intl/server";
 
 export const metadata: Metadata = {
   title: "Purchase Order — Caterly",
@@ -70,7 +72,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
             message={message}
             waLink={waLink}
             hasReceipts={receipts.length > 0 || received.legacyQuantity > 0}
-            orderPlacedOn={`${po.createdAt.getFullYear()}-${String(po.createdAt.getMonth() + 1).padStart(2, "0")}-${String(po.createdAt.getDate()).padStart(2, "0")}`}
+            orderPlacedOn={dayKeyInZone(po.createdAt, await getTimeZone())}
             receiveLines={!showCosts ? [] : lines.map((l, index) => ({ itemId: po.items[index].id, name: l.name, unit: l.unit, remaining: remainingQuantity(l), expiryRequired: po.items[index].inventory.tracksExpiry, lastCost: po.items[index].inventory.costPerUnit === null ? null : Number(po.items[index].inventory.costPerUnit) }))}
           />
         </div>

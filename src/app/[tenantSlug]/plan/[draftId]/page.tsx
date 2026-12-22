@@ -16,6 +16,8 @@ import { ReviewStep } from "../../_components/review-step";
 import { ScrollToTop } from "../../_components/scroll-to-top";
 import { KitchenContactLinks } from "../../_components/kitchen-contact-links";
 import { CopyButton } from "@/components/ui/copy-button";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { instant } from "@/lib/time/timezone";
 
 interface PlanPageProps {
   params: Promise<{ tenantSlug: string; draftId: string }>;
@@ -277,7 +279,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
           childBelow5Count: data.childBelow5Count,
           child5To10Count: data.child5To10Count,
           meals,
-          placedAt: new Date().toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).replace(/, (?=\d{1,2}:)/, " | "),
+          placedAt: instant(new Date(), await getTenantTimeZone(organization.id), "en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/, (?=\d{1,2}:)/, " | "),
           venueLine: data.venueLocation,
         }}
       />

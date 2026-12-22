@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth/auth";
 import { setSetting } from "@/lib/settings/settings";
 import { MULTI_LOCATION_KEY } from "@/modules/locations/locations";
+import { todayStartInZone } from "@/lib/time/timezone";
 import { GET as boardRoute } from "../kitchen/route";
 import { GET as sheetRoute } from "../kitchen/[id]/route";
 import { POST as stageRoute } from "../kitchen/[id]/status/route";
@@ -28,9 +29,8 @@ afterEach(async () => {
   orgIds.length = userIds.length = planIds.length = 0;
 });
 
-// Event dates are calendar days stored as UTC midnight; the board's window starts at the server's local midnight today.
-const now = new Date();
-const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+// Event dates are calendar days stored as UTC midnight; the board's window starts at the kitchen's today (India here), whatever the server's zone (#193).
+const today = todayStartInZone(new Date(), "Asia/Kolkata");
 
 /** A kitchen with two locations (multi-location on) and a locked menu at each, for today, with a lunch of one dish and one add-on. */
 async function kitchen() {

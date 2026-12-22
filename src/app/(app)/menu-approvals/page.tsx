@@ -15,9 +15,11 @@ import { CatalogBrowser, type CatalogEntry, type CatalogSortOption } from "@/com
 import { CATALOG_GRID_CLASSNAME } from "@/components/catalog/catalog-display";
 import { MenuApprovalsFilterBar } from "./_components/menu-approvals-filter-bar";
 import { MENU_SELECTION_STATUS_LABEL, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTimeZone, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import { formatQueueDate } from "./_components/queue-format";
+import { intlLocale } from "@/lib/format/locale";
+import { dateOnly } from "@/lib/time/timezone";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
 import type { LucideIcon } from "lucide-react";
 
@@ -54,7 +56,9 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
     getTranslations("shell.nav"),
     getLocale() as Promise<Locale>,
   ]);
-  const formatDate = (date: Date) => formatQueueDate(date, locale);
+  const timeZone = await getTimeZone();
+  const formatDate = (date: Date) => formatQueueDate(date, locale, timeZone);
+  const formatEventDay = (date: Date) => dateOnly(date, intlLocale(locale));
   const { status } = await searchParams;
   const validStatus = status && status in STATUS_LABEL ? (status as MenuSelectionStatus) : undefined;
 
@@ -109,7 +113,7 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
           <div className="flex flex-col gap-2 text-sm text-muted-foreground">
             <span className="flex items-center gap-2">
               <CalendarDays className="size-4 shrink-0" />
-              {formatDate(menuSelection.event.startDate)}
+              {formatEventDay(menuSelection.event.startDate)}
             </span>
             <span className="flex items-center gap-2">
               <ChefHat className="size-4 shrink-0" />
@@ -133,7 +137,7 @@ export default async function MenuApprovalsPage({ searchParams }: MenuApprovalsP
             </div>
           </TableCell>
           <TableCell className="px-3 py-3 text-sm">{menuSelection.event.name}</TableCell>
-          <TableCell className="px-3 py-3 text-sm text-muted-foreground">{formatDate(menuSelection.event.startDate)}</TableCell>
+          <TableCell className="px-3 py-3 text-sm text-muted-foreground">{formatEventDay(menuSelection.event.startDate)}</TableCell>
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{menuSelection.event.assignedKitchen?.name ?? "—"}</TableCell>
           <TableCell className="px-3 py-3">{statusBadge}</TableCell>
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{formatDate(menuSelection.updatedAt)}</TableCell>

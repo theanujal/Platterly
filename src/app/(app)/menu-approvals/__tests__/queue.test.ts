@@ -53,7 +53,7 @@ describe("menu approvals queue text (L2 area 4, Task 2)", () => {
 
   it("formats the queue's dates as today in English and in the person's language otherwise", () => {
     const date = new Date("2026-03-05T06:00:00Z");
-    expect(formatQueueDate(date, "en")).toBe(date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }));
+    expect(formatQueueDate(date, "en")).toBe(date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }));
     expect(formatQueueDate(date, "en")).toBe("5 Mar 2026");
     expect(formatQueueDate(date, "hi")).toContain("2026");
     expect(formatQueueDate(date, "hi")).not.toContain("Mar");

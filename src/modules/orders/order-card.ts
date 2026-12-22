@@ -1,6 +1,6 @@
 import type { MenuSelectionStatus, OrderPaymentStatus, OrderStatus } from "@/generated/prisma/enums";
 import { isPaymentOverdue } from "@/modules/payments/payment-math";
-import { todayStartInZone } from "@/lib/time/timezone";
+import { dateOnly, sameDateOnly, todayStartInZone } from "@/lib/time/timezone";
 import type { Tone } from "./order-status";
 import type { Locale } from "@platterly/messages";
 import { NUMBER_LOCALE, intlLocale } from "@/lib/format/locale";
@@ -172,7 +172,7 @@ export function getGuestCount(order: {
 }
 
 function formatDay(date: Date, withYear = true, locale: Locale = "en") {
-  return date.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  return dateOnly(date, intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 }
 
 /**
@@ -180,9 +180,9 @@ function formatDay(date: Date, withYear = true, locale: Locale = "en") {
  * "28 Nov – 2 Dec 2026".
  */
 export function formatEventDates(start: Date, end: Date, locale: Locale = "en"): string {
-  if (start.toDateString() === end.toDateString()) return formatDay(start, true, locale);
+  if (sameDateOnly(start, end)) return formatDay(start, true, locale);
   if (locale !== "en") return formatDateRange(start, end, locale);
-  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) return `${start.getDate()}–${formatDay(end, true, locale)}`;
+  if (start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear()) return `${start.getUTCDate()}–${formatDay(end, true, locale)}`;
   return `${formatDay(start, false, locale)} – ${formatDay(end, true, locale)}`;
 }
 
@@ -191,7 +191,7 @@ export function formatEventDates(start: Date, end: Date, locale: Locale = "en"):
  * gluing a start day onto a year-first end date gave "20–2026 ഡിസം 21" in kn/ml.
  */
 export function formatDateRange(start: Date, end: Date, locale: Locale = "en"): string {
-  if (locale !== "en") return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" }).formatRange(start, end);
+  if (locale !== "en") return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).formatRange(start, end);
   return `${formatDay(start, false)} – ${formatDay(end, true)}`;
 }
 

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { resolveToken } from "@/lib/secure-access/token";
 import { getInvoiceForCustomer } from "@/modules/invoices/invoice";
-import { longDate } from "@/modules/invoices/invoice-format";
+import { longDay } from "@/modules/invoices/invoice-format";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { buildInvoiceDocument } from "@/modules/invoices/invoice-document";
 import { PublicShell } from "@/components/public/public-shell";
 import { Button } from "@/components/ui/button";
@@ -32,16 +33,19 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
   }
 
   const { invoice, paid } = data;
-  const organization = await prisma.organization.findUniqueOrThrow({ where: { id: resolved.organizationId }, select: { name: true, logo: true } });
+  const [organization, timeZone] = await Promise.all([
+    prisma.organization.findUniqueOrThrow({ where: { id: resolved.organizationId }, select: { name: true, logo: true } }),
+    getTenantTimeZone(resolved.organizationId),
+  ]);
   const isReceipt = invoice.type === "RECEIPT";
   return (
     <PublicShell
       brand={{ name: organization.name, logo: organization.logo }}
       title={isReceipt ? "Your Receipt" : "Your Invoice"}
-      subtitle={isReceipt ? "Thank you. We have received your payment." : `${invoice.number} · issued ${longDate(invoice.issueDate)}`}
+      subtitle={isReceipt ? "Thank you. We have received your payment." : `${invoice.number} · issued ${longDay(invoice.issueDate, timeZone)}`}
       width="max-w-3xl"
     >
-      <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} />
+      <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} timeZone={timeZone} />
       <div className="flex justify-end">
         <Button render={<a href={`/invoice/${token}/pdf`} download />} nativeButton={false}>
           <Download />

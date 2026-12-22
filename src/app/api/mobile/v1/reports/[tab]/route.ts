@@ -18,7 +18,7 @@ export const GET = mobileRoute(async (request: Request, { params }: { params: Pr
   const access = await reportAccess(organizationId);
   if (!access.tabs.includes(tab)) forbidden();
   const location = await activeLocationName(organizationId, session.user.id);
-  const range = rangeFromUrl(request);
+  const range = await rangeFromUrl(request, organizationId);
   const scope = { organizationId, locationId: location.locationId };
   const data =
     tab === "sales"

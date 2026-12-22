@@ -147,11 +147,13 @@ describe("list view helpers", () => {
     expect(formatEventDates(day("2026-12-05"), day("2026-12-05"))).toMatch(/5 Dec(?:t)? 2026|5 Dec 2026/);
     expect(formatEventDates(day("2026-12-05"), day("2026-12-06"))).toMatch(/^5–6 Dec 2026$/);
     expect(formatEventDates(day("2026-11-28"), day("2026-12-02"))).toMatch(/^28 Nov – 2 Dec 2026$/);
+    // W3: across a year end, the same text in every server zone (recorded under IST, 2026-12-23).
+    expect(formatEventDates(day("2026-12-30"), day("2027-01-02"))).toBe("30 Dec – 2 Jan 2027");
   });
 
   it("lets Intl order a range outside English, so the year never lands between the two days", () => {
     const intlRange = (tag: string, a: string, b: string) =>
-      new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric" }).formatRange(day(a), day(b));
+      new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).formatRange(day(a), day(b));
     for (const locale of ["hi", "te", "kn", "ta", "ml"] as const) {
       expect(formatEventDates(day("2026-12-20"), day("2026-12-21"), locale)).toBe(intlRange(`${locale}-IN`, "2026-12-20", "2026-12-21"));
       expect(formatEventDates(day("2026-11-28"), day("2026-12-02"), locale)).toBe(intlRange(`${locale}-IN`, "2026-11-28", "2026-12-02"));

@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { confirmedPaidForOrder, nextInvoiceNumber, syncInvoiceStatuses } from "@/modules/invoices/invoice";
 import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, round2 } from "./payment-math";
-import { longDate } from "@/modules/invoices/invoice-format";
+import { longDay } from "@/modules/invoices/invoice-format";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 import type { PaymentMethod, PaymentSource, PaymentType } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { KeyedError } from "@/lib/errors";
@@ -310,7 +311,7 @@ export async function issueReceipt(organizationId: string, paymentId: string) {
     where: { id: paymentId, organizationId, status: "CONFIRMED" },
     include: { order: { include: { customer: true } } },
   });
-  const organization = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } });
+  const [organization, timeZone] = await Promise.all([prisma.organization.findUniqueOrThrow({ where: { id: organizationId } }), getTenantTimeZone(organizationId)]);
   const amount = Number(payment.amount);
   const addressParts = [organization.addressLine1, organization.addressLine2, organization.city, organization.state, organization.postalCode].filter(Boolean);
   // The number and the receipt share one transaction: a second caller that loses the race on receiptForPaymentId rolls back its number too, so no gap.
@@ -336,7 +337,7 @@ export async function issueReceipt(organizationId: string, paymentId: string) {
         create: [
           {
             description: `${TYPE_LABEL[payment.type]} for order ${payment.order.orderNumber ?? "your order"}`,
-            detail: `${METHOD_LABEL[payment.method]}, ${longDate(payment.receivedAt)}`,
+            detail: `${METHOD_LABEL[payment.method]}, ${longDay(payment.receivedAt, timeZone)}`,
             quantity: 1,
             rate: amount,
             amount,

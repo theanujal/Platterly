@@ -6,7 +6,8 @@ import { Clock, CreditCard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormCard } from "@/components/public/form-section";
-import { inr } from "@/modules/invoices/invoice-format";
+import { inr, longDay } from "@/modules/invoices/invoice-format";
+import { instant } from "@/lib/time/timezone";
 import type { CustomerPaymentView } from "@/modules/payments/payment";
 import { ContactLinks } from "./contact-links";
 import { PaymentDialog } from "./payment-dialog";
@@ -22,8 +23,9 @@ const STATUS = {
 
 const REFRESH_MS = 15_000;
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+/** A payment's day and time in its kitchen's zone (W3): this page is signed out, so the kitchen's zone comes in as a prop. */
+export const paymentDay = (iso: string, timeZone: string) => longDay(new Date(iso), timeZone);
+export const paymentTime = (iso: string, timeZone: string) => instant(iso, timeZone, "en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
 
 /**
  * The customer's payment record on the Confirmation page: every payment with its state (a UPI payment waits for the kitchen to
@@ -38,7 +40,10 @@ export function PaymentStatusCard({
   token,
   pay,
   contact,
+  timeZone,
 }: {
+  /** The kitchen's zone, for the payment dates. */
+  timeZone: string;
   view: CustomerPaymentView;
   kitchenName: string;
   orderNumber: string | null;
@@ -135,8 +140,8 @@ export function PaymentStatusCard({
           {view.payments.map((payment) => (
             <div key={payment.id} className="flex items-stretch overflow-hidden rounded-lg border border-border text-sm" data-testid="payment-row">
               <div className="flex w-28 shrink-0 flex-col justify-center bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                <span className="font-medium uppercase">{day(payment.at)}</span>
-                <span>{time(payment.at)}</span>
+                <span className="font-medium uppercase">{paymentDay(payment.at, timeZone)}</span>
+                <span>{paymentTime(payment.at, timeZone)}</span>
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
                 <div className="min-w-0">

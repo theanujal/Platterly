@@ -4,10 +4,12 @@ import { exportResponse, parseFormat } from "@/lib/export/tabular";
 import { AUDIT_EXPORT_LIMIT, exportAuditLog, withoutMoneyFigures } from "@/modules/audit/audit-log";
 import { parseIsoDate } from "@/modules/expenses/date-range";
 import { aboutSheet, auditSheets } from "@/modules/reports/export-sheets";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 
 /** Chunk 24 — the Audit Log with the page's filters (search, record, person, dates) as CSV or Excel, newest first, at most 10,000 rows. */
 export async function GET(request: Request) {
   const { organizationId } = await requireActiveOrganization();
+  const timeZone = await getTenantTimeZone(organizationId);
   await requirePermission({ audit: ["view"] }, organizationId);
   await requirePermission({ reports: ["export"] }, organizationId);
   const q = new URL(request.url).searchParams;
@@ -20,6 +22,6 @@ export async function GET(request: Request) {
   ]);
   const entries = showMoney ? loaded : withoutMoneyFigures(loaded);
   const note = entries.length >= AUDIT_EXPORT_LIMIT ? `Only the newest ${AUDIT_EXPORT_LIMIT.toLocaleString("en-IN")} entries are included. Narrow the dates for the rest.` : undefined;
-  const about = aboutSheet({ report: "Audit log", kitchen: organization.name, from, to, note });
-  return exportResponse(parseFormat(q.get("format")), `${organization.name} audit log`, [about, ...auditSheets(entries)]);
+  const about = aboutSheet({ timeZone, report: "Audit log", kitchen: organization.name, from, to, note });
+  return exportResponse(parseFormat(q.get("format")), `${organization.name} audit log`, [about, ...auditSheets(entries, timeZone)]);
 }

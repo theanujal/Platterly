@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { TableCell } from "@/components/ui/table";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { formatPhoneDisplay, whatsappDigits } from "@/lib/phone";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import type { Locale } from "@platterly/messages";
 import { formatCustomerDay } from "../customer-format";
 
@@ -96,6 +97,7 @@ export function ViewCustomerButton({ id, name }: { id: string; name: string }) {
 export function CustomerCard({ customer, menuHref, editAction }: { customer: CustomerDisplayData; menuHref: string | null; editAction: React.ReactNode }) {
   const t = useTranslations("customers.card");
   const locale = useLocale() as Locale;
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   return (
     <div className="flex flex-col gap-4 p-5">
       <div className="flex items-start gap-4">
@@ -136,7 +138,7 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
           <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col">
             <span className="text-xs text-muted-foreground">{t("lastOrder")}</span>
-            <span className="text-base font-semibold whitespace-nowrap [&:not(:lang(en))]:whitespace-normal">{formatCustomerDay(customer.lastOrderAt, locale)}</span>
+            <span className="text-base font-semibold whitespace-nowrap [&:not(:lang(en))]:whitespace-normal">{formatCustomerDay(customer.lastOrderAt, locale, timeZone)}</span>
           </div>
         </div>
       </div>
@@ -154,6 +156,7 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
 export function CustomerListCells({ customer, menuHref, editAction }: { customer: CustomerDisplayData; menuHref: string | null; editAction: React.ReactNode }) {
   const t = useTranslations("customers.card");
   const locale = useLocale() as Locale;
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   return (
     <>
       <TableCell className="px-3 py-3">
@@ -193,7 +196,7 @@ export function CustomerListCells({ customer, menuHref, editAction }: { customer
       <TableCell className="px-3 py-3">
         <span className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
           <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
-          {formatCustomerDay(customer.lastOrderAt, locale)}
+          {formatCustomerDay(customer.lastOrderAt, locale, timeZone)}
         </span>
       </TableCell>
       <TableCell className="px-3 py-3">

@@ -11,7 +11,7 @@ import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { recordStockTransactionAction } from "../actions";
-import { todayLocalIso } from "@/lib/time/local-date";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 
 const TYPE_OPTIONS = [
   { value: "STOCK_IN", label: "Stock In" },
@@ -48,6 +48,7 @@ function StockTransactionForm({
 }: Pick<StockTransactionDialogProps, "onOpenChange" | "itemId" | "unit" | "currentStock" | "tracksExpiry">) {
   const showCost = useSensitive().supplierCosts;
   const router = useRouter();
+  const kitchenToday = useKitchenToday();
   const [type, setType] = useState<(typeof TYPE_OPTIONS)[number]["value"]>("STOCK_IN");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
@@ -148,7 +149,7 @@ function StockTransactionForm({
               ariaLabel="Expiry date"
               single
               placeholder="Pick a date"
-              minDate={todayLocalIso()}
+              minDate={kitchenToday}
               startDate={expiryDate}
               endDate={expiryDate}
               onChange={(d) => setExpiryDate(d)}

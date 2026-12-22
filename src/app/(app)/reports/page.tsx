@@ -6,10 +6,12 @@ import { allowedReportTabs } from "@/modules/reports/tabs";
 import { loadEventsReport, loadSalesReport } from "@/modules/reports/reports";
 import { loadFinanceReport, loadInventoryReport, loadMenuReport, loadStorefrontReport } from "@/modules/reports/more-reports";
 import { resolveRange, toIsoDate } from "@/modules/expenses/date-range";
+import { todayStartInZone } from "@/lib/time/timezone";
 import { RangeFilter } from "@/app/(app)/profitability/_components/range-filter";
 import { EventsView, SalesView } from "@/components/reports/report-views";
 import { FinanceView, InventoryView, MenuView, StorefrontView } from "@/components/reports/more-report-views";
 import { ReportTabs } from "@/components/reports/report-ui";
+import { getTimeZone } from "next-intl/server";
 import { ExportMenu } from "@/components/reports/export-menu";
 import { SectionTabs } from "@/components/app-shell/section-tabs";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
@@ -40,7 +42,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   ]);
   const allowed = allowedReportTabs({ inventory: canInventory, expenses: canFinance, financialReports: prices.financialReports, supplierCosts: prices.supplierCosts });
   const tab = allowed.includes(query.tab ?? "") ? (query.tab as string) : allowed[0];
-  const range = resolveRange(query);
+  const range = resolveRange(query, todayStartInZone(new Date(), await getTimeZone()));
   const scope = { organizationId, locationId };
 
   const keep: Record<string, string> = {};
@@ -107,7 +109,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {menu && <MenuView menu={menu} />}
       {inventory && <InventoryView stock={inventory.stock} movements={inventory.movements} purchases={inventory.purchases} />}
       {finance && <FinanceView finance={finance.finance} receivables={finance.receivables} payables={finance.payables} orderLinks={canOpenOrders} byLocation={Boolean(locationId)} />}
-      {storefront && <StorefrontView storefront={storefront.storefront} channels={storefront.channels} recent={canSeeVisitors ? storefront.recent : null} byLocation={Boolean(locationId)} />}
+      {storefront && <StorefrontView storefront={storefront.storefront} channels={storefront.channels} recent={canSeeVisitors ? storefront.recent : null} byLocation={Boolean(locationId)} timeZone={await getTimeZone()} />}
     </div>
   );
 }

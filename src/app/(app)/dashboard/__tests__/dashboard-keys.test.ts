@@ -51,9 +51,10 @@ describe("dashboard text (L2)", () => {
     expect(formatAmount(1215.5)).toBe("₹1,215.50");
     expect(formatAmountExact(64440)).toBe("₹64,440.00");
     expect(describeRange({ from: "2026-10-01", to: "2026-10-31" })).toBe("1 Oct – 31 Oct 2026");
-    expect(formatEventDates(new Date(2026, 11, 5), new Date(2026, 11, 6))).toBe("5–6 Dec 2026");
+    // Event dates as stored: UTC midnight of the day (W3).
+    expect(formatEventDates(new Date(Date.UTC(2026, 11, 5)), new Date(Date.UTC(2026, 11, 6)))).toBe("5–6 Dec 2026");
     for (const locale of ["te", "kn", "ta", "ml", "hi"] as const) {
-      for (const text of [describeRange({ from: "2026-10-01", to: "2026-10-31" }, locale), formatEventDates(new Date(2026, 11, 5), new Date(2026, 11, 6), locale)]) {
+      for (const text of [describeRange({ from: "2026-10-01", to: "2026-10-31" }, locale), formatEventDates(new Date(Date.UTC(2026, 11, 5)), new Date(Date.UTC(2026, 11, 6)), locale)]) {
         expect(text, locale).toMatch(/\S/);
         expect(text, locale).not.toMatch(/undefined|NaN/);
       }

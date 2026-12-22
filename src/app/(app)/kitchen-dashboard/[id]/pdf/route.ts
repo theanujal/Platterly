@@ -11,6 +11,8 @@ import { getKitchenSheetText } from "@/modules/kitchen/kitchen-rules";
 import { textToPoints } from "@/modules/kitchen/sheet-text";
 import { getLogisticsSlots, listLogistics } from "@/modules/logistics/logistics";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { instant } from "@/lib/time/timezone";
 
 const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) => date.toLocaleDateString("en-IN", { timeZone: "UTC", ...options });
 
@@ -30,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { event } = selection;
   const order = event.order;
 
-  const [organization, sheetText, logistics, staffing] = await Promise.all([
+  const [organization, sheetText, logistics, staffing, timeZone] = await Promise.all([
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, addressLine1: true, addressLine2: true, city: true, state: true, contactPhone: true } }),
     getKitchenSheetText(organizationId),
     listLogistics(organizationId, event.id),
@@ -40,6 +42,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       getStaffCounts(organizationId, event.id),
       listEventAssignments(organizationId, event.id),
     ]),
+    getTenantTimeZone(organizationId),
   ]);
   const [{ eventManagerName }, staffCounts, picks] = staffing;
 
@@ -49,6 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const own = perEvent ? logistics.find((row) => row.slotKey === `${meal.date.toISOString().slice(0, 10)}-${meal.mealType}`) : undefined;
     return (own ?? logistics.find((row) => row.slotKey === ""))?.dispatchPlannedAt ?? null;
   };
+  const clock = (at: Date | null) => (at ? instant(at, timeZone, "en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase() : null);
   const adults = order?.adultCount ?? guests;
   const manyDays = new Set(meals.map((meal) => meal.date.getTime())).size > 1;
   const days = [...new Set(meals.map((meal) => meal.date.getTime()))].sort();
@@ -61,7 +65,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       phone: organization.contactPhone ? formatPhoneDisplay(organization.contactPhone) : null,
     },
     orderNumber: order?.orderNumber ?? null,
-    bookingDate: formatDate(order?.createdAt ?? selection.createdAt, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+    // A moment, so the kitchen's day (UTC printed the day before between 00:00 and 05:30 in India).
+    bookingDate: instant(order?.createdAt ?? selection.createdAt, timeZone, "en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
     customerName: event.customer.name,
     eventType: event.eventType.name,
     notes: notes || null,
@@ -75,7 +80,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       title: MEAL_TYPE_LABEL[meal.mealType],
       dayLabel: manyDays ? `Day ${days.indexOf(meal.date.getTime()) + 1}` : null,
       dateText: formatDate(meal.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
-      pickup: pickupFor(meal)?.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase() ?? null,
+      pickup: clock(pickupFor(meal)),
       totalGuests: guests,
       adults,
       under5: order?.childBelow5Count ?? 0,

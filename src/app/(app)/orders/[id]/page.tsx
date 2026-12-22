@@ -15,6 +15,7 @@ import { getOrderStatusHintKey, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE 
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
+import { dateOnly } from "@/lib/time/timezone";
 import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
@@ -77,7 +78,7 @@ function toDateInputValue(date: Date) {
 }
 
 function formatEventDates(start: Date, end: Date, locale: Locale) {
-  const day = (d: Date, withYear: boolean) => d.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  const day = (d: Date, withYear: boolean) => dateOnly(d, intlLocale(locale), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
   return start.getTime() === end.getTime() ? day(start, true) : formatDateRange(start, end, locale);
 }
 
@@ -276,7 +277,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                 )}
                 <span className="flex items-center gap-1.5">
                   <CalendarDays className="size-4" />
-                  {order.eventStartDate.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" })}
+                  {dateOnly(order.eventStartDate, intlLocale(locale))}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <UtensilsCrossed className="size-4" />
@@ -501,7 +502,7 @@ async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVe
         multiOrder: order.orderKind === "MULTI",
         eventTypeName: order.eventType?.name ?? null,
         eventDateText: formatEventDates(order.eventStartDate, order.eventEndDate, locale),
-        startDateText: order.eventStartDate.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" }),
+        startDateText: dateOnly(order.eventStartDate, intlLocale(locale)),
         venue: order.venue,
         mealCount: order.mealPlanEntries.length,
         guests: {

@@ -12,7 +12,7 @@ export const GET = mobileRoute(async (request: Request) => {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ expenses: ["view"] }, organizationId);
   await requireSensitive("profitability", organizationId);
-  const range = rangeFromUrl(request);
+  const range = await rangeFromUrl(request, organizationId);
   const [rows, editOrders, approveMenus, viewOrders] = await Promise.all([
     listProfitability(organizationId, range),
     hasPermission({ orders: ["edit"] }, organizationId),

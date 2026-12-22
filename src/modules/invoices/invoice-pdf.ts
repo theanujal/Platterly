@@ -1,7 +1,8 @@
 import "server-only";
 import { jsPDF } from "jspdf";
 import type { InvoiceDocument } from "./invoice-document";
-import { inrPdf, longDate } from "./invoice-format";
+import { inrPdf, longDate, longDay } from "./invoice-format";
+import { DEFAULT_TIME_ZONE, sameDateOnly } from "@/lib/time/timezone";
 
 // The design system's colours (globals.css), as RGB for the PDF.
 type Rgb = [number, number, number];
@@ -38,7 +39,7 @@ const BOTTOM = 790;
  * business and invoice number, invoice and customer information, the event, the menu by category, the charges, the payment
  * summary, notes, terms, the total, and "Powered by Platterly" at the foot of every page.
  */
-export function renderInvoicePdf(invoice: InvoiceDocument): Uint8Array {
+export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DEFAULT_TIME_ZONE): Uint8Array {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const fill = (c: Rgb) => doc.setFillColor(c[0], c[1], c[2]);
@@ -96,7 +97,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument): Uint8Array {
   color(MUTED);
   const meta: [string, string][] = [
     [invoice.type === "RECEIPT" ? "Receipt #:" : "Invoice #:", invoice.number],
-    ["Date:", longDate(invoice.issueDate)],
+    ["Date:", longDay(invoice.issueDate, timeZone)],
     ...(invoice.type === "INVOICE" ? ([["Due Date:", invoice.dueDate ? longDate(invoice.dueDate) : "On receipt"]] as [string, string][]) : []),
   ];
   meta.forEach(([label, value], i) => {
@@ -156,7 +157,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument): Uint8Array {
 
   // --- Event details ---
   ensure(70);
-  const eventDate = invoice.event.start.toDateString() === invoice.event.end.toDateString() ? longDate(invoice.event.start) : `${longDate(invoice.event.start)} - ${longDate(invoice.event.end)}`;
+  const eventDate = sameDateOnly(invoice.event.start, invoice.event.end) ? longDate(invoice.event.start) : `${longDate(invoice.event.start)} - ${longDate(invoice.event.end)}`;
   const cells: [string, string][] = [
     ["Event Type", invoice.event.type ?? "-"],
     ["Event Date", eventDate],

@@ -129,7 +129,7 @@ describe("customer notes", () => {
     expect(html).toContain("4 में से नवीनतम 3 दिखाए जा रहे हैं।");
     expect(html).toContain("Body 4: less oil");
     expect(html).toContain("Anoop");
-    expect(html).toContain(new Date(notes[0].createdAt).toLocaleTimeString("hi-IN", { hour: "numeric", minute: "2-digit" }));
+    expect(html).toContain(new Date(notes[0].createdAt).toLocaleTimeString("hi-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }));
     expect(text(render(h(CustomerNotes, { customerId: "c1", notes: [], canEdit: false, idPrefix: "tab" }), HI, "hi"))).toContain("अभी कोई नोट नहीं।");
   });
 });

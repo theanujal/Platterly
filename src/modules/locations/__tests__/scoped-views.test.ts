@@ -8,6 +8,7 @@ import { loadEventsReport, loadSalesReport } from "@/modules/reports/reports";
 import { loadFinanceReport, loadInventoryReport, loadStorefrontReport } from "@/modules/reports/more-reports";
 import { createPurchaseOrder, listPurchaseOrders, suggestReorder } from "@/modules/purchasing/purchase-order";
 import { getProductionPlan } from "@/modules/production/production";
+import { todayStartInZone } from "@/lib/time/timezone";
 
 const orgIds: string[] = [];
 const userIds: string[] = [];
@@ -22,11 +23,8 @@ afterEach(async () => {
 });
 
 const NONE = { from: null, to: null };
-// Today as the app sees it (the local date, stored as midnight UTC), so the test also holds between midnight and 05:30 in India.
-const day = (offset: number) => {
-  const now = new Date();
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) + offset * 86_400_000;
-};
+// Today as the app sees it (the kitchen's India day, stored as midnight UTC), so the test holds in any server zone and between midnight and 05:30 in India.
+const day = (offset: number) => todayStartInZone(new Date()).getTime() + offset * 86_400_000;
 
 /** One kitchen with two locations and three orders: 1000 at North, 2000 at South, 4000 at neither. */
 async function seed() {

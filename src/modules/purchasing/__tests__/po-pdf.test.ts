@@ -87,3 +87,13 @@ describe("purchase order PDF", () => {
     expect(pdf).not.toContain("Expected:");
   });
 });
+
+describe("purchase order PDF dates in the kitchen's zone (W3)", () => {
+  it("prints when it was made and ordered on the kitchen's day, and the expected day as stored", () => {
+    const po = base({ createdAt: new Date("2026-10-10T20:00:00Z"), orderedAt: new Date("2026-10-11T20:00:00Z") }); // 01:30 next day in India, 16:00 same day in New York
+    const lines = (zone?: string) => pdfTextLines(renderPurchaseOrderPdf(po, zone)).join("\n");
+    expect(lines()).toContain("11 Oct 2026");
+    expect(lines("America/New_York")).toMatch(/Date:[\s\S]*10 Oct 2026/);
+    expect(lines("America/New_York")).toContain("15 Oct 2026");
+  });
+});

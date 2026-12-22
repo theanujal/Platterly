@@ -23,6 +23,7 @@ import { TeamPrivacyForm } from "./_components/team-privacy-form";
 import { TeamTabs, type TeamTab } from "./_components/team-tabs";
 import { RoleIcon } from "./_components/role-icons";
 import { formatDate } from "@/lib/time/local-date";
+import { getTimeZone } from "next-intl/server";
 
 export const metadata: Metadata = {
   title: "Team Management — Caterly",
@@ -46,6 +47,7 @@ function expiryLabel(expiresAt: Date): { text: string; expired: boolean } {
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { organizationId, session } = await requireActiveOrganization();
+  const timeZone = await getTimeZone();
   // Denies Staff outright (staff.users === []) — they never see this page.
   await requirePermission({ users: ["view"] }, organizationId);
 
@@ -145,7 +147,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <RoleBadge role={member.role} />
                         {locationSettings.enabled && member.role !== "owner" && <Badge variant="outline">{member.location?.name ?? "All locations"}</Badge>}
-                        <span className="text-xs text-muted-foreground">Joined {formatDate(member.createdAt)}</span>
+                        <span className="text-xs text-muted-foreground">Joined {formatDate(member.createdAt, timeZone)}</span>
                       </div>
                     </div>
                     {canManage && !isYou && member.role !== "owner" && (
@@ -194,7 +196,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <RoleBadge role={role} />
                           <Badge variant={expiry.expired ? "danger" : "warning"}>{expiry.text}</Badge>
-                          <span className="text-xs text-muted-foreground">Sent {formatDate(invitation.createdAt)}</span>
+                          <span className="text-xs text-muted-foreground">Sent {formatDate(invitation.createdAt, timeZone)}</span>
                         </div>
                       </div>
                       {canInvite && <InvitationRowActions invitationId={invitation.id} email={invitation.email} role={role} />}

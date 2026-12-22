@@ -39,7 +39,7 @@ import { IconTip } from "@/components/ui/icon-tip";
 import { FormTabs, type FormTab } from "./form-tabs";
 import { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardChildPricingMenuId, priceMeals, type ChildPricingType } from "@/modules/orders/meal-pricing";
 import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } from "@/components/orders/form-helpers";
-import { toLocalIsoDate } from "@/lib/time/local-date";
+import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { inrPlain } from "@/modules/invoices/invoice-format";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { orderBlockingField } from "@/modules/orders/required-fields";
@@ -312,6 +312,7 @@ export function OrderForm({
   const tMeal = useTranslations("mealType");
   const tCard = useTranslations("orders.card");
   const locale = useLocale() as Locale;
+  const todayIso = useKitchenToday();
   const tf = (key: string) => t(`fields.${key}` as never);
   const notSet = t("notSet");
   const mealName = (mealType: string) => (MEAL_TYPES.some((m) => m.value === mealType) ? tMeal(mealType as never) : mealType);
@@ -463,7 +464,7 @@ export function OrderForm({
   const childBelow5Charge = childBandCharge(below5Count, 0);
   const child5To10Charge = childBandCharge(0, child5To10Count);
   const pricedMealsAmount = mealItemsSubtotal + mealsSubtotal; // children are added in reviewTotals; carried-over Quotation items are informational, not priced (same as the server)
-  const eventDaysUntil = daysUntilPreview(values.eventStartDate);
+  const eventDaysUntil = daysUntilPreview(values.eventStartDate, todayIso);
   // No backdated orders (AJ, 2026-09-27). An existing order keeps its own past date untouched.
   const eventDatePast = eventDaysUntil !== null && eventDaysUntil < 0 && values.eventStartDate !== initialValues?.eventStartDate;
   const isMulti = values.orderKind === "MULTI";
@@ -998,7 +999,7 @@ export function OrderForm({
                   startDate={values.eventStartDate}
                   endDate={values.eventStartDate}
                   onChange={(start) => setEventDateRange(start, values.eventEndDate && values.eventEndDate >= start ? values.eventEndDate : start)}
-                  minDate={toLocalIsoDate(new Date())}
+                  minDate={todayIso}
                   loadOrderCounts={getOrderCountsByDayAction}
                 />
               </div>
@@ -1011,7 +1012,7 @@ export function OrderForm({
                   startDate={values.eventEndDate}
                   endDate={values.eventEndDate}
                   onChange={(end) => setEventDateRange(values.eventStartDate || end, end)}
-                  minDate={values.eventStartDate || toLocalIsoDate(new Date())}
+                  minDate={values.eventStartDate || todayIso}
                   loadOrderCounts={getOrderCountsByDayAction}
                 />
               </div>
@@ -1024,7 +1025,7 @@ export function OrderForm({
                 startDate={values.eventStartDate}
                 endDate={values.eventStartDate}
                 onChange={(day) => setEventDateRange(day, day)}
-                minDate={toLocalIsoDate(new Date())}
+                minDate={todayIso}
                 loadOrderCounts={getOrderCountsByDayAction}
               />
             </div>

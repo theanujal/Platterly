@@ -84,3 +84,20 @@ describe("report export sheets (Chunk 24)", () => {
     }).toMatchSnapshot();
   });
 });
+
+describe("export times in the kitchen's zone (W3)", () => {
+  const entry = { id: "1", createdAt: new Date("2026-10-04T19:00:00Z"), who: "Anoop", summary: "Order updated", action: "order.update", recordType: "Order", recordId: "abc", href: null, changes: [] };
+
+  it("stamps a New York kitchen's audit and export time in New York time, and names the zone", () => {
+    const [sheet] = auditSheets([entry], "America/New_York");
+    expect(sheet.columns[0]).toBe("When (America/New_York)");
+    expect(sheet.rows[0][0]).toBe("4 Oct 2026, 3:00 pm");
+    expect(aboutSheet({ report: "r", now: new Date("2026-10-04T19:00:00Z"), timeZone: "America/New_York" }).rows).toContainEqual(["Made on", "4 Oct 2026, 3:00 pm (America/New_York)"]);
+  });
+
+  it("keeps India's text exactly when no zone is given", () => {
+    const [sheet] = auditSheets([entry]);
+    expect(sheet.columns[0]).toBe("When (India time)");
+    expect(sheet.rows[0][0]).toBe("5 Oct 2026, 12:30 am");
+  });
+});

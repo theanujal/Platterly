@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { inr, longDate, percent } from "@/modules/invoices/invoice-format";
+import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 import type { MenuReport } from "@/modules/reports/menu-math";
 import { movementCostHint, stockValueHint, type MovementReport, type PurchaseReport, type StockReport } from "@/modules/reports/inventory-math";
 import type { FinanceReport, PayablesReport, ReceivablesReport } from "@/modules/reports/finance-math";
@@ -11,7 +12,7 @@ import { BarList, ReportSection, ReportTile } from "./report-ui";
 
 const whole = (n: number) => n.toLocaleString("en-IN");
 const qty = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const when = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const when = (d: Date, timeZone: string) => instant(d, timeZone, "en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 function Empty({ text = "Nothing in this period." }: { text?: string }) {
   return <p className="py-4 text-sm text-muted-foreground">{text}</p>;
@@ -226,7 +227,7 @@ export function FinanceView({ finance, receivables, payables, showKitchen = fals
 // ---------------------------------------------------------- Storefront
 
 /** `byLocation`: visits happen before anyone picks a location (one public link), so only the orders by channel are shown. */
-export function StorefrontView({ storefront, channels, recent, byLocation = false }: { storefront: StorefrontReport; channels: ChannelRow[]; recent: RecentVisitor[] | null; byLocation?: boolean }) {
+export function StorefrontView({ storefront, channels, recent, byLocation = false, timeZone = DEFAULT_TIME_ZONE }: { storefront: StorefrontReport; channels: ChannelRow[]; recent: RecentVisitor[] | null; byLocation?: boolean; timeZone?: string }) {
   const s = storefront;
   if (byLocation) {
     return (
@@ -317,7 +318,7 @@ export function StorefrontView({ storefront, channels, recent, byLocation = fals
             <Table
               testId="sf-recent"
               columns={[{ label: "When" }, { label: "From" }, { label: "Device" }, { label: "Place" }, { label: "IP address" }]}
-              rows={recent.map((v) => [when.format(v.visitedAt), v.sourceDetail && v.sourceLabel !== v.sourceDetail ? `${v.sourceLabel} (${v.sourceDetail})` : v.sourceLabel, `${v.device}${v.browser ? `, ${v.browser}` : ""}`, v.place || "—", v.ipAddress ?? "—"])}
+              rows={recent.map((v) => [when(v.visitedAt, timeZone), v.sourceDetail && v.sourceLabel !== v.sourceDetail ? `${v.sourceLabel} (${v.sourceDetail})` : v.sourceLabel, `${v.device}${v.browser ? `, ${v.browser}` : ""}`, v.place || "—", v.ipAddress ?? "—"])}
               min="40rem"
             />
           )}

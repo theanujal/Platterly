@@ -5,13 +5,10 @@ import { toLocalIsoDate } from "@/lib/time/local-date";
 // Mirrors actions.ts's own past-date check — a live client-side preview of the
 // same server-enforced rule, never the only place it's checked. The team may
 // book today and tomorrow; only a date already gone is refused (AJ, 2026-09-27).
-export function daysUntilPreview(iso: string): number | null {
+// `todayIso` is the kitchen's today (YYYY-MM-DD), not the browser's or the server's.
+export function daysUntilPreview(iso: string, todayIso: string): number | null {
   if (!iso) return null;
-  const [y, m, d] = iso.split("-").map(Number);
-  const eventDate = new Date(y, m - 1, d);
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((eventDate.getTime() - startOfToday.getTime()) / 86_400_000);
+  return Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000);
 }
 
 /** "Starts in" wording for the event-date chip and the summary — same tones as the Orders card's countdown. */
