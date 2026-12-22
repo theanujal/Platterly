@@ -3,9 +3,6 @@ import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { newId, signedHeaders, type EntitlementSnapshot } from "@platterly/contract";
 import { prisma } from "@/lib/db";
-import { assignPlan } from "@/modules/subscriptions/subscription";
-import { createPlan, deactivatePlan, updatePlan } from "@/modules/subscriptions/plan";
-import { savePlatformBillingProfile, type PlatformBillingInput } from "@/modules/subscriptions/platform-billing";
 import { provisionTenantForNewUser } from "@/modules/tenants/auto-provision";
 import { opsBillingOn } from "../config";
 import { FIRST_SNAPSHOT_WINDOW_HOURS, getEntitlements, isLocked, lockedOrganizationIds } from "../entitlements";
@@ -162,31 +159,6 @@ describe("entitlements with OPS_BILLING on and no snapshot yet", () => {
       { id: stale.id, createdAt: stale.createdAt, subscription: null },
     ]);
     expect([...locked].sort()).toEqual([own.id, stale.id].sort());
-  });
-});
-
-describe("plans and billing details are refused in catering once ops owns them", () => {
-  const profile: PlatformBillingInput = { legalName: "X", addressLine1: "", addressLine2: "", city: "", state: "", stateCode: "", postalCode: "", country: "", gstin: "", pan: "", sacCode: "", invoicePrefix: "FP", email: "", phone: "", website: "", invoiceNote: "" };
-  const planInput = () => ({ code: `g-${crypto.randomUUID().slice(0, 8)}`, name: "Guard Plan", isTrial: false, priceMonthly: 100, priceAnnual: null, gstPercent: 18, highlights: [] as string[], multiLocation: false } as never);
-
-  it("with the flag on, creating, editing and retiring a plan, assigning one, and saving the seller details all refuse", async () => {
-    const org = await makeKitchen({ sub: "none" });
-    const plan = await prisma.subscriptionPlan.create({ data: { code: `g-${crypto.randomUUID().slice(0, 8)}`, name: "G" } });
-    planIds.push(plan.id);
-    on();
-    await expect(createPlan(planInput())).rejects.toThrow(/managed in Platterly Ops/);
-    await expect(updatePlan(plan.id, planInput())).rejects.toThrow(/managed in Platterly Ops/);
-    await expect(deactivatePlan(plan.id)).rejects.toThrow(/managed in Platterly Ops/);
-    await expect(assignPlan(org.id, plan.id, "u")).rejects.toThrow(/managed in Platterly Ops/);
-    await expect(savePlatformBillingProfile(profile)).rejects.toThrow(/managed in Platterly Ops/);
-    expect(await prisma.subscription.count({ where: { organizationId: org.id } })).toBe(0);
-  });
-
-  it("with the flag off they work exactly as before", async () => {
-    const created = await createPlan(planInput());
-    planIds.push(created.id);
-    expect(created.name).toBe("Guard Plan");
-    await deactivatePlan(created.id);
   });
 });
 

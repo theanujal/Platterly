@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { prisma } from "@/lib/db";
-import { createPlan } from "@/modules/subscriptions/plan";
 import { assignPlan, getCurrentSubscription } from "@/modules/subscriptions/subscription";
+
+const createPlan = (data: Parameters<typeof prisma.subscriptionPlan.create>[0]["data"]) => prisma.subscriptionPlan.create({ data });
 
 const cleanupOrgIds: string[] = [];
 const cleanupUserIds: string[] = [];

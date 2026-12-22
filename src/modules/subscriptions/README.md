@@ -11,7 +11,7 @@ Domain logic (framework-agnostic — no auth checks inside; callers under `src/a
 Chunk 20 (live billing):
 
 - `billing-math.ts` — pure: `priceBreakdown` (plan price + GST), `periodEndFrom` (monthly = 30 days, annual = 365), `annualSaving`, `billingLockReason`.
-- `billing.ts` — `startSubscriptionCheckout` / `verifySubscriptionCheckout` / `confirmSubscriptionPayment` (idempotent; webhook and checkout can both call it), `scheduleDowngrade` (a lower plan starts at the next payment), `listSellablePlans`, `getBillingState`. Uses **Platterly's own** Razorpay keys from `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` (webhook: `/api/webhooks/razorpay-platform`), unlike Chunk 14 which uses each kitchen's keys. Unset keys = checkout answers "not switched on yet".
+- `billing.ts`, `plan.ts`, `platform-billing.ts`, `gst-split.ts`, `invoice-number.ts`, `invoice-snapshot.ts` and the `razorpay-platform` webhook were removed (billing removal plan R1); checkout, plans and invoices live in Platterly Ops.
 - `limits.ts` — `assertWithinPlanLimit` (customers, orders, events; team seats are checked in `getSeatUsage`).
 - **Lock rule:** an ended trial, an ended paid period, or an EXPIRED/CANCELLED current subscription locks the kitchen. `requireActiveOrganization()` redirects it to `/subscribe` (pass `allowLocked: true` only on that page and its actions). A plan the Super Admin assigned by hand has no period end and never locks. The public storefront and sitemap also drop a locked kitchen.
 - Prices are before GST; the plan's `gstPercent` and `highlights` (the benefit bullets) are set by the Super Admin on the plan form.
