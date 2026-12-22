@@ -2771,5 +2771,28 @@
       "linkSent": "Payment link sent.",
       "linkQueued": "Payment link queued. Email is not connected yet, so copy the link to share it now."
     }
+  },
+  "staff": {
+    "meta": {
+      "list": "Staff — Caterly",
+      "event": "Event Staffing — Caterly"
+    }
+  },
+  "staffing": {},
+  "staffingStatus": {
+    "NOT_STARTED": "Not started",
+    "IN_PROGRESS": "In progress",
+    "COMPLETE": "Complete"
+  },
+  "dispatchStatus": {
+    "NOT_DISPATCHED": "Not dispatched",
+    "LOADING": "Loading",
+    "DISPATCHED": "On the way",
+    "DELIVERED": "Delivered"
+  },
+  "setupStatus": {
+    "NOT_STARTED": "Not started",
+    "IN_PROGRESS": "In progress",
+    "DONE": "Done"
   }
 }

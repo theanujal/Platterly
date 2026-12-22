@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { assertKitchenAtMyLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
@@ -7,10 +8,10 @@ import { Separator } from "@/components/ui/separator";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { EventOps } from "../../_components/event-ops";
 
-export const metadata: Metadata = {
-  title: "Event Staffing — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("staff.meta");
+  return { title: t("event"), robots: { index: false, follow: false } };
+}
 
 /** Where the kitchen team staffs one event. They cannot open the order itself, so this stands on its own. */
 export default async function EventStaffingPage({ params }: { params: Promise<{ eventId: string }> }) {

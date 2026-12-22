@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Users } from "lucide-react";
 import { requireActiveOrganization, requirePermission, hasPermission } from "@/lib/auth/require-session";
 import { listStaffMembers } from "@/modules/employees/staff-member";
@@ -17,10 +18,10 @@ import { ActiveBadge } from "@/components/catalog/catalog-display";
 import { ScheduleFilters } from "./_components/schedule-filters";
 import { AddStaffMemberDialog, StaffMemberRowActions } from "./_components/staff-member-dialogs";
 
-export const metadata: Metadata = {
-  title: "Staff — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("staff.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 const formatDate = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
