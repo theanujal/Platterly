@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const GET = mobileRoute(async () => {
   const { session, organizationId } = await requireActiveOrganization({ allowLocked: true });
   const [organization, member, user] = await Promise.all([
-    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { id: true, name: true } }),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { id: true, name: true, countryCode: true, currency: true } }),
     prisma.member.findFirstOrThrow({ where: { organizationId, userId: session.user.id }, select: { role: true } }),
     prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { locale: true } }),
   ]);

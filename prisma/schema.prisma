@@ -195,6 +195,10 @@ model Organization {
   state           String?
   postalCode      String?
   country         String?
+  // Worldwide W2: ISO codes as in packages/contract/src/country.ts; India by default. The free-text `country` above stays as it is.
+  countryCode       String            @default("IN")
+  currency          String            @default("INR")
+  measurementSystem MeasurementSystem @default(METRIC)
   // Chunk 8's self-service limit is 2 free changes to `slug`; a Super Admin
   // can force further changes once this is exhausted (Group 3.2). The slug
   // column doubles as both the Better-Auth org slug and the public
@@ -270,6 +274,12 @@ model Organization {
 
   @@unique([slug])
   @@map("organization")
+}
+
+// Worldwide W2: the same two values as Country["measurementSystem"] in packages/contract/src/country.ts.
+enum MeasurementSystem {
+  METRIC
+  US_CUSTOMARY
 }
 
 // Chunk 3 Group 3.2 — Suspend/Activate/Deactivate are three distinct admin

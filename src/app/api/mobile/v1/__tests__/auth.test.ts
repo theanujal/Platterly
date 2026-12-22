@@ -76,7 +76,14 @@ describe("mobile sign-in by code, and the bearer session", () => {
 
     const who = await getMe(token);
     expect(who.status).toBe(200);
-    expect(await who.json()).toMatchObject({ user: { id: user.id, email: user.email, name: "Mobile Owner" }, organization: { id: org.id, name: "Mobile Test Kitchen" }, role: "owner" });
+    expect(await who.json()).toMatchObject({ user: { id: user.id, email: user.email, name: "Mobile Owner" }, organization: { id: org.id, name: "Mobile Test Kitchen", countryCode: "IN", currency: "INR" }, role: "owner" });
+  });
+
+  it("/me returns a foreign kitchen's country and currency (worldwide W2)", async () => {
+    const { org, user } = await kitchenOwner(); // a throwaway org: afterEach deletes it, so no reset is needed
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "US", currency: "USD" } });
+    const { token } = await (await signIn(user.email)).json();
+    expect((await (await getMe(token)).json()).organization).toMatchObject({ countryCode: "US", currency: "USD" });
   });
 
   it("refuses a wrong code with 400 invalid_code", async () => {
