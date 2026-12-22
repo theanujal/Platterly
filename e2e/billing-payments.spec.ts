@@ -128,14 +128,14 @@ test("settings, invoice, recording payments, payment link with UPI QR, pending c
   const invoiceUrl = page.url();
   await expectNoSideScroll(page, "the invoice page");
 
-  // Back on the order, the sidebar offers Download invoice (the PDF) on the Pricing & Payment tab only (AJ, 2026-10-10).
+  // Back on the order, the sidebar offers Download invoice (the PDF) on every tab (#139).
   await page.goBack();
-  await expect(page.getByRole("button", { name: "Download invoice" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download invoice" })).toHaveAttribute("href", /\/invoices\/[a-z0-9]+\/pdf$/);
   await page.getByRole("tab", { name: "Pricing & Payment" }).click();
   await expect(page.getByRole("button", { name: "Download invoice" })).toHaveAttribute("href", /\/invoices\/[a-z0-9]+\/pdf$/);
   await expect(page.getByRole("link", { name: "View INV-0001" })).toBeVisible();
   await page.getByRole("tab", { name: "Order Details" }).click();
-  await expect(page.getByRole("button", { name: "Download invoice" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download invoice" })).toBeVisible();
   await page.goto(invoiceUrl);
 
   // Send invoice: marks it Sent. Email isn't connected yet, so the message says so.

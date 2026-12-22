@@ -2,7 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { createTranslator } from "use-intl";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Locale } from "@platterly/messages";
 import en from "../../../../../../packages/messages/en.json";
 import hi from "../../../../../../packages/messages/hi.json";
@@ -27,6 +27,13 @@ vi.mock("@/components/ui/select", async () => {
   const box = ({ children }: { children?: React.ReactNode }) => el("div", null, children);
   return { Select: box, SelectContent: box, SelectValue: () => null, SelectTrigger: ({ id, children }: { id?: string; children?: React.ReactNode }) => el("div", { id }, children), SelectItem: ({ value, children }: { value: string; children?: React.ReactNode }) => el("span", { "data-value": value }, children) };
 });
+
+// The Record Payment dialog defaults "Date received" to today: pin the day the snapshots were written (22 Dec in both UTC and India).
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-22T06:00:00Z"));
+});
+afterAll(() => vi.useRealTimers());
 
 type Messages = Record<string, Record<string, unknown>>;
 const EN = en as unknown as Messages;

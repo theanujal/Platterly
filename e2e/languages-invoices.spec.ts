@@ -106,7 +106,8 @@ test("in Hindi: recording ₹100 cash on an approved order shows the Hindi notic
   await dialog.locator("#pay-amount").fill("100");
   await dialog.locator("#pay-method").click();
   await page.getByRole("option", { name: "नकद", exact: true }).click();
-  await expect(dialog.locator("#pay-method")).toHaveText("नकद");
+  // Only the shown value: the trigger's icon carries Base UI's hidden "▼" text.
+  await expect(dialog.locator('#pay-method [data-slot="select-value"]')).toHaveText("नकद");
   await dialog.getByRole("button", { name: "सिर्फ़ दर्ज करें", exact: true }).click();
   await expect(page.getByTestId("payments-panel").getByRole("status")).toHaveText("भुगतान दर्ज हुआ।");
   await expect(paid).toHaveText("₹25,100.00");
