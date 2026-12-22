@@ -17,3 +17,4 @@ export * from "./src/newsletter";
 export * from "./src/mail-guard";
 export * from "./src/subscription-status";
 export * from "./src/product-billing-profile";
+export * from "./src/country";

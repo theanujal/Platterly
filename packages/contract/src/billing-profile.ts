@@ -8,7 +8,7 @@ import { fail, isIsoDate, isRecord, ok, type ParseResult } from "./result";
  */
 
 /** GSTIN: 15 characters, state code, PAN, entity, Z, check. */
-const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
+export const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
 const PINCODE = /^\d{6}$/;
 
 export type BuyerField = "name" | "addressLine1" | "city" | "state" | "postalCode" | "gstin";
