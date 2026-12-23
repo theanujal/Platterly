@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FormDrawer } from "@/components/catalog/form-drawer";
@@ -10,16 +13,15 @@ import { useSensitive } from "@/components/sensitive-access";
 import { Input } from "@/components/ui/input";
 import { confirmBatchCostAction, listBatchesAction, setBatchStatusAction, type BatchRow, type BatchesResult } from "../actions";
 
-const SOURCE_LABEL = { OPENING: "Opening stock", RECEIPT: "Delivery", STOCK_IN: "Stock in", ADJUSTMENT: "Adjustment" } as const;
-
-const fmt = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
+const fmt = (iso: string | null, locale: Locale) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
 
 function StateBadge({ batch }: { batch: BatchRow }) {
-  if (batch.state === "expired") return <Badge variant="danger">Expired</Badge>;
-  if (batch.state === "quarantined") return <Badge variant="warning">Quarantined</Badge>;
-  if (batch.state === "empty") return <Badge variant="neutral">Used up</Badge>;
-  if (batch.expiringSoon) return <Badge variant="warning">Expires soon</Badge>;
-  return <Badge variant="success">Usable</Badge>;
+  const t = useTranslations("inventory.batches.state");
+  if (batch.state === "expired") return <Badge variant="danger">{t("expired")}</Badge>;
+  if (batch.state === "quarantined") return <Badge variant="warning">{t("quarantined")}</Badge>;
+  if (batch.state === "empty") return <Badge variant="neutral">{t("empty")}</Badge>;
+  if (batch.expiringSoon) return <Badge variant="warning">{t("soon")}</Badge>;
+  return <Badge variant="success">{t("usable")}</Badge>;
 }
 
 /**
@@ -42,14 +44,9 @@ export function BatchesDrawer({
   unit: string;
   canEdit: boolean;
 }) {
+  const t = useTranslations("inventory.batches");
   return (
-    <FormDrawer
-      open={open}
-      onOpenChange={onOpenChange}
-      size="xl"
-      title={`Batches — ${name}`}
-      description="Stock is used oldest batch first, and costed that way. Expired and quarantined batches are never used automatically."
-    >
+    <FormDrawer open={open} onOpenChange={onOpenChange} size="xl" title={t("title", { name })} description={t("description")}>
       <BatchesBody itemId={itemId} unit={unit} canEdit={canEdit} />
     </FormDrawer>
   );
@@ -57,6 +54,10 @@ export function BatchesDrawer({
 
 // Inside the drawer, so it loads fresh every time the drawer opens.
 function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; canEdit: boolean }) {
+  const t = useTranslations("inventory.batches");
+  const tInv = useTranslations("inventory");
+  const tCommon = useTranslations("common");
+  const locale = useLocale() as Locale;
   const showCost = useSensitive().supplierCosts;
   const router = useRouter();
   const [data, setData] = useState<BatchesResult | null>(null);
@@ -88,9 +89,9 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
     if (!confirming) return;
     setError(null);
     const cost = Number.parseFloat(confirming.cost);
-    if (confirming.cost.trim() === "" || Number.isNaN(cost)) return setError("Enter the unit cost.");
-    if (cost < 0) return setError("The unit cost cannot be negative.");
-    if (cost === 0 && confirming.note.trim().length < 3) return setError("A cost of 0 means free goods. Say why.");
+    if (confirming.cost.trim() === "" || Number.isNaN(cost)) return setError(t("errors.costRequired"));
+    if (cost < 0) return setError(t("errors.costNegative"));
+    if (cost === 0 && confirming.note.trim().length < 3) return setError(t("errors.freeReason"));
     setBusy(confirming.id);
     const result = await confirmBatchCostAction(itemId, confirming.id, cost, confirming.note);
     setBusy(null);
@@ -107,7 +108,7 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
       {!data ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">{t("loading")}</p>
       ) : !data.ok ? (
         <p role="alert" className="text-sm text-destructive">
           {data.error}
@@ -116,10 +117,10 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
         <>
           <div className="grid gap-3 sm:grid-cols-4">
             {[
-              ["On hand", data.position.stockCount],
-              ["Usable", data.position.usable],
-              ["Expired", data.position.expired],
-              ["Quarantined", data.position.quarantined],
+              [t("position.onHand"), data.position.stockCount],
+              [t("position.usable"), data.position.usable],
+              [t("position.expired"), data.position.expired],
+              [t("position.quarantined"), data.position.quarantined],
             ].map(([label, value]) => (
               <div key={label as string} className="rounded-lg bg-muted px-3 py-2">
                 <p className="text-xs text-muted-foreground">{label}</p>
@@ -131,12 +132,12 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
           </div>
           {data.position.unbatched > 0 && (
             <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-              {data.position.unbatched} {unit} of this stock is not in any batch (its cost and expiry are not known). It is used first.
+              {t("unbatched", { count: String(data.position.unbatched), unit })}
             </p>
           )}
           {recommended && fifoFirst && recommended.id !== fifoFirst.id && (
             <p data-testid="fefo-advice" className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
-              In the kitchen, use the batch expiring {fmt(recommended.expiryDate)} first. Costing still follows the oldest batch.
+              {t("fefo", { date: fmt(recommended.expiryDate, locale) })}
             </p>
           )}
           {error && (
@@ -145,21 +146,21 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
             </p>
           )}
           {shown.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No stock in any batch.</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("empty")}</p>
           ) : (
             <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
               <table className="w-full text-sm">
                 <thead className="bg-muted text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   <tr>
-                    <th className="px-3 py-3">Use order</th>
-                    <th className="px-3 py-3">Received</th>
-                    <th className="px-3 py-3">Lot</th>
-                    <th className="px-3 py-3">Expiry</th>
-                    {showCost && <th className="px-3 py-3">Unit cost</th>}
-                    <th className="px-3 py-3">Left</th>
-                    <th className="px-3 py-3">Status</th>
+                    <th className="px-3 py-3">{t("columns.useOrder")}</th>
+                    <th className="px-3 py-3">{t("columns.received")}</th>
+                    <th className="px-3 py-3">{t("columns.lot")}</th>
+                    <th className="px-3 py-3">{t("columns.expiry")}</th>
+                    {showCost && <th className="px-3 py-3">{t("columns.unitCost")}</th>}
+                    <th className="px-3 py-3">{t("columns.left")}</th>
+                    <th className="px-3 py-3">{t("columns.status")}</th>
                     <th className="px-3 py-3">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t("columns.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -168,22 +169,22 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
                     <tr key={b.id} data-testid="batch-row" className="border-t border-border">
                       <td className="px-3 py-3 font-semibold">{b.fifoRank ?? "—"}</td>
                       <td className="px-3 py-3">
-                        {fmt(b.receivedDate)}
-                        <span className="block text-xs text-muted-foreground">{SOURCE_LABEL[b.source]}</span>
+                        {fmt(b.receivedDate, locale)}
+                        <span className="block text-xs text-muted-foreground">{t(`source.${b.source}`)}</span>
                       </td>
                       <td className="px-3 py-3">{b.lotNumber ?? "—"}</td>
-                      <td className="px-3 py-3">{b.expiryMissing ? <Badge variant="warning">Not recorded</Badge> : fmt(b.expiryDate)}</td>
+                      <td className="px-3 py-3">{b.expiryMissing ? <Badge variant="warning">{t("notRecorded")}</Badge> : fmt(b.expiryDate, locale)}</td>
                       {showCost && (
                       <td className="px-3 py-3">
                         {b.unitCost !== null ? (
                           <>
                             {formatRupees(b.unitCost)}
-                            {b.unitCost === 0 && <span className="block text-xs text-muted-foreground">Free{b.costNote ? `: ${b.costNote}` : ""}</span>}
+                            {b.unitCost === 0 && <span className="block text-xs text-muted-foreground">{b.costNote ? t("freeNote", { note: b.costNote }) : t("free")}</span>}
                           </>
                         ) : confirming?.id === b.id ? (
                           <div className="flex flex-col gap-1.5">
                             <Input
-                              aria-label="Unit cost"
+                              aria-label={t("columns.unitCost")}
                               type="number"
                               min="0"
                               step="0.01"
@@ -193,8 +194,8 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
                             />
                             {confirming.cost.trim() !== "" && Number.parseFloat(confirming.cost) === 0 && (
                               <Input
-                                aria-label="Why is it free?"
-                                placeholder="Why is it free?"
+                                aria-label={tInv("movement.whyFree")}
+                                placeholder={tInv("movement.whyFree")}
                                 maxLength={300}
                                 value={confirming.note}
                                 onChange={(e) => setConfirming({ ...confirming, note: e.target.value })}
@@ -202,25 +203,25 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
                             )}
                             <div className="flex gap-1.5">
                               <Button type="button" size="md" disabled={busy === b.id} onClick={() => void confirmCost()}>
-                                Save cost
+                                {t("saveCost")}
                               </Button>
                               <Button type="button" size="md" variant="outline" onClick={() => setConfirming(null)}>
-                                Cancel
+                                {tCommon("cancel")}
                               </Button>
                             </div>
                           </div>
                         ) : (
                           <span className="flex flex-col items-start gap-1">
-                            <span className="text-muted-foreground">Not known</span>
+                            <span className="text-muted-foreground">{t("notKnown")}</span>
                             {canEdit && b.state !== "empty" && (
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="md"
                                 onClick={() => setConfirming({ id: b.id, cost: "", note: "" })}
-                                aria-label={`Confirm cost of batch ${b.lotNumber ?? b.id.slice(-4)}`}
+                                aria-label={t("confirmCostFor", { lot: b.lotNumber ?? b.id.slice(-4) })}
                               >
-                                Confirm cost
+                                {t("confirmCost")}
                               </Button>
                             )}
                           </span>
@@ -230,7 +231,7 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
                       <td className="px-3 py-3">
                         {b.remainingQuantity}{" "}
                         <span className="text-muted-foreground">
-                          of {b.originalQuantity} {unit}
+                          {t("left", { total: String(b.originalQuantity), unit })}
                         </span>
                       </td>
                       <td className="px-3 py-3">
@@ -244,9 +245,9 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
                             size="md"
                             disabled={busy === b.id}
                             onClick={() => void toggle(b)}
-                            aria-label={`${b.state === "quarantined" ? "Release" : "Quarantine"} batch ${b.lotNumber ?? b.id.slice(-4)}`}
+                            aria-label={t(b.state === "quarantined" ? "releaseFor" : "quarantineFor", { lot: b.lotNumber ?? b.id.slice(-4) })}
                           >
-                            {b.state === "quarantined" ? "Release" : "Quarantine"}
+                            {t(b.state === "quarantined" ? "release" : "quarantine")}
                           </Button>
                         )}
                       </td>

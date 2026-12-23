@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +45,8 @@ export function PurchaseOrderForm({
   supplierProducts: Record<string, string[]>;
   initialValues: PurchaseOrderFormValues;
 }) {
+  const t = useTranslations("purchasing");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const [values, setValues] = useState(initialValues);
   const [error, setError] = useState<string | null>(null);
@@ -66,17 +69,17 @@ export function PurchaseOrderForm({
     const nextAllowed = allowedFor(supplierId);
     const kept = values.items.filter((r) => !r.inventoryId || nextAllowed.has(r.inventoryId));
     const dropped = values.items.filter((r) => r.inventoryId).length - kept.filter((r) => r.inventoryId).length;
-    setNotice(dropped > 0 ? `${dropped} item${dropped === 1 ? "" : "s"} removed because this supplier does not provide ${dropped === 1 ? "it" : "them"}.` : null);
+    setNotice(dropped > 0 ? t("form.dropped", { count: dropped }) : null);
     setValues((v) => ({ ...v, supplierId, items: kept.length > 0 ? kept : [EMPTY_ROW] }));
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!values.supplierId) return setError("Choose a supplier.");
+    if (!values.supplierId) return setError(t("form.errors.supplier"));
     const lines = values.items.filter((r) => r.inventoryId);
-    if (lines.length === 0) return setError("Add at least one item.");
-    if (lines.some((r) => !(Number.parseFloat(r.quantity) > 0))) return setError("Every item needs a quantity greater than zero.");
+    if (lines.length === 0) return setError(t("form.errors.items"));
+    if (lines.some((r) => !(Number.parseFloat(r.quantity) > 0))) return setError(t("form.errors.quantity"));
     setPending(true);
     const payload = { supplierId: values.supplierId, notes: values.notes, items: lines.map((r) => ({ inventoryId: r.inventoryId, quantity: Number.parseFloat(r.quantity) })) };
     const result = poId ? await updatePurchaseOrderAction(poId, payload).then((r) => (r.ok ? { ok: true as const, id: poId } : r)) : await createPurchaseOrderAction(payload);
@@ -90,14 +93,14 @@ export function PurchaseOrderForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <Card>
         <CardHeader>
-          <CardTitle>Order details</CardTitle>
+          <CardTitle>{t("form.details")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="po-supplier">Supplier</Label>
+            <Label htmlFor="po-supplier">{t("form.supplier")}</Label>
             <Select items={Object.fromEntries(suppliers.map((s) => [s.id, s.name]))} value={values.supplierId} onValueChange={(v) => chooseSupplier(v ?? "")}>
               <SelectTrigger id="po-supplier" className="w-full">
-                <SelectValue placeholder="Choose a supplier" />
+                <SelectValue placeholder={t("form.supplierPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {suppliers.map((s) => (
@@ -113,18 +116,20 @@ export function PurchaseOrderForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Items</CardTitle>
+          <CardTitle>{t("items")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {!values.supplierId ? (
-            <p className="text-sm text-muted-foreground">Choose a supplier to see the items they provide.</p>
+            <p className="text-sm text-muted-foreground">{t("form.chooseSupplierFirst")}</p>
           ) : choices.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              This supplier has no products yet. Add them under Products Supplied in the{" "}
-              <Link href="/suppliers" className="font-medium text-primary hover:underline">
-                supplier
-              </Link>
-              .
+              {t.rich("form.noProducts", {
+                link: (chunks) => (
+                  <Link href="/suppliers" className="font-medium text-primary hover:underline">
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
           ) : (
             <>
@@ -134,8 +139,8 @@ export function PurchaseOrderForm({
                   <div key={index} className="flex flex-wrap items-center gap-2">
                     <div className="min-w-48 flex-1">
                       <Select items={Object.fromEntries(choices.map((o) => [o.id, o.name]))} value={row.inventoryId} onValueChange={(v) => setRow(index, { inventoryId: v ?? "" })}>
-                        <SelectTrigger aria-label={`Item ${index + 1}`} className="w-full">
-                          <SelectValue placeholder="Choose an inventory item" />
+                        <SelectTrigger aria-label={t("form.item", { row: index + 1 })} className="w-full">
+                          <SelectValue placeholder={t("form.itemPlaceholder")} />
                         </SelectTrigger>
                         <SelectContent>
                           {choices
@@ -148,18 +153,18 @@ export function PurchaseOrderForm({
                         </SelectContent>
                       </Select>
                     </div>
-                    <Input className="w-32" aria-label={`Quantity ${index + 1}`} type="number" min="0" step="0.001" placeholder="Qty" value={row.quantity} onChange={(e) => setRow(index, { quantity: e.target.value })} />
-                    <span className="w-16 text-sm text-muted-foreground" aria-label={`Unit ${index + 1}`}>
+                    <Input className="w-32" aria-label={t("form.quantity", { row: index + 1 })} type="number" min="0" step="0.001" placeholder={t("form.quantityPlaceholder")} value={row.quantity} onChange={(e) => setRow(index, { quantity: e.target.value })} />
+                    <span className="w-16 text-sm text-muted-foreground" aria-label={t("form.unit", { row: index + 1 })}>
                       {option?.unit ?? ""}
                     </span>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Remove row ${index + 1}`} onClick={() => setValues((v) => ({ ...v, items: v.items.length > 1 ? v.items.filter((_, i) => i !== index) : [EMPTY_ROW] }))}>
+                    <Button type="button" variant="ghost" size="icon" aria-label={t("form.removeRow", { row: index + 1 })} onClick={() => setValues((v) => ({ ...v, items: v.items.length > 1 ? v.items.filter((_, i) => i !== index) : [EMPTY_ROW] }))}>
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
                 );
               })}
               <Button type="button" variant="outline" className="self-start" onClick={() => setValues((v) => ({ ...v, items: [...v.items, EMPTY_ROW] }))}>
-                <Plus /> Add item
+                <Plus /> {t("form.addItem")}
               </Button>
             </>
           )}
@@ -173,10 +178,10 @@ export function PurchaseOrderForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Notes</CardTitle>
+          <CardTitle>{t("notes")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-1.5">
-          <Label htmlFor="po-notes">Notes (optional)</Label>
+          <Label htmlFor="po-notes">{t("form.notesLabel")}</Label>
           <Textarea id="po-notes" value={values.notes} onChange={(e) => setValues((x) => ({ ...x, notes: e.target.value }))} />
         </CardContent>
       </Card>
@@ -188,10 +193,10 @@ export function PurchaseOrderForm({
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
+          {tCommon("cancel")}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : poId ? "Save changes" : "Save as draft"}
+          {pending ? tCommon("saving") : t(poId ? "form.save" : "form.saveDraft")}
         </Button>
       </div>
     </form>

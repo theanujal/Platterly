@@ -25,10 +25,12 @@ export default async function EditPurchaseOrderPage({ params }: { params: Promis
   if (po.status !== "DRAFT") redirect(`/purchasing/${id}`);
   const [suppliers, inventory, supplierProducts] = await Promise.all([listSupplierOptions(organizationId, po.supplierId), listInventoryItems(organizationId, po.kitchenId), listSupplierProductMap(organizationId)]);
 
+  const [t, tNav] = await Promise.all([getTranslations("purchasing.edit"), getTranslations("shell.nav")]);
+
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Purchasing", href: "/purchasing" }, { label: po.number, href: `/purchasing/${id}` }, { label: "Edit" }]} />
-      <h1 className="text-2xl font-semibold">Edit {po.number}</h1>
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("tabs.purchasing"), href: "/purchasing" }, { label: po.number, href: `/purchasing/${id}` }, { label: t("crumb") }]} />
+      <h1 className="text-2xl font-semibold">{t("title", { number: po.number })}</h1>
       <Separator />
       <PurchaseOrderForm
         poId={po.id}

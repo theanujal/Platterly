@@ -35,16 +35,18 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
     seeded = (await suggestReorder(organizationId, locationId)).map((s) => ({ inventoryId: s.id, quantity: String(s.suggested) }));
   }
 
+  const [t, tNav] = await Promise.all([getTranslations("purchasing.new"), getTranslations("shell.nav")]);
+
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Purchasing", href: "/purchasing" }, { label: "New order" }]} />
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("tabs.purchasing"), href: "/purchasing" }, { label: t("crumb") }]} />
       <div>
-        <h1 className="text-2xl font-semibold">New purchase order</h1>
-        <p className="text-sm text-muted-foreground">Saved as a draft (the purchase request). Send it to the supplier from the order page.</p>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
       <Separator />
       {suppliers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Add a supplier first (Suppliers in the left menu).</p>
+        <p className="text-sm text-muted-foreground">{t("noSupplier")}</p>
       ) : (
         <PurchaseOrderForm suppliers={suppliers} options={options} supplierProducts={supplierProducts} initialValues={{ supplierId: "", notes: "", items: seeded.length > 0 ? seeded : [{ inventoryId: "", quantity: "" }] }} />
       )}

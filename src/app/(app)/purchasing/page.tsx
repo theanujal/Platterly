@@ -31,6 +31,7 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
   await requirePermission({ inventory: ["view"] }, organizationId);
   const filter = STATUSES.includes(status as PurchaseOrderStatus) ? (status as PurchaseOrderStatus) : undefined;
   const [orders, canCreate, showCosts] = await Promise.all([listPurchaseOrders(organizationId, filter, undefined, locationId), hasPermission({ inventory: ["create"] }, organizationId), canSee("supplierCosts", organizationId)]);
+  const [t, tStatus, tNav] = await Promise.all([getTranslations("purchasing.list"), getTranslations("poStatus"), getTranslations("shell.nav")]);
 
   // Orders raised without prices have no value yet (₹0.00 would read as a real total); received stock is valued at the price actually paid on each receipt.
   function totalOf(po: (typeof orders)[number]) {
@@ -40,18 +41,18 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
       const legacy = Math.max(0, Number(i.receivedQuantity) - receiptQty);
       return sum + i.receiptLines.reduce((v, l) => v + Number(l.quantity) * Number(l.unitCost), 0) + legacy * Number(i.unitCost);
     }, 0);
-    if (isPriced(lines)) return { text: formatRupees(orderedValue(lines)), sort: orderedValue(lines) };
-    if (received > 0) return { text: `${formatRupees(received)} received`, sort: received };
-    return { text: "Not yet priced", sort: 0 };
+    if (isPriced(lines)) return { text: formatRupees(orderedValue(lines)), sort: orderedValue(lines), muted: false };
+    if (received > 0) return { text: t("received", { amount: formatRupees(received) }), sort: received, muted: false };
+    return { text: t("notPriced"), sort: 0, muted: true };
   }
 
   const entries: CatalogEntry[] = orders.map((po) => {
     const total = totalOf(po);
-    const status = <Badge variant={PO_STATUS_TONE[po.status]}>{PO_STATUS_LABEL[po.status]}</Badge>;
+    const status = <Badge variant={PO_STATUS_TONE[po.status]}>{tStatus(po.status)}</Badge>;
     return {
       id: po.id,
       href: `/purchasing/${po.id}`,
-      searchText: `${po.number} ${po.supplier.name} ${PO_STATUS_LABEL[po.status]}`,
+      searchText: `${po.number} ${po.supplier.name} ${tStatus(po.status)}`,
       sortValues: { newest: po.createdAt.getTime(), number: po.number, ...(showCosts ? { total: total.sort } : {}) },
       card: (
         <CatalogCardBody
@@ -59,7 +60,7 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
           titleIcon={ClipboardList}
           titleHref={`/purchasing/${po.id}`}
           description={po.supplier.name}
-          footer={showCosts ? <span className={total.text === "Not yet priced" ? "text-sm font-normal text-muted-foreground" : "text-base font-semibold"}>{total.text}</span> : undefined}
+          footer={showCosts ? <span className={total.muted ? "text-sm font-normal text-muted-foreground" : "text-base font-semibold"}>{total.text}</span> : undefined}
           statusBadge={status}
         />
       ),
@@ -73,11 +74,11 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
           <TableCell className="px-3 py-3 text-sm">{po.supplier.name}</TableCell>
           <TableCell className="px-3 py-3">{status}</TableCell>
           <TableCell className="px-3 py-3 text-sm">{po.items.length}</TableCell>
-          {showCosts && <TableCell className={`px-3 py-3 text-sm ${total.text === "Not yet priced" ? "text-muted-foreground" : "font-semibold"}`}>{total.text}</TableCell>}
+          {showCosts && <TableCell className={`px-3 py-3 text-sm ${total.muted ? "text-muted-foreground" : "font-semibold"}`}>{total.text}</TableCell>}
           <TableCell className="px-3 py-3">
             <div className="flex justify-end">
-              <IconTip label="Download PDF">
-                <Button variant="ghost" size="icon" render={<a href={`/purchasing/${po.id}/pdf`} download />} nativeButton={false} aria-label={`Download PDF for ${po.number}`}>
+              <IconTip label={t("pdf")}>
+                <Button variant="ghost" size="icon" render={<a href={`/purchasing/${po.id}/pdf`} download />} nativeButton={false} aria-label={t("pdfFor", { number: po.number })}>
                   <Download className="size-4" aria-hidden />
                 </Button>
               </IconTip>
@@ -88,26 +89,26 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
     };
   });
   const sortOptions: CatalogSortOption[] = [
-    { value: "newest", label: "Newest First", key: "newest", direction: "desc" },
-    { value: "number", label: "Order number", key: "number" },
-    ...(showCosts ? [{ value: "total", label: "Total (High–Low)", key: "total", direction: "desc" as const }] : []),
+    { value: "newest", label: t("sort.newest"), key: "newest", direction: "desc" },
+    { value: "number", label: t("sort.number"), key: "number" },
+    ...(showCosts ? [{ value: "total", label: t("sort.total"), key: "total", direction: "desc" as const }] : []),
   ];
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Stock & Supplies" }]} />
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("groups.stock") }]} />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Stock & Supplies</h1>
-          <p className="text-sm text-muted-foreground">Purchase requests and orders to your suppliers. Receiving an order adds the stock.</p>
+          <h1 className="text-2xl font-semibold">{tNav("groups.stock")}</h1>
+          <p className="text-sm text-muted-foreground">{t("description")}</p>
         </div>
         {canCreate && (
           <div className="flex gap-2">
             <Button variant="outline" render={<Link href="/purchasing/new?from=low-stock" />} nativeButton={false}>
-              Reorder low stock
+              {t("reorder")}
             </Button>
             <Button render={<Link href="/purchasing/new" />} nativeButton={false}>
-              <Plus className="size-4" /> New order
+              <Plus className="size-4" /> {t("newOrder")}
             </Button>
           </div>
         )}
@@ -116,21 +117,21 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
 
       <CatalogBrowser
         entries={entries}
-        columns={["Order", "Supplier", "Status", "Items", ...(showCosts ? ["Total"] : []), "Actions"]}
+        columns={[t("columns.order"), t("columns.supplier"), t("columns.status"), t("columns.items"), ...(showCosts ? [t("columns.total")] : []), t("columns.actions")]}
         richList
         gridColumnsClassName={CATALOG_GRID_CLASSNAME}
-        searchPlaceholder="Search orders or suppliers…"
-        emptyLabel={`No purchase orders${filter ? ` that are ${PO_STATUS_LABEL[filter].toLowerCase()}` : " yet"}.`}
+        searchPlaceholder={t("search")}
+        emptyLabel={filter ? t("emptyStatus", { status: filter }) : t("empty")}
         sortOptions={sortOptions}
         defaultView="list"
         filters={
-          <div key="status-filter" className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+          <div key="status-filter" className="flex flex-wrap gap-2" role="group" aria-label={t("filter")}>
             <Button size="md" variant={filter ? "outline" : "default"} render={<Link href="/purchasing" />} nativeButton={false}>
-              All
+              {t("all")}
             </Button>
             {STATUSES.map((s) => (
               <Button key={s} size="md" variant={filter === s ? "default" : "outline"} render={<Link href={`/purchasing?status=${s}`} />} nativeButton={false}>
-                {PO_STATUS_LABEL[s]}
+                {tStatus(s)}
               </Button>
             ))}
           </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { CheckCheck, ClipboardList, Copy, PackageCheck, Pencil, Trash2, XCircle } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import {
@@ -66,6 +67,8 @@ export function PurchaseOrderActions({
   /** YYYY-MM-DD the order was raised; a delivery cannot be dated before it. */
   orderPlacedOn: string;
 }) {
+  const t = useTranslations("purchasing.actions");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,11 +94,11 @@ export function PurchaseOrderActions({
   const canReceive = (status === "ORDERED" || status === "PARTIALLY_RECEIVED") && receiveLines.length > 0;
 
   // Opening WhatsApp is not sending. The order stays a draft until the person says they sent it.
-  const askSent = (why: string): Confirm => ({
-    title: "Have you sent this purchase order to the supplier?",
-    text: `${why} ${number} is marked as ordered only after you confirm.`,
-    label: "Yes, I sent it",
-    cancelLabel: "Not yet",
+  const askSent = (text: string): Confirm => ({
+    title: t("sent.title"),
+    text,
+    label: t("sent.yes"),
+    cancelLabel: t("sent.notYet"),
     run: () => markOrderedAction(id),
   });
   async function copyDetails() {
@@ -109,34 +112,34 @@ export function PurchaseOrderActions({
         {canEdit && status === "DRAFT" && (
           <>
             <Button variant="outline" render={<Link href={`/purchasing/${id}/edit`} />} nativeButton={false}>
-              <Pencil /> Edit
+              <Pencil /> {t("edit")}
             </Button>
             {waLink ? (
               <Button
                 render={<a href={waLink} target="_blank" rel="noopener noreferrer" />}
                 nativeButton={false}
-                onClick={() => setConfirm(askSent(`WhatsApp opened with the order for ${supplierName}.`))}
+                onClick={() => setConfirm(askSent(t("sent.textWhatsapp", { supplier: supplierName, number })))}
               >
-                <WhatsAppIcon className="size-4" /> Send via WhatsApp
+                <WhatsAppIcon className="size-4" /> {t("sendWhatsapp")}
               </Button>
             ) : (
               <Button onClick={() => setNoPhoneOpen(true)}>
-                <WhatsAppIcon className="size-4" /> Send via WhatsApp
+                <WhatsAppIcon className="size-4" /> {t("sendWhatsapp")}
               </Button>
             )}
-            <Button variant="outline" onClick={() => setConfirm(askSent("You placed this order another way."))}>
-              <PackageCheck /> Mark as ordered
+            <Button variant="outline" onClick={() => setConfirm(askSent(t("sent.textOther", { number })))}>
+              <PackageCheck /> {t("markOrdered")}
             </Button>
           </>
         )}
         {canEdit && canReceive && (
           <Button onClick={() => setReceiveOpen(true)}>
-            <PackageCheck /> {status === "PARTIALLY_RECEIVED" ? "Receive remaining stock" : "Receive stock"}
+            <PackageCheck /> {t(status === "PARTIALLY_RECEIVED" ? "receiveRemaining" : "receive")}
           </Button>
         )}
         {(status === "RECEIVED" || (hasReceipts && status === "CANCELLED")) && (
           <Button variant="outline" render={<a href="#receipts" />} nativeButton={false}>
-            <ClipboardList /> View receipt history
+            <ClipboardList /> {t("receipts")}
           </Button>
         )}
         {canEdit && (status === "DRAFT" || status === "ORDERED") && (
@@ -144,15 +147,15 @@ export function PurchaseOrderActions({
             variant="outline"
             onClick={() =>
               setConfirm({
-                title: `Cancel ${number}?`,
-                text: "The order is kept in the list as cancelled.",
-                label: "Cancel order",
+                title: t("cancel.title", { number }),
+                text: t("cancel.text"),
+                label: t("cancelOrder"),
                 run: () => cancelPurchaseOrderAction(id),
                 destructive: true,
               })
             }
           >
-            <XCircle /> Cancel order
+            <XCircle /> {t("cancelOrder")}
           </Button>
         )}
         {canDelete && (status === "DRAFT" || status === "CANCELLED") && (
@@ -160,22 +163,22 @@ export function PurchaseOrderActions({
             variant="outline"
             onClick={() =>
               setConfirm({
-                title: `Delete ${number}?`,
-                text: "This removes the order for good.",
-                label: "Delete",
+                title: t("deleteConfirm.title", { number }),
+                text: t("deleteConfirm.text"),
+                label: t("delete"),
                 run: () => deletePurchaseOrderAction(id),
                 destructive: true,
                 then: "list",
               })
             }
           >
-            <Trash2 /> Delete
+            <Trash2 /> {t("delete")}
           </Button>
         )}
       </div>
       {canEdit && status === "DRAFT" && (
         <p className="mt-2 text-sm text-muted-foreground" data-testid="draft-receive-hint">
-          Mark this order as ordered to receive stock against it.
+          {t("draftHint")}
         </p>
       )}
 
@@ -191,7 +194,7 @@ export function PurchaseOrderActions({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>{confirm?.cancelLabel ?? "Back"}</AlertDialogCancel>
+            <AlertDialogCancel>{confirm?.cancelLabel ?? t("back")}</AlertDialogCancel>
             <AlertDialogAction
               variant={confirm?.destructive ? "destructive" : "default"}
               disabled={pending}
@@ -200,7 +203,7 @@ export function PurchaseOrderActions({
                 void runConfirmed();
               }}
             >
-              {pending ? "Working…" : confirm?.label}
+              {pending ? tCommon("working") : confirm?.label}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -209,28 +212,25 @@ export function PurchaseOrderActions({
       <AlertDialog open={noPhoneOpen} onOpenChange={setNoPhoneOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>No WhatsApp number for {supplierName}</AlertDialogTitle>
-            <AlertDialogDescription>
-              This supplier has no phone number, or it is not a valid number, so WhatsApp cannot be opened. Copy the order details and send them another way, or add a number in the
-              supplier&apos;s details.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("noPhone.title", { supplier: supplierName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("noPhone.text")}</AlertDialogDescription>
           </AlertDialogHeader>
           <pre className="max-h-48 overflow-y-auto rounded-lg bg-muted p-3 text-sm whitespace-pre-wrap">{message}</pre>
           <AlertDialogFooter>
             <Button type="button" variant="outline" onClick={() => void copyDetails()}>
-              <Copy /> {copied ? "Copied!" : "Copy order details"}
+              <Copy /> {t(copied ? "noPhone.copied" : "noPhone.copy")}
             </Button>
             <Button
               type="button"
               variant="outline"
               onClick={() => {
                 setNoPhoneOpen(false);
-                setConfirm(askSent("You are sending it another way."));
+                setConfirm(askSent(t("sent.textAnother", { number })));
               }}
             >
-              I sent it another way
+              {t("noPhone.sentOther")}
             </Button>
-            <AlertDialogCancel>Close</AlertDialogCancel>
+            <AlertDialogCancel>{tCommon("close")}</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -253,6 +253,8 @@ interface LineValues {
 const EMPTY_LINE: LineValues = { quantity: "", unitCost: "", costNote: "", expiryDate: "", lotNumber: "", authoriseExtra: false, extraReason: "" };
 
 function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: string; number: string; lines: ReceiveLine[]; orderPlacedOn: string; onClose: () => void }) {
+  const t = useTranslations("purchasing.receive");
+  const tPurchasing = useTranslations("purchasing");
   const router = useRouter();
   const today = useKitchenToday();
   // One key per opening of the drawer: if the same submission is sent twice (a double click, a retry after a lost reply)
@@ -272,19 +274,19 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!header.receivedDate) return setError("Enter the date the stock was received.");
+    if (!header.receivedDate) return setError(t("errors.date"));
     const entered = open.filter((l) => Number.parseFloat(valueOf(l.itemId).quantity) > 0);
-    if (entered.length === 0) return setError("Enter a quantity for at least one item.");
+    if (entered.length === 0) return setError(t("errors.none"));
     for (const l of entered) {
       const v = valueOf(l.itemId);
       const quantity = Number.parseFloat(v.quantity);
       const cost = Number.parseFloat(v.unitCost);
-      if (v.unitCost.trim() === "" || Number.isNaN(cost)) return setError(`Enter the unit cost paid for ${l.name}.`);
-      if (cost < 0) return setError(`The unit cost for ${l.name} cannot be negative.`);
-      if (cost === 0 && v.costNote.trim().length < 3) return setError(`${l.name} has a unit cost of 0. Say why it is free (for example a free sample).`);
+      if (v.unitCost.trim() === "" || Number.isNaN(cost)) return setError(t("errors.cost", { name: l.name }));
+      if (cost < 0) return setError(t("errors.negative", { name: l.name }));
+      if (cost === 0 && v.costNote.trim().length < 3) return setError(t("errors.free", { name: l.name }));
       if (quantity > l.remaining + 0.0005 && (!v.authoriseExtra || v.extraReason.trim().length < 3))
-        return setError(`${l.name}: ${quantity} is more than the ${l.remaining} still to arrive. Authorise the extra and give the reason, or enter the ordered amount.`);
-      if (l.expiryRequired && !v.expiryDate) return setError(`Enter an expiry date for ${l.name}.`);
+        return setError(t("errors.over", { name: l.name, quantity: String(quantity), remaining: String(l.remaining) }));
+      if (l.expiryRequired && !v.expiryDate) return setError(t("errors.expiry", { name: l.name }));
     }
     setPending(true);
     const result = await receiveStockAction(id, {
@@ -317,16 +319,14 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
       open
       onOpenChange={(o) => !o && onClose()}
       size="lg"
-      title={`Receive stock — ${number}`}
-      description="Enter what arrived and what it cost. Each delivery is added to your stock as its own batch; leave the rest for the next delivery."
+      title={t("title", { number })}
+      description={t("description")}
     >
-      <DrawerForm dirty={dirty} onSubmit={submit} error={error} pending={pending} submitLabel="Add to stock" onCancel={onClose}>
+      <DrawerForm dirty={dirty} onSubmit={submit} error={error} pending={pending} submitLabel={t("submit")} onCancel={onClose}>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-accent px-4 py-3">
           <div>
-            <p className="text-sm font-semibold text-accent-foreground">Did everything arrive as ordered?</p>
-            <p className="text-xs text-muted-foreground">
-              Fills every quantity with what is still to arrive. You still enter the cost{open.some((l) => l.expiryRequired) ? " and expiry date" : ""} for each item.
-            </p>
+            <p className="text-sm font-semibold text-accent-foreground">{t("allArrived")}</p>
+            <p className="text-xs text-muted-foreground">{t(open.some((l) => l.expiryRequired) ? "fillHintExpiry" : "fillHint")}</p>
           </div>
           <Button
             type="button"
@@ -336,17 +336,17 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
               )
             }
           >
-            <CheckCheck /> Everything has arrived
+            <CheckCheck /> {t("everything")}
           </Button>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recv-date">Received on</Label>
+            <Label htmlFor="recv-date">{t("receivedOn")}</Label>
             <DateRangePicker
               id="recv-date"
-              ariaLabel="Received on"
+              ariaLabel={t("receivedOn")}
               single
-              placeholder="Pick a date"
+              placeholder={t("pickDate")}
               minDate={orderPlacedOn}
               maxDate={today}
               startDate={header.receivedDate}
@@ -355,11 +355,11 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recv-invoice">Invoice number (optional)</Label>
+            <Label htmlFor="recv-invoice">{t("invoice")}</Label>
             <Input id="recv-invoice" maxLength={60} value={header.invoiceNumber} onChange={(e) => setHeader((h) => ({ ...h, invoiceNumber: e.target.value }))} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recv-notes">Notes (optional)</Label>
+            <Label htmlFor="recv-notes">{tPurchasing("form.notesLabel")}</Label>
             <Input id="recv-notes" maxLength={1000} value={header.notes} onChange={(e) => setHeader((h) => ({ ...h, notes: e.target.value }))} />
           </div>
         </div>
@@ -373,15 +373,15 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
               <p className="text-sm font-medium">
                 {l.name}{" "}
                 <span className="font-normal text-muted-foreground">
-                  ({l.remaining} {l.unit} still to arrive{l.lastCost !== null ? ` · last cost ₹${l.lastCost}` : ""})
+                  {l.lastCost !== null ? t("remainingCost", { remaining: String(l.remaining), unit: l.unit, cost: String(l.lastCost) }) : t("remaining", { remaining: String(l.remaining), unit: l.unit })}
                 </span>
               </p>
               <div className="grid gap-3 sm:grid-cols-4">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`recv-${l.itemId}`}>Quantity received ({l.unit})</Label>
+                  <Label htmlFor={`recv-${l.itemId}`}>{t("quantity", { unit: l.unit })}</Label>
                   <Input
                     id={`recv-${l.itemId}`}
-                    aria-label={`Received ${l.name}`}
+                    aria-label={t("quantityFor", { name: l.name })}
                     type="number"
                     min="0"
                     step="0.001"
@@ -390,10 +390,10 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`cost-${l.itemId}`}>Unit cost (₹ per {l.unit})</Label>
+                  <Label htmlFor={`cost-${l.itemId}`}>{t("unitCost", { unit: l.unit })}</Label>
                   <Input
                     id={`cost-${l.itemId}`}
-                    aria-label={`Unit cost ${l.name}`}
+                    aria-label={t("unitCostFor", { name: l.name })}
                     type="number"
                     min="0"
                     step="0.01"
@@ -402,12 +402,12 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`exp-${l.itemId}`}>Expiry date{l.expiryRequired ? "" : " (optional)"}</Label>
+                  <Label htmlFor={`exp-${l.itemId}`}>{t(l.expiryRequired ? "expiry" : "expiryOptional")}</Label>
                   <DateRangePicker
                     id={`exp-${l.itemId}`}
-                    ariaLabel={`Expiry ${l.name}`}
+                    ariaLabel={t("expiryFor", { name: l.name })}
                     single
-                    placeholder="Pick a date"
+                    placeholder={t("pickDate")}
                     minDate={earliestExpiry}
                     startDate={v.expiryDate}
                     endDate={v.expiryDate}
@@ -415,10 +415,10 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`lot-${l.itemId}`}>Lot number (optional)</Label>
+                  <Label htmlFor={`lot-${l.itemId}`}>{t("lot")}</Label>
                   <Input
                     id={`lot-${l.itemId}`}
-                    aria-label={`Lot ${l.name}`}
+                    aria-label={t("lotFor", { name: l.name })}
                     maxLength={60}
                     value={v.lotNumber}
                     onChange={(e) => setLine(l.itemId, { lotNumber: e.target.value })}
@@ -427,12 +427,12 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
               </div>
               {free && (
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`free-${l.itemId}`}>Unit cost is 0: why is it free?</Label>
+                  <Label htmlFor={`free-${l.itemId}`}>{t("free")}</Label>
                   <Input
                     id={`free-${l.itemId}`}
-                    aria-label={`Free reason ${l.name}`}
+                    aria-label={t("freeFor", { name: l.name })}
                     maxLength={300}
-                    placeholder="Free sample, complimentary goods…"
+                    placeholder={t("freePlaceholder")}
                     value={v.costNote}
                     onChange={(e) => setLine(l.itemId, { costNote: e.target.value })}
                   />
@@ -441,22 +441,22 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
               {extra > 0 && (
                 <div className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3" data-testid="extra-delivery">
                   <p className="text-sm font-medium text-warning">
-                    {extra} {l.unit} more than ordered. It is not added unless you authorise it.
+                    {t("extra", { extra: String(extra), unit: l.unit })}
                   </p>
                   <label className="flex items-center gap-2 text-sm" htmlFor={`extra-${l.itemId}`}>
                     <Checkbox
                       id={`extra-${l.itemId}`}
-                      aria-label={`Authorise extra ${l.name}`}
+                      aria-label={t("authoriseFor", { name: l.name })}
                       checked={v.authoriseExtra}
                       onCheckedChange={(checked) => setLine(l.itemId, { authoriseExtra: checked === true })}
                     />
-                    Authorise the extra {extra} {l.unit}, booked at the cost above
+                    {t("authorise", { extra: String(extra), unit: l.unit })}
                   </label>
                   {v.authoriseExtra && (
                     <Input
-                      aria-label={`Extra reason ${l.name}`}
+                      aria-label={t("extraFor", { name: l.name })}
                       maxLength={300}
-                      placeholder="Why is the extra being accepted?"
+                      placeholder={t("extraPlaceholder")}
                       value={v.extraReason}
                       onChange={(e) => setLine(l.itemId, { extraReason: e.target.value })}
                     />

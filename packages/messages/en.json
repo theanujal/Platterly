@@ -3109,6 +3109,87 @@
       "hint": "New items start at zero stock unless the file gave an opening stock. Record stock in or out from each item.",
       "row": "Row {row}: {reason}",
       "rowNamed": "Row {row} ({name}): {reason}"
+    },
+    "movement": {
+      "title": "Stock Movement — {name}",
+      "submit": "Record movement",
+      "current": "Current stock: <value>{count}</value> {unit}",
+      "type": "Type",
+      "types": {
+        "STOCK_IN": "Stock In",
+        "STOCK_OUT": "Stock Out",
+        "ADJUSTMENT": "Adjustment"
+      },
+      "quantity": "Quantity ({unit})",
+      "adjustment": "Adjustment (+ or -) ({unit})",
+      "unitCost": "Unit cost (₹ per {unit})",
+      "costUnknown": "Cost unknown (it can be confirmed later from the item's Batches)",
+      "whyFree": "Why is it free?",
+      "freePlaceholder": "Free sample, complimentary goods…",
+      "expiry": "Expiry date",
+      "expiryOptional": "Expiry date (optional)",
+      "pickDate": "Pick a date",
+      "lot": "Lot number (optional)",
+      "note": "Note",
+      "errors": {
+        "costRequired": "Enter the unit cost, or tick Cost unknown.",
+        "freeReason": "A unit cost of 0 means free goods. Say why (for example a free sample).",
+        "expiryRequired": "Enter an expiry date: this item tracks expiry."
+      }
+    },
+    "batches": {
+      "title": "Batches — {name}",
+      "description": "Stock is used oldest batch first, and costed that way. Expired and quarantined batches are never used automatically.",
+      "loading": "Loading…",
+      "source": {
+        "OPENING": "Opening stock",
+        "RECEIPT": "Delivery",
+        "STOCK_IN": "Stock in",
+        "ADJUSTMENT": "Adjustment"
+      },
+      "state": {
+        "expired": "Expired",
+        "quarantined": "Quarantined",
+        "empty": "Used up",
+        "soon": "Expires soon",
+        "usable": "Usable"
+      },
+      "position": {
+        "onHand": "On hand",
+        "usable": "Usable",
+        "expired": "Expired",
+        "quarantined": "Quarantined"
+      },
+      "unbatched": "{count} {unit} of this stock is not in any batch (its cost and expiry are not known). It is used first.",
+      "fefo": "In the kitchen, use the batch expiring {date} first. Costing still follows the oldest batch.",
+      "empty": "No stock in any batch.",
+      "columns": {
+        "useOrder": "Use order",
+        "received": "Received",
+        "lot": "Lot",
+        "expiry": "Expiry",
+        "unitCost": "Unit cost",
+        "left": "Left",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "notRecorded": "Not recorded",
+      "free": "Free",
+      "freeNote": "Free: {note}",
+      "saveCost": "Save cost",
+      "notKnown": "Not known",
+      "confirmCost": "Confirm cost",
+      "confirmCostFor": "Confirm cost of batch {lot}",
+      "left": "of {total} {unit}",
+      "release": "Release",
+      "quarantine": "Quarantine",
+      "releaseFor": "Release batch {lot}",
+      "quarantineFor": "Quarantine batch {lot}",
+      "errors": {
+        "costRequired": "Enter the unit cost.",
+        "costNegative": "The unit cost cannot be negative.",
+        "freeReason": "A cost of 0 means free goods. Say why."
+      }
     }
   },
   "purchasing": {
@@ -3117,6 +3198,171 @@
       "new": "New Purchase Order — Caterly",
       "edit": "Edit Purchase Order — Caterly",
       "order": "Purchase Order — Caterly"
+    },
+    "items": "Items",
+    "notes": "Notes",
+    "list": {
+      "description": "Purchase requests and orders to your suppliers. Receiving an order adds the stock.",
+      "reorder": "Reorder low stock",
+      "newOrder": "New order",
+      "notPriced": "Not yet priced",
+      "received": "{amount} received",
+      "columns": {
+        "order": "Order",
+        "supplier": "Supplier",
+        "status": "Status",
+        "items": "Items",
+        "total": "Total",
+        "actions": "Actions"
+      },
+      "sort": {
+        "newest": "Newest First",
+        "number": "Order number",
+        "total": "Total (High–Low)"
+      },
+      "search": "Search orders or suppliers…",
+      "empty": "No purchase orders yet.",
+      "emptyStatus": "No purchase orders that are {status, select, DRAFT {draft} ORDERED {ordered} PARTIALLY_RECEIVED {partly received} RECEIVED {received} other {cancelled}}.",
+      "filter": "Filter by status",
+      "all": "All",
+      "pdf": "Download PDF",
+      "pdfFor": "Download PDF for {number}"
+    },
+    "new": {
+      "crumb": "New order",
+      "title": "New purchase order",
+      "description": "Saved as a draft (the purchase request). Send it to the supplier from the order page.",
+      "noSupplier": "Add a supplier first (Suppliers in the left menu)."
+    },
+    "edit": {
+      "crumb": "Edit",
+      "title": "Edit {number}"
+    },
+    "order": {
+      "supplier": "Supplier: <link>{name}</link>",
+      "columns": {
+        "item": "Item",
+        "ordered": "Ordered",
+        "received": "Received",
+        "unitCost": "Unit cost",
+        "amount": "Amount"
+      },
+      "total": "Order total: <value>{amount}</value>",
+      "notPriced": "Not yet priced. The actual cost is entered when the stock is received.",
+      "costsHidden": "Costs are not shown for your role.",
+      "receivedSoFar": "Received so far, at the prices paid: <value>{amount}</value>",
+      "receipts": "Receipt history",
+      "receiptColumns": {
+        "receivedOn": "Received on",
+        "item": "Item",
+        "quantity": "Quantity",
+        "unitCost": "Unit cost",
+        "expiry": "Expiry",
+        "lot": "Lot",
+        "invoice": "Invoice",
+        "notes": "Notes"
+      },
+      "receiptFree": "Free: {note}",
+      "receiptExtra": "{quantity} {unit} above the order, authorised: {reason}",
+      "legacy": "{quantity} was received before individual receipts were recorded, so it has no price or expiry date of its own."
+    },
+    "form": {
+      "details": "Order details",
+      "supplier": "Supplier",
+      "supplierPlaceholder": "Choose a supplier",
+      "chooseSupplierFirst": "Choose a supplier to see the items they provide.",
+      "noProducts": "This supplier has no products yet. Add them under Products Supplied in the <link>supplier</link>.",
+      "item": "Item {row}",
+      "itemPlaceholder": "Choose an inventory item",
+      "quantity": "Quantity {row}",
+      "quantityPlaceholder": "Qty",
+      "unit": "Unit {row}",
+      "removeRow": "Remove row {row}",
+      "addItem": "Add item",
+      "dropped": "{count, plural, one {# item removed because this supplier does not provide it.} other {# items removed because this supplier does not provide them.}}",
+      "notesLabel": "Notes (optional)",
+      "save": "Save changes",
+      "saveDraft": "Save as draft",
+      "errors": {
+        "supplier": "Choose a supplier.",
+        "items": "Add at least one item.",
+        "quantity": "Every item needs a quantity greater than zero."
+      }
+    },
+    "actions": {
+      "edit": "Edit",
+      "sendWhatsapp": "Send via WhatsApp",
+      "markOrdered": "Mark as ordered",
+      "receive": "Receive stock",
+      "receiveRemaining": "Receive remaining stock",
+      "receipts": "View receipt history",
+      "cancelOrder": "Cancel order",
+      "delete": "Delete",
+      "draftHint": "Mark this order as ordered to receive stock against it.",
+      "back": "Back",
+      "sent": {
+        "title": "Have you sent this purchase order to the supplier?",
+        "textWhatsapp": "WhatsApp opened with the order for {supplier}. {number} is marked as ordered only after you confirm.",
+        "textOther": "You placed this order another way. {number} is marked as ordered only after you confirm.",
+        "textAnother": "You are sending it another way. {number} is marked as ordered only after you confirm.",
+        "yes": "Yes, I sent it",
+        "notYet": "Not yet"
+      },
+      "cancel": {
+        "title": "Cancel {number}?",
+        "text": "The order is kept in the list as cancelled."
+      },
+      "deleteConfirm": {
+        "title": "Delete {number}?",
+        "text": "This removes the order for good."
+      },
+      "noPhone": {
+        "title": "No WhatsApp number for {supplier}",
+        "text": "This supplier has no phone number, or it is not a valid number, so WhatsApp cannot be opened. Copy the order details and send them another way, or add a number in the supplier's details.",
+        "copy": "Copy order details",
+        "copied": "Copied!",
+        "sentOther": "I sent it another way"
+      }
+    },
+    "receive": {
+      "title": "Receive stock — {number}",
+      "description": "Enter what arrived and what it cost. Each delivery is added to your stock as its own batch; leave the rest for the next delivery.",
+      "submit": "Add to stock",
+      "allArrived": "Did everything arrive as ordered?",
+      "fillHint": "Fills every quantity with what is still to arrive. You still enter the cost for each item.",
+      "fillHintExpiry": "Fills every quantity with what is still to arrive. You still enter the cost and expiry date for each item.",
+      "everything": "Everything has arrived",
+      "receivedOn": "Received on",
+      "pickDate": "Pick a date",
+      "invoice": "Invoice number (optional)",
+      "remaining": "({remaining} {unit} still to arrive)",
+      "remainingCost": "({remaining} {unit} still to arrive · last cost ₹{cost})",
+      "quantity": "Quantity received ({unit})",
+      "quantityFor": "Received {name}",
+      "unitCost": "Unit cost (₹ per {unit})",
+      "unitCostFor": "Unit cost {name}",
+      "expiry": "Expiry date",
+      "expiryOptional": "Expiry date (optional)",
+      "expiryFor": "Expiry {name}",
+      "lot": "Lot number (optional)",
+      "lotFor": "Lot {name}",
+      "free": "Unit cost is 0: why is it free?",
+      "freeFor": "Free reason {name}",
+      "freePlaceholder": "Free sample, complimentary goods…",
+      "extra": "{extra} {unit} more than ordered. It is not added unless you authorise it.",
+      "authorise": "Authorise the extra {extra} {unit}, booked at the cost above",
+      "authoriseFor": "Authorise extra {name}",
+      "extraFor": "Extra reason {name}",
+      "extraPlaceholder": "Why is the extra being accepted?",
+      "errors": {
+        "date": "Enter the date the stock was received.",
+        "none": "Enter a quantity for at least one item.",
+        "cost": "Enter the unit cost paid for {name}.",
+        "negative": "The unit cost for {name} cannot be negative.",
+        "free": "{name} has a unit cost of 0. Say why it is free (for example a free sample).",
+        "over": "{name}: {quantity} is more than the {remaining} still to arrive. Authorise the extra and give the reason, or enter the ordered amount.",
+        "expiry": "Enter an expiry date for {name}."
+      }
     }
   },
   "recipes": {

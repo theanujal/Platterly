@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { requireActiveOrganization, requirePermission, hasPermission, canSee } from "@/lib/auth/require-session";
 import { assertSharedOrAtMyLocation } from "@/modules/locations/active-location";
 import { getPurchaseOrder, listReceipts, receivedValueOf } from "@/modules/purchasing/purchase-order";
-import { isPriced, orderedValue, remainingQuantity, PO_STATUS_LABEL, PO_STATUS_TONE } from "@/modules/purchasing/po-math";
+import { isPriced, orderedValue, remainingQuantity, PO_STATUS_TONE } from "@/modules/purchasing/po-math";
 import { buildPoWhatsappMessage, whatsappOrderLink } from "@/modules/purchasing/po-whatsapp";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,14 +16,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatRupees } from "@/components/catalog/catalog-display";
 import { PurchaseOrderActions } from "../_components/purchase-order-actions";
 import { dayKeyInZone } from "@/lib/time/date-range";
-import { getTimeZone, getTranslations } from "next-intl/server";
+import { getLocale, getTimeZone, getTranslations } from "next-intl/server";
+import type { Locale } from "@platterly/messages";
+import { intlLocale } from "@/lib/format/locale";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("purchasing.meta");
   return { title: t("order"), robots: { index: false, follow: false } };
 }
 
-const formatDate = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
+const formatDate = (d: Date | null, locale: Locale) => (d ? d.toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
 
 export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -34,6 +36,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const [receipts, received] = await Promise.all([listReceipts(organizationId, po.id), receivedValueOf(po.id)]);
   await assertSharedOrAtMyLocation(organizationId, session.user.id, po.kitchenId);
 
+  const [t, tPurchasing, tStatus, tNav, locale] = await Promise.all([getTranslations("purchasing.order"), getTranslations("purchasing"), getTranslations("poStatus"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
+
   const lines = po.items.map((i) => ({ id: i.id, name: i.inventory.name, unit: i.inventory.unit, quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: showCosts ? Number(i.unitCost) : 0 }));
 
   const priced = isPriced(lines);
@@ -43,24 +47,28 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Purchasing", href: "/purchasing" }, { label: po.number }]} />
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("tabs.purchasing"), href: "/purchasing" }, { label: po.number }]} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold">{po.number}</h1>
-            <Badge variant={PO_STATUS_TONE[po.status]}>{PO_STATUS_LABEL[po.status]}</Badge>
+            <Badge variant={PO_STATUS_TONE[po.status]}>{tStatus(po.status)}</Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            Supplier:{" "}
-            <Link href={`/suppliers/${po.supplier.id}`} className="font-medium text-foreground hover:underline">
-              {po.supplier.name}
-            </Link>
+            {t.rich("supplier", {
+              name: po.supplier.name,
+              link: (chunks) => (
+                <Link href={`/suppliers/${po.supplier.id}`} className="font-medium text-foreground hover:underline">
+                  {chunks}
+                </Link>
+              ),
+            })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" render={<a href={`/purchasing/${po.id}/pdf`} download />} nativeButton={false}>
             <Download aria-hidden />
-            Download PDF
+            {tPurchasing("list.pdf")}
           </Button>
           <PurchaseOrderActions
             id={po.id}
@@ -81,17 +89,17 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
       <Card>
         <CardHeader>
-          <CardTitle>Items</CardTitle>
+          <CardTitle>{tPurchasing("items")}</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead>Ordered</TableHead>
-                <TableHead>Received</TableHead>
-                {priced && <TableHead>Unit cost</TableHead>}
-                {priced && <TableHead className="text-right">Amount</TableHead>}
+                <TableHead>{t("columns.item")}</TableHead>
+                <TableHead>{t("columns.ordered")}</TableHead>
+                <TableHead>{t("columns.received")}</TableHead>
+                {priced && <TableHead>{t("columns.unitCost")}</TableHead>}
+                {priced && <TableHead className="text-right">{t("columns.amount")}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -113,14 +121,14 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
           {priced && (
             <div className="mt-4 flex flex-col items-end gap-1 text-sm">
               <p>
-                Order total: <span className="font-semibold">{formatRupees(orderedValue(lines))}</span>
+                {t.rich("total", { amount: formatRupees(orderedValue(lines)), value: (chunks) => <span className="font-semibold">{chunks}</span> })}
               </p>
             </div>
           )}
-          {!priced && <p className="mt-4 text-sm text-muted-foreground">{showCosts ? "Not yet priced. The actual cost is entered when the stock is received." : "Costs are not shown for your role."}</p>}
+          {!priced && <p className="mt-4 text-sm text-muted-foreground">{t(showCosts ? "notPriced" : "costsHidden")}</p>}
           {showCosts && received.value > 0 && (
             <p className="mt-2 text-right text-sm text-muted-foreground">
-              Received so far, at the prices paid: <span className="font-semibold text-foreground">{formatRupees(received.value)}</span>
+              {t.rich("receivedSoFar", { amount: formatRupees(received.value), value: (chunks) => <span className="font-semibold text-foreground">{chunks}</span> })}
             </p>
           )}
         </CardContent>
@@ -129,44 +137,44 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       {(receipts.length > 0 || received.legacyQuantity > 0) && (
         <Card id="receipts">
           <CardHeader>
-            <CardTitle>Receipt history</CardTitle>
+            <CardTitle>{t("receipts")}</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Received on</TableHead>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Quantity</TableHead>
-                  {showCosts && <TableHead>Unit cost</TableHead>}
-                  <TableHead>Expiry</TableHead>
-                  <TableHead>Lot</TableHead>
-                  <TableHead>Invoice</TableHead>
-                  <TableHead>Notes</TableHead>
+                  <TableHead>{t("receiptColumns.receivedOn")}</TableHead>
+                  <TableHead>{t("receiptColumns.item")}</TableHead>
+                  <TableHead>{t("receiptColumns.quantity")}</TableHead>
+                  {showCosts && <TableHead>{t("receiptColumns.unitCost")}</TableHead>}
+                  <TableHead>{t("receiptColumns.expiry")}</TableHead>
+                  <TableHead>{t("receiptColumns.lot")}</TableHead>
+                  <TableHead>{t("receiptColumns.invoice")}</TableHead>
+                  <TableHead>{t("receiptColumns.notes")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {receipts.flatMap((r) =>
                   r.lines.map((l, index) => (
                     <TableRow key={l.id}>
-                      <TableCell>{index === 0 ? formatDate(r.receivedDate) : ""}</TableCell>
+                      <TableCell>{index === 0 ? formatDate(r.receivedDate, locale) : ""}</TableCell>
                       <TableCell className="font-medium">{l.name}</TableCell>
                       <TableCell>
                         {l.quantity} {l.unit}
                       </TableCell>
                       {showCosts && <TableCell>{formatRupees(l.unitCost)}</TableCell>}
-                      <TableCell>{formatDate(l.expiryDate)}</TableCell>
+                      <TableCell>{formatDate(l.expiryDate, locale)}</TableCell>
                       <TableCell>{l.lotNumber ?? "—"}</TableCell>
                       <TableCell>{index === 0 ? (r.invoiceNumber ?? "—") : ""}</TableCell>
                       <TableCell className="max-w-64 text-xs whitespace-normal text-muted-foreground">
-                        {[showCosts && l.costNote ? `Free: ${l.costNote}` : null, l.extraQuantity > 0 ? `${l.extraQuantity} ${l.unit} above the order, authorised: ${l.extraReason ?? ""}` : null].filter(Boolean).join(" · ") || "—"}
+                        {[showCosts && l.costNote ? t("receiptFree", { note: l.costNote }) : null, l.extraQuantity > 0 ? t("receiptExtra", { quantity: String(l.extraQuantity), unit: l.unit, reason: l.extraReason ?? "" }) : null].filter(Boolean).join(" · ") || "—"}
                       </TableCell>
                     </TableRow>
                   )),
                 )}
               </TableBody>
             </Table>
-            {received.legacyQuantity > 0 && <p className="mt-3 text-sm text-muted-foreground">{received.legacyQuantity} was received before individual receipts were recorded, so it has no price or expiry date of its own.</p>}
+            {received.legacyQuantity > 0 && <p className="mt-3 text-sm text-muted-foreground">{t("legacy", { quantity: String(received.legacyQuantity) })}</p>}
           </CardContent>
         </Card>
       )}
@@ -174,7 +182,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       {po.notes && (
         <Card>
           <CardHeader>
-            <CardTitle>Notes</CardTitle>
+            <CardTitle>{tPurchasing("notes")}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm whitespace-pre-wrap">{po.notes}</CardContent>
         </Card>

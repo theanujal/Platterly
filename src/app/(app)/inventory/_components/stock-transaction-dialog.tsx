@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { Input } from "@/components/ui/input";
 import { useSensitive } from "@/components/sensitive-access";
@@ -13,11 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { recordStockTransactionAction } from "../actions";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 
-const TYPE_OPTIONS = [
-  { value: "STOCK_IN", label: "Stock In" },
-  { value: "STOCK_OUT", label: "Stock Out" },
-  { value: "ADJUSTMENT", label: "Adjustment" },
-] as const;
+const TYPE_VALUES = ["STOCK_IN", "STOCK_OUT", "ADJUSTMENT"] as const;
 
 interface StockTransactionDialogProps {
   open: boolean;
@@ -31,8 +28,9 @@ interface StockTransactionDialogProps {
 }
 
 export function StockTransactionDialog({ open, onOpenChange, itemId, name, unit, currentStock, tracksExpiry }: StockTransactionDialogProps) {
+  const t = useTranslations("inventory");
   return (
-    <FormDrawer open={open} onOpenChange={onOpenChange} title={`Stock Movement — ${name}`}>
+    <FormDrawer open={open} onOpenChange={onOpenChange} title={t("movement.title", { name })}>
       <StockTransactionForm onOpenChange={onOpenChange} itemId={itemId} unit={unit} currentStock={currentStock} tracksExpiry={tracksExpiry} />
     </FormDrawer>
   );
@@ -46,10 +44,11 @@ function StockTransactionForm({
   currentStock,
   tracksExpiry,
 }: Pick<StockTransactionDialogProps, "onOpenChange" | "itemId" | "unit" | "currentStock" | "tracksExpiry">) {
+  const t = useTranslations("inventory");
   const showCost = useSensitive().supplierCosts;
   const router = useRouter();
   const kitchenToday = useKitchenToday();
-  const [type, setType] = useState<(typeof TYPE_OPTIONS)[number]["value"]>("STOCK_IN");
+  const [type, setType] = useState<(typeof TYPE_VALUES)[number]>("STOCK_IN");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
   // The batch a Stock In (or a positive adjustment) starts: what it cost, when it expires, which lot.
@@ -67,9 +66,9 @@ function StockTransactionForm({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (type === "STOCK_IN" && showCost && !costUnknown && unitCost.trim() === "") return setError("Enter the unit cost, or tick Cost unknown.");
-    if (isFree && costNote.trim().length < 3) return setError("A unit cost of 0 means free goods. Say why (for example a free sample).");
-    if (startsBatch && tracksExpiry && !expiryDate) return setError("Enter an expiry date: this item tracks expiry.");
+    if (type === "STOCK_IN" && showCost && !costUnknown && unitCost.trim() === "") return setError(t("movement.errors.costRequired"));
+    if (isFree && costNote.trim().length < 3) return setError(t("movement.errors.freeReason"));
+    if (startsBatch && tracksExpiry && !expiryDate) return setError(t("movement.errors.expiryRequired"));
     setPending(true);
 
     const formData = new FormData();
@@ -99,20 +98,20 @@ function StockTransactionForm({
   }
 
   return (
-    <DrawerForm dirty={dirty} onSubmit={handleSubmit} error={error} pending={pending} submitLabel="Record movement" onCancel={() => onOpenChange(false)}>
+    <DrawerForm dirty={dirty} onSubmit={handleSubmit} error={error} pending={pending} submitLabel={t("movement.submit")} onCancel={() => onOpenChange(false)}>
       <p className="text-sm text-muted-foreground">
-        Current stock: <span className="font-medium text-foreground">{currentStock}</span> {unit}
+        {t.rich("movement.current", { count: String(currentStock), unit, value: (chunks) => <span className="font-medium text-foreground">{chunks}</span> })}
       </p>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="stock-type">Type</Label>
-        <Select items={Object.fromEntries(TYPE_OPTIONS.map((o) => [o.value, o.label]))} value={type} onValueChange={(v) => setType((v as typeof type) ?? type)}>
+        <Label htmlFor="stock-type">{t("movement.type")}</Label>
+        <Select items={Object.fromEntries(TYPE_VALUES.map((v) => [v, t(`movement.types.${v}`)]))} value={type} onValueChange={(v) => setType((v as typeof type) ?? type)}>
           <SelectTrigger id="stock-type" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {TYPE_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
+            {TYPE_VALUES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(`movement.types.${value}`)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -120,22 +119,22 @@ function StockTransactionForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="stock-quantity">
-          {type === "ADJUSTMENT" ? "Adjustment (+ or -)" : "Quantity"} ({unit})
+          {t(type === "ADJUSTMENT" ? "movement.adjustment" : "movement.quantity", { unit })}
         </Label>
         <Input id="stock-quantity" type="number" step="0.001" required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
       </div>
       {type === "STOCK_IN" && showCost && (
         <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
-          <Label htmlFor="stock-cost">Unit cost (₹ per {unit})</Label>
+          <Label htmlFor="stock-cost">{t("movement.unitCost", { unit })}</Label>
           <Input id="stock-cost" type="number" min="0" step="0.01" disabled={costUnknown} value={costUnknown ? "" : unitCost} onChange={(e) => setUnitCost(e.target.value)} />
           <label className="flex items-center gap-2 text-sm" htmlFor="stock-cost-unknown">
             <Checkbox id="stock-cost-unknown" checked={costUnknown} onCheckedChange={(checked) => setCostUnknown(checked === true)} />
-            Cost unknown (it can be confirmed later from the item&apos;s Batches)
+            {t("movement.costUnknown")}
           </label>
           {isFree && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="stock-cost-note">Why is it free?</Label>
-              <Input id="stock-cost-note" maxLength={300} placeholder="Free sample, complimentary goods…" value={costNote} onChange={(e) => setCostNote(e.target.value)} />
+              <Label htmlFor="stock-cost-note">{t("movement.whyFree")}</Label>
+              <Input id="stock-cost-note" maxLength={300} placeholder={t("movement.freePlaceholder")} value={costNote} onChange={(e) => setCostNote(e.target.value)} />
             </div>
           )}
         </div>
@@ -143,12 +142,12 @@ function StockTransactionForm({
       {startsBatch && (
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="stock-expiry">Expiry date{tracksExpiry ? "" : " (optional)"}</Label>
+            <Label htmlFor="stock-expiry">{t(tracksExpiry ? "movement.expiry" : "movement.expiryOptional")}</Label>
             <DateRangePicker
               id="stock-expiry"
-              ariaLabel="Expiry date"
+              ariaLabel={t("movement.expiry")}
               single
-              placeholder="Pick a date"
+              placeholder={t("movement.pickDate")}
               minDate={kitchenToday}
               startDate={expiryDate}
               endDate={expiryDate}
@@ -156,13 +155,13 @@ function StockTransactionForm({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="stock-lot">Lot number (optional)</Label>
+            <Label htmlFor="stock-lot">{t("movement.lot")}</Label>
             <Input id="stock-lot" maxLength={60} value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} />
           </div>
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="stock-note">Note</Label>
+        <Label htmlFor="stock-note">{t("movement.note")}</Label>
         <Textarea id="stock-note" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </DrawerForm>
