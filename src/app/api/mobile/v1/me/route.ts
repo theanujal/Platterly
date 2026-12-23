@@ -4,6 +4,7 @@ import { isLocked } from "@/modules/ops-link/entitlements";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { listLocations } from "@/modules/locations/locations";
 import { mobileError, mobileRoute } from "@/modules/mobile-api/route";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export const GET = mobileRoute(async () => {
   if (await isLocked(organizationId)) {
     return mobileError(403, "organization_locked", member.role === "owner" ? "Manage your business account on the Caterly web dashboard." : "This business's plan has ended. Ask your Admin.");
   }
-  const [active, orders, kitchen, staffing, team, stock, finance, reports] = await Promise.all([
+  const [active, orders, kitchen, staffing, team, stock, finance, reports, timeZone] = await Promise.all([
     getActiveLocation(organizationId, session.user.id),
     hasPermission({ orders: ["view"] }, organizationId),
     hasPermission({ kitchen: ["view"] }, organizationId),
@@ -31,10 +32,11 @@ export const GET = mobileRoute(async () => {
     hasPermission({ inventory: ["view"] }, organizationId),
     hasPermission({ expenses: ["view"] }, organizationId),
     hasPermission({ reports: ["view"] }, organizationId),
+    getTenantTimeZone(organizationId),
   ]);
   const options = active.enabled ? (await listLocations(organizationId)).map(({ id, name }) => ({ id, name })) : [];
   return Response.json(
-    { user: { id: session.user.id, name: session.user.name, email: session.user.email, locale: user.locale }, organization, role: member.role, location: { ...active, options }, can: { orders, kitchen, staffing, team, stock, finance, reports } },
+    { user: { id: session.user.id, name: session.user.name, email: session.user.email, locale: user.locale }, organization, role: member.role, location: { ...active, options }, can: { orders, kitchen, staffing, team, stock, finance, reports }, timeZone },
     { headers: { "cache-control": "no-store" } },
   );
 });

@@ -51,6 +51,9 @@ jobs:
 
       - run: npm run test
 
+      # The same tests with the server in New York (W3): dates must not depend on the server's zone.
+      - run: npm run test:tz
+
       - run: npm run build
 
   # The marketing site (apps/site) is its own app with its own install; it never touches the catering job above.
@@ -103,6 +106,9 @@ jobs:
 
       - run: npm test -- --ci
 
+      # The same tests with the phone in New York (W3): dates must not depend on the phone's zone.
+      - run: npm run test:tz -- --ci
+
   # Ops (apps/ops) has its own install and its own database; it shares only packages/contract with the other apps.
   # The database name must contain "test": several Ops tests delete the platform_reader row and refuse to run on any other name (platform-list/__tests__/helpers.ts).
   ops:
@@ -150,6 +156,9 @@ jobs:
       - run: npm run typecheck
 
       - run: npm run test
+
+      # The same tests with the server in New York (W3): dates must not depend on the server's zone.
+      - run: npm run test:tz
 
       - run: npm run build
 
@@ -199,5 +208,8 @@ jobs:
       - run: npm run typecheck
 
       - run: npm run test
+
+      # The same tests with the server in New York (W3): dates must not depend on the server's zone.
+      - run: npm run test:tz
 
       - run: npm run build

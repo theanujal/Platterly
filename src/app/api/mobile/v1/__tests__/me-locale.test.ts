@@ -10,6 +10,8 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth/auth";
 import { resolveLocale } from "@/i18n/resolve";
 import { LOCALES } from "@platterly/messages";
+import { setSetting } from "@/lib/settings/settings";
+import { TIME_ZONE_SETTING_KEY } from "@/lib/time/timezone";
 import { GET as me } from "../me/route";
 import { PUT as putLocale } from "../me/locale/route";
 
@@ -30,7 +32,7 @@ async function signedIn() {
   userIds.push(id);
   await prisma.member.create({ data: { id: `${id}-${org.id}`, organizationId: org.id, userId: id, role: "owner", createdAt: new Date() } });
   const session = await (await auth.$context).internalAdapter.createSession(id, false, { activeOrganizationId: org.id, userAgent: "caterly-mobile" });
-  return { userId: id, token: session.token };
+  return { userId: id, orgId: org.id, token: session.token };
 }
 
 const call = (token: string, body: unknown) => {
@@ -40,7 +42,7 @@ const call = (token: string, body: unknown) => {
 
 const who = async (token: string) => {
   current.headers = new Headers({ authorization: `Bearer ${token}` });
-  return (await (await me(new Request("http://catering.localhost/api/mobile/v1/me", { headers: current.headers }), undefined)).json()) as { user: { locale: string | null } };
+  return (await (await me(new Request("http://catering.localhost/api/mobile/v1/me", { headers: current.headers }), undefined)).json()) as { user: { locale: string | null }; timeZone: string };
 };
 
 describe("PUT /api/mobile/v1/me/locale", () => {
@@ -74,5 +76,14 @@ describe("PUT /api/mobile/v1/me/locale", () => {
     current.headers = new Headers({ "content-type": "application/json" });
     const res = await putLocale(new Request("http://catering.localhost/api/mobile/v1/me/locale", { method: "PUT", headers: current.headers, body: JSON.stringify({ locale: "ta" }) }), undefined);
     expect(res.status).toBe(401);
+  });
+});
+
+describe("GET /api/mobile/v1/me timeZone", () => {
+  it("gives the kitchen's zone: India by default, the saved one otherwise", async () => {
+    const a = await signedIn();
+    expect((await who(a.token)).timeZone).toBe("Asia/Kolkata");
+    await setSetting(a.orgId, TIME_ZONE_SETTING_KEY, "America/New_York");
+    expect((await who(a.token)).timeZone).toBe("America/New_York");
   });
 });

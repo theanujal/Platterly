@@ -39,12 +39,17 @@ export function DataRights() {
   const [note, setNote] = useState("");
   const [typed, setTyped] = useState("");
   const [deletion, setDeletion] = useState<Deletion>({ phase: "loading" });
+  const [timeZone, setTimeZone] = useState<string>();
 
   useEffect(() => {
     let alive = true;
     fetch("/api/account/deletion", { cache: "no-store", credentials: "same-origin" })
       .then((r) => r.json())
-      .then((b: { status?: string; requestedAt?: string; teamMember?: boolean; declineReason?: string }) => alive && setDeletion(b.status === "pending" && b.requestedAt ? { phase: "pending", requestedAt: b.requestedAt } : b.teamMember ? { phase: "team_member" } : b.status === "declined" ? { phase: "declined", reason: b.declineReason ?? "" } : { phase: "none" }))
+      .then((b: { status?: string; requestedAt?: string; teamMember?: boolean; declineReason?: string; timeZone?: string }) => {
+        if (!alive) return;
+        setTimeZone(b.timeZone);
+        setDeletion(b.status === "pending" && b.requestedAt ? { phase: "pending", requestedAt: b.requestedAt } : b.teamMember ? { phase: "team_member" } : b.status === "declined" ? { phase: "declined", reason: b.declineReason ?? "" } : { phase: "none" });
+      })
       .catch(() => alive && setDeletion({ phase: "none" }));
     return () => {
       alive = false;
@@ -164,7 +169,7 @@ export function DataRights() {
           <h3>Delete my account</h3>
           {deletion.phase === "pending" ? (
             <p className="pa-hint" role="status">
-              Deletion requested on {new Date(deletion.requestedAt).toLocaleDateString()}. Our team will contact you before anything is deleted.
+              Deletion requested on {new Date(deletion.requestedAt).toLocaleDateString(undefined, { timeZone })}. Our team will contact you before anything is deleted.
             </p>
           ) : deletion.phase === "team_member" ? (
             <p className="pa-hint" role="status">

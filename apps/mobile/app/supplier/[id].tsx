@@ -6,7 +6,7 @@ import { useTranslations } from "use-intl";
 import { useFormatter } from "@/lib/format";
 import { Button, Card, Choices, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useKitchenZone } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { PURCHASING_QUERIES } from "@/lib/purchasing";
 import type { PaymentRow, SupplierMoney } from "@/lib/types";
@@ -38,7 +38,8 @@ function Money({ money }: { money: SupplierMoney }) {
   const { api } = useAuth();
   const client = useQueryClient();
   const [amount, setAmount] = useState("");
-  const [paidAt, setPaidAt] = useState(today());
+  const zone = useKitchenZone();
+  const [paidAt, setPaidAt] = useState(() => today(zone));
   const [how, setHow] = useState<PaymentRow["method"]>("UPI");
   const [note, setNote] = useState("");
   const [asking, setAsking] = useState<string | null>(null);

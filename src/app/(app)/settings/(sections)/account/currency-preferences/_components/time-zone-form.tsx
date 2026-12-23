@@ -5,13 +5,12 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TIME_ZONE_OPTIONS } from "@/lib/time/timezone";
 import { useStopEditing } from "../../../../_components/editable-panel";
 import { FormFooter } from "../../../../_components/settings-ui";
 import { updateTimeZoneAction } from "../actions";
 import { toast } from "@/components/ui/toaster";
 
-export function TimeZoneForm({ initialValue }: { initialValue: string }) {
+export function TimeZoneForm({ initialValue, options }: { initialValue: string; options: { value: string; label: string }[] }) {
   const router = useRouter();
   const stopEditing = useStopEditing();
   const [timeZone, setTimeZone] = useState(initialValue);
@@ -39,12 +38,12 @@ export function TimeZoneForm({ initialValue }: { initialValue: string }) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="timeZone">Time Zone</Label>
-        <Select items={Object.fromEntries(TIME_ZONE_OPTIONS.map((o) => [o.value, o.label]))} value={timeZone} onValueChange={(value) => setTimeZone(value as string)}>
+        <Select items={Object.fromEntries(options.map((o) => [o.value, o.label]))} value={timeZone} onValueChange={(value) => setTimeZone(value as string)}>
           <SelectTrigger id="timeZone" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {TIME_ZONE_OPTIONS.map((option) => (
+            {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>

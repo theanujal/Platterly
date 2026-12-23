@@ -29,12 +29,13 @@ const HREF = "https://wa.me/919800000101?text=hi";
 
 describe("customer dates (customer-format.ts)", () => {
   const d = new Date("2026-03-05T10:00:00Z");
-  it("keeps today's English formats exactly (en-GB day, en-US time)", () => {
+  it("keeps today's English day (en-GB) and writes the time in lower case like every other page (en-IN, W3 decision 4)", () => {
     expect(formatCustomerDay(d, "en")).toBe(d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }));
     expect(formatCustomerDay(d, "en")).toMatch(/^0?5 Mar 2026$/);
     const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-    const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+    const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
     expect(formatCustomerWhen(d, "en")).toBe(`${day}, ${time}`);
+    expect(formatCustomerWhen(d, "en")).toBe("5 Mar 2026, 3:30 pm");
     expect(formatCustomerDay(null, "en")).toBe("—");
   });
 

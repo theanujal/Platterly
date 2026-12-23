@@ -9,6 +9,7 @@ import { PdfButton } from "@/components/pdf-button";
 import { StaffButton } from "@/components/staff-button";
 import { Card, Loading, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { calendarDay } from "@/lib/dates";
 import type { OrderDetail } from "@/lib/types";
 
 /** One order, read-only (web path /orders/[id], so a notification's link opens it as is). Caterly sends only what the role may see. */
@@ -37,7 +38,7 @@ function Order({ order }: { order: OrderDetail }) {
   const documents = useTranslations("mobile.documents");
   const format = useFormatter();
   // Event and meal dates are calendar days stored as UTC midnight.
-  const day = (iso: string) => format.dateTime(new Date(iso), { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const day = (iso: string) => calendarDay(format, iso);
   const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 0 });
   const dates = order.eventStartDate === order.eventEndDate ? day(order.eventStartDate) : `${day(order.eventStartDate)} – ${day(order.eventEndDate)}`;
   return (

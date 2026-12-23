@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { hostKind, requestHost } from "@/lib/routing/hosts";
 import { getSessionRef } from "@/lib/session";
 import { confirmSensitive } from "@/modules/account/confirm-sensitive";
-import { getProfile } from "@/modules/account/profile";
+import { DEFAULT_TIME_ZONE, getProfile } from "@/modules/account/profile";
 import { accountOrigin } from "@/modules/auth/config";
 import { adminTransferCancelledEmail, adminTransferInviteEmail, adminTransferSentEmail } from "@/modules/auth/email-templates";
 import { identityPool } from "@/modules/auth/identity-db";
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     const pending = await prisma.ownershipTransfer.findFirst({ where: { organisationId: m.organisationId, status: "pending", expiresAt: { gt: new Date() } }, select: { nomineeEmail: true, expiresAt: true } });
     const guards = await readGuards(pool, ref.sub);
     const blocked = m.organisation.status !== "active" ? "organisation_not_active" : m.organisation.ownershipLocked ? "ownership_locked" : guards.adminOnHold ? "account_on_hold" : guards.adminEmailChangeOpen ? "email_change_open" : null;
-    return Response.json({ status: "ok", role: "admin", businessName: m.organisation.name, twoFactor, blocked, pending: pending ? { nomineeEmail: pending.nomineeEmail, expiresAt: pending.expiresAt.toISOString() } : null }, { headers: NO_STORE });
+    return Response.json({ status: "ok", role: "admin", businessName: m.organisation.name, twoFactor, blocked, pending: pending ? { nomineeEmail: pending.nomineeEmail, expiresAt: pending.expiresAt.toISOString(), timeZone: (await getProfile(pool, ref.sub))?.timeZone ?? DEFAULT_TIME_ZONE } : null }, { headers: NO_STORE });
   } catch {
     return Response.json({ status: "error" }, { status: 500, headers: NO_STORE });
   }

@@ -5,7 +5,7 @@ import { writeAudit } from "@/modules/audit/write-audit";
 import { cancelDeletion, getDeletionStatus, requestDeletion } from "@/modules/account/data-rights";
 import { loadAccountOverview } from "@/modules/account/overview";
 import { confirmPassword } from "@/modules/account/confirm-password";
-import { getProfile } from "@/modules/account/profile";
+import { DEFAULT_TIME_ZONE, getProfile } from "@/modules/account/profile";
 import { accountOrigin } from "@/modules/auth/config";
 import { identityPool } from "@/modules/auth/identity-db";
 import { idp } from "@/modules/auth/idp";
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     const overview = await loadAccountOverview(prisma, who.session);
     // An Admin (or former Admin) has a business and is handled by the business rule; only someone with no business of their own can be a plain team member.
     const teamMember = overview.status === "ok" && overview.overview.business.state === "none" && (await isTeamMember(who.sub));
-    return Response.json({ ...status, teamMember }, { headers: NO_STORE });
+    return Response.json({ ...status, teamMember, timeZone: (await getProfile(identityPool(), who.sub))?.timeZone ?? DEFAULT_TIME_ZONE }, { headers: NO_STORE });
   } catch {
     return Response.json({ status: "error" }, { status: 500, headers: NO_STORE });
   }

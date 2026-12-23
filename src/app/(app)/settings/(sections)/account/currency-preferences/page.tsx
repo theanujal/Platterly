@@ -3,7 +3,8 @@ import { requireActiveOrganization, requirePermission } from "@/lib/auth/require
 import { EditablePanel } from "../../../_components/editable-panel";
 import { Detail, DetailGrid, InfoBox, SettingsCard } from "../../../_components/settings-ui";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
-import { TIME_ZONE_OPTIONS } from "@/lib/time/timezone";
+import { timeZoneOptions } from "@/lib/time/time-zone-options";
+import { prisma } from "@/lib/db";
 import { getCurrencyPreferencesAction } from "./actions";
 import { TimeZoneForm } from "./_components/time-zone-form";
 import { CurrencyPreferencesForm } from "./_components/currency-preferences-form";
@@ -19,6 +20,8 @@ export default async function CurrencyPreferencesPage() {
   await requirePermission({ settings: ["view"] }, organizationId);
   const preferences = await getCurrencyPreferencesAction();
   const timeZone = await getTenantTimeZone(organizationId);
+  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  const zoneOptions = timeZoneOptions(countryCode, timeZone);
 
   return (
     <SettingsCard title="Currency & Time Zone" description="How amounts are displayed, and when a day starts for your business.">
@@ -45,14 +48,14 @@ export default async function CurrencyPreferencesPage() {
         view={
           <>
             <DetailGrid>
-              <Detail label="Time Zone" value={TIME_ZONE_OPTIONS.find((o) => o.value === timeZone)?.label ?? timeZone} />
+              <Detail label="Time Zone" value={zoneOptions.find((o) => o.value === timeZone)?.label} />
             </DetailGrid>
             <InfoBox tone="neutral">
               <p>Decides Today / Tomorrow on orders, overdue payments and the calendar. Every business starts on India time.</p>
             </InfoBox>
           </>
         }
-        edit={<TimeZoneForm initialValue={timeZone} />}
+        edit={<TimeZoneForm initialValue={timeZone} options={zoneOptions} />}
       />
     </SettingsCard>
   );

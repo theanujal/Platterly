@@ -8,6 +8,7 @@ import { StaffButton } from "@/components/staff-button";
 import { Button, Card, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { calendarDay } from "@/lib/dates";
 import type { PrepSheet } from "@/lib/types";
 
 const STAGES = ["PENDING", "IN_PREPARATION", "READY", "DELIVERED"] as const;
@@ -34,7 +35,7 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
   const meal = useTranslations("mealType");
   const documents = useTranslations("mobile.documents");
   const format = useFormatter();
-  const day = (iso: string, withYear = false) => format.dateTime(new Date(iso), { weekday: "short", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+  const day = (iso: string) => format.dateTime(new Date(iso), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const facts = [sheet.orderNumber, sheet.eventTypeName, sheet.isMultiOrder ? t("multiOrder") : null].filter(Boolean).join(" · ");
   // At 0% extra the cook quantity is the guest quantity: show only that, as the web does (#132).
   const showCook = sheet.extraPercent > 0;
@@ -43,7 +44,7 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
       <Card>
         <Text style={styles.title}>{stage(sheet.stage as never)}</Text>
         <Text style={styles.detail}>{facts}</Text>
-        <Text style={styles.detail}>{[day(sheet.date, true), t("guests", { count: sheet.guests }), sheet.location].filter(Boolean).join(" · ")}</Text>
+        <Text style={styles.detail}>{[calendarDay(format, sheet.date), t("guests", { count: sheet.guests }), sheet.location].filter(Boolean).join(" · ")}</Text>
         {sheet.can.updateStage ? <StageButtons sheet={sheet} /> : null}
         {sheet.can.pdf ? <PdfButton path={`/kitchen/${encodeURIComponent(sheet.id)}/pdf`} filename={`kitchen-${sheet.orderNumber ?? sheet.id}`} label={documents("kitchenSheet")} /> : null}
         <StaffButton eventId={sheet.eventId} />

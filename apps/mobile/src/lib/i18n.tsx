@@ -3,11 +3,8 @@ import { getLocales } from "expo-localization";
 import { IntlProvider } from "use-intl";
 import { allowedLocales, overlay, type Locale, type Tree } from "../../../../packages/messages/index";
 import en from "../../../../packages/messages/en.json";
-import { useAuth } from "./auth";
+import { useAuth, useKitchenZone } from "./auth";
 import { pickLocale } from "./locale";
-
-// Times show in the phone's own zone; day-only order dates are stored as UTC midnight, so screens format those with timeZone "UTC".
-const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
  * The catalogs a release build ships: one per READY language besides English (none today). When a language joins READY, require its
@@ -40,9 +37,13 @@ export function useAppLocale(): Locale {
   return pickLocale(state.status === "signedIn" ? state.me.user.locale : null, getLocales().map((l) => l.languageCode), APP_LOCALES);
 }
 
-/** Every screen's text in that language, laid over English so a key a draft lacks shows English, never a raw key. Sits inside AuthProvider. */
+/**
+ * Every screen's text in that language, laid over English so a key a draft lacks shows English, never a raw key. Sits inside AuthProvider.
+ * Times show in the kitchen's zone, as on the web (W3 Task 6); day-only dates are stored as UTC midnight, so screens format those with timeZone "UTC".
+ */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const locale = useAppLocale();
+  const timeZone = useKitchenZone();
   const messages = useMemo(() => overlay(en as Tree, CATALOGS[locale] ?? {}), [locale]);
   return (
     <IntlProvider locale={formatLocale(locale)} messages={messages} timeZone={timeZone}>

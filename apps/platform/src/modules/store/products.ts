@@ -2,6 +2,10 @@ import "server-only";
 import { STORE_KEY_FOR_OPS_KEY, storeKeyFor, type PlatformBusinessBilling } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import type { Session } from "@/lib/session";
+import { dayKey } from "@/lib/time";
+import { identityPool } from "@/modules/auth/identity-db";
+import { DEFAULT_TIME_ZONE, getProfile } from "@/modules/account/profile";
+import { findSubjectForUser } from "@/modules/users/subject";
 import { describeSubscription } from "./status";
 import { loadAccountOverview } from "@/modules/account/overview";
 import { isActiveAdminInDb } from "./billing-rights";
@@ -40,14 +44,15 @@ export { STORE_KEY_FOR_OPS_KEY, storeKeyFor };
 /**
  * Puts a business's real subscriptions on the products. Ops keys the product `catering`; the Store calls it `caterly` (see storeKeyFor). Only a live
  * subscription counts: a trial is TRIAL, an ACTIVE or PAST_DUE paid plan is SUBSCRIBED, and a locked or cancelled one is shown as not subscribed.
+ * The trial ends on the person's own day (`timeZone`); a paid plan's dates stay on India's, like the plan's wording (describeSubscription).
  */
-export function applyBilling(products: SampleProduct[], billing: PlatformBusinessBilling, now: Date = new Date()): SampleProduct[] {
+export function applyBilling(products: SampleProduct[], billing: PlatformBusinessBilling, now: Date = new Date(), timeZone: string = DEFAULT_TIME_ZONE): SampleProduct[] {
   const byKey = new Map(billing.products.map((b) => [storeKeyFor(b.productKey), b.billing.subscription]));
   return products.map((product) => {
     const sub = byKey.get(product.key);
     if (!sub) return product;
     const display = describeSubscription(sub, now);
-    if (sub.status === "TRIALING" && display.state === "trial") return { ...product, status: "TRIAL" as const, trialEndsAt: (sub.trialEndsAt ?? sub.currentPeriodEnd ?? sub.startDate).slice(0, 10), display };
+    if (sub.status === "TRIALING" && display.state === "trial") return { ...product, status: "TRIAL" as const, trialEndsAt: dayKey(sub.trialEndsAt ?? sub.currentPeriodEnd ?? sub.startDate, timeZone), display };
     // A trial that has ended, a lock, and a plan past its grace are shown as not subscribed, with the reason on the card.
     if (display.state === "trial_ended" || display.state === "locked") return { ...product, display };
     if (sub.status === "ACTIVE" || sub.status === "PAST_DUE") {
@@ -59,14 +64,24 @@ export function applyBilling(products: SampleProduct[], billing: PlatformBusines
           planId: sub.plan.id,
           planName: sub.plan.name,
           interval: sub.billingInterval ?? "MONTHLY",
-          nextRenewal: sub.currentPeriodEnd?.slice(0, 10) ?? "",
+          nextRenewal: sub.currentPeriodEnd ? dayKey(sub.currentPeriodEnd, DEFAULT_TIME_ZONE) : "",
           ...(sub.pending ? { pending: { planId: sub.pending.planId, planName: sub.pending.planName, interval: sub.pending.interval ?? "MONTHLY" } } : {}),
-          ...(sub.cancelledAt ? { cancelledAt: sub.cancelledAt.slice(0, 10) } : {}),
+          ...(sub.cancelledAt ? { cancelledAt: dayKey(sub.cancelledAt, DEFAULT_TIME_ZONE) } : {}),
         },
       };
     }
     return product;
   });
+}
+
+/** The zone on the person's profile. A date is never worth failing the Store for, so any problem means India. */
+async function zoneOf(session: Session | null): Promise<string> {
+  try {
+    const subject = session && (await findSubjectForUser(prisma, session.userId));
+    return (subject && (await getProfile(identityPool(), subject))?.timeZone) || DEFAULT_TIME_ZONE;
+  } catch {
+    return DEFAULT_TIME_ZONE;
+  }
 }
 
 export async function loadStoreProducts(session: Session | null = null): Promise<StoreProducts> {
@@ -89,7 +104,7 @@ export async function loadStoreProducts(session: Session | null = null): Promise
     const business: StoreBusiness = { state: "ok", id: pending.businessId, name: pending.businessName };
     const billing = await fetchOpsBilling(business.id);
     if (!billing.ok) return { source: "ops", products, bundles: [], business, billing: billing.reason === "not_found" ? "ok" : "unavailable" };
-    return { source: "ops", products: applyBilling(products, billing.billing), bundles: [], business, billing: "ok" };
+    return { source: "ops", products: applyBilling(products, billing.billing, undefined, await zoneOf(session)), bundles: [], business, billing: "ok" };
   }
   if (section.state === "forbidden") return { source: "ops", products, bundles: [], business: { state: "forbidden" }, billing: "not_applicable" };
   // The Old Admin (a former Admin who stays on read-only) sees no prices or subscriptions: only the business's active Admin does.
@@ -98,7 +113,7 @@ export async function loadStoreProducts(session: Session | null = null): Promise
   const billing = await fetchOpsBilling(business.id);
   // A business Ops has no record of (not_found) simply has no subscriptions; any other failure is "unavailable", never a guess.
   if (!billing.ok) return { source: "ops", products, bundles: [], business, billing: billing.reason === "not_found" ? "ok" : "unavailable" };
-  return { source: "ops", products: applyBilling(products, billing.billing), bundles: [], business, billing: "ok" };
+  return { source: "ops", products: applyBilling(products, billing.billing, undefined, await zoneOf(session)), bundles: [], business, billing: "ok" };
 }
 
 export { opsKeyFor } from "./keys";

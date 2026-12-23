@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { longDay } from "@/lib/time";
 import { Badge } from "./ui";
 
 const MESSAGES: Record<string, string> = {
@@ -27,9 +28,7 @@ type State =
   | { phase: "error" }
   | { phase: "ready"; role: "none" }
   | { phase: "ready"; role: "former_admin"; businessName: string }
-  | { phase: "ready"; role: "admin"; businessName: string; twoFactor: boolean; blocked: string | null; pending: { nomineeEmail: string; expiresAt: string } | null };
-
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  | { phase: "ready"; role: "admin"; businessName: string; twoFactor: boolean; blocked: string | null; pending: { nomineeEmail: string; expiresAt: string; timeZone: string } | null };
 
 async function fetchState(): Promise<State | "signin"> {
   try {
@@ -145,7 +144,7 @@ export function AdminRole() {
           }}
           noValidate
         >
-          <p role="status">An invitation to <strong>{state.pending.nomineeEmail}</strong> is waiting. It ends on {dateOf(state.pending.expiresAt)}.</p>
+          <p role="status">An invitation to <strong>{state.pending.nomineeEmail}</strong> is waiting. It ends on {longDay(state.pending.expiresAt, state.pending.timeZone)}.</p>
           <div className="pa-form-grid">{confirm}</div>
           {error && <p className="pa-muted" role="alert">{error}</p>}
           <div className="pa-form-actions">

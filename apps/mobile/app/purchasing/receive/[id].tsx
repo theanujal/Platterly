@@ -6,7 +6,7 @@ import { useTranslations } from "use-intl";
 import { useFormatter } from "@/lib/format";
 import { Button, Card, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useKitchenZone } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { PURCHASING_QUERIES } from "@/lib/purchasing";
 import type { PoLine, PurchaseOrder } from "@/lib/types";
@@ -42,7 +42,8 @@ function Form({ po }: { po: PurchaseOrder }) {
   const open = po.lines.filter((l) => l.remaining > 0);
   // Made once when the screen opens, so a retry of the same submission is booked only once (as the web drawer).
   const [idempotencyKey] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  const [receivedDate, setReceivedDate] = useState(today());
+  const zone = useKitchenZone();
+  const [receivedDate, setReceivedDate] = useState(() => today(zone));
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [notes, setNotes] = useState("");
   const [values, setValues] = useState<Record<string, LineValues>>({});

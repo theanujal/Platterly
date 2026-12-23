@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     if (t.status !== "pending") return Response.json({ status: t.status }, { headers: NO_STORE });
     if (t.expiresAt <= new Date()) return Response.json({ status: "expired" }, { headers: NO_STORE });
     const org = await prisma.organisation.findUniqueOrThrow({ where: { id: t.organisationId }, select: { name: true } });
-    return Response.json({ status: "pending", businessName: org.name, expiresAt: t.expiresAt.toISOString() }, { headers: NO_STORE });
+    return Response.json({ status: "pending", businessName: org.name, expiresAt: t.expiresAt.toISOString(), timeZone: me.timeZone }, { headers: NO_STORE });
   } catch {
     return Response.json({ status: "error" }, { status: 500, headers: NO_STORE });
   }

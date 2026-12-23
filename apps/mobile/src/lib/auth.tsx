@@ -16,6 +16,8 @@ export type Me = {
    * the Stock tab (inventory:view), and the Finance (expenses:view) and Reports (reports:view) buttons.
    */
   can: { orders: boolean; kitchen: boolean; staffing: boolean; team: boolean; stock: boolean; finance: boolean; reports: boolean };
+  /** The kitchen's time zone (W3 Task 6); missing from a server older than W3. */
+  timeZone?: string;
 };
 type State =
   | { status: "loading" }
@@ -85,4 +87,10 @@ export function useAuth() {
   const value = useContext(Ctx);
   if (!value) throw new Error("useAuth outside AuthProvider");
   return value;
+}
+
+/** The kitchen's time zone for dates and "today"; India until /me says otherwise (as the web's getTenantTimeZone). */
+export function useKitchenZone() {
+  const { state } = useAuth();
+  return (state.status === "signedIn" && state.me.timeZone) || "Asia/Kolkata";
 }

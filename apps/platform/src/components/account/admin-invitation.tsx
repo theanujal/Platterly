@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { longDay } from "@/lib/time";
 
 const MESSAGES: Record<string, string> = {
   transfer_not_pending: "This invitation has already been answered or withdrawn.",
@@ -15,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   not_the_admin: "The business's Admin changed since this invitation was sent. Ask for a new invitation.",
 };
 const GENERIC = "Something went wrong. Nothing was changed. Please try again.";
-type View = { phase: "loading" } | { phase: "signed_out" } | { phase: "not_for_you" } | { phase: "closed"; why: string } | { phase: "pending"; businessName: string; expiresAt: string } | { phase: "done"; text: string } | { phase: "error" };
+type View = { phase: "loading" } | { phase: "signed_out" } | { phase: "not_for_you" } | { phase: "closed"; why: string } | { phase: "pending"; businessName: string; expiresAt: string; timeZone?: string } | { phase: "done"; text: string } | { phase: "error" };
 
 /** The page the invitation email opens: sign in or create an account, then accept or decline the Business Admin role. */
 export function AdminInvitation({ token }: { token: string }) {
@@ -30,8 +31,8 @@ export function AdminInvitation({ token }: { token: string }) {
         const res = await fetch(`/api/account/admin-transfer/invitation?token=${encodeURIComponent(token)}`, { cache: "no-store", credentials: "same-origin" });
         if (!alive) return;
         if (res.status === 401) return setView({ phase: "signed_out" });
-        const body = (await res.json()) as { status: string; businessName?: string; expiresAt?: string };
-        if (body.status === "pending") setView({ phase: "pending", businessName: body.businessName ?? "", expiresAt: body.expiresAt ?? "" });
+        const body = (await res.json()) as { status: string; businessName?: string; expiresAt?: string; timeZone?: string };
+        if (body.status === "pending") setView({ phase: "pending", businessName: body.businessName ?? "", expiresAt: body.expiresAt ?? "", timeZone: body.timeZone });
         else if (body.status === "not_for_you") setView({ phase: "not_for_you" });
         else if (body.status === "error") setView({ phase: "error" });
         else setView({ phase: "closed", why: body.status });
@@ -79,7 +80,7 @@ export function AdminInvitation({ token }: { token: string }) {
       {view.phase === "pending" && (
         <>
           <p>You were invited to become the Business Admin of <strong>{view.businessName}</strong>.</p>
-          <p className="pa-muted">The Business Admin owns the business account: its plan, billing and who looks after it. The current Admin stays on as a member who can see everything but cannot change anything, until you remove them. The invitation ends on {new Date(view.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}.</p>
+          <p className="pa-muted">The Business Admin owns the business account: its plan, billing and who looks after it. The current Admin stays on as a member who can see everything but cannot change anything, until you remove them. The invitation ends on {longDay(view.expiresAt, view.timeZone)}.</p>
           {error && <p className="pa-muted" role="alert">{error}</p>}
           <div className="pa-form-actions">
             <button type="button" className="pa-btn pa-btn-primary" disabled={busy} onClick={() => void answer("accept")}>Accept and become the Business Admin</button>

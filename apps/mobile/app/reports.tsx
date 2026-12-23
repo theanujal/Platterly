@@ -501,7 +501,7 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
             empty={t("storefront.noVisits")}
             rows={data.recent.map((v, n) => ({
               key: `${v.visitedAt}-${n}`,
-              title: format.dateTime(new Date(v.visitedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }),
+              title: format.dateTime(new Date(v.visitedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
               lines: [
                 [v.sourceDetail && v.sourceLabel !== v.sourceDetail ? `${source(v)} (${v.sourceDetail})` : source(v), ""],
                 [`${v.deviceCode ? labels.visitDevice(v.deviceCode, v.device) : v.device}${v.browser ? `, ${v.browser}` : ""}`, v.place || "—"],

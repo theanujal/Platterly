@@ -7,7 +7,7 @@ import { useFormatter } from "@/lib/format";
 import { PAYMENT_QUERIES } from "@/components/payments-card";
 import { Button, Card, Choices, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useKitchenZone } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import type { OrderDetail, PaymentRow } from "@/lib/types";
 
@@ -42,7 +42,8 @@ function Form({ order }: { order: OrderDetail }) {
   const [amount, setAmount] = useState(String(balance));
   const [kind, setKind] = useState<PaymentRow["type"]>((order.money?.advance ?? 0) > 0 ? "FINAL" : "ADVANCE");
   const [how, setHow] = useState<PaymentRow["method"]>("UPI");
-  const [receivedAt, setReceivedAt] = useState(today());
+  const zone = useKitchenZone();
+  const [receivedAt, setReceivedAt] = useState(() => today(zone));
   const [reference, setReference] = useState("");
   const save = useMutation({
     mutationFn: (sendReceipt: boolean) =>
