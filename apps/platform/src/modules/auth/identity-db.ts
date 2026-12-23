@@ -12,7 +12,8 @@ declare global {
 export function identityPool(): Pool {
   const url = process.env.IDENTITY_DATABASE_URL;
   if (!url) throw new Error("IDENTITY_DATABASE_URL is not set");
-  if (!globalThis.__identityPool) globalThis.__identityPool = new Pool({ connectionString: url, max: 10 });
+  // UTC on every connection, as src/lib/db.ts does for the Platform pool (W3b): identity columns are timestamptz, so only SQL printing or casting changes.
+  if (!globalThis.__identityPool) globalThis.__identityPool = new Pool({ connectionString: url, max: 10, options: "-c timezone=UTC" });
   return globalThis.__identityPool;
 }
 

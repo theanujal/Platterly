@@ -14,4 +14,16 @@ describe.skipIf(!process.env.DATABASE_URL)("the Platform's database connection a
     expect(Math.abs(rows[0].stored_ms - sent.getTime())).toBeLessThan(MINUTE);
     await prisma.$disconnect();
   });
+
+  it("the Platform database itself defaults to UTC", async () => {
+    // W3b: a plain connection (scripts, psql, prisma migrate) has no options, so it gets the database's own default.
+    const { Client } = await import("pg");
+    const plain = new Client({ connectionString: process.env.DATABASE_URL });
+    await plain.connect();
+    try {
+      expect((await plain.query("show timezone")).rows[0].TimeZone).toBe("UTC");
+    } finally {
+      await plain.end();
+    }
+  });
 });
