@@ -76,6 +76,8 @@ export interface OrderContext {
   eventType?: string;
   amount: number;
   balance: number;
+  /** The kitchen's currency (W4), for the amounts above. */
+  currency: string;
   orderId: string;
 }
 
@@ -85,7 +87,7 @@ export async function loadOrderContext(organizationId: string, orderId: string):
       where: { id: orderId, organizationId },
       select: { orderNumber: true, eventStartDate: true, eventAddress: true, venue: true, eventType: { select: { name: true } }, customer: { select: { id: true, name: true, email: true, phone: true } } },
     }),
-    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } }),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, currency: true } }),
     orderBalance(organizationId, orderId),
   ]);
   return {
@@ -101,6 +103,7 @@ export async function loadOrderContext(organizationId: string, orderId: string):
     eventType: order.eventType?.name,
     amount: money.total,
     balance: money.balance,
+    currency: org.currency,
     orderId,
   };
 }
@@ -117,6 +120,7 @@ export function emailPayload(c: OrderContext, extra: Record<string, unknown> = {
     eventType: c.eventType,
     amount: c.amount,
     balance: c.balance,
+    currency: c.currency,
     unsubscribeUrl: unsubscribeUrl(c.customerId),
     ...extra,
   };

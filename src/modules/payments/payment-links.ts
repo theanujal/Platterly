@@ -8,6 +8,7 @@ import { getChannelSettings } from "@/modules/notifications/channel-settings";
 import { advanceAmount, round2 } from "./payment-math";
 import { PaymentError, assertInvoiceOfOrder, orderBalance, overBalanceError } from "./payment";
 import { getPaymentSettingsView, getRazorpayCredentials } from "./payment-settings";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import type { PaymentType } from "@/generated/prisma/enums";
 
 const catering = () => originFor("catering");
@@ -42,7 +43,7 @@ export async function createPaymentLink(params: { organizationId: string; orderI
     type = amount + 0.005 >= balance ? (paid > 0 ? "FINAL" : "ADVANCE") : paid > 0 ? "PARTIAL" : "ADVANCE";
   }
   if (!(amount > 0)) throw new PaymentError("Enter an amount greater than zero.", { key: "payments.errors.amountZero" });
-  if (amount > balance + 0.005) throw overBalanceError(balance);
+  if (amount > balance + 0.005) throw overBalanceError(balance, (await getKitchenMoney(params.organizationId)).currency);
 
   const link = await prisma.paymentLink.create({
     data: { organizationId: params.organizationId, orderId: params.orderId, invoiceId: params.invoiceId ?? null, type, amount, createdByUserId: params.actorUserId },
@@ -59,6 +60,8 @@ export interface ResolvedPaymentLink {
   orderNumber: string;
   businessName: string;
   businessLogo: string | null;
+  /** The kitchen's currency (W4). */
+  currency: string;
   customerName: string;
   eventLabel: string;
   amount: number;
@@ -76,7 +79,7 @@ export async function resolvePaymentLink(token: string): Promise<ResolvedPayment
   const link = await prisma.paymentLink.findFirst({
     where: { id: resolved.resourceId, organizationId: resolved.organizationId },
     include: {
-      organization: { select: { name: true, logo: true } },
+      organization: { select: { name: true, logo: true, currency: true } },
       order: { select: { orderNumber: true, status: true, eventStartDate: true, customer: { select: { name: true } }, eventType: { select: { name: true } } } },
       payments: { where: { status: "CONFIRMED" }, select: { amount: true } },
     },
@@ -97,6 +100,7 @@ export async function resolvePaymentLink(token: string): Promise<ResolvedPayment
     orderNumber: link.order.orderNumber ?? "your order",
     businessName: link.organization.name,
     businessLogo: link.organization.logo,
+    currency: link.organization.currency,
     customerName: link.order.customer.name,
     eventLabel: [link.order.eventType?.name, when].filter(Boolean).join(" on "),
     // Never ask for more than is still owed.

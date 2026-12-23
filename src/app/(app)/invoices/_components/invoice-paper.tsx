@@ -4,7 +4,9 @@ import type { Locale } from "@platterly/messages";
 import en from "../../../../../packages/messages/en.json";
 import { Badge } from "@/components/ui/badge";
 import type { Translate } from "@/lib/errors";
-import { inr, longDate, longDay } from "@/modules/invoices/invoice-format";
+import { longDate, longDay } from "@/modules/invoices/invoice-format";
+import { moneyFor } from "@platterly/contract/money";
+import { formatFor } from "@/lib/money/format";
 import { DEFAULT_TIME_ZONE, sameDateOnly } from "@/lib/time/timezone";
 import { paperStatusCode, summaryKey, type InvoiceDocument } from "@/modules/invoices/invoice-document";
 import { cn } from "cn";
@@ -63,6 +65,8 @@ function EventCell({ icon: Icon, label, value, wrap = false }: { icon: LucideIco
  * total, and "Powered by Platterly" at the foot. The same document feeds the PDF.
  */
 export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAULT_TIME_ZONE }: { doc: InvoiceDocument; t?: Translate; locale?: Locale; timeZone?: string }) {
+  // Every amount in the invoice's own currency (W4).
+  const amount = formatFor(moneyFor(doc.currency)).money;
   const half = doc.gst.rate / 2;
   const date = (d: Date) => longDate(d, locale);
   const eventDate = sameDateOnly(doc.event.start, doc.event.end) ? date(doc.event.start) : t("eventRange", { start: date(doc.event.start), end: date(doc.event.end) });
@@ -196,8 +200,8 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
                     </td>
                   )}
                   <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground max-sm:after:whitespace-pre max-sm:after:content-['_×_']">{item.quantity.toLocaleString("en-IN")}</td>
-                  <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground">{inr(item.rate)}</td>
-                  <td className="px-4 py-2.5 text-right max-sm:ml-auto max-sm:p-0 max-sm:pl-3 max-sm:font-medium">{inr(item.amount)}</td>
+                  <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground">{amount(item.rate)}</td>
+                  <td className="px-4 py-2.5 text-right max-sm:ml-auto max-sm:p-0 max-sm:pl-3 max-sm:font-medium">{amount(item.amount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -211,12 +215,12 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
             row.kind === "balance" ? (
               <div key={row.label} className="mt-1 flex items-center justify-between gap-3 rounded-lg bg-success/10 px-3 py-2.5 font-semibold text-success" data-testid="invoice-balance">
                 <span>{rowLabel(row.label)}</span>
-                <span className="text-lg">{inr(row.value)}</span>
+                <span className="text-lg">{amount(row.value)}</span>
               </div>
             ) : (
               <div key={row.label} className="flex justify-between gap-3">
                 <span className="font-medium text-muted-foreground">{rowLabel(row.label)}</span>
-                <span>{row.kind === "discount" ? `− ${inr(row.value)}` : inr(row.value)}</span>
+                <span>{row.kind === "discount" ? `− ${amount(row.value)}` : amount(row.value)}</span>
               </div>
             ),
           )}
@@ -224,22 +228,22 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
             <div className="mt-2 flex flex-col gap-1.5 border-t border-dashed border-border pt-3 text-xs text-muted-foreground">
               <div className="flex justify-between gap-3">
                 <span>{t("taxableValue")}</span>
-                <span>{inr(doc.gst.taxableValue)}</span>
+                <span>{amount(doc.gst.taxableValue)}</span>
               </div>
               {doc.gst.type === "IGST" ? (
                 <div className="flex justify-between gap-3">
                   <span>{t("igst", { rate: String(doc.gst.rate) })}</span>
-                  <span>{inr(doc.gst.igst)}</span>
+                  <span>{amount(doc.gst.igst)}</span>
                 </div>
               ) : (
                 <>
                   <div className="flex justify-between gap-3">
                     <span>{t("cgst", { rate: String(half) })}</span>
-                    <span>{inr(doc.gst.cgst)}</span>
+                    <span>{amount(doc.gst.cgst)}</span>
                   </div>
                   <div className="flex justify-between gap-3">
                     <span>{t("sgst", { rate: String(half) })}</span>
-                    <span>{inr(doc.gst.sgst)}</span>
+                    <span>{amount(doc.gst.sgst)}</span>
                   </div>
                 </>
               )}
@@ -265,7 +269,7 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t-2 border-foreground pt-3">
         <span className="text-2xl font-bold">{t("total")}</span>
         <span className="ml-auto text-3xl font-bold text-success" data-testid="invoice-total">
-          {inr(doc.total)}
+          {amount(doc.total)}
         </span>
       </div>
 

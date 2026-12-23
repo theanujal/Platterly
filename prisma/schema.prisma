@@ -1525,6 +1525,8 @@ model PurchaseOrder {
   supplierId      String
   supplier        Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   status          PurchaseOrderStatus @default(DRAFT)
+  // The kitchen's currency when the order was made (W4); its lines' unit costs are in it.
+  currency        String              @default("INR")
   expectedDate    DateTime?           @db.Date
   orderedAt       DateTime?
   receivedAt      DateTime?
@@ -2291,6 +2293,8 @@ model Quotation {
   // [{ "label": string, "amount": number, "mode"?: "PERCENTAGE", "rate"?: number }], summed into `total` by recalculateQuotationTotals.
   customCharges      Json       @default("[]")
   total             Decimal @default(0) @db.Decimal(12, 2)
+  // The kitchen's currency when the quotation was made (W4); the amounts above are in it.
+  currency          String  @default("INR")
 
   items           QuotationItem[]
   mealPlanEntries QuotationMealPlanEntry[]
@@ -2705,6 +2709,8 @@ model Invoice {
   sgst         Decimal @default(0) @db.Decimal(12, 2)
   igst         Decimal @default(0) @db.Decimal(12, 2)
   total        Decimal @default(0) @db.Decimal(12, 2)
+  // The kitchen's currency when the invoice or receipt was made (W4); a receipt takes its payment's. The amounts above are in it.
+  currency     String  @default("INR")
 
   terms  String?
   notes  String?
@@ -2772,6 +2778,8 @@ model Payment {
   paymentLink    PaymentLink? @relation(fields: [paymentLinkId], references: [id], onDelete: SetNull)
 
   amount     Decimal       @db.Decimal(12, 2)
+  // The kitchen's currency when the payment was recorded (W4).
+  currency   String        @default("INR")
   type       PaymentType
   method     PaymentMethod
   status     PaymentStatus @default(CONFIRMED)

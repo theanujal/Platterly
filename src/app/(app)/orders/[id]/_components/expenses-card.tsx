@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { inr, longDate, percent } from "@/modules/invoices/invoice-format";
+import { longDate, percent } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, type Profitability } from "@/modules/expenses/profitability";
 import { deleteExpenseAction } from "../../../profitability/actions";
 import { ExpenseDialog, METHOD_LABEL, type ExpenseRowData } from "../../../expenses/_components/expense-dialog";
@@ -50,6 +51,7 @@ export function ExpensesCard({
   canEdit: boolean;
   canDelete: boolean;
 }) {
+  const { money } = useMoney();
   const [dialog, setDialog] = useState<{ mode: "add" } | { mode: "edit"; row: ExpenseRowData } | null>(null);
   const [removing, setRemoving] = useState<ExpenseRowData | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -85,9 +87,9 @@ export function ExpensesCard({
       {profitability && (
       <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Tile label={t("revenue")} value={inr(profitability.revenue)} testId="profit-revenue" />
-        <Tile label={t("totalCost")} value={inr(profitability.totalCost)} testId="profit-cost" />
-        <Tile label={loss ? t("loss") : t("profit")} value={inr(profitability.profit)} tone={loss ? "danger" : "success"} testId="profit-profit" />
+        <Tile label={t("revenue")} value={money(profitability.revenue)} testId="profit-revenue" />
+        <Tile label={t("totalCost")} value={money(profitability.totalCost)} testId="profit-cost" />
+        <Tile label={loss ? t("loss") : t("profit")} value={money(profitability.profit)} tone={loss ? "danger" : "success"} testId="profit-profit" />
         <Tile label={t("margin")} value={percent(profitability.marginPercent)} testId="profit-margin" />
         <Tile label={t("foodCost")} value={percent(profitability.foodCostPercent)} testId="profit-food" />
       </div>
@@ -99,13 +101,13 @@ export function ExpensesCard({
             <div key={c} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{EXPENSE_CATEGORY_LABEL[c]}</dt>
               <dd className="font-medium" data-testid={`breakdown-${c}`}>
-                {inr(profitability.byCategory[c])}
+                {money(profitability.byCategory[c])}
               </dd>
             </div>
           ))}
         </dl>
         <p className="text-xs text-muted-foreground" data-testid="food-from-inventory">
-          {t("foodIncludes", { amount: inr(profitability.inventoryFoodCost) })}
+          {t("foodIncludes", { amount: money(profitability.inventoryFoodCost) })}
           {inventoryUnknownQuantity > 0 && t("unknownCost")}
         </p>
       </div>
@@ -146,7 +148,7 @@ export function ExpensesCard({
                   <TableCell>
                     <ExpenseFiles attachments={row.attachments} />
                   </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">{inr(row.amount)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{money(row.amount)}</TableCell>
                   {(canEdit || canDelete) && (
                     <TableCell>
                       <div className="flex justify-end gap-1">
@@ -176,7 +178,7 @@ export function ExpensesCard({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("confirmTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{removing ? t("confirmBody", { category: EXPENSE_CATEGORY_LABEL[removing.category], amount: inr(removing.amount) }) : ""}</AlertDialogDescription>
+            <AlertDialogDescription>{removing ? t("confirmBody", { category: EXPENSE_CATEGORY_LABEL[removing.category], amount: money(removing.amount) }) : ""}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>

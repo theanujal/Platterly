@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { inr, longDay } from "@/modules/invoices/invoice-format";
+import { longDay } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 import { cn } from "cn";
 import { useLiveOrderTotal, useOrderPriceLines, type OrderPriceLine } from "@/modules/orders/live-total";
 import { confirmPaymentAction, createPaymentLinkAction, recordPaymentAction, rejectPaymentAction, sendReceiptAction, type ActionResult } from "../actions";
@@ -71,6 +72,7 @@ function lineIcon(line: OrderPriceLine): LucideIcon {
 /** The "Payment Summary" card (priced lines, total, paid, balance), the same on an existing order and on the New Order page. */
 export function PaymentSummaryCard({ total, paid, balance, overdue = false, children }: { total: number; paid: number; balance: number; overdue?: boolean; children?: React.ReactNode }) {
   const t = useTranslations("payments.summary");
+  const { money } = useMoney();
   const lines = useOrderPriceLines();
   const chip = (Icon: LucideIcon) => (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -100,7 +102,7 @@ export function PaymentSummaryCard({ total, paid, balance, overdue = false, chil
                 {line.label}
                 {line.detail && <span className="block text-xs">{line.detail}</span>}
               </dt>
-              <dd className="shrink-0 font-medium">{line.negative ? `− ${inr(line.amount)}` : inr(line.amount)}</dd>
+              <dd className="shrink-0 font-medium">{line.negative ? `− ${money(line.amount)}` : money(line.amount)}</dd>
             </div>
           ))}
         </dl>
@@ -108,20 +110,20 @@ export function PaymentSummaryCard({ total, paid, balance, overdue = false, chil
       <dl className="flex flex-col gap-2 text-sm tabular-nums">
         <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 text-accent-foreground">
           <dt className="font-semibold">{t("total")}</dt>
-          <dd className="text-lg font-semibold">{inr(total)}</dd>
+          <dd className="text-lg font-semibold">{money(total)}</dd>
         </div>
         <div className="flex items-center gap-3 py-1">
           {chip(CreditCard)}
           <dt className="flex-1 text-muted-foreground">{t("paid")}</dt>
           <dd className="font-semibold text-success" data-testid="paid-amount">
-            {inr(paid)}
+            {money(paid)}
           </dd>
         </div>
         <div className="flex items-center gap-3 py-1">
           {chip(Hourglass)}
           <dt className="flex-1 text-muted-foreground">{t("balance")}</dt>
           <dd className="font-semibold" data-testid="balance-amount">
-            {inr(balance)}
+            {money(balance)}
           </dd>
         </div>
       </dl>
@@ -178,12 +180,13 @@ export function PaymentRowView({
   trailing: React.ReactNode;
 }) {
   const t = useTranslations();
+  const { money } = useMoney();
   const locale = useLocale() as Locale;
   const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   return (
     <li key={id} className="flex flex-wrap items-center gap-2 py-2.5 first:pt-0 last:pb-0" data-testid="payment-row">
       <div className="min-w-36 flex-1">
-        <span className="block font-semibold tabular-nums">{inr(amount)}</span>
+        <span className="block font-semibold tabular-nums">{money(amount)}</span>
         <span className="block text-xs text-muted-foreground">
           {t("payments.row.line", { type: t(`paymentType.${type}`), method: t(`paymentMethod.${method}`), date: longDay(new Date(receivedAt), timeZone, locale), source: sourceText })}
         </span>
@@ -351,6 +354,7 @@ export function RecordPaymentDialog({
   onStage?: (payment: Omit<StagedPaymentDraft, "key">) => void;
 }) {
   const t = useTranslations();
+  const { money } = useMoney();
   const router = useRouter();
   const [amount, setAmount] = useState(String(balance));
   const [type, setType] = useState(paid > 0 ? "FINAL" : "ADVANCE");
@@ -367,7 +371,7 @@ export function RecordPaymentDialog({
     if (!(value > 0)) return setError(t("payments.errors.amountZero"));
     if (onStage) {
       // New order: nothing to record against yet. The payment is held with the form and recorded, with its receipt, on Save.
-      if (value > balance + 0.005) return setError(t("payments.errors.overBalance", { amount: inr(balance) }));
+      if (value > balance + 0.005) return setError(t("payments.errors.overBalance", { amount: money(balance) }));
       onStage({ amount: value, type: type as StagedPaymentDraft["type"], method: method as StagedPaymentDraft["method"], receivedAt, reference, sendReceipt });
       onOpenChange(false);
       return;
@@ -387,7 +391,7 @@ export function RecordPaymentDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold">{t("payments.record.title")}</DialogTitle>
-          <DialogDescription>{t("payments.record.balance", { balance: inr(balance), total: inr(total) })}</DialogDescription>
+          <DialogDescription>{t("payments.record.balance", { balance: money(balance), total: money(total) })}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -448,13 +452,14 @@ function PaymentLinkDialog({
   onDone: (message: string) => void;
 }) {
   const t = useTranslations();
+  const { money } = useMoney();
   const [kind, setKind] = useState<"ADVANCE" | "BALANCE" | "CUSTOM">("ADVANCE");
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"copy" | "send" | null>(null);
   const [created, setCreated] = useState<string | null>(null);
 
-  const options = (["ADVANCE", "BALANCE", "CUSTOM"] as const).map((key) => ({ key, title: t(`payments.link.options.${key}.title`), hint: t(`payments.link.options.${key}.hint`, { amount: inr(balance) }) }));
+  const options = (["ADVANCE", "BALANCE", "CUSTOM"] as const).map((key) => ({ key, title: t(`payments.link.options.${key}.title`), hint: t(`payments.link.options.${key}.hint`, { amount: money(balance) }) }));
 
   async function submit(send: boolean) {
     setError(null);
@@ -470,7 +475,7 @@ function PaymentLinkDialog({
         /* the link is shown below to copy by hand */
       }
     }
-    onDone(t("payments.notice.linkReady", { message: result.message ?? t("payments.notice.linkReadyFallback"), amount: inr(result.amount) }));
+    onDone(t("payments.notice.linkReady", { message: result.message ?? t("payments.notice.linkReadyFallback"), amount: money(result.amount) }));
   }
 
   return (

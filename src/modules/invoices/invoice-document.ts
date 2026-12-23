@@ -1,6 +1,7 @@
 import { getGuestCount } from "@/modules/orders/order-card";
 import { invoiceDisplayStatus } from "./invoice-status";
 import { round2 } from "@/modules/payments/payment-math";
+import { currencyOf, type Currency } from "@platterly/contract/money";
 
 /**
  * Everything the invoice or receipt shows, worked out once and shared by the invoice page, the customer's link and the PDF,
@@ -29,6 +30,8 @@ export interface DocumentSource {
   sgst: unknown;
   igst: unknown;
   total: unknown;
+  /** Saved with the invoice (W4); missing or unknown reads INR. */
+  currency?: string | null;
   terms: string | null;
   notes: string | null;
   items: { id?: string; description: string; detail: string | null; hsnSac: string | null; quantity: unknown; rate: unknown; amount: unknown }[];
@@ -66,6 +69,8 @@ export interface InvoiceDocument {
   gst: { enabled: boolean; type: "CGST_SGST" | "IGST"; rate: number; taxableValue: number; cgst: number; sgst: number; igst: number };
   summary: { label: string; value: number; kind?: "discount" | "balance" }[];
   total: number;
+  /** The invoice's own currency (W4): every amount above is in it. */
+  currency: Currency;
   notes: string | null;
   terms: string | null;
 }
@@ -154,6 +159,7 @@ export function buildInvoiceDocument(source: DocumentSource, paid: number, now: 
     gst: { enabled: source.gstEnabled, type: source.gstType, rate: num(source.gstRate), taxableValue: num(source.taxableValue), cgst: num(source.cgst), sgst: num(source.sgst), igst: num(source.igst) },
     summary,
     total,
+    currency: currencyOf(source.currency),
     notes: source.notes,
     terms: source.terms,
   };

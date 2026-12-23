@@ -17,6 +17,8 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
       // Kept out of the index so jsPDF never reaches a browser bundle; listed first so the shorter alias does not catch it.
       "@platterly/contract/plan-invoice-pdf": path.resolve(__dirname, "./packages/contract/src/plan-invoice-pdf.ts"),
+      // Client-safe money helpers (W4): no Node crypto, unlike the index.
+      "@platterly/contract/money": path.resolve(__dirname, "./packages/contract/src/money.ts"),
       "@platterly/contract": path.resolve(__dirname, "./packages/contract/index.ts"),
       "@platterly/platform-contract": path.resolve(__dirname, "./packages/platform-contract/index.ts"),
       "@platterly/messages": path.resolve(__dirname, "./packages/messages/index.ts"),

@@ -6,7 +6,9 @@ import { resolveRange, toIsoDate } from "@/modules/expenses/date-range";
 import { todayStartInZone } from "@/lib/time/timezone";
 import { getTimeZone } from "next-intl/server";
 import { RangeFilter } from "./_components/range-filter";
-import { inr, longDate, percent } from "@/modules/invoices/invoice-format";
+import { longDate, percent } from "@/modules/invoices/invoice-format";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { ExportMenu } from "@/components/reports/export-menu";
 import { SectionTabs } from "@/components/app-shell/section-tabs";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
@@ -23,6 +25,7 @@ const profitTone = (profit: number) => (profit < 0 ? "text-destructive" : "text-
 
 export default async function ProfitabilityPage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
   const { organizationId } = await requireActiveOrganization();
+  const { money } = formatFor(await getKitchenMoney(organizationId));
   await requirePermission({ expenses: ["view"] }, organizationId);
   // profitability is sensitive data, separate from the module (AJ, 2026-10-17).
   await requireSensitive("profitability", organizationId);
@@ -34,9 +37,9 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   const cost = rows.reduce((s, r) => s + r.totalCost, 0);
   const profit = revenue - cost;
   const tiles = [
-    { label: "Revenue (order totals)", value: inr(revenue), testId: "total-revenue" },
-    { label: "Total cost", value: inr(cost), testId: "total-cost" },
-    { label: profit < 0 ? "Loss" : "Profit", value: inr(profit), tone: profitTone(profit), testId: "total-profit" },
+    { label: "Revenue (order totals)", value: money(revenue), testId: "total-revenue" },
+    { label: "Total cost", value: money(cost), testId: "total-cost" },
+    { label: profit < 0 ? "Loss" : "Profit", value: money(profit), tone: profitTone(profit), testId: "total-profit" },
     { label: "Profit margin", value: percent(revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : null), testId: "total-margin" },
   ];
 
@@ -79,16 +82,16 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
         </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums">
           <dt className="text-muted-foreground">Revenue</dt>
-          <dd className="text-right font-medium">{inr(r.revenue)}</dd>
+          <dd className="text-right font-medium">{money(r.revenue)}</dd>
           <dt className="text-muted-foreground">Cost</dt>
-          <dd className="text-right font-medium">{inr(r.totalCost)}</dd>
+          <dd className="text-right font-medium">{money(r.totalCost)}</dd>
           <dt className="text-muted-foreground">Food cost</dt>
           <dd className="text-right font-medium">{percent(r.foodCostPercent)}</dd>
         </dl>
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-muted-foreground">{r.profit < 0 ? "Loss" : "Profit"}</span>
-            <span className={cn("text-xl font-bold", profitTone(r.profit))}>{inr(r.profit)}</span>
+            <span className={cn("text-xl font-bold", profitTone(r.profit))}>{money(r.profit)}</span>
           </div>
           <span className="text-sm font-semibold">{percent(r.marginPercent)} margin</span>
         </div>
@@ -103,9 +106,9 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
             <span className="text-xs text-muted-foreground">{[longDate(r.eventStartDate), r.eventTypeName].filter(Boolean).join(" · ")}</span>
           </div>
         </TableCell>
-        <TableCell className="px-3 py-3 font-medium tabular-nums">{inr(r.revenue)}</TableCell>
-        <TableCell className="px-3 py-3 font-medium tabular-nums">{inr(r.totalCost)}</TableCell>
-        <TableCell className={cn("px-3 py-3 font-semibold tabular-nums", profitTone(r.profit))}>{inr(r.profit)}</TableCell>
+        <TableCell className="px-3 py-3 font-medium tabular-nums">{money(r.revenue)}</TableCell>
+        <TableCell className="px-3 py-3 font-medium tabular-nums">{money(r.totalCost)}</TableCell>
+        <TableCell className={cn("px-3 py-3 font-semibold tabular-nums", profitTone(r.profit))}>{money(r.profit)}</TableCell>
         <TableCell className="px-3 py-3 text-sm">{percent(r.marginPercent)}</TableCell>
         <TableCell className="px-3 py-3 text-sm">{percent(r.foodCostPercent)}</TableCell>
         <TableCell className="px-3 py-3 text-muted-foreground">

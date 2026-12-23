@@ -3,6 +3,7 @@ import { validateOrderLike } from "@/lib/validation";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { notifyCustomer, onQuotationResponded } from "@/modules/notifications/triggers";
 import { getChannelSettings } from "@/modules/notifications/channel-settings";
 import { unsubscribeUrl } from "@/lib/notifications/unsubscribe";
@@ -184,10 +185,12 @@ export async function createQuotation(organizationId: string, input: QuotationIn
   const orderKind = input.orderKind ?? "SINGLE";
   const pricingMethod = input.pricingMethod ?? "STANDARD";
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
+  const { currency } = await getKitchenMoney(organizationId);
 
   const quotation = await prisma.quotation.create({
     data: {
       organizationId,
+      currency,
       customerId: input.customerId,
       eventTypeId: input.eventTypeId,
       menuPreference: input.menuPreference,

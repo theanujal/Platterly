@@ -7,6 +7,7 @@ import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { CatalogBrowser, type CatalogEntry, type CatalogSortOption } from "@/components/catalog/catalog-browser";
 import { OverdueCard, OverdueListCells, OverdueTiles } from "./_components/overdue-list-items";
 import { getTranslations } from "next-intl/server";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("invoices.meta");
@@ -26,6 +27,7 @@ export default async function OverduePaymentsPage() {
     hasPermission({ orders: ["edit"] }, organizationId),
   ]);
   const t = await getTranslations();
+  const { currency } = await getKitchenMoney(organizationId);
 
   const sortOptions: CatalogSortOption[] = [
     { value: "oldest", label: t("invoices.overdue.sort.oldest"), key: "days", direction: "desc" },
@@ -40,8 +42,8 @@ export default async function OverduePaymentsPage() {
     cardOwnsLink: true,
     searchText: `${r.orderNumber ?? ""} ${r.customer.name} ${r.customer.phone} ${r.venue ?? ""}`,
     sortValues: { days: r.daysOverdue, amount: r.balance, customer: r.customer.name },
-    card: <OverdueCard r={r} canRecord={canRecord} canOpenOrders={canOpenOrders} />,
-    listRow: <OverdueListCells r={r} canRecord={canRecord} />,
+    card: <OverdueCard r={r} canRecord={canRecord} canOpenOrders={canOpenOrders} currency={currency} />,
+    listRow: <OverdueListCells r={r} canRecord={canRecord} currency={currency} />,
   }));
 
   return (
@@ -52,7 +54,7 @@ export default async function OverduePaymentsPage() {
         <p className="text-sm text-muted-foreground">{t("invoices.overdue.subtitle")}</p>
       </div>
       <SectionTabs group="finance" active="/overdue-payments" organizationId={organizationId} />
-      <OverdueTiles rows={rows} />
+      <OverdueTiles rows={rows} currency={currency} />
       <CatalogBrowser
         entries={entries}
         columns={[

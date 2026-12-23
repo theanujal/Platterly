@@ -27,6 +27,7 @@ exports[`India lock: invoice and receipt > invoice, CGST + SGST, part paid: the 
       "rate": 10956.5,
     },
   ],
+  "currency": "INR",
   "customer": {
     "address": "14, Residency Road, Bengaluru",
     "name": "Meera Iyer",
@@ -240,6 +241,7 @@ exports[`India lock: invoice and receipt > invoice, IGST: the document, the PDF 
       "rate": 10956.5,
     },
   ],
+  "currency": "INR",
   "customer": {
     "address": "14, Residency Road, Bengaluru",
     "name": "Meera Iyer",
@@ -451,6 +453,7 @@ exports[`India lock: invoice and receipt > invoice, no GST, paid: the document, 
       "rate": 10956.5,
     },
   ],
+  "currency": "INR",
   "customer": {
     "address": "14, Residency Road, Bengaluru",
     "name": "Meera Iyer",
@@ -653,6 +656,7 @@ exports[`India lock: invoice and receipt > receipt: the document, the PDF text a
       "rate": 10956.5,
     },
   ],
+  "currency": "INR",
   "customer": {
     "address": "14, Residency Road, Bengaluru",
     "name": "Meera Iyer",

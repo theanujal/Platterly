@@ -1,7 +1,8 @@
 import "server-only";
 import { jsPDF } from "jspdf";
 import type { InvoiceDocument } from "./invoice-document";
-import { inrPdf, longDate, longDay } from "./invoice-format";
+import { longDate, longDay } from "./invoice-format";
+import { moneyFor, moneyPdf } from "@platterly/contract/money";
 import { DEFAULT_TIME_ZONE, sameDateOnly } from "@/lib/time/timezone";
 
 // The design system's colours (globals.css), as RGB for the PDF.
@@ -27,7 +28,7 @@ const STATUS_COLOR: Record<string, { fg: Rgb; bg: Rgb }> = {
   neutral: { fg: MUTED, bg: BAR },
 };
 
-// The standard PDF font has no ₹ glyph, so INR is written "Rs.".
+// The standard PDF font has no ₹ glyph, so INR is written "Rs." (moneyPdf); $ and £ print as they are.
 
 const LEFT = 40;
 const RIGHT = 555;
@@ -41,6 +42,7 @@ const BOTTOM = 790;
  */
 export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DEFAULT_TIME_ZONE): Uint8Array {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pdfAmount = (n: unknown) => moneyPdf(n, invoice.currency, moneyFor(invoice.currency).locale);
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const fill = (c: Rgb) => doc.setFillColor(c[0], c[1], c[2]);
   const stroke = (c: Rgb) => doc.setDrawColor(c[0], c[1], c[2]).setLineWidth(0.8);
@@ -278,8 +280,8 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
     color(TEXT);
     if (invoice.gst.enabled && item.hsnSac) doc.text(item.hsnSac, cols.hsn, y + 14);
     doc.text(item.quantity.toLocaleString("en-IN"), cols.qty, y + 14, { align: "right" });
-    doc.text(inrPdf(item.rate), cols.rate, y + 14, { align: "right" });
-    doc.text(inrPdf(item.amount), cols.amt, y + 14, { align: "right" });
+    doc.text(pdfAmount(item.rate), cols.rate, y + 14, { align: "right" });
+    doc.text(pdfAmount(item.amount), cols.amt, y + 14, { align: "right" });
     y += rowHeight;
   }
   stroke(BORDER);
@@ -300,7 +302,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
         color(GREEN);
         doc.text(row.label, LEFT + 16, ry + 3);
         doc.setFontSize(13);
-        doc.text(inrPdf(row.value), RIGHT - 16, ry + 3, { align: "right" });
+        doc.text(pdfAmount(row.value), RIGHT - 16, ry + 3, { align: "right" });
         ry += 28;
       } else {
         doc.setFont("helvetica", "bold").setFontSize(10);
@@ -308,7 +310,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
         doc.text(row.label, LEFT + 16, ry);
         doc.setFont("helvetica", "normal");
         color(TEXT);
-        doc.text(row.kind === "discount" ? `- ${inrPdf(row.value)}` : inrPdf(row.value), RIGHT - 16, ry, { align: "right" });
+        doc.text(row.kind === "discount" ? `- ${pdfAmount(row.value)}` : pdfAmount(row.value), RIGHT - 16, ry, { align: "right" });
         ry += 20;
       }
     }
@@ -316,11 +318,11 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
       ry += 4;
       doc.setFont("helvetica", "normal").setFontSize(8.5);
       color(MUTED);
-      const gstLines: [string, string][] = [["Taxable value", inrPdf(invoice.gst.taxableValue)]];
-      if (invoice.gst.type === "IGST") gstLines.push([`IGST ${invoice.gst.rate}%`, inrPdf(invoice.gst.igst)]);
+      const gstLines: [string, string][] = [["Taxable value", pdfAmount(invoice.gst.taxableValue)]];
+      if (invoice.gst.type === "IGST") gstLines.push([`IGST ${invoice.gst.rate}%`, pdfAmount(invoice.gst.igst)]);
       else {
-        gstLines.push([`CGST ${invoice.gst.rate / 2}%`, inrPdf(invoice.gst.cgst)]);
-        gstLines.push([`SGST ${invoice.gst.rate / 2}%`, inrPdf(invoice.gst.sgst)]);
+        gstLines.push([`CGST ${invoice.gst.rate / 2}%`, pdfAmount(invoice.gst.cgst)]);
+        gstLines.push([`SGST ${invoice.gst.rate / 2}%`, pdfAmount(invoice.gst.sgst)]);
       }
       gstLines.push(["Prices include GST.", ""]);
       for (const [label, value] of gstLines) {
@@ -360,7 +362,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
   color(TEXT);
   doc.text("Total Amount:", LEFT, y);
   color(GREEN);
-  doc.setFontSize(20).text(inrPdf(invoice.total), RIGHT, y, { align: "right" });
+  doc.setFontSize(20).text(pdfAmount(invoice.total), RIGHT, y, { align: "right" });
 
   // --- Footer on every page ---
   const pages = doc.getNumberOfPages();

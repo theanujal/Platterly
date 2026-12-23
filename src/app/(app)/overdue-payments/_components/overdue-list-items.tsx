@@ -2,7 +2,8 @@ import Link from "next/link";
 import { User, CalendarDays, MapPin, Phone } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
-import { inr, longDate } from "@/modules/invoices/invoice-format";
+import { longDate } from "@/modules/invoices/invoice-format";
+import { docMoney } from "@/lib/money/format";
 import { TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { RecordPaymentButton } from "./record-payment-button";
@@ -27,13 +28,15 @@ export function OverdueBadge({ days }: { days: number }) {
 }
 
 /** The three numbers above the list: how many orders, how much is owed, the longest wait. */
-export function OverdueTiles({ rows }: { rows: OverdueRow[] }) {
+// `currency`: the kitchen's (W4); orders carry none of their own.
+export function OverdueTiles({ rows, currency }: { rows: OverdueRow[]; currency?: string }) {
+  const amount = docMoney(currency);
   const t = useTranslations("invoices.overdue");
   const totalOwed = rows.reduce((sum, r) => sum + r.balance, 0);
   const longest = Math.max(0, ...rows.map((r) => r.daysOverdue));
   const tiles = [
     { label: t("tiles.count"), value: String(rows.length), testId: "overdue-count" },
-    { label: t("tiles.owed"), value: inr(totalOwed), testId: "overdue-total" },
+    { label: t("tiles.owed"), value: amount(totalOwed), testId: "overdue-total" },
     { label: t("tiles.longest"), value: rows.length ? t("days", { count: longest, n: String(longest) }) : "—", testId: "overdue-longest" },
   ];
   return (
@@ -61,7 +64,8 @@ function Action({ r, canRecord }: { r: OverdueRow; canRecord: boolean }) {
   return canRecord ? <RecordPaymentButton orderId={r.id} orderLabel={r.orderNumber ?? t("orderFallback")} total={r.total} paid={r.paid} balance={r.balance} /> : null;
 }
 
-export function OverdueCard({ r, canRecord, canOpenOrders }: { r: OverdueRow; canRecord: boolean; canOpenOrders: boolean }) {
+export function OverdueCard({ r, canRecord, canOpenOrders, currency }: { r: OverdueRow; canRecord: boolean; canOpenOrders: boolean; currency?: string }) {
+  const amount = docMoney(currency);
   const t = useTranslations("invoices");
   return (
     <div className="relative flex h-full flex-col gap-4 p-5" data-testid="overdue-card">
@@ -101,14 +105,14 @@ export function OverdueCard({ r, canRecord, canOpenOrders }: { r: OverdueRow; ca
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums">
         <dt className="text-muted-foreground">{t("overdue.columns.total")}</dt>
-        <dd className="text-right font-medium">{inr(r.total)}</dd>
+        <dd className="text-right font-medium">{amount(r.total)}</dd>
         <dt className="text-muted-foreground">{t("overdue.columns.paid")}</dt>
-        <dd className="text-right font-medium text-success">{inr(r.paid)}</dd>
+        <dd className="text-right font-medium text-success">{amount(r.paid)}</dd>
       </dl>
       <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{t("overdue.columns.balance")}</span>
-          <span className="text-xl font-bold text-destructive">{inr(r.balance)}</span>
+          <span className="text-xl font-bold text-destructive">{amount(r.balance)}</span>
         </div>
         <Action r={r} canRecord={canRecord} />
       </div>
@@ -116,7 +120,8 @@ export function OverdueCard({ r, canRecord, canOpenOrders }: { r: OverdueRow; ca
   );
 }
 
-export function OverdueListCells({ r, canRecord }: { r: OverdueRow; canRecord: boolean }) {
+export function OverdueListCells({ r, canRecord, currency }: { r: OverdueRow; canRecord: boolean; currency?: string }) {
+  const amount = docMoney(currency);
   return (
     <>
       {/* The event sits under the order number (was its own column), so the Record payment column fits at 1280 px instead of past the table's edge. */}
@@ -139,9 +144,9 @@ export function OverdueListCells({ r, canRecord }: { r: OverdueRow; canRecord: b
       <TableCell className="px-3 py-3">
         <OverdueBadge days={r.daysOverdue} />
       </TableCell>
-      <TableCell className="px-3 py-3 font-medium tabular-nums">{inr(r.total)}</TableCell>
-      <TableCell className="px-3 py-3 font-medium text-success tabular-nums">{inr(r.paid)}</TableCell>
-      <TableCell className="px-3 py-3 font-semibold text-destructive tabular-nums">{inr(r.balance)}</TableCell>
+      <TableCell className="px-3 py-3 font-medium tabular-nums">{amount(r.total)}</TableCell>
+      <TableCell className="px-3 py-3 font-medium text-success tabular-nums">{amount(r.paid)}</TableCell>
+      <TableCell className="px-3 py-3 font-semibold text-destructive tabular-nums">{amount(r.balance)}</TableCell>
       <TableCell className="px-3 py-3">
         <Action r={r} canRecord={canRecord} />
       </TableCell>

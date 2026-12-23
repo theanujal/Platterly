@@ -16,6 +16,8 @@ export interface PayView {
   upi: { uri: string; qr: string; id: string } | null;
   businessName: string;
   businessLogo: string | null;
+  /** The kitchen's currency (W4). */
+  currency: string;
 }
 
 export async function buildPayView(token: string): Promise<PayView | null> {
@@ -35,5 +37,6 @@ export async function buildPayView(token: string): Promise<PayView | null> {
     upi: upiUri && qr ? { uri: upiUri, qr, id: link.upi!.upiId } : null,
     businessName: link.businessName,
     businessLogo: link.businessLogo,
+    currency: link.currency,
   };
 }

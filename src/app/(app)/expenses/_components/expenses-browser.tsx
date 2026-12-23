@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { IconInput } from "@/components/ui/icon-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { inr, longDate } from "@/modules/invoices/invoice-format";
+import { longDate } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 import { EXPENSE_CATEGORY_LABEL } from "@/modules/expenses/profitability";
 import { cn } from "cn";
 import { deleteExpenseAction } from "../../profitability/actions";
@@ -40,6 +41,7 @@ export function ExpensesBrowser({
   canEdit: boolean;
   canDelete: boolean;
 }) {
+  const { money } = useMoney();
   const router = useRouter();
   const [scope, setScope] = useState<Scope>("ALL");
   const [query, setQuery] = useState("");
@@ -82,7 +84,7 @@ export function ExpensesBrowser({
           <div key={t.label} className="flex flex-col gap-1 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
             <span className="text-xs text-muted-foreground">{t.label}</span>
             <span className="text-xl font-bold tabular-nums" data-testid={t.testId}>
-              {inr(t.value)}
+              {money(t.value)}
             </span>
           </div>
         ))}
@@ -168,7 +170,7 @@ export function ExpensesBrowser({
                   <TableCell className="px-3 py-3">
                     <ExpenseFiles attachments={r.attachments} />
                   </TableCell>
-                  <TableCell className="px-3 py-3 text-right font-semibold tabular-nums">{inr(r.amount)}</TableCell>
+                  <TableCell className="px-3 py-3 text-right font-semibold tabular-nums">{money(r.amount)}</TableCell>
                   {(canEdit || canDelete) && (
                     <TableCell className="px-3 py-3">
                       <div className="flex justify-end gap-1">
@@ -198,7 +200,7 @@ export function ExpensesBrowser({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this expense?</AlertDialogTitle>
-            <AlertDialogDescription>{removing ? `${EXPENSE_CATEGORY_LABEL[removing.category]} · ${inr(removing.amount)} will be removed.` : ""}</AlertDialogDescription>
+            <AlertDialogDescription>{removing ? `${EXPENSE_CATEGORY_LABEL[removing.category]} · ${money(removing.amount)} will be removed.` : ""}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

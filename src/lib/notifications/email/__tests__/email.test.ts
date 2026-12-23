@@ -224,3 +224,14 @@ describe("the email when an accepted quotation becomes an order (AJ, 2026-10-18)
     expect(mail?.html).not.toContain("undefined");
   });
 });
+
+describe("email amounts in the kitchen's currency (W4 Task 4)", () => {
+  it("a UK kitchen's receipt and payment-due emails show pounds, an India kitchen's rupees", () => {
+    const uk = emailForEvent("receipt.sent", { number: "RCT-0001", amount: 1250, balance: 500, currency: "GBP" });
+    expect(uk?.html).toContain("£1,250.00");
+    expect(uk?.html).toContain("£500.00");
+    expect(uk?.html).not.toContain("₹");
+    expect(emailForEvent("payment.due", { amount: 99.5, currency: "GBP" })?.html).toContain("£99.50");
+    expect(emailForEvent("receipt.sent", { amount: 125000 })?.html).toContain("₹1,25,000.00");
+  });
+});

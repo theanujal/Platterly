@@ -83,6 +83,20 @@ async function makeCustomer(orgId: string, actorUserId: string) {
   return createCustomer(orgId, { name: "Asha Rao", phone: "9876543210" }, actorUserId);
 }
 
+describe("Quotations save their currency (W4 Task 3)", () => {
+  it("INR for an India kitchen, CAD for a Canadian one", async () => {
+    const actor = await makeActor();
+    const make = async (countryCode: string, currency: string) => {
+      const org = await makeOrg();
+      await prisma.organization.update({ where: { id: org.id }, data: { countryCode, currency } });
+      const customer = await makeCustomer(org.id, actor.id);
+      return createQuotation(org.id, { customerId: customer.id, mealPlanEntries: [] }, actor.id);
+    };
+    expect((await make("IN", "INR")).currency).toBe("INR");
+    expect((await make("CA", "CAD")).currency).toBe("CAD");
+  });
+});
+
 describe("Quotation CRUD (Chunk 10 Group 10.1 + item-picker parity, 2026-09-28)", () => {
   it("createQuotation defaults status to DRAFT and computes totals from meal-plan items", async () => {
     const org = await makeOrg();

@@ -14,6 +14,8 @@ import { AppSidebar } from "@/components/app-shell/app-sidebar";
 import { NAV_PERMISSIONS, withoutSupersededEntries } from "@/components/app-shell/nav-permissions";
 import { Toaster } from "@/components/ui/toaster";
 import { SensitiveAccessProvider } from "@/components/sensitive-access";
+import { MoneyProvider } from "@/lib/money/use-money";
+import { kitchenMoney } from "@platterly/contract/money";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { getLocale, getTranslations } from "next-intl/server";
 import { intlLocale } from "@/lib/format/locale";
@@ -51,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [organization, subscription, inbox, push] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
       where: { id: organizationId },
-      select: { name: true, logo: true },
+      select: { name: true, logo: true, countryCode: true, currency: true },
     }),
     getCurrentSubscription(organizationId),
     getInbox(organizationId, session.user.id),
@@ -117,6 +119,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SensitiveAccessProvider flags={sensitive}>
+    <MoneyProvider value={kitchenMoney(organization)}>
     <SidebarProvider defaultOpen={defaultOpen}>
       <Suspense><NavigationProgress /></Suspense>
       <AppSidebar organizationName={organization.name} trial={noPlanCards ? null : trial} notice={notice} grace={noPlanCards ? null : grace} renewal={noPlanCards ? null : renewal} allowedHrefs={allowedHrefs} logoSrc={`${platformAuthOrigin()}/api/product-logo/caterly`} />
@@ -142,6 +145,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         />
       </SidebarInset>
     </SidebarProvider>
+    </MoneyProvider>
     </SensitiveAccessProvider>
   );
 }

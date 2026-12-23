@@ -1,4 +1,4 @@
-import { formatInr } from "@/lib/format-currency";
+import { docMoney } from "@/lib/money/format";
 import { escapeHtml, p, renderEmail } from "./layout";
 import type { ApprovedOrderEmail } from "./approved-order";
 
@@ -20,6 +20,8 @@ export interface EmailData {
   eventType?: string;
   amount?: number;
   balance?: number;
+  /** The kitchen's currency (W4); missing reads INR. */
+  currency?: string;
   documentNumber?: string;
   url?: string;
   versionNumber?: number;
@@ -65,8 +67,8 @@ function kitchenSignOff(d: EmailData): string | undefined {
   return d.kitchenName;
 }
 
-function money(n: number | undefined): string | undefined {
-  return n === undefined ? undefined : formatInr(n);
+function money(n: number | undefined, currency: string | undefined): string | undefined {
+  return n === undefined ? undefined : docMoney(currency)(n);
 }
 
 const orderRef = (d: EmailData) => (d.orderNumber ? ` ${d.orderNumber}` : "");
@@ -173,7 +175,7 @@ export function orderConfirmationEmail(d: EmailData): RenderedEmail {
       title: "We have received your order",
       greeting: customerGreeting(d),
       bodyHtml: d.customBody ? customBodyHtml(d.customBody, d) : p("Thank you for choosing us. We have received your order and our team will be in touch shortly."),
-      details: rows([["Order", d.orderNumber], ["Event", d.eventType], ["Event date", d.eventDate], ["Venue", d.eventAddress], ["Order total", money(d.amount)]]),
+      details: rows([["Order", d.orderNumber], ["Event", d.eventType], ["Event date", d.eventDate], ["Venue", d.eventAddress], ["Order total", money(d.amount, d.currency)]]),
       cta: d.url ? { label: "View your order", url: d.url } : undefined,
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
@@ -197,7 +199,7 @@ export function quotationConvertedEmail(d: EmailData): RenderedEmail {
       bodyHtml:
         p(`Thank you for accepting our quotation. We have accepted your order.${number}`) +
         p("We will email you all the details of your order shortly. Once you review and approve them, we will start preparing for your event."),
-      details: rows([["Order", d.orderNumber], ["Event", d.eventType], ["Event date", d.eventDate], ["Venue", d.eventAddress], ["Order total", money(d.amount)]]),
+      details: rows([["Order", d.orderNumber], ["Event", d.eventType], ["Event date", d.eventDate], ["Venue", d.eventAddress], ["Order total", money(d.amount, d.currency)]]),
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
     }),
@@ -243,11 +245,11 @@ function approvedSections(d: EmailData, a: ApprovedOrderEmail): string {
       ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 4px;">${a.priceRows
           .map(
             (r) =>
-              `<tr><td style="padding:6px 0;font-size:13px;color:#374151;border-bottom:1px solid #F3EADB;">${escapeHtml(r.label)}${r.detail ? `<div style="font-size:12px;color:#78716C;">${escapeHtml(r.detail)}</div>` : ""}</td><td align="right" valign="top" style="padding:6px 0;font-size:13px;font-weight:700;color:${r.negative ? "#15803D" : "#111827"};border-bottom:1px solid #F3EADB;white-space:nowrap;">${r.negative ? "−" : ""}${escapeHtml(formatInr(r.amount))}</td></tr>`,
+              `<tr><td style="padding:6px 0;font-size:13px;color:#374151;border-bottom:1px solid #F3EADB;">${escapeHtml(r.label)}${r.detail ? `<div style="font-size:12px;color:#78716C;">${escapeHtml(r.detail)}</div>` : ""}</td><td align="right" valign="top" style="padding:6px 0;font-size:13px;font-weight:700;color:${r.negative ? "#15803D" : "#111827"};border-bottom:1px solid #F3EADB;white-space:nowrap;">${r.negative ? "−" : ""}${escapeHtml(docMoney(d.currency)(r.amount))}</td></tr>`,
           )
           .join("")}</table>`
       : "";
-  const total = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0;background:#FFF6EA;border:1px solid #F8DDB8;border-radius:12px;"><tr><td style="padding:12px 16px;font-size:14px;font-weight:800;color:#9A3412;">Grand Total</td><td align="right" style="padding:12px 16px;font-size:18px;font-weight:800;color:#D9531E;">${escapeHtml(formatInr(a.total))}</td></tr></table>`;
+  const total = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0;background:#FFF6EA;border:1px solid #F8DDB8;border-radius:12px;"><tr><td style="padding:12px 16px;font-size:14px;font-weight:800;color:#9A3412;">Grand Total</td><td align="right" style="padding:12px 16px;font-size:18px;font-weight:800;color:#D9531E;">${escapeHtml(docMoney(d.currency)(a.total))}</td></tr></table>`;
   const share =
     a.shareUrl
       ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:#F8FAFC;border:1px solid #E5E7EB;border-radius:12px;"><tr><td style="padding:16px 18px;vertical-align:top;">
@@ -327,7 +329,7 @@ export function quotationSentEmail(d: EmailData): RenderedEmail {
       title: "Your quotation is ready",
       greeting: customerGreeting(d),
       bodyHtml: p("We have prepared a quotation for you. Please review it and let us know if you would like to go ahead or change anything."),
-      details: rows([["Event", d.eventType], ["Event date", d.eventDate], ["Quotation total", money(d.amount)]]),
+      details: rows([["Event", d.eventType], ["Event date", d.eventDate], ["Quotation total", money(d.amount, d.currency)]]),
       cta: d.url ? { label: "Review quotation", url: d.url } : undefined,
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
@@ -368,7 +370,7 @@ export function invoiceEmail(d: EmailData): RenderedEmail {
       title: "Your invoice is ready",
       greeting: customerGreeting(d),
       bodyHtml: p("Please find your invoice below. You can view, download and pay it from the link."),
-      details: rows([["Invoice", d.documentNumber], ["Order", d.orderNumber], ["Amount", money(d.amount)]]),
+      details: rows([["Invoice", d.documentNumber], ["Order", d.orderNumber], ["Amount", money(d.amount, d.currency)]]),
       cta: d.url ? { label: "View invoice", url: d.url } : undefined,
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
@@ -385,7 +387,7 @@ export function receiptEmail(d: EmailData): RenderedEmail {
       title: "Thank you, we received your payment",
       greeting: customerGreeting(d),
       bodyHtml: p("This is your receipt. Keep it for your records."),
-      details: rows([["Receipt", d.documentNumber], ["Order", d.orderNumber], ["Amount paid", money(d.amount)], ["Balance", d.balance === undefined ? undefined : money(d.balance)]]),
+      details: rows([["Receipt", d.documentNumber], ["Order", d.orderNumber], ["Amount paid", money(d.amount, d.currency)], ["Balance", d.balance === undefined ? undefined : money(d.balance, d.currency)]]),
       cta: d.url ? { label: "View receipt", url: d.url } : undefined,
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
@@ -402,7 +404,7 @@ export function paymentLinkEmail(d: EmailData): RenderedEmail {
       title: "Your payment link is ready",
       greeting: customerGreeting(d),
       bodyHtml: p("Please use the secure link below to make your payment."),
-      details: rows([["Order", d.orderNumber], ["Amount due", money(d.amount)]]),
+      details: rows([["Order", d.orderNumber], ["Amount due", money(d.amount, d.currency)]]),
       cta: d.url ? { label: "Pay now", url: d.url } : undefined,
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
@@ -420,7 +422,7 @@ export function paymentAlertEmail(d: EmailData & { needsConfirmation?: boolean }
       title: d.needsConfirmation ? "Please confirm a UPI payment" : "A payment was received",
       greeting: "Hello,",
       bodyHtml: p(d.needsConfirmation ? "A customer says they have paid by UPI. Check your account and confirm it in Platterly." : "A customer payment has just been recorded."),
-      details: rows([["Customer", d.customerName], ["Order", d.orderNumber], ["Amount", money(d.amount)]]),
+      details: rows([["Customer", d.customerName], ["Order", d.orderNumber], ["Amount", money(d.amount, d.currency)]]),
       cta: d.url ? { label: "Open payments", url: d.url } : undefined,
     }),
   };
@@ -457,7 +459,7 @@ export function paymentDueEmail(d: EmailData & { overdue?: boolean }): RenderedE
       title: d.overdue ? "Your payment is overdue" : "A payment is due soon",
       greeting: customerGreeting(d),
       bodyHtml: p(d.overdue ? "Our records show a balance is still pending. Please settle it at your earliest convenience." : "This is a reminder that a payment for your order is coming due."),
-      details: rows([["Order", d.orderNumber], ["Event date", d.eventDate], ["Balance due", money(d.balance ?? d.amount)]]),
+      details: rows([["Order", d.orderNumber], ["Event date", d.eventDate], ["Balance due", money(d.balance ?? d.amount, d.currency)]]),
       cta: d.url ? { label: "Pay now", url: d.url } : undefined,
       signOff: kitchenSignOff(d),
       unsubscribeUrl: d.unsubscribeUrl,
@@ -528,6 +530,7 @@ function pick(data: Record<string, unknown>): EmailData {
     eventType: text(data.eventType),
     amount: num(data.amount) ?? num(data.total),
     balance: num(data.balance),
+    currency: text(data.currency),
     documentNumber: text(data.number),
     url: text(data.url),
     versionNumber: num(data.versionNumber),

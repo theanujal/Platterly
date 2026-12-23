@@ -18,3 +18,4 @@ export * from "./src/mail-guard";
 export * from "./src/subscription-status";
 export * from "./src/product-billing-profile";
 export * from "./src/country";
+export * from "./src/money";

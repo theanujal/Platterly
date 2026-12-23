@@ -11,6 +11,7 @@ import { sendInvoiceAutomatically } from "./invoice-send";
 import { computeInvoiceStatus, splitInclusiveGst } from "./invoice-status";
 import { round2 } from "@/modules/payments/payment-math";
 import { KeyedError } from "@/lib/errors";
+import { currencyOf } from "@platterly/contract/money";
 
 const INVOICE_TERMS_KEY = "communication.invoiceTerms";
 export { DEFAULT_GST_RATE };
@@ -173,6 +174,7 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
       igst: split.igst,
       total,
       terms: terms?.trim() ? terms : null,
+      currency: currencyOf(organization.currency),
       items: {
         create: lines.map((line, index) => ({
           description: line.description,

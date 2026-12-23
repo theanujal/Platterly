@@ -5,7 +5,7 @@ import { CheckCircle2, CreditCard, Smartphone } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { inr } from "@/modules/invoices/invoice-format";
+import { docMoney } from "@/lib/money/format";
 import { claimUpiAction, startCheckoutAction, verifyCheckoutAction } from "../actions";
 
 declare global {
@@ -39,6 +39,7 @@ export function PayClient({
   upi,
   backHref,
   embedded,
+  currency,
 }: {
   token: string;
   amount: number;
@@ -53,7 +54,10 @@ export function PayClient({
   backHref?: string | null;
   /** Inside the approval page's payment pop-up: no card of its own, a way back to the amount, and a Continue once paid or claimed. */
   embedded?: { onChangeAmount: () => void; onFinished: () => void; onNotNow: () => void; onCheckoutChange: (open: boolean) => void };
+  /** The kitchen's currency (W4); a signed-out page has no app layout, so it comes with the view. Online checkout stays INR until W8. */
+  currency?: string;
 }) {
+  const money = docMoney(currency);
   const [state, setState] = useState<"idle" | "busy" | "paid" | "claimed">("idle");
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -139,13 +143,13 @@ export function PayClient({
     <div className={embedded ? "flex flex-col gap-4" : "flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10 md:p-6"}>
       <div className="text-center">
         <h1 className="text-xl font-semibold" data-testid="pay-amount">
-          Pay {inr(amount)}
+          Pay {money(amount)}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {TYPE_LABEL[type]} for {orderNumber}
           {eventLabel ? ` · ${eventLabel}` : ""}
         </p>
-        {balance > amount && <p className="mt-1 text-xs text-muted-foreground">Balance after this payment: {inr(balance - amount)}</p>}
+        {balance > amount && <p className="mt-1 text-xs text-muted-foreground">Balance after this payment: {money(balance - amount)}</p>}
       </div>
 
       {!razorpay && !upi && <p className="rounded-lg bg-muted/60 p-4 text-center text-sm text-muted-foreground">The kitchen will share payment details with you directly.</p>}
@@ -168,7 +172,7 @@ export function PayClient({
       {upi && (
         <div className="flex flex-col items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- a generated QR data URL */}
-          <img src={upi.qr} alt={`UPI QR code for ${inr(amount)}`} className="size-44 rounded-xl bg-white p-2 ring-1 ring-foreground/10" data-testid="upi-qr" />
+          <img src={upi.qr} alt={`UPI QR code for ${money(amount)}`} className="size-44 rounded-xl bg-white p-2 ring-1 ring-foreground/10" data-testid="upi-qr" />
           <p className="text-center text-xs text-muted-foreground">
             Scan with any UPI app. The amount and order number are filled in. Paying {upi.id}.
           </p>

@@ -2,7 +2,8 @@ import { User, CalendarDays, MapPin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { TableCell } from "@/components/ui/table";
-import { inr, longDate } from "@/modules/invoices/invoice-format";
+import { longDate } from "@/modules/invoices/invoice-format";
+import { docMoney } from "@/lib/money/format";
 import type { InvoiceDisplayStatus } from "@/modules/invoices/invoice-status";
 import { InvoiceStatusBadge, InvoiceTypeBadge } from "./invoice-badges";
 
@@ -13,6 +14,8 @@ export interface InvoiceListItem {
   customerName: string;
   total: number;
   paid: number;
+  /** The invoice's own currency (W4); old rows read INR. */
+  currency?: string;
   dueDate: Date | null;
   order: { orderNumber: string | null; venue: string | null };
 }
@@ -20,14 +23,16 @@ export interface InvoiceListItem {
 /** Under the amount: "Payment received" on a receipt, else what is paid or still pending. */
 function AmountNote({ invoice }: { invoice: InvoiceListItem }) {
   const t = useTranslations("invoices.list");
+  const amount = docMoney(invoice.currency);
   const pendingAmount = Math.max(invoice.total - invoice.paid, 0);
   if (invoice.type === "RECEIPT") return <span className="text-xs text-success">{t("received")}</span>;
-  if (invoice.paid > 0) return <span className="text-xs text-info">{t("paid", { amount: inr(invoice.paid) })}</span>;
-  return <span className="text-xs text-destructive">{t("pending", { amount: inr(pendingAmount) })}</span>;
+  if (invoice.paid > 0) return <span className="text-xs text-info">{t("paid", { amount: amount(invoice.paid) })}</span>;
+  return <span className="text-xs text-destructive">{t("pending", { amount: amount(pendingAmount) })}</span>;
 }
 
 export function InvoiceCard({ invoice, status }: { invoice: InvoiceListItem; status: InvoiceDisplayStatus }) {
   const t = useTranslations("invoices.list");
+  const amount = docMoney(invoice.currency);
   const venue = invoice.order.venue;
   return (
     <div className="flex h-full flex-col gap-4 p-5">
@@ -56,7 +61,7 @@ export function InvoiceCard({ invoice, status }: { invoice: InvoiceListItem; sta
       <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{t("amount")}</span>
-          <span className="text-xl font-bold">{inr(invoice.total)}</span>
+          <span className="text-xl font-bold">{amount(invoice.total)}</span>
         </div>
         <AmountNote invoice={invoice} />
       </div>
@@ -66,6 +71,7 @@ export function InvoiceCard({ invoice, status }: { invoice: InvoiceListItem; sta
 
 export function InvoiceListCells({ invoice, status }: { invoice: InvoiceListItem; status: InvoiceDisplayStatus }) {
   const t = useTranslations("invoices.list");
+  const amount = docMoney(invoice.currency);
   const locale = useLocale() as Locale;
   const venue = invoice.order.venue;
   // Longer words (Tamil) pushed the status column past the table's edge at 1280; amount note and date may wrap there. English unchanged.
@@ -95,7 +101,7 @@ export function InvoiceListCells({ invoice, status }: { invoice: InvoiceListItem
       <TableCell className="px-3 py-3 text-sm text-muted-foreground">{invoice.order.orderNumber ?? "—"}</TableCell>
       <TableCell className={`px-3 py-3${wrap}`}>
         <div className="flex flex-col gap-0.5">
-          <span className="font-semibold">{inr(invoice.total)}</span>
+          <span className="font-semibold">{amount(invoice.total)}</span>
           <AmountNote invoice={invoice} />
         </div>
       </TableCell>

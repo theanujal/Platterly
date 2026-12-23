@@ -6,6 +6,7 @@ import type { PurchaseOrderStatus } from "@/generated/prisma/enums";
 import { sharedOrAt } from "@/modules/locations/scope";
 import { createBatch, todayDate } from "@/modules/inventory/batches";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { remainingQuantity, statusAfterReceipt } from "./po-math";
 import { checkReceiptHeader, checkReceiptLine } from "./receipt-rules";
 
@@ -62,6 +63,7 @@ async function nextNumber(organizationId: string): Promise<number> {
 
 export async function createPurchaseOrder(organizationId: string, input: PurchaseOrderInput, actorUserId: string) {
   await checkInput(organizationId, input);
+  const { currency } = await getKitchenMoney(organizationId);
   for (let attempt = 0; attempt < 5; attempt++) {
     const number = `PO-${String((await nextNumber(organizationId)) + attempt).padStart(4, "0")}`;
     try {
@@ -69,6 +71,7 @@ export async function createPurchaseOrder(organizationId: string, input: Purchas
         data: {
           organizationId,
           number,
+          currency,
           supplierId: input.supplierId,
           notes: input.notes?.trim() || null,
           kitchenId: input.locationId ?? null,

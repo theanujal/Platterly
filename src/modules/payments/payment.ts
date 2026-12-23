@@ -5,6 +5,8 @@ import { confirmedPaidForOrder, nextInvoiceNumber, syncInvoiceStatuses } from "@
 import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, round2 } from "./payment-math";
 import { longDay } from "@/modules/invoices/invoice-format";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { docMoney } from "@/lib/money/format";
 import type { PaymentMethod, PaymentSource, PaymentType } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { KeyedError } from "@/lib/errors";
@@ -12,8 +14,8 @@ import { KeyedError } from "@/lib/errors";
 // Keyed (Languages L2): `message` stays the English the mobile API and the customer's pages show; the web's actions word the key in the person's language.
 export class PaymentError extends KeyedError {}
 
-export function overBalanceError(balance: number) {
-  const amount = `₹${balance.toLocaleString("en-IN")}`;
+export function overBalanceError(balance: number, currency: string) {
+  const amount = docMoney(currency)(balance, "upTo2");
   return new PaymentError(`That is more than the balance of ${amount}.`, { key: "payments.errors.overBalance", params: { amount } });
 }
 
@@ -121,13 +123,14 @@ export async function recordPayment(input: RecordPaymentInput) {
   if (!Number.isFinite(amount) || amount <= 0) throw new PaymentError("Enter an amount greater than zero.", { key: "payments.errors.amountZero" });
   const source = input.source ?? "MANUAL";
   const status = input.status ?? (source === "UPI_QR" ? "PENDING" : "CONFIRMED");
+  const { currency } = await getKitchenMoney(input.organizationId);
   // One payment at a time per order: the balance check and the save share a lock on the order row, so two payments made at the
   // same moment cannot both pass the check and overpay it (#123). Confirming a UPI claim takes the same lock.
   const payment = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, input.orderId);
     const { balance } = await orderBalance(input.organizationId, input.orderId);
     await assertInvoiceOfOrder(input.organizationId, input.orderId, input.invoiceId);
-    if (amount > balance + 0.005) throw overBalanceError(balance);
+    if (amount > balance + 0.005) throw overBalanceError(balance, currency);
     return tx.payment.create({
       data: {
         organizationId: input.organizationId,
@@ -135,6 +138,7 @@ export async function recordPayment(input: RecordPaymentInput) {
         invoiceId: input.invoiceId ?? null,
         paymentLinkId: input.paymentLinkId ?? null,
         amount,
+        currency,
         type: input.type,
         method: input.method,
         source,
@@ -332,6 +336,7 @@ export async function issueReceipt(organizationId: string, paymentId: string) {
       taxableValue: amount,
       total: amount,
       receiptForPaymentId: paymentId,
+      currency: payment.currency,
       notes: payment.reference ? `Reference: ${payment.reference}` : null,
       items: {
         create: [

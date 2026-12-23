@@ -48,6 +48,18 @@ async function setup() {
   return { org, actor, supplier, rice, dal };
 }
 
+describe("Purchase orders save their currency (W4 Task 3)", () => {
+  it("INR for an India kitchen, GBP for a UK one", async () => {
+    const india = await setup();
+    const po = await createPurchaseOrder(india.org.id, { supplierId: india.supplier.id, items: [{ inventoryId: india.rice.id, quantity: 5, unitCost: 40 }] }, india.actor.id);
+    expect(po.currency).toBe("INR");
+    const uk = await setup();
+    await prisma.organization.update({ where: { id: uk.org.id }, data: { countryCode: "GB", currency: "GBP" } });
+    const ukPo = await createPurchaseOrder(uk.org.id, { supplierId: uk.supplier.id, items: [{ inventoryId: uk.rice.id, quantity: 5, unitCost: 4 }] }, uk.actor.id);
+    expect(ukPo.currency).toBe("GBP");
+  });
+});
+
 describe("Purchase orders (Chunk 18.3)", () => {
   it("numbers orders per kitchen and starts them as a draft", async () => {
     const { org, actor, supplier, rice } = await setup();

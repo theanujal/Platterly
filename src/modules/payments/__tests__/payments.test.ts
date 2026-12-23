@@ -145,6 +145,28 @@ describe("signatures", () => {
   });
 });
 
+describe("documents save their currency (W4 Task 3)", () => {
+  it("an India kitchen's invoice, payment and receipt are INR", async () => {
+    const { org, actor, order } = await makeOrderWithTotal(10000);
+    const invoice = await generateInvoiceFromOrder(org.id, order.id, { actorUserId: actor.id });
+    const payment = await recordPayment({ organizationId: org.id, orderId: order.id, amount: 4000, type: "ADVANCE", method: "UPI", actorUserId: actor.id });
+    const receipt = await prisma.invoice.findFirstOrThrow({ where: { organizationId: org.id, type: "RECEIPT" } });
+    expect([invoice.currency, payment.currency, receipt.currency]).toEqual(["INR", "INR", "INR"]);
+  });
+
+  it("a US kitchen's are USD, and stay USD after the kitchen's currency changes", async () => {
+    const { org, actor, order } = await makeOrderWithTotal(10000);
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "US", currency: "USD" } });
+    const invoice = await generateInvoiceFromOrder(org.id, order.id, { actorUserId: actor.id });
+    const payment = await recordPayment({ organizationId: org.id, orderId: order.id, amount: 4000, type: "ADVANCE", method: "CASH", actorUserId: actor.id });
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "GB", currency: "GBP" } });
+    const saved = await prisma.invoice.findMany({ where: { organizationId: org.id }, orderBy: { type: "asc" }, select: { type: true, currency: true } });
+    expect(saved).toEqual([{ type: "INVOICE", currency: "USD" }, { type: "RECEIPT", currency: "USD" }]);
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).currency).toBe("USD");
+    expect(invoice.currency).toBe("USD");
+  });
+});
+
 describe("recording payments", () => {
   it("a confirmed payment drives the order's advance, balance and payment status, and makes a receipt", async () => {
     const { org, actor, order } = await makeOrderWithTotal(10000);

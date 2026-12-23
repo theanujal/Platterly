@@ -8,6 +8,8 @@ import en from "../../../../../packages/messages/en.json";
 import type { Translate } from "@/lib/errors";
 import { buildInvoiceDocument, type DocumentSource } from "@/modules/invoices/invoice-document";
 import { InvoicePaper } from "../_components/invoice-paper";
+import { renderInvoicePdf } from "@/modules/invoices/invoice-pdf";
+import { pdfTextLines } from "../../../../../packages/contract/__tests__/pdf-text";
 
 const PAPER = (en as unknown as { invoices: { paper: Record<string, unknown> } }).invoices.paper;
 
@@ -105,5 +107,26 @@ describe("invoice paper text (L2 area 8, Task 4)", () => {
   it("the customer's link page passes no translator, so its paper stays English", () => {
     const page = readFileSync(join(__dirname, "../../../invoice/[token]/page.tsx"), "utf8");
     expect(page).toContain("<InvoicePaper doc={buildInvoiceDocument(invoice, paid)} timeZone={timeZone} />");
+  });
+});
+
+describe("invoice paper and PDF in the invoice's own currency (W4 Task 4)", () => {
+  const usd = buildInvoiceDocument(source({ currency: "USD", gstEnabled: false }), 0, NOW);
+  it("a USD invoice prints dollars on the page, never rupees", () => {
+    const shown = text(paper(usd));
+    expect(usd.currency).toBe("USD");
+    expect(shown).toContain("$52,500.00");
+    expect(shown).toContain("$500.00");
+    expect(shown).not.toMatch(/₹|Rs\./);
+  });
+  it("and on the PDF", () => {
+    const lines = pdfTextLines(renderInvoicePdf(usd)).join("\n");
+    expect(lines).toContain("$52,500.00");
+    expect(lines).not.toMatch(/₹|Rs\./);
+  });
+  it("an old invoice with no currency reads INR, as before", () => {
+    const old = buildInvoiceDocument(source(), 0, NOW);
+    expect(old.currency).toBe("INR");
+    expect(text(paper(old))).toContain("₹52,500.00");
   });
 });
