@@ -7,11 +7,12 @@ import { suggestReorder } from "@/modules/purchasing/purchase-order";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { PurchaseOrderForm, type PurchaseOrderFormValues } from "../_components/purchase-order-form";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "New Purchase Order — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("purchasing.meta");
+  return { title: t("new"), robots: { index: false, follow: false } };
+}
 
 /** `?from=low-stock` starts the request with everything at or below its alert; `?items=id:qty,id:qty` starts it with those (from production planning). */
 export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ from?: string; items?: string }> }) {

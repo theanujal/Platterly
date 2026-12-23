@@ -1,5 +1,7 @@
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
+import { AreaIntl } from "@/i18n/area-intl";
 import { MenuCatalogNav } from "./_components/menu-catalog-nav";
+import { RECIPES_NAMESPACES } from "../inventory/inventory-namespaces";
 
 // Chunk 6 — Menu & Product Catalog. Same "always-show nav, gate on visit"
 // convention as Settings/Super Admin: every leaf page enforces its own
@@ -12,7 +14,10 @@ export default async function MenuCatalogLayout({ children }: { children: React.
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       <MenuCatalogNav />
-      <div className="min-w-0 flex-1 p-8">{children}</div>
+      {/* The item menu opens the recipe dialog, whose words are in `recipes` (L2 area 7, decision 1). */}
+      <div className="min-w-0 flex-1 p-8">
+        <AreaIntl namespaces={RECIPES_NAMESPACES}>{children}</AreaIntl>
+      </div>
     </div>
   );
 }

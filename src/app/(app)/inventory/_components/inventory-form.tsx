@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useSensitive } from "@/components/sensitive-access";
 import { Boxes, IndianRupee, BellRing, CalendarDays, MapPin } from "lucide-react";
 import { DrawerForm, useIsDirty } from "@/components/catalog/form-drawer";
@@ -13,6 +14,7 @@ import { ImageDropzone } from "@/components/ui/image-dropzone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CATEGORY_OPTIONS, UNIT_OPTIONS, lowStockError, lowStockStep } from "@/modules/inventory/options";
 import type { ActionResult } from "../actions";
+import { categoryLabel } from "../inventory-labels";
 
 export interface InventoryFormValues {
   name: string;
@@ -70,6 +72,9 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const dirty = useIsDirty({ values, image: image?.name ?? null });
+  const t = useTranslations("inventory.form");
+  const tUnit = useTranslations("stockUnit");
+  const tCategory = useTranslations("inventoryCategory");
 
   function setField<K extends keyof InventoryFormValues>(key: K, value: InventoryFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -81,9 +86,9 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
     event.stopPropagation();
     setError(null);
     if (creating) {
-      if (!values.name.trim()) return setError("Item name is required.");
-      if (!values.category) return setError("Category is required.");
-      if (!values.unit) return setError("Base stock unit is required.");
+      if (!values.name.trim()) return setError(t("errors.nameRequired"));
+      if (!values.category) return setError(t("errors.categoryRequired"));
+      if (!values.unit) return setError(t("errors.unitRequired"));
     }
     const lowStockProblem = lowStockError(values.unit, values.lowStockThreshold);
     if (creating && lowStockProblem) return setError(lowStockProblem);
@@ -125,31 +130,32 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
           lines up exactly the same as in Add. */}
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2 flex flex-col gap-1.5">
-          <Label htmlFor="inv-image">Item Image</Label>
+          <Label htmlFor="inv-image">{t("image")}</Label>
           <ImageDropzone id="inv-image" value={values.imageUrl} onFileSelect={setImage} onRemove={() => setField("imageUrl", null)} maxSizeMB={4} />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-name">Item Name</Label>
+          <Label htmlFor="inv-name">{t("name")}</Label>
           <IconInput icon={Boxes} id="inv-name" required value={values.name} onChange={(e) => setField("name", e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-category">Category</Label>
+          <Label htmlFor="inv-category">{t("category")}</Label>
           {/* An item saved before this was a dropdown may hold a free-typed category — keep it selectable rather than blanking it. */}
           {(() => {
             const options = values.category && !CATEGORY_OPTIONS.includes(values.category) ? [values.category, ...CATEGORY_OPTIONS] : CATEGORY_OPTIONS;
             return (
-              <Select items={Object.fromEntries(options.map((c) => [c, c]))} value={values.category} onValueChange={(v) => {
+              // Shown in the person's language; the value saved stays the English category (decision 3).
+              <Select items={Object.fromEntries(options.map((c) => [c, categoryLabel(tCategory, c)]))} value={values.category} onValueChange={(v) => {
                 setField("category", v ?? "");
                 if (creating && !expiryTouched) setField("tracksExpiry", defaultTracksExpiry(v ?? ""));
               }}>
                 <SelectTrigger id="inv-category" className="w-full">
-                  <SelectValue placeholder="Select a category" />
+                  <SelectValue placeholder={t("categoryPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {options.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {option}
+                      {categoryLabel(tCategory, option)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -159,14 +165,14 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
         </div>
 
         <div className="col-span-2 flex flex-col gap-1.5">
-          <Label htmlFor="inv-description">Description</Label>
+          <Label htmlFor="inv-description">{t("description")}</Label>
           <Textarea id="inv-description" value={values.description} onChange={(e) => setField("description", e.target.value)} />
         </div>
 
         <div className="col-span-2 flex items-center justify-between gap-4 rounded-lg border border-border px-4 py-3">
           <div>
-            <Label htmlFor="inv-tracks-expiry">Tracks expiry</Label>
-            <p className="text-xs text-muted-foreground">When on, every new batch of this item needs an expiry date, and expired stock is never used automatically.</p>
+            <Label htmlFor="inv-tracks-expiry">{t("tracksExpiry")}</Label>
+            <p className="text-xs text-muted-foreground">{t("tracksExpiryHint")}</p>
           </div>
           <Switch
             id="inv-tracks-expiry"
@@ -179,22 +185,22 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-unit">Base Stock Unit</Label>
-          <Select items={Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, o.label]))} value={values.unit} onValueChange={(v) => setField("unit", v ?? "")}>
+          <Label htmlFor="inv-unit">{t("unit")}</Label>
+          <Select items={Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, tUnit(o.value)]))} value={values.unit} onValueChange={(v) => setField("unit", v ?? "")}>
             <SelectTrigger id="inv-unit" className="w-full">
-              <SelectValue placeholder="Select a base stock unit" />
+              <SelectValue placeholder={t("unitPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               {UNIT_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+                  {tUnit(option.value)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-low-stock">Low Stock Alert</Label>
+          <Label htmlFor="inv-low-stock">{t("lowStock")}</Label>
           <IconInput
             icon={BellRing}
             id="inv-low-stock"
@@ -208,13 +214,13 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
         {!creating && (
           <>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-expiry">Expiry Date</Label>
+          <Label htmlFor="inv-expiry">{t("expiry")}</Label>
           <IconInput icon={CalendarDays} id="inv-expiry" type="date" value={values.expiryDate} onChange={(e) => setField("expiryDate", e.target.value)} />
         </div>
 
         {showCost && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="inv-cost">Cost Per Unit</Label>
+            <Label htmlFor="inv-cost">{t("cost")}</Label>
             <IconInput
               icon={IndianRupee}
               id="inv-cost"
@@ -229,15 +235,15 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
           </>
         )}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-location">Default Storage Location</Label>
+          <Label htmlFor="inv-location">{t("storage")}</Label>
           <IconInput icon={MapPin} id="inv-location" value={values.storageLocation} onChange={(e) => setField("storageLocation", e.target.value)} />
         </div>
 
         {locations && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="inv-kitchen">Location</Label>
+            <Label htmlFor="inv-kitchen">{t("location")}</Label>
             <Select
-              items={{ all: "All locations (shared)", ...Object.fromEntries(locations.map((l) => [l.id, l.name])) }}
+              items={{ all: t("allLocations"), ...Object.fromEntries(locations.map((l) => [l.id, l.name])) }}
               value={values.kitchenId || "all"}
               onValueChange={(v) => setField("kitchenId", !v || v === "all" ? "" : v)}
             >
@@ -245,7 +251,7 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All locations (shared)</SelectItem>
+                <SelectItem value="all">{t("allLocations")}</SelectItem>
                 {locations.map((l) => (
                   <SelectItem key={l.id} value={l.id}>
                     {l.name}
@@ -258,9 +264,9 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
 
         {!creating && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="inv-supplier">Supplier</Label>
+          <Label htmlFor="inv-supplier">{t("supplier")}</Label>
           <Select
-            items={{ none: "No supplier", ...Object.fromEntries(suppliers.map((s) => [s.id, s.name])) }}
+            items={{ none: t("noSupplier"), ...Object.fromEntries(suppliers.map((s) => [s.id, s.name])) }}
             value={values.supplierId || "none"}
             onValueChange={(v) => setField("supplierId", !v || v === "none" ? "" : v)}
           >
@@ -268,7 +274,7 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">No supplier</SelectItem>
+              <SelectItem value="none">{t("noSupplier")}</SelectItem>
               {suppliers.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.name}

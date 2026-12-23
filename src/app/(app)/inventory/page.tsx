@@ -20,26 +20,31 @@ import { listIngredientCatalog } from "@/modules/inventory/catalog/catalog";
 import { InventoryCardActions } from "./_components/inventory-card-actions";
 import type { InventoryFormValues } from "./_components/inventory-form";
 import { dateOnly } from "@/lib/time/timezone";
+import { getLocale, getTranslations } from "next-intl/server";
+import { intlLocale } from "@/lib/format/locale";
+import type { Locale } from "@platterly/messages";
+import { categoryLabel } from "./inventory-labels";
 
-export const metadata: Metadata = {
-  title: "Inventory — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("inventory.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 // Shared neutral/info/warning/success/danger legend (AJ, 2026-09-19) — Low
 // Stock used to render "secondary" (the same neutral gray as an inactive
 // item), when it's actually a caution state, not a neutral one.
+// The code is the filter value, so a status picked in any language filters the same rows (`inventory.status.<code>`).
 function stockStatus(stock: number, threshold: number | null) {
-  if (stock <= 0) return { label: "Out of Stock", variant: "danger" as const };
-  if (threshold !== null && stock <= threshold) return { label: "Low Stock", variant: "warning" as const };
-  return { label: "In Stock", variant: "success" as const };
+  if (stock <= 0) return { code: "out" as const, variant: "danger" as const };
+  if (threshold !== null && stock <= threshold) return { code: "low" as const, variant: "warning" as const };
+  return { code: "in" as const, variant: "success" as const };
 }
 
 function toDateInputValue(date: Date | null) {
   return date ? date.toISOString().slice(0, 10) : "";
 }
 
-const formatDate = (date: Date) => dateOnly(date, "en-IN");
+const formatDate = (date: Date, locale: Locale) => dateOnly(date, intlLocale(locale));
 
 const formatRupeesPlain = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -59,11 +64,14 @@ export default async function InventoryPage() {
   const canEditStock = await hasPermission({ inventory: ["edit"] }, organizationId);
   const locations = active.enabled ? allLocations.map((l) => ({ id: l.id, name: l.name })) : null;
   const locationName = new Map(allLocations.map((l) => [l.id, l.name]));
+  const [t, tCategory, tNav, locale] = await Promise.all([getTranslations("inventory"), getTranslations("inventoryCategory"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
+  const category = (stored: string) => categoryLabel(tCategory, stored);
 
   const entries: CatalogEntry[] = items.map((item) => {
     const stock = Number(item.stockCount);
     const threshold = item.lowStockThreshold !== null ? Number(item.lowStockThreshold) : null;
     const status = stockStatus(stock, threshold);
+    const statusLabel = t(`status.${status.code}`);
 
     const initialValues: InventoryFormValues = {
       name: item.name,
@@ -82,8 +90,8 @@ export default async function InventoryPage() {
 
     return {
       id: item.id,
-      searchText: `${item.name} ${item.category} ${item.storageLocation ?? ""} ${item.supplier?.name ?? ""}`,
-      filterValues: { category: item.category, status: status.label },
+      searchText: `${item.name} ${item.category} ${category(item.category)} ${item.storageLocation ?? ""} ${item.supplier?.name ?? ""}`,
+      filterValues: { category: item.category, status: status.code },
       sortValues: { name: item.name, stock, newest: item.createdAt.getTime() },
       card: (
         <>
@@ -93,7 +101,7 @@ export default async function InventoryPage() {
             overlay={
               <>
                 <Badge variant="outline" className="h-10 border-transparent bg-background px-3.5 text-sm text-foreground shadow-sm">
-                  {item.category}
+                  {category(item.category)}
                 </Badge>
                 <InventoryCardActions itemId={item.id} name={item.name} unit={item.unit} currentStock={stock} initialValues={initialValues} suppliers={supplierOptions} locations={locations} />
               </>
@@ -107,7 +115,7 @@ export default async function InventoryPage() {
                 {stock} {item.unit}
               </span>
             }
-            statusBadge={<Badge variant={status.variant}>{status.label}</Badge>}
+            statusBadge={<Badge variant={status.variant}>{statusLabel}</Badge>}
           />
         </>
       ),
@@ -117,19 +125,19 @@ export default async function InventoryPage() {
             <CatalogNameCell name={item.name} description={item.description} src={item.image} icon={Boxes} />
           </TableCell>
           <TableCell className="px-3 py-3">
-            <Badge variant="outline">{item.category}</Badge>
+            <Badge variant="outline">{category(item.category)}</Badge>
           </TableCell>
           <TableCell className="px-3 py-3 text-sm font-semibold">
             {stock} {item.unit}
           </TableCell>
           {showCosts && <TableCell className="px-3 py-3 text-sm">{item.costPerUnit !== null ? `₹${Number(item.costPerUnit).toFixed(2)}` : "—"}</TableCell>}
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{[item.kitchenId ? locationName.get(item.kitchenId) : null, item.storageLocation].filter(Boolean).join(" · ") || "—"}</TableCell>
-          <TableCell className="px-3 py-3 text-sm text-muted-foreground">{expiry.get(item.id)?.earliest ? formatDate(expiry.get(item.id)!.earliest!) : "—"}</TableCell>
+          <TableCell className="px-3 py-3 text-sm text-muted-foreground">{expiry.get(item.id)?.earliest ? formatDate(expiry.get(item.id)!.earliest!, locale) : "—"}</TableCell>
           <TableCell className="px-3 py-3">
             <div className="flex flex-wrap gap-1.5">
-              <Badge variant={status.variant}>{status.label}</Badge>
-              {expiry.get(item.id)?.expired && <Badge variant="danger">Expired stock</Badge>}
-              {!expiry.get(item.id)?.expired && expiry.get(item.id)?.expiringSoon && <Badge variant="warning">Expires soon</Badge>}
+              <Badge variant={status.variant}>{statusLabel}</Badge>
+              {expiry.get(item.id)?.expired && <Badge variant="danger">{t("expiry.expired")}</Badge>}
+              {!expiry.get(item.id)?.expired && expiry.get(item.id)?.expiringSoon && <Badge variant="warning">{t("expiry.soon")}</Badge>}
             </div>
           </TableCell>
           <TableCell className="px-3 py-3">
@@ -146,32 +154,25 @@ export default async function InventoryPage() {
   const soonItems = items.filter((i) => !expiry.get(i.id)?.expired && expiry.get(i.id)?.expiringSoon).map((i) => i.name);
   const categories = [...new Set(items.map((item) => item.category))].sort();
   const filterOptions: CatalogFilterOption[] = [
-    { key: "category", allLabel: "Category", options: categories.map((c) => ({ value: c, label: c })) },
-    {
-      key: "status",
-      allLabel: "Status",
-      options: [
-        { value: "In Stock", label: "In Stock" },
-        { value: "Low Stock", label: "Low Stock" },
-        { value: "Out of Stock", label: "Out of Stock" },
-      ],
-    },
+    { key: "category", allLabel: t("columns.category"), options: categories.map((c) => ({ value: c, label: category(c) })) },
+    { key: "status", allLabel: t("columns.status"), options: (["in", "low", "out"] as const).map((code) => ({ value: code, label: t(`status.${code}`) })) },
   ];
 
   const sortOptions: CatalogSortOption[] = [
-    { value: "newest", label: "Newest First", key: "newest", direction: "desc" },
-    { value: "name", label: "Name (A–Z)", key: "name" },
-    { value: "stock-low", label: "Stock (Low–High)", key: "stock" },
-    { value: "stock-high", label: "Stock (High–Low)", key: "stock", direction: "desc" },
+    { value: "newest", label: t("sort.newest"), key: "newest", direction: "desc" },
+    { value: "name", label: t("sort.name"), key: "name" },
+    { value: "stock-low", label: t("sort.stockLow"), key: "stock" },
+    { value: "stock-high", label: t("sort.stockHigh"), key: "stock", direction: "desc" },
   ];
+  const strong = (chunks: React.ReactNode) => <span className="font-semibold">{chunks}</span>;
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
-      <PageBreadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Stock & Supplies" }]} />
+      <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("groups.stock") }]} />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Stock & Supplies</h1>
-          <p className="text-sm text-muted-foreground">Track stock on hand, low-stock alerts, and supplier contacts.</p>
+          <h1 className="text-2xl font-semibold">{tNav("groups.stock")}</h1>
+          <p className="text-sm text-muted-foreground">{t("header.description")}</p>
         </div>
         <AddInventoryMenu suppliers={supplierOptions} locations={locations} catalog={catalog} />
       </div>
@@ -179,22 +180,18 @@ export default async function InventoryPage() {
 
       {showCosts && (
       <p data-testid="stock-value" className="text-sm text-muted-foreground">
-        Stock value: <span className="font-semibold text-foreground">{formatRupeesPlain(valuation.totalValue)}</span> (batch cost x quantity left)
-        {valuation.incomplete ? ` · incomplete: ${valuation.itemsWithUnknownCost} ${valuation.itemsWithUnknownCost === 1 ? "item has" : "items have"} stock with no known cost, which is not valued` : ""}
+        {t.rich("value.line", { value: formatRupeesPlain(valuation.totalValue), strong: (chunks) => <span className="font-semibold text-foreground">{chunks}</span> })}
+        {valuation.incomplete ? t("value.incomplete", { count: valuation.itemsWithUnknownCost }) : ""}
       </p>
       )}
 
       {(expiredItems.length > 0 || soonItems.length > 0) && (
         <div role="status" data-testid="expiry-banner" className="flex flex-col gap-1 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
           {expiredItems.length > 0 && (
-            <p>
-              <span className="font-semibold">Expired stock:</span> {expiredItems.join(", ")}. It is not used automatically; open the item&apos;s Batches to see it, or write it off with an adjustment.
-            </p>
+            <p>{t.rich("banner.expired", { items: expiredItems.join(", "), strong })}</p>
           )}
           {soonItems.length > 0 && (
-            <p>
-              <span className="font-semibold">Expiring within 7 days:</span> {soonItems.join(", ")}. Use the batch that expires first.
-            </p>
+            <p>{t.rich("banner.soon", { items: soonItems.join(", "), strong })}</p>
           )}
         </div>
       )}
@@ -202,11 +199,11 @@ export default async function InventoryPage() {
       <CatalogBrowser
         entries={entries}
         addTile={<AddInventoryDialog variant="tile" suppliers={supplierOptions} locations={locations} />}
-        columns={["Item", "Category", "Stock", ...(showCosts ? ["Cost / Unit"] : []), "Storage", "Expiry", "Status", "Actions"]}
+        columns={[t("columns.item"), t("columns.category"), t("columns.stock"), ...(showCosts ? [t("columns.cost")] : []), t("columns.storage"), t("columns.expiry"), t("columns.status"), t("columns.actions")]}
         richList
         gridColumnsClassName={CATALOG_GRID_CLASSNAME}
-        searchPlaceholder="Search inventory…"
-        emptyLabel="No inventory items yet."
+        searchPlaceholder={t("search")}
+        emptyLabel={t("empty")}
         filterOptions={filterOptions}
         sortOptions={sortOptions}
         defaultView="list"

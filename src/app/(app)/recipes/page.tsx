@@ -7,11 +7,12 @@ import { usableQueues } from "@/modules/inventory/batches";
 import { costRecipe } from "@/modules/recipes/recipe-cost-math";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { RecipesBrowser, type RecipeRow } from "./_components/recipes-browser";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Recipes — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("recipes.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 // Every Food Item with its recipe status (AJ, 2026-10-10). Stock needs and the kitchen's stock take are worked out from
 // recipes, so a dish without one is the thing to find and fix; this page is where that is done in one place.

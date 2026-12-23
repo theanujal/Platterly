@@ -2978,5 +2978,181 @@
     "NOT_STARTED": "Not started",
     "IN_PROGRESS": "In progress",
     "DONE": "Done"
+  },
+  "inventory": {
+    "meta": {
+      "list": "Inventory — Caterly"
+    },
+    "header": {
+      "description": "Track stock on hand, low-stock alerts, and supplier contacts."
+    },
+    "status": {
+      "in": "In Stock",
+      "low": "Low Stock",
+      "out": "Out of Stock"
+    },
+    "expiry": {
+      "expired": "Expired stock",
+      "soon": "Expires soon"
+    },
+    "value": {
+      "line": "Stock value: <strong>{value}</strong> (batch cost x quantity left)",
+      "incomplete": " · incomplete: {count, plural, one {# item has} other {# items have}} stock with no known cost, which is not valued"
+    },
+    "banner": {
+      "expired": "<strong>Expired stock:</strong> {items}. It is not used automatically; open the item's Batches to see it, or write it off with an adjustment.",
+      "soon": "<strong>Expiring within 7 days:</strong> {items}. Use the batch that expires first."
+    },
+    "columns": {
+      "item": "Item",
+      "category": "Category",
+      "stock": "Stock",
+      "cost": "Cost / Unit",
+      "storage": "Storage",
+      "expiry": "Expiry",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "sort": {
+      "newest": "Newest First",
+      "name": "Name (A–Z)",
+      "stockLow": "Stock (Low–High)",
+      "stockHigh": "Stock (High–Low)"
+    },
+    "search": "Search inventory…",
+    "empty": "No inventory items yet.",
+    "add": {
+      "button": "Add Item",
+      "tile": "Add New Item",
+      "tileDescription": "Track a new item in stock",
+      "title": "New Inventory Item",
+      "submit": "Create item",
+      "more": "Catalog and import options",
+      "catalog": "Browse ingredient catalog",
+      "import": "Import from Excel / CSV"
+    },
+    "edit": {
+      "title": "Edit Inventory Item",
+      "submit": "Save changes"
+    },
+    "row": {
+      "stock": "Stock In / Out",
+      "stockFor": "Record stock movement for {name}",
+      "batches": "Batches",
+      "batchesFor": "View batches of {name}",
+      "entity": "Item",
+      "deleteDescription": "This inventory item and its stock history will be permanently removed."
+    },
+    "menu": {
+      "edit": "Edit",
+      "editName": "Edit {name}",
+      "editEntity": "Edit {entity}",
+      "delete": "Delete",
+      "deleteName": "Delete {name}",
+      "actionsFor": "Actions for {name}",
+      "deleteTitle": "Delete \"{name}\"?",
+      "deleting": "Deleting…",
+      "ok": "OK",
+      "failed": "That didn't work"
+    },
+    "form": {
+      "image": "Item Image",
+      "name": "Item Name",
+      "category": "Category",
+      "categoryPlaceholder": "Select a category",
+      "description": "Description",
+      "tracksExpiry": "Tracks expiry",
+      "tracksExpiryHint": "When on, every new batch of this item needs an expiry date, and expired stock is never used automatically.",
+      "unit": "Base Stock Unit",
+      "unitPlaceholder": "Select a base stock unit",
+      "lowStock": "Low Stock Alert",
+      "expiry": "Expiry Date",
+      "cost": "Cost Per Unit",
+      "storage": "Default Storage Location",
+      "location": "Location",
+      "allLocations": "All locations (shared)",
+      "supplier": "Supplier",
+      "noSupplier": "No supplier",
+      "errors": {
+        "nameRequired": "Item name is required.",
+        "categoryRequired": "Category is required.",
+        "unitRequired": "Base stock unit is required."
+      }
+    },
+    "import": {
+      "title": "Import Inventory Items",
+      "description": "Add your existing ingredient list from an Excel or CSV file.",
+      "columns": "Columns: <strong>Item Name</strong>, Category, <strong>Unit</strong>, Purchase Price, Opening Stock, Low Stock Alert, Storage Location. Opening Stock is optional: items without it start at zero stock. Names already in your Inventory Items are skipped.",
+      "excel": "Excel template",
+      "csv": "CSV template",
+      "caption": "Excel (.xlsx) or CSV, up to 4MB and 1000 items",
+      "submit": "Import",
+      "done": "Done",
+      "chooseFile": "Choose an Excel or CSV file."
+    },
+    "catalog": {
+      "title": "Platterly Ingredient Catalog",
+      "description": "Common ingredients. Each one you add becomes your own Inventory Item at zero stock, in the unit you choose.",
+      "submit": "{count, plural, =0 {Add selected ingredients} other {Add selected ingredients (#)}}",
+      "done": "Done",
+      "empty": "The ingredient catalog has no items yet.",
+      "search": "Search ingredients…",
+      "searchLabel": "Search ingredients",
+      "all": "All categories",
+      "select": "Select {name}",
+      "unitFor": "Unit for {name}",
+      "added": "Added",
+      "noMatch": "No ingredients match."
+    },
+    "result": {
+      "summary": "{created} added · {skipped} skipped (already in your Inventory Items) · {failed} not added",
+      "hint": "New items start at zero stock unless the file gave an opening stock. Record stock in or out from each item.",
+      "row": "Row {row}: {reason}",
+      "rowNamed": "Row {row} ({name}): {reason}"
+    }
+  },
+  "purchasing": {
+    "meta": {
+      "list": "Purchasing — Caterly",
+      "new": "New Purchase Order — Caterly",
+      "edit": "Edit Purchase Order — Caterly",
+      "order": "Purchase Order — Caterly"
+    }
+  },
+  "recipes": {
+    "meta": {
+      "list": "Recipes — Caterly"
+    }
+  },
+  "inventoryCategory": {
+    "grainsCereals": "Grains & Cereals",
+    "pulsesLentils": "Pulses & Lentils",
+    "flours": "Flours",
+    "spicesMasalas": "Spices & Masalas",
+    "oilsGhee": "Oils & Ghee",
+    "dairy": "Dairy",
+    "vegetables": "Vegetables",
+    "fruits": "Fruits",
+    "meatPoultry": "Meat & Poultry",
+    "seafood": "Seafood",
+    "dryFruitsNuts": "Dry Fruits & Nuts",
+    "sugarSweeteners": "Sugar & Sweeteners",
+    "beverages": "Beverages",
+    "packagingDisposables": "Packaging & Disposables",
+    "cleaningSupplies": "Cleaning Supplies",
+    "fuelGas": "Fuel & Gas",
+    "other": "Other"
+  },
+  "stockUnit": {
+    "kg": "Kilogram (kg)",
+    "g": "Gram (g)",
+    "ltr": "Liter (ltr)",
+    "ml": "Milliliter (ml)",
+    "pcs": "Piece (pcs)",
+    "dozen": "Dozen",
+    "box": "Box",
+    "packet": "Packet",
+    "bag": "Bag",
+    "bottle": "Bottle"
   }
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { BookOpen, ChevronDown, FileSpreadsheet, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -24,34 +25,35 @@ export function AddInventoryMenu({
   const router = useRouter();
   const [open, setOpen] = useState<"item" | "import" | "catalog" | null>(null);
   const close = () => setOpen(null);
+  const t = useTranslations("inventory.add");
 
   return (
     <>
       <div className="inline-flex">
         <Button type="button" className="rounded-r-none" onClick={() => setOpen("item")}>
-          <Plus className="size-4" /> Add Item
+          <Plus className="size-4" /> {t("button")}
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button aria-label="Catalog and import options" className="rounded-l-none border-l border-primary-foreground/30 px-3" />}>
+          <DropdownMenuTrigger render={<Button aria-label={t("more")} className="rounded-l-none border-l border-primary-foreground/30 px-3" />}>
             <ChevronDown />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => setOpen("catalog")}>
-              <BookOpen /> Browse ingredient catalog
+              <BookOpen /> {t("catalog")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setOpen("import")}>
-              <FileSpreadsheet /> Import from Excel / CSV
+              <FileSpreadsheet /> {t("import")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      <FormDrawer open={open === "item"} onOpenChange={(o) => !o && close()} title="New Inventory Item">
+      <FormDrawer open={open === "item"} onOpenChange={(o) => !o && close()} title={t("title")}>
         <InventoryForm
           creating
           suppliers={suppliers}
           locations={locations}
-          submitLabel="Create item"
+          submitLabel={t("submit")}
           onSubmit={createInventoryItemAction}
           onCancel={close}
           onSuccess={() => {

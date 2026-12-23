@@ -8,11 +8,12 @@ import { listInventoryItems } from "@/modules/inventory/inventory";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { PurchaseOrderForm } from "../../_components/purchase-order-form";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Edit Purchase Order — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("purchasing.meta");
+  return { title: t("edit"), robots: { index: false, follow: false } };
+}
 
 export default async function EditPurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

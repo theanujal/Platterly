@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 import { FormDrawer, DrawerForm } from "@/components/catalog/form-drawer";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { UNIT_OPTIONS } from "@/modules/inventory/options";
 import { addIngredientsAction, type BulkActionResult } from "../actions";
 import { BulkResult } from "./bulk-result";
+import { categoryLabel } from "../inventory-labels";
 
 export interface IngredientOption {
   id: string;
@@ -23,10 +25,12 @@ export interface IngredientOption {
   alreadyAdded: boolean;
 }
 
-const UNIT_ITEMS = Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, o.label]));
-
 export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boolean; onClose: () => void; catalog: IngredientOption[] }) {
   const router = useRouter();
+  const t = useTranslations("inventory.catalog");
+  const tUnit = useTranslations("stockUnit");
+  const tCategory = useTranslations("inventoryCategory");
+  const unitItems = Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, tUnit(o.value)]));
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("ALL");
   const [selected, setSelected] = useState<Map<string, string>>(new Map()); // id -> chosen unit
@@ -73,31 +77,31 @@ export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boole
     <FormDrawer
       open={open}
       onOpenChange={(o) => !o && handleClose()}
-      title="Platterly Ingredient Catalog"
-      description="Common ingredients. Each one you add becomes your own Inventory Item at zero stock, in the unit you choose."
+      title={t("title")}
+      description={t("description")}
       size="lg"
     >
       <DrawerForm dirty={selected.size > 0 && !result}
         onSubmit={submit}
         error={error}
         pending={pending}
-        submitLabel={result ? "Done" : `Add selected ingredients${selected.size ? ` (${selected.size})` : ""}`}
+        submitLabel={result ? t("done") : t("submit", { count: selected.size })}
         onCancel={handleClose}
       >
         {result ? (
           <BulkResult result={result} />
         ) : catalog.length === 0 ? (
-          <p className="text-sm text-muted-foreground">The ingredient catalog has no items yet.</p>
+          <p className="text-sm text-muted-foreground">{t("empty")}</p>
         ) : (
           <>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search ingredients…" className="pl-9" aria-label="Search ingredients" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} className="pl-9" aria-label={t("searchLabel")} />
             </div>
             <div className="flex flex-wrap gap-2">
               {["ALL", ...categories].map((c) => (
                 <Button key={c} type="button" size="sm" variant={category === c ? "default" : "outline"} onClick={() => setCategory(c)}>
-                  {c === "ALL" ? "All categories" : c}
+                  {c === "ALL" ? t("all") : categoryLabel(tCategory, c)}
                 </Button>
               ))}
             </div>
@@ -107,7 +111,7 @@ export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boole
                 return (
                   <li key={c.id} className={`flex items-center gap-3 p-3 ${c.alreadyAdded ? "opacity-60" : ""}`}>
                     <Checkbox
-                      aria-label={`Select ${c.name}`}
+                      aria-label={t("select", { name: c.name })}
                       checked={c.alreadyAdded || chosenUnit !== undefined}
                       disabled={c.alreadyAdded}
                       onCheckedChange={() => toggle(c)}
@@ -116,19 +120,19 @@ export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boole
                     <img src={c.image} alt="" loading="lazy" className="aspect-video w-16 shrink-0 rounded-md object-cover" />
                     <span className="flex flex-1 flex-col gap-0.5">
                       <span className="text-sm font-medium">{c.name}</span>
-                      <span className="text-xs text-muted-foreground">{c.categoryName}</span>
+                      <span className="text-xs text-muted-foreground">{categoryLabel(tCategory, c.categoryName)}</span>
                     </span>
                     {c.alreadyAdded ? (
-                      <Badge variant="neutral">Added</Badge>
+                      <Badge variant="neutral">{t("added")}</Badge>
                     ) : (
-                      <Select items={UNIT_ITEMS} value={chosenUnit ?? c.unit} onValueChange={(v) => v && setUnit(c.id, v)} disabled={chosenUnit === undefined}>
-                        <SelectTrigger aria-label={`Unit for ${c.name}`} className="w-36">
+                      <Select items={unitItems} value={chosenUnit ?? c.unit} onValueChange={(v) => v && setUnit(c.id, v)} disabled={chosenUnit === undefined}>
+                        <SelectTrigger aria-label={t("unitFor", { name: c.name })} className="w-36">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {UNIT_OPTIONS.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
-                              {option.label}
+                              {unitItems[option.value]}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -137,7 +141,7 @@ export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boole
                   </li>
                 );
               })}
-              {visible.length === 0 && <li className="p-4 text-sm text-muted-foreground">No ingredients match.</li>}
+              {visible.length === 0 && <li className="p-4 text-sm text-muted-foreground">{t("noMatch")}</li>}
             </ul>
           </>
         )}

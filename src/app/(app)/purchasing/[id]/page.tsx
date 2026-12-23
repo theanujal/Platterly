@@ -16,12 +16,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatRupees } from "@/components/catalog/catalog-display";
 import { PurchaseOrderActions } from "../_components/purchase-order-actions";
 import { dayKeyInZone } from "@/lib/time/date-range";
-import { getTimeZone } from "next-intl/server";
+import { getTimeZone, getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Purchase Order — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("purchasing.meta");
+  return { title: t("order"), robots: { index: false, follow: false } };
+}
 
 const formatDate = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
 

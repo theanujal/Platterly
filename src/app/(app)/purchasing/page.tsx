@@ -15,11 +15,12 @@ import { CatalogBrowser, type CatalogEntry, type CatalogSortOption } from "@/com
 import { CATALOG_GRID_CLASSNAME, CatalogCardBody } from "@/components/catalog/catalog-display";
 import { formatRupees } from "@/components/catalog/catalog-display";
 import type { PurchaseOrderStatus } from "@/generated/prisma/enums";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Purchasing — Caterly",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("purchasing.meta");
+  return { title: t("list"), robots: { index: false, follow: false } };
+}
 
 const STATUSES = Object.keys(PO_STATUS_LABEL) as PurchaseOrderStatus[];
 
