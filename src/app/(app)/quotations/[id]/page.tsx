@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
+import { parseTaxLines } from "@platterly/contract/tax";
+import { taxRows } from "@/modules/orders/order-tax";
+import { orderTaxSetup } from "@/modules/payments/tax-settings";
 import { notFound } from "next/navigation";
 import { requireActiveOrganization, requirePermission, hasPermission, sensitiveAccess } from "@/lib/auth/require-session";
 import { menuOptionsFor } from "@/modules/roles/redact";
@@ -54,6 +57,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
   const showPrices = prices.orderPrices;
   if (!quotation) notFound();
   const t = await getTranslations();
+  const tax = showPrices ? await orderTaxSetup(organizationId, quotation) : undefined;
 
   // The customer link opens the priced quotation, so it is a commercial document: shown only with that right (AJ, 2026-10-17).
   const shareableLink = quotation.status !== "DRAFT" && prices.commercialDocuments ? await getOrIssueQuotationLink(organizationId, id) : null;
@@ -91,6 +95,8 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
     otherCharges: !showPrices ? "0" : quotation.otherChargesMode === "PERCENTAGE" ? quotation.otherChargesRate.toString() : quotation.otherCharges.toString(),
     otherChargesMode: quotation.otherChargesMode,
     customCharges: (!showPrices ? [] : parseCustomCharges(quotation.customCharges)).map((c) => (c.mode === "PERCENTAGE" ? { label: c.label, amount: String(c.rate ?? 0), mode: "PERCENTAGE" as const } : { label: c.label, amount: c.amount.toString(), mode: "FIXED" as const })),
+    tax: tax ? taxRows(parseTaxLines(quotation.taxLines), tax.india) : [],
+    taxOff: quotation.taxOff,
     mealPlanEntries: quotation.mealPlanEntries.map((entry) => ({
       date: toDateInputValue(entry.date),
       mealType: entry.mealType,
@@ -155,6 +161,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
         eventTypes={eventTypes.filter((t) => t.isActive || t.id === quotation.eventTypeId).map((t) => ({ id: t.id, name: t.name }))}
         menus={menuOptionsFor(menus.filter((m) => m.isActive), showPrices)}
         showPrices={showPrices}
+        tax={tax}
         canBypassDateRestriction={canBypassDateRestriction}
       />
     </div>

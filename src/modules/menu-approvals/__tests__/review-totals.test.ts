@@ -36,6 +36,8 @@ describe("reviewTotals", () => {
       customCharges: [{ label: "Service", amount: 233, mode: "PERCENTAGE", rate: 2 }],
       chargesAndDiscount: 59058,
       total: 70708,
+      taxLines: [],
+      taxTotal: 0,
     });
   });
 
@@ -54,5 +56,14 @@ describe("reviewTotals", () => {
     expect(reviewTotals(10000, pct)).toMatchObject({ chargesAndDiscount: 650.5, total: 12300.5 });
     // more meals, bigger percentages
     expect(reviewTotals(20000, pct).total).toBeGreaterThan(reviewTotals(10000, pct).total);
+  });
+
+  it("adds the tax on what is left after the discount and the charges, and leaves the total alone without tax", () => {
+    expect(reviewTotals(16500, { ...base, tax: [{ name: "CGST", rate: 2.5 }, { name: "SGST", rate: 2.5 }] })).toMatchObject({
+      taxLines: [{ name: "CGST", rate: 2.5, amount: 2066 }, { name: "SGST", rate: 2.5, amount: 2066 }],
+      taxTotal: 4132,
+      total: 86772,
+    });
+    expect(reviewTotals(0.1, { ...base, childrenCharge: 0.2, discount: 0, otherCharges: 0, transportationCost: 0, customChargeLines: [], tax: [] }).total).toBe(0.1 + 0.2);
   });
 });

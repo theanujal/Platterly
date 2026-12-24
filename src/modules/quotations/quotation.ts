@@ -12,6 +12,9 @@ import { canonicalUrl } from "@/lib/seo/canonical";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { isQuotationRecallable } from "./quotation-lock";
+import { orderTaxOf } from "@/modules/orders/order-tax";
+import { changedOrderTax, newOrderTax } from "@/modules/payments/tax-settings";
+import { parseTaxLines, type TaxLine } from "@platterly/contract/tax";
 import { parseCustomCharges, type CustomCharge } from "@/modules/orders/custom-charges";
 import {
   resolveCatalogItem,
@@ -75,6 +78,10 @@ export interface QuotationInput {
   otherChargesRate?: number;
   /** Team-added label + amount lines, summed into `total`. */
   customCharges?: CustomCharge[];
+  /** Tax added on top (W6). Left out: a new one gets the kitchen's own, an edit keeps what is stored. */
+  tax?: TaxLine[];
+  /** No tax on this one; its rates are kept. */
+  taxOff?: boolean;
   /** Sync (not blind replace — see replaceQuotationMealPlanEntries) of this Quotation's Meal Planning selections. */
   mealPlanEntries?: MealPlanEntryInput[];
 }
@@ -162,7 +169,7 @@ export async function recalculateQuotationTotals(quotationId: string) {
       ? computeIndividualChildrenCharge(quotation, referenceMenuPrice, quotation.childBelow5Count, quotation.child5To10Count)
       : computeChildrenCharge(quotation.childPricingMenu, quotation.childBelow5Count, quotation.child5To10Count);
   // A percentage is of the subtotal (meals + children); the rupee amount is stored so every other reader keeps using the plain field. Same as recalculateOrderTotals.
-  const { subtotal, discount, otherCharges, transportationCost, customCharges, total } = reviewTotals(mealsSubtotal, {
+  const { subtotal, discount, otherCharges, transportationCost, customCharges, taxLines, taxTotal, total } = reviewTotals(mealsSubtotal, {
     childrenCharge,
     discount: Number(quotation.discount),
     discountMode: quotation.discountMode,
@@ -174,9 +181,12 @@ export async function recalculateQuotationTotals(quotationId: string) {
     transportationMode: quotation.transportationMode,
     transportationRate: Number(quotation.transportationRate),
     customChargeLines: parseCustomCharges(quotation.customCharges),
+    tax: orderTaxOf(quotation),
   });
+  // With the tax off, or on a row from before W6, the stored lines stay as they are.
+  const tax = { taxTotal, ...(taxLines.length > 0 ? { taxLines } : {}) };
 
-  return prisma.quotation.update({ where: { id: quotationId }, data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, total } });
+  return prisma.quotation.update({ where: { id: quotationId }, data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, ...tax, total } });
 }
 
 export async function createQuotation(organizationId: string, input: QuotationInput, actorUserId: string) {
@@ -186,6 +196,7 @@ export async function createQuotation(organizationId: string, input: QuotationIn
   const pricingMethod = input.pricingMethod ?? "STANDARD";
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
   const { currency } = await getKitchenMoney(organizationId);
+  const tax = await newOrderTax(organizationId, { tax: input.tax, taxOff: input.taxOff });
 
   const quotation = await prisma.quotation.create({
     data: {
@@ -223,6 +234,7 @@ export async function createQuotation(organizationId: string, input: QuotationIn
       otherChargesMode: input.otherChargesMode ?? "FIXED",
       otherChargesRate: input.otherChargesRate ?? 0,
       customCharges: parseCustomCharges(input.customCharges),
+      ...tax,
     },
   });
   await replaceQuotationMealPlanEntries(organizationId, quotation.id, input.mealPlanEntries);
@@ -247,6 +259,8 @@ export async function updateQuotation(organizationId: string, id: string, input:
   const orderKind = input.orderKind ?? before.orderKind;
   const pricingMethod = input.pricingMethod ?? before.pricingMethod;
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
+
+  const taxChange = await changedOrderTax(organizationId, before, input);
 
   await prisma.quotation.update({
     where: { id },
@@ -283,6 +297,7 @@ export async function updateQuotation(organizationId: string, id: string, input:
       otherChargesMode: input.otherChargesMode ?? before.otherChargesMode,
       otherChargesRate: input.otherChargesRate ?? before.otherChargesRate,
       ...(input.customCharges ? { customCharges: parseCustomCharges(input.customCharges) } : {}),
+      ...taxChange,
     },
   });
   await replaceQuotationMealPlanEntries(organizationId, id, input.mealPlanEntries);
@@ -618,6 +633,9 @@ export async function convertQuotationToOrder(organizationId: string, quotationI
       otherChargesMode: quotation.otherChargesMode,
       otherChargesRate: Number(quotation.otherChargesRate),
       customCharges: parseCustomCharges(quotation.customCharges),
+      tax: parseTaxLines(quotation.taxLines),
+      taxOff: quotation.taxOff,
+      taxExtra: quotation.taxExtra,
       skipCustomerNotice: true,
       notes: quotation.notes ?? undefined,
       // mealPlanEntries deliberately omitted — createOrder's own

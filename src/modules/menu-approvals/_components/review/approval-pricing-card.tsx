@@ -1,5 +1,6 @@
 "use client";
 
+import { taxLabel, type ChargedTaxLine } from "@platterly/contract/tax";
 import { Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SummaryCard } from "@/app/(app)/orders/_components/order-form-parts";
@@ -11,6 +12,7 @@ export function ApprovalPricingCard({
   extrasAmount,
   childrenCharge,
   chargesAndDiscount,
+  taxLines,
   total,
   sinceLastSent,
   lastSentTotal,
@@ -20,6 +22,8 @@ export function ApprovalPricingCard({
   extrasAmount: number;
   childrenCharge: number;
   chargesAndDiscount: number;
+  /** The tax on top (W6); empty when the order charges none. */
+  taxLines: ChargedTaxLine[];
   total: number;
   /** Total minus the last version sent, or null before the first send. */
   sinceLastSent: number | null;
@@ -37,6 +41,7 @@ export function ApprovalPricingCard({
           { label: t("extras"), amount: extrasAmount },
           { label: t("children"), amount: childrenCharge },
           { label: t("charges"), amount: chargesAndDiscount },
+          ...taxLines.map((line) => ({ label: taxLabel(line), amount: line.amount })),
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>

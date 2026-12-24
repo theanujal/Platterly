@@ -1,3 +1,4 @@
+import { taxOn, type TaxLine } from "@platterly/contract/tax";
 import { percentOf } from "@/modules/orders/amount";
 import { resolveCustomCharges, sumCustomCharges, type CustomCharge } from "@/modules/orders/custom-charges";
 
@@ -14,6 +15,8 @@ export interface ReviewChargeInputs {
   transportationMode: "FIXED" | "PERCENTAGE";
   transportationRate: number;
   customChargeLines: CustomCharge[];
+  /** Charged on top of everything else (W6). */
+  tax?: TaxLine[];
 }
 
 /**
@@ -31,6 +34,7 @@ export function reviewTotals(mealsSubtotal: number, charges: ReviewChargeInputs)
   const customSum = sumCustomCharges(customCharges);
   const chargesAndDiscount = transportationCost + otherCharges + customSum - discount;
   // Summed in the order the saved order always used, so stored totals stay the same to the last float bit.
-  const total = subtotal - discount + transportationCost + otherCharges + customSum;
-  return { subtotal, discount, otherCharges, transportationCost, customCharges, chargesAndDiscount, total };
+  const net = subtotal - discount + transportationCost + otherCharges + customSum;
+  const { lines: taxLines, tax: taxTotal, gross: total } = taxOn(net, charges.tax ?? []);
+  return { subtotal, discount, otherCharges, transportationCost, customCharges, chargesAndDiscount, taxLines, taxTotal, total };
 }

@@ -40,6 +40,9 @@ import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } 
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { useMoney } from "@/lib/money/use-money";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
+import { taxLabel } from "@platterly/contract/tax";
+import { typedTaxLines, type OrderTaxSetup, type TaxRow } from "@/modules/orders/order-tax";
+import { OrderTaxFields } from "@/app/(app)/orders/_components/order-tax-fields";
 import { quotationMissingField } from "@/modules/quotations/required-fields";
 import { formatDateRange } from "@/modules/orders/order-card";
 import { requiredFieldMessage } from "../../orders/_components/required-text";
@@ -131,6 +134,9 @@ export interface QuotationFormValues {
   otherChargesMode: "FIXED" | "PERCENTAGE";
   /** Team-added label + amount lines (amount typed as text, like the other money fields). */
   customCharges: { label: string; amount: string; mode: "FIXED" | "PERCENTAGE" }[];
+  /** Tax added on top (W6); `taxOff` keeps the rates but charges none. */
+  tax: TaxRow[];
+  taxOff: boolean;
   mealPlanEntries: MealSelection[];
 }
 
@@ -163,6 +169,8 @@ export const EMPTY_QUOTATION_VALUES: QuotationFormValues = {
   otherCharges: "0",
   otherChargesMode: "FIXED",
   customCharges: [],
+  tax: [],
+  taxOff: false,
   mealPlanEntries: [],
 };
 
@@ -185,6 +193,8 @@ interface QuotationFormProps {
   canBypassDateRestriction: boolean;
   /** Whether the viewer may see prices (Sensitive data: orderPrices). When false the server sent none; the Pricing tab and totals are not drawn and the server keeps the saved pricing. */
   showPrices?: boolean;
+  /** How this kitchen charges tax. Left out for a person without the order-prices right: the server then keeps the saved tax. */
+  tax?: OrderTaxSetup;
   onSubmit: (formData: FormData) => Promise<ActionResult>;
   onSuccess: () => void;
   submitLabel: string;
@@ -205,12 +215,14 @@ export function QuotationForm({
   cancelHref = "/quotations",
   canBypassDateRestriction,
   showPrices = true,
+  tax,
   onSubmit,
   onSuccess,
   submitLabel,
 }: QuotationFormProps) {
   const [values, setValues] = useState<QuotationFormValues>({
     ...EMPTY_QUOTATION_VALUES,
+    tax: tax?.defaults ?? [],
     ...initialValues,
   });
   // The words the order form already has come from orders.form (Sharath, 2026-12-15, decision 1); the quotation's own from quotations.form.
@@ -342,9 +354,10 @@ export function QuotationForm({
   }
   const individualOn = values.individualPricingEnabled || values.pricingMethod === "INDIVIDUAL";
   const guestsComputed = guestsForPricing;
+  const typedTax = typedTaxLines(values.tax, tax?.india ?? false);
   // The server's own formula (recalculateQuotationTotals): a percentage field holds the rate, a fixed one the rupees.
   const num = (text: string) => Number.parseFloat(text) || 0;
-  const { discount: discountNum, otherCharges: otherChargesNum, transportationCost: transportationCostNum, customCharges: customChargeLines, total } = reviewTotals(pricedMealsAmount, {
+  const { discount: discountNum, otherCharges: otherChargesNum, transportationCost: transportationCostNum, customCharges: customChargeLines, taxLines, total } = reviewTotals(pricedMealsAmount, {
     childrenCharge,
     discount: num(values.discount),
     discountMode: values.discountMode,
@@ -356,6 +369,7 @@ export function QuotationForm({
     transportationMode: values.transportationMode,
     transportationRate: num(values.transportationCost),
     customChargeLines: parseCustomCharges(values.customCharges.map(customChargeInput)),
+    tax: tax?.extra && !values.taxOff ? typedTax : [],
   });
 
   function buildFormData(): FormData {
@@ -391,6 +405,10 @@ export function QuotationForm({
     formData.set("otherChargesMode", values.otherChargesMode);
     formData.set("otherChargesRate", values.otherChargesMode === "PERCENTAGE" ? values.otherCharges || "0" : "0");
     formData.set("customCharges", JSON.stringify(values.customCharges.map((c, i) => ({ ...customChargeInput(c), amount: customChargeLines[i]?.amount ?? 0 }))));
+    if (tax) {
+      formData.set("tax", JSON.stringify(typedTax));
+      formData.set("taxOff", String(values.taxOff));
+    }
     for (const entry of values.mealPlanEntries) {
       formData.append("mealDate", entry.date);
       formData.append("mealType", entry.mealType);
@@ -1049,6 +1067,7 @@ export function QuotationForm({
         </Button>
       )}
     </div>
+    {tax && <OrderTaxFields setup={tax} rows={values.tax} off={values.taxOff} charged={taxLines} onChange={(change) => setValues((prev) => ({ ...prev, ...change }))} />}
     <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 text-accent-foreground">
       <span className="flex flex-col">
         <span className="font-semibold">{t("summary.grandTotal")}</span>
@@ -1073,6 +1092,7 @@ export function QuotationForm({
           { label: t("summary.otherCharges"), amount: otherChargesNum },
           ...customChargeLines,
           { label: t("summary.discount"), amount: discountNum },
+          ...taxLines.map((line) => ({ label: taxLabel(line), amount: line.amount })),
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>

@@ -50,6 +50,8 @@ async function makeOrderWithTotal(total = 10000, gst = false) {
       totalParticipants: 100,
       adultCount: 1, individualPricingEnabled: true,
       mealPlanEntries: [{ date: new Date("2026-12-05"), mealType: "DINNER", price: total }],
+      // GST inside the total: an order from before W6. Orders with GST on top: src/modules/orders/__tests__/order-tax.test.ts.
+      taxExtra: false,
     },
     actor.id,
   );

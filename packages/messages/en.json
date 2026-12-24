@@ -1652,7 +1652,9 @@
       "paymentNotRecorded": "The order was saved, but a payment could not be recorded: {reason} Record it from the order's Pricing & Payment tab.",
       "orderCompleted": "This order is completed, so it can't be changed any more.",
       "orderLocked": "This order has been sent to the kitchen, so it can't be changed any more.",
-      "kitchenStarted": "The kitchen has already started on this order (it was in preparation, or stock was sent to it), so it can't be moved back. Contact the kitchen; a correction after that needs its own approved process."
+      "kitchenStarted": "The kitchen has already started on this order (it was in preparation, or stock was sent to it), so it can't be moved back. Contact the kitchen; a correction after that needs its own approved process.",
+      "tax": "Check the tax: use each tax name once, with a rate from 0 to {max}.",
+      "taxInvoiced": "This order has an invoice, so its tax can't change. Cancel the invoice first."
     },
     "new": {
       "title": "Create Order",
@@ -1887,6 +1889,19 @@
         "record": "Record Payment",
         "recordedOnSave": "Recorded, with receipts, when you save the order.",
         "removeAria": "Remove the {amount} payment"
+      },
+      "tax": {
+        "chargeGst": "Charge GST",
+        "chargeTax": "Charge tax",
+        "onTop": "Added on top of the total.",
+        "none": "No tax is added.",
+        "inside": "GST is already inside this total. Turn this off to leave it out of the invoice.",
+        "edit": "Edit rates",
+        "done": "Done",
+        "tax": "Tax",
+        "secondTax": "Second tax (optional)",
+        "rate": "Rate (%)",
+        "choose": "Choose a tax"
       }
     }
   },

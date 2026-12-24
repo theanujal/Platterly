@@ -7,6 +7,7 @@ import { getActiveApprovalUrl, getApprovalFreshness } from "./approval-link";
 import type { ApprovalSnapshot } from "./approval-snapshot";
 import { menuOptionsFor } from "@/modules/roles/redact";
 import { getOrder } from "@/modules/orders/order";
+import { orderTaxOf } from "@/modules/orders/order-tax";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { listMenus } from "@/modules/menus/menu";
 import { parseCustomCharges, sumCustomCharges } from "@/modules/orders/custom-charges";
@@ -36,7 +37,8 @@ function NO_PRICING(individualPricingEnabled: boolean, menuGuests: number, total
     transportationMode: "FIXED",
     transportationRate: 0,
     customChargeLines: [],
-    saved: { menuAmount: 0, extrasAmount: 0, childrenCharge: 0, chargesAndDiscount: 0, total: 0 },
+    tax: [],
+    saved: { menuAmount: 0, extrasAmount: 0, childrenCharge: 0, chargesAndDiscount: 0, taxLines: [], total: 0 },
   };
 }
 
@@ -174,11 +176,13 @@ export async function loadMenuApprovalReviewData(
       transportationMode: order.transportationMode,
       transportationRate: Number(order.transportationRate),
       customChargeLines: parseCustomCharges(order.customCharges),
+      tax: orderTaxOf(order),
       saved: {
         menuAmount: savedMeals.menuAmount,
         extrasAmount: savedMeals.extrasAmount,
         childrenCharge: Number(order.childrenCharge),
         chargesAndDiscount: Number(order.transportationCost) + Number(order.otherCharges) + savedCustomCharges - Number(order.discount),
+        taxLines: orderTaxOf(order),
         total: Number(order.total),
       },
     },

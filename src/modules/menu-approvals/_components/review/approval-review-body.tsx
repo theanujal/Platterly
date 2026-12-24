@@ -51,6 +51,7 @@ export function ApprovalReviewBody({
         extrasAmount={c.priced.extrasAmount}
         childrenCharge={pricing.childrenCharge}
         chargesAndDiscount={c.chargesAndDiscount}
+        taxLines={c.taxLines}
         total={c.total}
         sinceLastSent={c.sinceLastSent}
         lastSentTotal={c.lastSentTotal}

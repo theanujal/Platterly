@@ -22,6 +22,7 @@ import { getTranslations } from "next-intl/server";
 import { userMessage, ValidationError, type Translate } from "@/lib/errors";
 import { requiredFieldKey } from "../orders/_components/required-text";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
+import { taxFromForm } from "@/modules/orders/order-tax";
 import { syncOrderEvent, type OrderItemCatalogInput, type MealPlanEntryInput } from "@/modules/orders/order";
 import { ensureOrderMenuSelection } from "@/modules/menu-approvals/approval-link";
 import { getMenuPickerData, type MenuPickerData } from "@/modules/menus/menu";
@@ -109,6 +110,7 @@ function buildInput(formData: FormData): QuotationInput {
     otherChargesMode: stringField(formData, "otherChargesMode") === "PERCENTAGE" ? "PERCENTAGE" : "FIXED",
     otherChargesRate: numberField(formData, "otherChargesRate") ?? 0,
     customCharges: parseCustomCharges(stringField(formData, "customCharges")),
+    ...taxFromForm(formData),
     mealPlanEntries: buildMealPlanEntries(formData),
   };
 }

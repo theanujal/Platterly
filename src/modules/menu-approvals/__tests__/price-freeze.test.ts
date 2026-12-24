@@ -104,6 +104,18 @@ describe("priceFieldChanges (pure)", () => {
     expect(priceFieldChanges(nullTypes, { ...base, individualChildBelow5PricingType: "PERCENTAGE" })).toEqual(["individualChildBelow5PricingType"]);
   });
 
+  it("flags a changed tax, not the same lines sent again; an order from before W6 has only its switch", () => {
+    const taxed = { ...stored, taxExtra: true, taxOff: false, taxLines: [{ name: "Sales tax", rate: 8.25, amount: 82.5 }] };
+    expect(priceFieldChanges(taxed, { ...base, tax: [{ name: "Sales tax", rate: 8.25 }], taxOff: false })).toEqual([]);
+    expect(priceFieldChanges(taxed, base)).toEqual([]);
+    expect(priceFieldChanges(taxed, { ...base, tax: [{ name: "Sales tax", rate: 6 }] })).toEqual(["tax"]);
+    expect(priceFieldChanges(taxed, { ...base, tax: [] })).toEqual(["tax"]);
+    expect(priceFieldChanges(taxed, { ...base, taxOff: true })).toEqual(["tax"]);
+    const old = { ...stored, taxExtra: false, taxOff: false, taxLines: [] };
+    expect(priceFieldChanges(old, { ...base, tax: [{ name: "IGST", rate: 5 }], taxOff: false })).toEqual([]);
+    expect(priceFieldChanges(old, { ...base, taxOff: true })).toEqual(["tax"]);
+  });
+
   it("does not flag a field that has nothing to do with the price", () => {
     expect(priceFieldChanges(stored, { ...base, notes: "x", venue: "Hall", kitchenNotes: "y" })).toEqual([]);
   });

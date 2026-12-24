@@ -121,8 +121,9 @@ describe("loadMenuApprovalReviewData", () => {
 
     expect(hidden.showPrices).toBe(false);
     expect(hidden.customPricePerPlate).toBeNull();
-    expect(hidden.pricing.saved).toEqual({ menuAmount: 0, extrasAmount: 0, childrenCharge: 0, chargesAndDiscount: 0, total: 0 });
+    expect(hidden.pricing.saved).toEqual({ menuAmount: 0, extrasAmount: 0, childrenCharge: 0, chargesAndDiscount: 0, taxLines: [], total: 0 });
     expect(hidden.pricing.customChargeLines).toEqual([]);
+    expect(hidden.pricing.tax).toEqual([]);
     expect(hidden.entries.every((e) => e.price === "" && e.items.every((i) => i.unitPrice === 0))).toBe(true);
     expect(hidden.menus.every((m) => m.price === 0 && m.childUnder5Price === null && m.child5To10PriceValue === null)).toBe(true);
     // The frozen versions that were sent carry no total or price either.

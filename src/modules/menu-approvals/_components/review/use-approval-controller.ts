@@ -98,10 +98,11 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
   // Resolved against the draft's subtotal (meals + children) the way the server does it, so a percentage Discount, Extra / Service Cost,
   // Transportation or team line follows the meals. With no unsaved edits the figures are the order's own, so the card always agrees
   // with the order's Pricing & Payment tab.
-  const { chargesAndDiscount: liveChargesAndDiscount, total: liveTotal } = reviewTotals(priced.mealsSubtotal, pricing);
+  const { chargesAndDiscount: liveChargesAndDiscount, taxLines: liveTaxLines, total: liveTotal } = reviewTotals(priced.mealsSubtotal, pricing);
   const showSaved = !dirty;
   const shownPriced = showSaved ? { menuAmount: pricing.saved.menuAmount, extrasAmount: pricing.saved.extrasAmount } : priced;
   const chargesAndDiscount = showSaved ? pricing.saved.chargesAndDiscount : liveChargesAndDiscount;
+  const taxLines = showSaved ? pricing.saved.taxLines : liveTaxLines;
   const total = showSaved ? pricing.saved.total : liveTotal;
   const lastSent = versions.find((v) => !v.superseded) ?? versions[0] ?? null;
   const lastSentTotal = lastSent?.snapshot?.total ?? null;
@@ -251,6 +252,7 @@ export function useApprovalController({ data, actions, navigation }: { data: Men
     versionHasDishIds,
     priced: shownPriced,
     chargesAndDiscount,
+    taxLines,
     total,
     lastSentTotal,
     sinceLastSent,

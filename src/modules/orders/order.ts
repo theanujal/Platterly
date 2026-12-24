@@ -3,6 +3,9 @@ import { reportOrderCounter } from "@/modules/ops-link/billing-profile";
 import { lockAndReadOrder } from "./kitchen-lock";
 import { approvalWhere, outstandingApprovalWhere, type ApprovalFilter } from "./approval-list";
 import { DetailsFrozenError, PriceFrozenError, detailFieldChanges, priceFieldChanges } from "./price-freeze";
+import { orderTaxOf } from "./order-tax";
+import { changedOrderTax, newOrderTax } from "@/modules/payments/tax-settings";
+import type { TaxLine } from "@platterly/contract/tax";
 import { isPriceFrozenStatus } from "@/modules/menu-approvals/approval-stages";
 import { runAfterCommit, type AfterCommit } from "@/lib/after-commit";
 import { validateOrderLike } from "@/lib/validation";
@@ -114,6 +117,12 @@ export interface OrderInput {
   transportationRate?: number;
   /** Team-added label + amount lines, summed into `total`. */
   customCharges?: CustomCharge[];
+  /** Tax added on top (W6). Left out: a new one gets the kitchen's own, an edit keeps what is stored. */
+  tax?: TaxLine[];
+  /** No tax on this one; its rates are kept. */
+  taxOff?: boolean;
+  /** Set only by convertQuotationToOrder: false when the quotation is from before W6, so its order keeps GST inside the total. Never read from a form. */
+  taxExtra?: boolean;
   /** The venue differs by event: one venue per event (meal slot). Left out, the order's venue is not touched. */
   venuePerEvent?: boolean;
   eventVenues?: EventVenueInput[];
@@ -273,8 +282,7 @@ export function usesIndividualChildRates(order: { pricingMethod: PricingMethod; 
  * kinds since the 2026-09-20 redesign — STANDARD prices against
  * `childPricingMenu`+the order's own child counts, INDIVIDUAL uses the flat-
  * or-percentage `individualChild*` overrides); `total` = subtotal - discount
- * + transportationCost + otherCharges (taxes removed from Create Order
- * entirely, 2026-09-20); `balance` = total - advance.
+ * + transportationCost + otherCharges + the tax on top (W6); `balance` = total - advance.
  */
 export async function recalculateOrderTotals(orderId: string, db: Db = prisma) {
   const order = await db.order.findUniqueOrThrow({
@@ -298,7 +306,7 @@ export async function recalculateOrderTotals(orderId: string, db: Db = prisma) {
       ? computeIndividualChildrenCharge(order, referenceMenuPrice, order.childBelow5Count, order.child5To10Count)
       : computeChildrenCharge(order.childPricingMenu, order.childBelow5Count, order.child5To10Count);
   // A percentage is of the subtotal (meals + children); the rupee amount is stored so every other reader keeps using `discount` / `otherCharges`.
-  const { subtotal, discount, otherCharges, transportationCost, customCharges, total } = reviewTotals(mealsSubtotal, {
+  const { subtotal, discount, otherCharges, transportationCost, customCharges, taxLines, taxTotal, total } = reviewTotals(mealsSubtotal, {
     childrenCharge,
     discount: Number(order.discount),
     discountMode: order.discountMode,
@@ -310,19 +318,22 @@ export async function recalculateOrderTotals(orderId: string, db: Db = prisma) {
     transportationMode: order.transportationMode,
     transportationRate: Number(order.transportationRate),
     customChargeLines: parseCustomCharges(order.customCharges),
+    tax: orderTaxOf(order),
   });
+  // With the tax off, or on a row from before W6, the stored lines stay as they are.
+  const tax = { taxTotal, ...(taxLines.length > 0 ? { taxLines } : {}) };
   // Once an order has confirmed payments, they decide advance, balance and payment status (Chunk 14).
   const paid = await db.payment.aggregate({ where: { orderId, status: "CONFIRMED" }, _sum: { amount: true } });
   const confirmedPaid = Number(paid._sum.amount ?? 0);
   if (confirmedPaid > 0) {
     return db.order.update({
       where: { id: orderId },
-      data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, total, advance: confirmedPaid, balance: total - confirmedPaid, paymentStatus: derivePaymentState(total, confirmedPaid) },
+      data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, ...tax, total, advance: confirmedPaid, balance: total - confirmedPaid, paymentStatus: derivePaymentState(total, confirmedPaid) },
     });
   }
   const balance = total - Number(order.advance);
 
-  return db.order.update({ where: { id: orderId }, data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, total, balance } });
+  return db.order.update({ where: { id: orderId }, data: { subtotal, childrenCharge, discount, otherCharges, transportationCost, customCharges, ...tax, total, balance } });
 }
 
 export async function createOrder(organizationId: string, input: OrderInput, actorUserId?: string) {
@@ -332,6 +343,7 @@ export async function createOrder(organizationId: string, input: OrderInput, act
   const orderKind = input.orderKind ?? "SINGLE";
   const pricingMethod = input.pricingMethod ?? "STANDARD";
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
+  const tax = await newOrderTax(organizationId, input);
   const orderNumber = await nextOrderNumber(organizationId);
   const order = await prisma.order.create({
     data: {
@@ -380,6 +392,7 @@ export async function createOrder(organizationId: string, input: OrderInput, act
       transportationRate: input.transportationRate ?? 0,
       otherCharges: input.otherCharges ?? 0,
       customCharges: parseCustomCharges(input.customCharges),
+      ...tax,
       advance: input.advance ?? 0,
       paymentStatus: input.paymentStatus ?? "UNPAID",
       status: input.status ?? "PENDING_REVIEW",
@@ -434,7 +447,15 @@ export async function updateOrderInTransaction(tx: Prisma.TransactionClient, aft
   // The kitchen hand-off and the kitchen's own progress are the only ways into Sent to Kitchen / Completed. A plain save can't write them.
   if (input.status !== undefined && input.status !== before.status && isOrderLocked(input.status)) throw new OrderLockedError();
   const priceFrozen = selections.some((selection) => isPriceFrozenStatus(selection.status));
-  if (priceFrozen && priceFieldChanges(before, input).length > 0) throw new PriceFrozenError();
+  const priceChanges = priceFieldChanges(before, input);
+  if (priceFrozen && priceChanges.length > 0) throw new PriceFrozenError();
+  if (priceChanges.includes("tax")) {
+    // Its invoice is made under the same row lock, so one that lands a moment earlier is seen.
+    await lockOrderRow(tx, organizationId, id);
+    if (await tx.invoice.findFirst({ where: { organizationId, orderId: id, type: "INVOICE", status: { not: "CANCELLED" } }, select: { id: true } })) {
+      throw new ValidationError("This order has an invoice, so its tax can't change. Cancel the invoice first.", { key: "orders.errors.taxInvoiced" });
+    }
+  }
   // The customer, event and venue details are frozen with the price, so the page's read-only cards are enforced here too.
   if (priceFrozen) {
     const storedVenues = input.venuePerEvent && input.eventVenues ? await tx.orderEventVenue.findMany({ where: { orderId: id } }) : [];
@@ -445,6 +466,8 @@ export async function updateOrderInTransaction(tx: Prisma.TransactionClient, aft
   const pricingMethod = input.pricingMethod ?? before.pricingMethod;
   // Meal plan left untouched (the order page shows it read-only; Menu Approvals edits it) keeps the derived child-pricing Menu.
   const childPricingMenuId = input.mealPlanEntries === undefined ? before.childPricingMenuId : deriveStandardChildPricingMenuId(input.mealPlanEntries);
+
+  const taxChange = await changedOrderTax(organizationId, before, input);
 
   await tx.order.update({
     where: { id },
@@ -491,6 +514,7 @@ export async function updateOrderInTransaction(tx: Prisma.TransactionClient, aft
       transportationRate: input.transportationRate ?? before.transportationRate,
       otherCharges: input.otherCharges ?? before.otherCharges,
       ...(input.customCharges ? { customCharges: parseCustomCharges(input.customCharges) } : {}),
+      ...taxChange,
       advance: input.advance ?? before.advance,
       paymentStatus: input.paymentStatus ?? before.paymentStatus,
       status: input.status ?? before.status,

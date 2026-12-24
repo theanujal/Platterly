@@ -50,6 +50,9 @@ import { isKitchenLocked } from "@/modules/orders/order-lock";
 import { isOrderLocked } from "@/modules/orders/order-lock";
 import type { OrderFormValues } from "../_components/order-form";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
+import { parseTaxLines } from "@platterly/contract/tax";
+import { taxRows } from "@/modules/orders/order-tax";
+import { orderTaxSetup } from "@/modules/payments/tax-settings";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { customerHasApproved, derivePaymentState, isPaymentOverdue } from "@/modules/payments/payment-math";
 import type { OrderKind } from "@/generated/prisma/enums";
@@ -156,6 +159,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const stockCost = (await orderStockCostTotals([id])).get(id) ?? { cost: 0, unknownQuantity: 0 };
 
   const showPrices = prices.orderPrices;
+  const tax = showPrices ? await orderTaxSetup(organizationId, order, activeInvoice !== null) : undefined;
   const initialValues: OrderFormValues = {
     customerId: order.customerId,
     eventTypeId: order.eventTypeId ?? "",
@@ -196,6 +200,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     otherCharges: !showPrices ? "0" : order.otherChargesMode === "PERCENTAGE" ? order.otherChargesRate.toString() : order.otherCharges.toString(),
     otherChargesMode: order.otherChargesMode,
     customCharges: (!showPrices ? [] : parseCustomCharges(order.customCharges)).map((c) => (c.mode === "PERCENTAGE" ? { label: c.label, amount: String(c.rate ?? 0), mode: "PERCENTAGE" as const } : { label: c.label, amount: c.amount.toString(), mode: "FIXED" as const })),
+    tax: tax ? taxRows(parseTaxLines(order.taxLines), tax.india) : [],
+    taxOff: order.taxOff,
     venuePerEvent: order.venuePerEvent,
     eventVenues: Object.fromEntries(
       order.eventVenues.map((row) => [
@@ -413,6 +419,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         menus={menuOptionsFor(menus.filter((m) => m.isActive), showPrices)}
         carriedOverItemsSubtotal={showPrices ? order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0) : 0}
         showPrices={showPrices}
+        tax={tax}
         expensesTab={
           canViewExpenses ? (
             <ExpensesCard

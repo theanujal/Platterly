@@ -5,6 +5,7 @@ import { menuOptionsFor } from "@/modules/roles/redact";
 import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
+import { orderTaxSetup } from "@/modules/payments/tax-settings";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { NewOrderClient } from "./_components/new-order-client";
 
@@ -18,11 +19,12 @@ export default async function NewOrderPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["create"] }, organizationId);
   const [t, tNav] = await Promise.all([getTranslations("orders.new"), getTranslations("shell.nav")]);
-  const [customers, eventTypes, menus, showPrices] = await Promise.all([
+  const [customers, eventTypes, menus, showPrices, tax] = await Promise.all([
     listCustomers(organizationId),
     listEventTypes(organizationId),
     listMenus(organizationId),
     canSee("orderPrices", organizationId),
+    orderTaxSetup(organizationId),
   ]);
 
   return (
@@ -41,6 +43,7 @@ export default async function NewOrderPage() {
         eventTypes={eventTypes.filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name }))}
         menus={menuOptionsFor(menus.filter((m) => m.isActive), showPrices)}
         showPrices={showPrices}
+        tax={showPrices ? tax : undefined}
       />
     </div>
   );

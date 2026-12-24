@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import type { OrderTaxSetup } from "@/modules/orders/order-tax";
 import { OrderForm, type OrderFormValues } from "../../_components/order-form";
 import { updateOrderAction, updateOrderAndNotifyAction } from "../../actions";
 
@@ -45,6 +46,7 @@ interface EditOrderClientProps {
   carriedOverItemsSubtotal?: number;
   /** The viewer may see prices (Sensitive data: orderPrices). See OrderForm. */
   showPrices: boolean;
+  tax?: OrderTaxSetup;
 }
 
 export function EditOrderClient({
@@ -55,6 +57,7 @@ export function EditOrderClient({
   menus,
   carriedOverItemsSubtotal,
   showPrices,
+  tax,
   header,
   headerActions,
   sidebarTop,
@@ -101,6 +104,7 @@ export function EditOrderClient({
       menus={menus}
       carriedOverItemsSubtotal={carriedOverItemsSubtotal}
       showPrices={showPrices}
+      tax={tax}
       initialValues={initialValues}
       submitLabel={t("saveChanges")}
       onSubmit={(formData) => updateOrderAction(orderId, formData)}

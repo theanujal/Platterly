@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import type { OrderTaxSetup } from "@/modules/orders/order-tax";
 import { OrderForm } from "../../_components/order-form";
 import { createOrderAction, createOrderAndNotifyAction } from "../../actions";
 
@@ -21,9 +22,10 @@ interface NewOrderClientProps {
   header: React.ReactNode;
   /** The viewer may see prices (Sensitive data: orderPrices). See OrderForm. */
   showPrices: boolean;
+  tax?: OrderTaxSetup;
 }
 
-export function NewOrderClient({ customers, eventTypes, menus, header, showPrices }: NewOrderClientProps) {
+export function NewOrderClient({ customers, eventTypes, menus, header, showPrices, tax }: NewOrderClientProps) {
   const router = useRouter();
   const t = useTranslations("orders.new");
 
@@ -34,6 +36,7 @@ export function NewOrderClient({ customers, eventTypes, menus, header, showPrice
       eventTypes={eventTypes}
       menus={menus}
       showPrices={showPrices}
+      tax={tax}
       submitLabel={t("save")}
       onSubmit={createOrderAction}
       onSubmitAndNotify={createOrderAndNotifyAction}

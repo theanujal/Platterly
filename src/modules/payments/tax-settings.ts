@@ -1,9 +1,11 @@
 import "server-only";
 import { checkTaxId, countryOf } from "@platterly/contract";
-import { parseTaxLines, taxLineError, type TaxLine } from "@platterly/contract/tax";
+import { parseTaxLines, taxLineError, taxNamesFor, MAX_TAX_RATE, type TaxLine } from "@platterly/contract/tax";
 import { prisma } from "@/lib/db";
 import { getSetting, setSetting } from "@/lib/settings/settings";
-import { PaymentSettingsError } from "./payment-settings";
+import { ValidationError } from "@/lib/errors";
+import { gstLines, GST_TYPE_NAMES, isOrderTaxValid, MAX_GST_RATE, taxRows, type OrderTaxSetup } from "@/modules/orders/order-tax";
+import { getGstSettings, PaymentSettingsError } from "./payment-settings";
 
 /** A kitchen's own tax number and rates, outside India (worldwide W6). India keeps `payments.gst` and the GSTIN on the business. */
 const TAX_KEY = "payments.tax";
@@ -30,4 +32,51 @@ export async function saveTaxSettings(organizationId: string, input: TaxSettings
   const problem = taxLineError(lines, country.code);
   if (problem) throw new PaymentSettingsError(problem);
   await setSetting(organizationId, TAX_KEY, { number, lines } satisfies TaxSettings);
+}
+
+/** The tax a new order or quotation starts with: the kitchen's saved lines, or in India its GST when it is shown on invoices. */
+export async function defaultOrderTax(organizationId: string): Promise<TaxLine[]> {
+  const abroad = await getTaxSettings(organizationId);
+  if (abroad) return abroad.lines;
+  const gst = await getGstSettings(organizationId);
+  return gst.showOnInvoices ? gstLines(gst.rate, gst.type) : [];
+}
+
+/** Checks tax lines typed on an order or quotation and returns them as they are stored. */
+async function checkedOrderTax(organizationId: string, lines: TaxLine[]): Promise<TaxLine[]> {
+  const { code } = await countryOfKitchen(organizationId);
+  if (!isOrderTaxValid(lines, code)) {
+    const max = code === "IN" ? MAX_GST_RATE : MAX_TAX_RATE;
+    throw new ValidationError(`Check the tax: use each tax name once, with a rate from 0 to ${max}.`, { key: "orders.errors.tax", params: { max } });
+  }
+  return lines.map(({ name, rate, number }) => ({ name, rate, ...(number ? { number } : {}) }));
+}
+
+type OrderTaxInput = { tax?: TaxLine[]; taxOff?: boolean; taxExtra?: boolean };
+
+/** The tax columns of a new order or quotation. `taxExtra: false` only when it copies a quotation from before W6. */
+export async function newOrderTax(organizationId: string, input: OrderTaxInput) {
+  const taxOff = input.taxOff ?? false;
+  if (input.taxExtra === false) return { taxExtra: false, taxLines: [], taxOff };
+  return { taxExtra: true, taxLines: input.tax ? await checkedOrderTax(organizationId, input.tax) : await defaultOrderTax(organizationId), taxOff };
+}
+
+/** The tax columns a save changes. Lines left out keep the stored ones; an order from before W6 never gets lines. */
+export async function changedOrderTax(organizationId: string, before: { taxExtra: boolean; taxOff: boolean }, input: OrderTaxInput) {
+  return { taxOff: input.taxOff ?? before.taxOff, ...(input.tax && before.taxExtra ? { taxLines: await checkedOrderTax(organizationId, input.tax) } : {}) };
+}
+
+/** What the order and quotation forms need to show the tax. `row` is the saved order or quotation; a new one has none. */
+export async function orderTaxSetup(organizationId: string, row?: { taxExtra: boolean }, invoiced = false): Promise<OrderTaxSetup> {
+  const [country, defaults] = await Promise.all([countryOfKitchen(organizationId), defaultOrderTax(organizationId)]);
+  const india = country.code === "IN";
+  return {
+    india,
+    extra: row?.taxExtra ?? true,
+    invoiced,
+    defaults: taxRows(defaults, india),
+    names: india ? GST_TYPE_NAMES : [...taxNamesFor(country.code).offered],
+    maxLines: india ? 1 : country.tax.maxLines,
+    maxRate: india ? MAX_GST_RATE : MAX_TAX_RATE,
+  };
 }

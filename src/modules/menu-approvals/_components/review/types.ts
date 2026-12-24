@@ -1,3 +1,4 @@
+import type { ChargedTaxLine, TaxLine } from "@platterly/contract/tax";
 import type { CustomCharge } from "@/modules/orders/custom-charges";
 import type { MealSelection, MealTypeValue, MenuOption } from "@/components/catalog/menu-planning-section";
 import type { MenuPickerData } from "@/modules/menus/menu";
@@ -61,8 +62,10 @@ export interface ReviewPricing {
   transportationMode: "FIXED" | "PERCENTAGE";
   transportationRate: number;
   customChargeLines: CustomCharge[];
+  /** The tax on top (W6); empty when the order charges none. */
+  tax: TaxLine[];
   /** The figures the order itself holds, worked out from the saved meals the way the server does. Shown while the draft has no unsaved edits. */
-  saved: { menuAmount: number; extrasAmount: number; childrenCharge: number; chargesAndDiscount: number; total: number };
+  saved: { menuAmount: number; extrasAmount: number; childrenCharge: number; chargesAndDiscount: number; taxLines: ChargedTaxLine[]; total: number };
 }
 
 /**

@@ -2039,9 +2039,8 @@ model Order {
   // `recalculateOrderTotals` (src/modules/orders/order.ts) whenever
   // mealPlanEntries/discount/advance change, not recomputed ad hoc by every
   // reader. `childrenCharge` is the live-recomputed Children Guests &
-  // Pricing contribution folded into `subtotal`. Taxes removed from Create
-  // Order entirely (2026-09-20, AJ's explicit ask) — no replacement field;
-  // GST/tax handling isn't part of this flow.
+  // Pricing contribution folded into `subtotal`. The tax on top (W6)
+  // is `taxLines` / `taxTotal` below, already in `total`.
   subtotal           Decimal    @default(0) @db.Decimal(12, 2)
   childrenCharge     Decimal    @default(0) @db.Decimal(12, 2)
   // "Order Details" section (2026-09-19) — editable pricing add-ons folded
@@ -2059,6 +2058,12 @@ model Order {
   discountRate       Decimal    @default(0) @db.Decimal(7, 3)
   otherChargesMode   AmountMode @default(FIXED)
   otherChargesRate   Decimal    @default(0) @db.Decimal(7, 3)
+  // Tax added on top of the price (worldwide W6). taxLines: [{ "name", "rate", "number"?, "amount" }], as charged; read them through `orderTaxOf`.
+  // taxExtra false = made before W6 (GST is inside the total, no lines). taxOff = no tax on this one; the rates are kept.
+  taxLines           Json       @default("[]")
+  taxExtra           Boolean    @default(false)
+  taxTotal           Decimal    @default(0) @db.Decimal(12, 2)
+  taxOff             Boolean    @default(false)
   total              Decimal    @default(0) @db.Decimal(12, 2)
   advance            Decimal    @default(0) @db.Decimal(12, 2)
   balance            Decimal    @default(0) @db.Decimal(12, 2)
@@ -2298,6 +2303,12 @@ model Quotation {
   discountRate       Decimal    @default(0) @db.Decimal(7, 3)
   // [{ "label": string, "amount": number, "mode"?: "PERCENTAGE", "rate"?: number }], summed into `total` by recalculateQuotationTotals.
   customCharges      Json       @default("[]")
+  // Tax added on top of the price (worldwide W6). taxLines: [{ "name", "rate", "number"?, "amount" }], as charged; read them through `orderTaxOf`.
+  // taxExtra false = made before W6 (GST is inside the total, no lines). taxOff = no tax on this one; the rates are kept.
+  taxLines           Json       @default("[]")
+  taxExtra           Boolean    @default(false)
+  taxTotal           Decimal    @default(0) @db.Decimal(12, 2)
+  taxOff             Boolean    @default(false)
   total             Decimal @default(0) @db.Decimal(12, 2)
   // The kitchen's currency when the quotation was made (W4); the amounts above are in it.
   currency          String  @default("INR")

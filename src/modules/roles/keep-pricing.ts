@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { parseTaxLines } from "@platterly/contract/tax";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
 import type { OrderInput } from "@/modules/orders/order";
 
@@ -29,9 +30,11 @@ export type SavedPricing = Pick<
   | "otherChargesMode"
   | "otherChargesRate"
   | "customCharges"
+  | "tax"
+  | "taxOff"
 >;
 
-/** The pricing a brand-new order starts with when its creator cannot set prices: the menu's own prices, no discount, no extra charges. */
+/** The pricing a brand-new order starts with when its creator cannot set prices: the menu's own prices, no discount, no extra charges, and the kitchen's own tax. */
 export const DEFAULT_PRICING: SavedPricing = {
   pricingMethod: "STANDARD",
   individualChildBelow5Rate: null,
@@ -49,6 +52,8 @@ export const DEFAULT_PRICING: SavedPricing = {
   otherChargesMode: "FIXED",
   otherChargesRate: 0,
   customCharges: [],
+  tax: undefined,
+  taxOff: false,
 };
 
 const asNumber = (value: unknown) => (value === null || value === undefined ? null : Number(value));
@@ -73,6 +78,8 @@ export async function savedPricing(organizationId: string, orderId: string): Pro
     otherChargesMode: order.otherChargesMode,
     otherChargesRate: Number(order.otherChargesRate),
     customCharges: parseCustomCharges(order.customCharges),
+    tax: parseTaxLines(order.taxLines),
+    taxOff: order.taxOff,
   };
 }
 
@@ -109,6 +116,8 @@ export async function savedQuotationPricing(organizationId: string, quotationId:
     otherChargesMode: q.otherChargesMode,
     otherChargesRate: Number(q.otherChargesRate),
     customCharges: parseCustomCharges(q.customCharges),
+    tax: parseTaxLines(q.taxLines),
+    taxOff: q.taxOff,
   };
 }
 

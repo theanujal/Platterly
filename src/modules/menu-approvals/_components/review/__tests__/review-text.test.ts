@@ -81,7 +81,7 @@ describe("menu approval review text (L2 area 4, Task 3)", () => {
 
   it("keeps the pricing card's English exactly", () => {
     const card = (sinceLastSent: number | null, dirty = false) =>
-      text(render(h(ApprovalPricingCard, { menuAmount: 8000, extrasAmount: 1000, childrenCharge: 500, chargesAndDiscount: 2000, total: 11500, sinceLastSent, lastSentTotal: 10000, dirty })));
+      text(render(h(ApprovalPricingCard, { menuAmount: 8000, extrasAmount: 1000, childrenCharge: 500, chargesAndDiscount: 2000, taxLines: [], total: 11500, sinceLastSent, lastSentTotal: 10000, dirty })));
     const same = card(0, true);
     expect(same).toContain("Pricing Summary Live totals for this menu.");
     expect(same).toContain("Menu Amount ₹8,000.00 Extras & Add-ons ₹1,000.00 Children Charges ₹500.00 Charges & Discount ₹2,000.00 Grand Total ₹11,500.00");

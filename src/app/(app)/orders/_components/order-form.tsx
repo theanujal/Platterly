@@ -42,6 +42,9 @@ import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } 
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { useMoney } from "@/lib/money/use-money";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
+import { taxLabel } from "@platterly/contract/tax";
+import { typedTaxLines, type OrderTaxSetup, type TaxRow } from "@/modules/orders/order-tax";
+import { OrderTaxFields } from "./order-tax-fields";
 import { orderBlockingField } from "@/modules/orders/required-fields";
 import { formatDateRange } from "@/modules/orders/order-card";
 import { ApprovalSidebarSlotProvider } from "@/modules/menu-approvals/_components/review/sidebar-slot";
@@ -118,6 +121,9 @@ export interface OrderFormValues {
   otherChargesMode: "FIXED" | "PERCENTAGE";
   /** Team-added label + amount lines (amount typed as text, like the other money fields). */
   customCharges: { label: string; amount: string; mode: "FIXED" | "PERCENTAGE" }[];
+  /** Tax added on top (W6); `taxOff` keeps the rates but charges none. */
+  tax: TaxRow[];
+  taxOff: boolean;
   /** The venue differs by event (a Multi Order): one venue per event, keyed "YYYY-MM-DD-MEALTYPE". Otherwise the order's own venue fields above are the venue for all. */
   venuePerEvent: boolean;
   eventVenues: Record<string, EventVenueValues>;
@@ -168,6 +174,8 @@ export const EMPTY_ORDER_VALUES: OrderFormValues = {
   otherCharges: "0",
   otherChargesMode: "FIXED",
   customCharges: [],
+  tax: [],
+  taxOff: false,
   venuePerEvent: false,
   eventVenues: {},
   status: "PENDING_REVIEW",
@@ -250,6 +258,8 @@ interface OrderFormProps {
    * form sends (updateOrderAction), so the total is still worked out, on the server only.
    */
   showPrices?: boolean;
+  /** How this kitchen charges tax. Left out for a person without the order-prices right: the server then keeps the saved tax. */
+  tax?: OrderTaxSetup;
   onSubmit: (formData: FormData) => Promise<ActionResult>;
   onSuccess: () => void;
   submitLabel: string;
@@ -283,6 +293,7 @@ export function OrderForm({
   cancelHref = "/orders",
   carriedOverItemsSubtotal = 0,
   showPrices = true,
+  tax,
   onSubmit,
   onSuccess,
   submitLabel,
@@ -302,7 +313,7 @@ export function OrderForm({
     setSeenInitialTab(initialTab);
     if (initialTab) setActiveTab(tabFor(initialTab) ?? "details");
   }
-  const [values, setValues] = useState<OrderFormValues>({ ...EMPTY_ORDER_VALUES, ...initialValues });
+  const [values, setValues] = useState<OrderFormValues>({ ...EMPTY_ORDER_VALUES, tax: tax?.defaults ?? [], ...initialValues });
   const t = useTranslations("orders.form");
   const tAll = useTranslations();
   const tCommon = useTranslations("common");
@@ -541,9 +552,10 @@ export function OrderForm({
   }
   const individualOn = values.individualPricingEnabled || values.pricingMethod === "INDIVIDUAL";
   const guestsComputed = (Number(values.adultCount) || 0) + (Number(values.childBelow5Count) || 0) + (Number(values.child5To10Count) || 0);
+  const typedTax = typedTaxLines(values.tax, tax?.india ?? false);
   // The server's own formula (recalculateOrderTotals): a percentage field holds the rate, a fixed one the rupees.
   const num = (text: string) => Number.parseFloat(text) || 0;
-  const { discount: discountNum, otherCharges: otherChargesNum, transportationCost: transportationCostNum, customCharges: customChargeLines, total } = reviewTotals(pricedMealsAmount, {
+  const { discount: discountNum, otherCharges: otherChargesNum, transportationCost: transportationCostNum, customCharges: customChargeLines, taxLines, total } = reviewTotals(pricedMealsAmount, {
     childrenCharge,
     discount: num(values.discount),
     discountMode: values.discountMode,
@@ -555,6 +567,7 @@ export function OrderForm({
     transportationMode: values.transportationMode,
     transportationRate: num(values.transportationCost),
     customChargeLines: parseCustomCharges(values.customCharges.map(customChargeInput)),
+    tax: tax?.extra && !values.taxOff ? typedTax : [],
   });
   const perHead = (charge: number, count: number) => t("summary.perHead", { count, amount: money(count > 0 ? charge / count : 0) });
   const priceLines: OrderPriceLine[] = [
@@ -566,6 +579,7 @@ export function OrderForm({
     ...(otherChargesNum > 0 ? [{ label: t("summary.otherCharges"), detail: values.otherChargesMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.otherCharges }) : undefined, amount: otherChargesNum, icon: "other" as const }] : []),
     ...customChargeLines.map((c) => ({ label: c.label, detail: c.mode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: String(c.rate) }) : undefined, amount: c.amount })),
     ...(discountNum > 0 ? [{ label: t("summary.discount"), detail: values.discountMode === "PERCENTAGE" ? t("summary.percentOfSubtotal", { percent: values.discount }) : undefined, amount: discountNum, negative: true, icon: "discount" as const }] : []),
+    ...taxLines.map((line) => ({ label: taxLabel(line), amount: line.amount })),
   ];
 
   function buildFormData(): FormData {
@@ -614,6 +628,10 @@ export function OrderForm({
     formData.set("otherChargesMode", values.otherChargesMode);
     formData.set("otherChargesRate", values.otherChargesMode === "PERCENTAGE" ? values.otherCharges || "0" : "0");
     formData.set("customCharges", JSON.stringify(values.customCharges.map((c, i) => ({ ...customChargeInput(c), amount: customChargeLines[i]?.amount ?? 0 }))));
+    if (tax) {
+      formData.set("tax", JSON.stringify(typedTax));
+      formData.set("taxOff", String(values.taxOff));
+    }
     // One venue for the whole order, or (a Multi Order that says it differs) one per event.
     formData.set("venuePerEvent", String(perEvent));
     if (perEvent) formData.set("eventVenues", JSON.stringify(eventSlots.map((slot) => ({ key: slot.key, details: eventVenueToInput(venueOf(slot.key)) }))));
@@ -1573,6 +1591,7 @@ export function OrderForm({
         </Button>
       )}
     </div>
+    {tax && <OrderTaxFields setup={tax} rows={values.tax} off={values.taxOff} charged={taxLines} onChange={(change) => setValues((prev) => ({ ...prev, ...change }))} />}
     <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 text-accent-foreground">
       <span className="flex flex-col">
         <span className="font-semibold">{t("summary.grandTotal")}</span>
@@ -1642,6 +1661,7 @@ export function OrderForm({
           { label: t("summary.otherCharges"), amount: otherChargesNum },
           ...customChargeLines,
           { label: t("summary.discount"), amount: discountNum },
+          ...taxLines.map((line) => ({ label: taxLabel(line), amount: line.amount })),
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>

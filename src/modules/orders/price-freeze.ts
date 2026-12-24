@@ -1,5 +1,7 @@
 import { ValidationError } from "@/lib/errors";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
+import { parseTaxLines } from "@platterly/contract/tax";
+import { sameTax } from "@/modules/orders/order-tax";
 import { PRICE_FROZEN_MESSAGE } from "@/modules/menu-approvals/approval-stages";
 import type { OrderInput } from "@/modules/orders/order";
 
@@ -36,6 +38,9 @@ type Stored = {
   transportationMode?: string;
   transportationRate?: unknown;
   customCharges: unknown;
+  taxLines?: unknown;
+  taxExtra?: boolean;
+  taxOff?: boolean;
 };
 
 const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
@@ -116,6 +121,9 @@ export function priceFieldChanges(before: Stored, input: OrderInput): string[] {
     }
   }
   if (input.customCharges !== undefined && customLines(before.customCharges) !== customLines(input.customCharges)) changed.push("customCharges");
+  // An order from before W6 never gets tax lines, so only its switch can change.
+  const linesChanged = before.taxExtra === true && input.tax !== undefined && !sameTax(parseTaxLines(before.taxLines), input.tax);
+  if (linesChanged || (input.taxOff !== undefined && input.taxOff !== (before.taxOff ?? false))) changed.push("tax");
   return changed;
 }
 

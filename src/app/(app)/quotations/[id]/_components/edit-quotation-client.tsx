@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import type { OrderTaxSetup } from "@/modules/orders/order-tax";
 import { QuotationForm, type QuotationFormValues } from "../../_components/quotation-form";
 import { updateQuotationAction } from "../../actions";
 import type { QuotationStatus } from "@/generated/prisma/enums";
@@ -26,6 +27,7 @@ interface EditQuotationClientProps {
   canBypassDateRestriction: boolean;
   /** Whether the viewer may see prices (Sensitive data: orderPrices). */
   showPrices: boolean;
+  tax?: OrderTaxSetup;
   header: React.ReactNode;
   headerActions?: React.ReactNode;
   beforeContent?: React.ReactNode;
@@ -41,6 +43,7 @@ export function EditQuotationClient({
   menus,
   canBypassDateRestriction,
   showPrices,
+  tax,
   header,
   headerActions,
   beforeContent,
@@ -58,6 +61,7 @@ export function EditQuotationClient({
       menus={menus}
       canBypassDateRestriction={canBypassDateRestriction}
       showPrices={showPrices}
+      tax={tax}
       initialValues={initialValues}
       status={status}
       quotationId={quotationId}

@@ -4,6 +4,7 @@ import { menuOptionsFor } from "@/modules/roles/redact";
 import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
+import { orderTaxSetup } from "@/modules/payments/tax-settings";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { NewQuotationClient } from "./_components/new-quotation-client";
 import { getTranslations } from "next-intl/server";
@@ -17,12 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewQuotationPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ quotations: ["create"] }, organizationId);
-  const [customers, eventTypes, menus, canBypassDateRestriction, showPrices] = await Promise.all([
+  const [customers, eventTypes, menus, canBypassDateRestriction, showPrices, tax] = await Promise.all([
     listCustomers(organizationId),
     listEventTypes(organizationId),
     listMenus(organizationId),
     hasPermission({ orders: ["bypass_date_restriction"] }, organizationId),
     canSee("orderPrices", organizationId),
+    orderTaxSetup(organizationId),
   ]);
   const t = await getTranslations("quotations");
 
@@ -42,6 +44,7 @@ export default async function NewQuotationPage() {
         eventTypes={eventTypes.filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name }))}
         menus={menuOptionsFor(menus.filter((m) => m.isActive), showPrices)}
         showPrices={showPrices}
+        tax={showPrices ? tax : undefined}
         canBypassDateRestriction={canBypassDateRestriction}
       />
     </div>

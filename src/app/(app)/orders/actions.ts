@@ -19,6 +19,7 @@ import {
   type MealPlanEntryInput,
 } from "@/modules/orders/order";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
+import { taxFromForm } from "@/modules/orders/order-tax";
 import type { EventVenueInput } from "@/modules/orders/event-venues";
 import { orderBlockingField, orderMissingMessage } from "@/modules/orders/required-fields";
 import { ensureOrderMenuSelection } from "@/modules/menu-approvals/approval-link";
@@ -149,6 +150,7 @@ function buildInput(formData: FormData): OrderInput {
     transportationMode: stringField(formData, "transportationMode") === "PERCENTAGE" ? "PERCENTAGE" : "FIXED",
     transportationRate: numberField(formData, "transportationRate") ?? 0,
     customCharges: parseCustomCharges(stringField(formData, "customCharges")),
+    ...taxFromForm(formData),
     ...(formData.has("venuePerEvent") ? { venuePerEvent: formData.get("venuePerEvent") === "true", eventVenues: parseEventVenues(stringField(formData, "eventVenues")) } : {}),
     advance: numberField(formData, "advance") ?? 0,
     paymentStatus: stringField(formData, "paymentStatus") as OrderPaymentStatus | undefined,

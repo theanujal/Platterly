@@ -21,7 +21,7 @@ import { countryOf, type CountryCode } from "./country";
 export type TaxLine = { name: string; rate: number; number?: string };
 export type ChargedTaxLine = TaxLine & { amount: number };
 
-const MAX_RATE = 30;
+export const MAX_TAX_RATE = 30;
 const MAX_NUMBER_LENGTH = 30;
 
 /**
@@ -65,7 +65,7 @@ export function taxLineError(lines: TaxLine[], code: CountryCode): string | null
   const { offered } = taxNamesFor(code);
   if (lines.some((line) => !offered.includes(line.name))) return "Choose a tax name from the list.";
   if (new Set(lines.map((line) => line.name)).size < lines.length) return "Each tax can be added only once.";
-  if (lines.some(({ rate }) => !(rate >= 0 && rate <= MAX_RATE) || Math.abs(rate * 1000 - Math.round(rate * 1000)) > 1e-6)) return `A tax rate must be from 0 to ${MAX_RATE}, with up to 3 decimals.`;
+  if (lines.some(({ rate }) => !(rate >= 0 && rate <= MAX_TAX_RATE) || Math.abs(rate * 1000 - Math.round(rate * 1000)) > 1e-6)) return `A tax rate must be from 0 to ${MAX_TAX_RATE}, with up to 3 decimals.`;
   if (lines.some((line) => (line.number?.length ?? 0) > MAX_NUMBER_LENGTH)) return `A registration number can have up to ${MAX_NUMBER_LENGTH} characters.`;
   return null;
 }
