@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
+import { useMoney } from "@/lib/money/use-money";
 import { DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { cancelPurchaseOrderAction, deletePurchaseOrderAction, markOrderedAction, receiveStockAction, type ActionResult } from "../actions";
 
@@ -254,6 +255,7 @@ const EMPTY_LINE: LineValues = { quantity: "", unitCost: "", costNote: "", expir
 
 function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: string; number: string; lines: ReceiveLine[]; orderPlacedOn: string; onClose: () => void }) {
   const t = useTranslations("purchasing.receive");
+  const { symbol } = useMoney();
   const tPurchasing = useTranslations("purchasing");
   const router = useRouter();
   const today = useKitchenToday();
@@ -373,7 +375,7 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
               <p className="text-sm font-medium">
                 {l.name}{" "}
                 <span className="font-normal text-muted-foreground">
-                  {l.lastCost !== null ? t("remainingCost", { remaining: String(l.remaining), unit: l.unit, cost: String(l.lastCost) }) : t("remaining", { remaining: String(l.remaining), unit: l.unit })}
+                  {l.lastCost !== null ? t("remainingCost", { remaining: String(l.remaining), unit: l.unit, cost: String(l.lastCost), symbol }) : t("remaining", { remaining: String(l.remaining), unit: l.unit })}
                 </span>
               </p>
               <div className="grid gap-3 sm:grid-cols-4">
@@ -390,7 +392,7 @@ function ReceiveDrawer({ id, number, lines, orderPlacedOn, onClose }: { id: stri
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`cost-${l.itemId}`}>{t("unitCost", { unit: l.unit })}</Label>
+                  <Label htmlFor={`cost-${l.itemId}`}>{t("unitCost", { unit: l.unit, symbol })}</Label>
                   <Input
                     id={`cost-${l.itemId}`}
                     aria-label={t("unitCostFor", { name: l.name })}

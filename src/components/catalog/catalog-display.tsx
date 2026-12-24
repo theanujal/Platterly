@@ -128,7 +128,3 @@ export function FoodTypeTag({ nonVeg, onImage = false }: { nonVeg: boolean; onIm
     </Badge>
   );
 }
-
-export function formatRupees(amount: number): string {
-  return `₹${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}

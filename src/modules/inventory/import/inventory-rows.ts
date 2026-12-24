@@ -49,7 +49,7 @@ const MAX_COST = 99_999_999.99; // Decimal(10,2)
 const MAX_STOCK = 1_000_000_000; // the limit createInventoryItem enforces for opening stock
 
 function parseNumber(text: string, label: string, max: number): { value?: number; error?: string } {
-  const t = text.replace(/[₹,\s]/g, "");
+  const t = text.replace(/CA\$|A\$|[₹$£,\s]/g, "");
   if (t === "") return {};
   const value = Number(t);
   if (!Number.isFinite(value) || value < 0) return { error: `${label} must be a number, zero or more.` };

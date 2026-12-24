@@ -27,6 +27,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     orderedAt: po.orderedAt,
     expectedDate: po.expectedDate,
     notes: po.notes,
+    currency: po.currency,
     supplier,
     lines: po.items.map((i) => ({ name: i.inventory.name, unit: i.inventory.unit, quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: showCosts ? Number(i.unitCost) : 0 })),
   }, await getTenantTimeZone(organizationId));

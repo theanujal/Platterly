@@ -2,7 +2,7 @@ import "server-only";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { PO_STATUS_LABEL, orderedValue } from "./po-math";
-import { inrPdf } from "@/modules/invoices/invoice-format";
+import { currencyOf, moneyFor, moneyPdf } from "@platterly/contract/money";
 import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 
 /**
@@ -18,6 +18,8 @@ export interface PoPdfSource {
   orderedAt: Date | null;
   expectedDate: Date | null;
   notes: string | null;
+  /** The currency the order was raised in (W4); missing reads INR. */
+  currency?: string;
   supplier: { name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null; gstin: string | null };
   lines: { name: string; unit: string; quantity: number; receivedQuantity: number; unitCost: number }[];
 }
@@ -48,6 +50,8 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const pricing = poPricing(po.lines);
+  const km = moneyFor(currencyOf(po.currency));
+  const price = (n: number) => moneyPdf(n, km.currency, km.locale);
   const showReceived = po.status === "PARTIALLY_RECEIVED" || po.status === "RECEIVED";
   let y = 50;
   const ensure = (needed: number) => {
@@ -111,7 +115,7 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
       l.name,
       quantity(l.quantity, l.unit),
       ...(showReceived ? [quantity(l.receivedQuantity, l.unit)] : []),
-      ...(pricing.anyPriced ? (l.unitCost > 0 ? [inrPdf(l.unitCost), inrPdf(l.quantity * l.unitCost)] : ["Not priced", "Not priced"]) : []),
+      ...(pricing.anyPriced ? (l.unitCost > 0 ? [price(l.unitCost), price(l.quantity * l.unitCost)] : ["Not priced", "Not priced"]) : []),
     ]),
     styles: { font: "helvetica", fontSize: 10, cellPadding: 6, textColor: TEXT, lineColor: BORDER, lineWidth: 0.5, overflow: "linebreak" },
     headStyles: { fillColor: BAR, textColor: TEXT, fontStyle: "bold" },
@@ -135,7 +139,7 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
   if (pricing.total !== null) {
     doc.setFont("helvetica", "bold").setFontSize(12);
     color(TEXT);
-    doc.text(`Order total: ${inrPdf(pricing.total)}`, RIGHT, y, { align: "right" });
+    doc.text(`Order total: ${price(pricing.total)}`, RIGHT, y, { align: "right" });
     y += 18;
   } else {
     doc.setFont("helvetica", "italic").setFontSize(9);

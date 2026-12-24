@@ -8,7 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ActiveBadge, formatRupees } from "@/components/catalog/catalog-display";
+import { ActiveBadge } from "@/components/catalog/catalog-display";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { docMoney, formatFor } from "@/lib/money/format";
 import { getSupplierBalance, listSupplierPayments } from "@/modules/purchasing/supplier-payment";
 import { listPurchaseOrders } from "@/modules/purchasing/purchase-order";
 import { orderedValue, PO_STATUS_LABEL, PO_STATUS_TONE } from "@/modules/purchasing/po-math";
@@ -37,6 +39,8 @@ export default async function SupplierProfilePage({ params }: { params: Promise<
     hasPermission({ inventory: ["delete"] }, organizationId),
   ]);
 
+  const { money } = formatFor(await getKitchenMoney(organizationId));
+
   const details = [
     ["Contact person", supplier.contactPerson],
     ["Phone", supplier.phone],
@@ -53,9 +57,9 @@ export default async function SupplierProfilePage({ params }: { params: Promise<
           <h1 className="text-2xl font-semibold">{supplier.name}</h1>
           {showCosts && (
             <>
-              <p className="text-sm text-muted-foreground">Total spent: {formatRupees(totalSpend)}</p>
+              <p className="text-sm text-muted-foreground">Total spent: {money(totalSpend)}</p>
               <p className="text-sm text-muted-foreground">
-                Outstanding balance: <span className="font-semibold text-foreground" data-testid="supplier-outstanding">{formatRupees(balance.outstanding)}</span> (received {formatRupees(balance.received)}, paid {formatRupees(balance.paid)})
+                Outstanding balance: <span className="font-semibold text-foreground" data-testid="supplier-outstanding">{money(balance.outstanding)}</span> (received {money(balance.received)}, paid {money(balance.paid)})
               </p>
             </>
           )}
@@ -107,7 +111,7 @@ export default async function SupplierProfilePage({ params }: { params: Promise<
                     <TableCell>
                       {Number(item.stockCount)} {item.unit}
                     </TableCell>
-                    {showCosts && <TableCell>{item.costPerUnit !== null ? `₹${Number(item.costPerUnit).toFixed(2)}` : "—"}</TableCell>}
+                    {showCosts && <TableCell>{item.costPerUnit !== null ? money(Number(item.costPerUnit)) : "—"}</TableCell>}
                   </TableRow>
                 ))}
               </TableBody>
@@ -143,7 +147,7 @@ export default async function SupplierProfilePage({ params }: { params: Promise<
                     <TableCell>
                       <Badge variant={PO_STATUS_TONE[po.status]}>{PO_STATUS_LABEL[po.status]}</Badge>
                     </TableCell>
-                    {showCosts && <TableCell className="text-right">{formatRupees(orderedValue(po.items.map((i) => ({ quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: Number(i.unitCost) }))))}</TableCell>}
+                    {showCosts && <TableCell className="text-right">{docMoney(po.currency)(orderedValue(po.items.map((i) => ({ quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: Number(i.unitCost) }))))}</TableCell>}
                   </TableRow>
                 ))}
               </TableBody>
@@ -189,7 +193,7 @@ export default async function SupplierProfilePage({ params }: { params: Promise<
                       <Badge variant="outline">{EXPENSE_CATEGORY_LABEL[e.category]}</Badge>
                     </TableCell>
                     <TableCell>{e.orderId ? <Link href={`/orders/${e.orderId}`} className="hover:underline">Order</Link> : "Company"}</TableCell>
-                    <TableCell className="text-right font-medium">{formatRupees(Number(e.amount))}</TableCell>
+                    <TableCell className="text-right font-medium">{money(Number(e.amount))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

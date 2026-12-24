@@ -49,6 +49,13 @@ describe("parseInventoryRows", () => {
     expect(errors.map((e) => e.row)).toEqual([4, 5, 6, 7, 8]);
   });
 
+  it("reads costs written with any of the five currencies (W4)", () => {
+    const costs = ["CA$12.50", "A$ 9", "£1,200", "$1,200.00", "₹1,200"];
+    const { rows, errors } = parseInventoryRows([TEMPLATE_COLUMNS, ...costs.map((cost, i) => [`Item ${i}`, "Dairy", "kg", cost, "", "", ""])]);
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => r.costPerUnit)).toEqual([12.5, 9, 1200, 1200, 1200]);
+  });
+
   it("rejects numbers too large for the database columns", () => {
     const { rows, errors } = parseInventoryRows([TEMPLATE_COLUMNS, ["Rice", "Dairy", "kg", "999999999999", "", "", ""]]);
     expect(rows).toEqual([]);

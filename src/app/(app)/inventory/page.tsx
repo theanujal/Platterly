@@ -24,6 +24,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { intlLocale } from "@/lib/format/locale";
 import type { Locale } from "@platterly/messages";
 import { categoryLabel } from "./inventory-labels";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("inventory.meta");
@@ -46,8 +48,6 @@ function toDateInputValue(date: Date | null) {
 
 const formatDate = (date: Date, locale: Locale) => dateOnly(date, intlLocale(locale));
 
-const formatRupeesPlain = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 export default async function InventoryPage() {
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ inventory: ["view"] }, organizationId);
@@ -66,6 +66,7 @@ export default async function InventoryPage() {
   const locationName = new Map(allLocations.map((l) => [l.id, l.name]));
   const [t, tCategory, tNav, locale] = await Promise.all([getTranslations("inventory"), getTranslations("inventoryCategory"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
   const category = (stored: string) => categoryLabel(tCategory, stored);
+  const { money } = formatFor(await getKitchenMoney(organizationId));
 
   const entries: CatalogEntry[] = items.map((item) => {
     const stock = Number(item.stockCount);
@@ -130,7 +131,7 @@ export default async function InventoryPage() {
           <TableCell className="px-3 py-3 text-sm font-semibold">
             {stock} {item.unit}
           </TableCell>
-          {showCosts && <TableCell className="px-3 py-3 text-sm">{item.costPerUnit !== null ? `₹${Number(item.costPerUnit).toFixed(2)}` : "—"}</TableCell>}
+          {showCosts && <TableCell className="px-3 py-3 text-sm">{item.costPerUnit !== null ? money(Number(item.costPerUnit)) : "—"}</TableCell>}
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{[item.kitchenId ? locationName.get(item.kitchenId) : null, item.storageLocation].filter(Boolean).join(" · ") || "—"}</TableCell>
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{expiry.get(item.id)?.earliest ? formatDate(expiry.get(item.id)!.earliest!, locale) : "—"}</TableCell>
           <TableCell className="px-3 py-3">
@@ -180,7 +181,7 @@ export default async function InventoryPage() {
 
       {showCosts && (
       <p data-testid="stock-value" className="text-sm text-muted-foreground">
-        {t.rich("value.line", { value: formatRupeesPlain(valuation.totalValue), strong: (chunks) => <span className="font-semibold text-foreground">{chunks}</span> })}
+        {t.rich("value.line", { value: money(valuation.totalValue), strong: (chunks) => <span className="font-semibold text-foreground">{chunks}</span> })}
         {valuation.incomplete ? t("value.incomplete", { count: valuation.itemsWithUnknownCost }) : ""}
       </p>
       )}

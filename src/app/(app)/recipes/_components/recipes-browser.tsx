@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell } from "@/components/ui/table";
 import { CatalogBrowser, type CatalogEntry, type CatalogFilterOption, type CatalogSortOption } from "@/components/catalog/catalog-browser";
-import { CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell, formatRupees } from "@/components/catalog/catalog-display";
+import { CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell } from "@/components/catalog/catalog-display";
+import { useMoney } from "@/lib/money/use-money";
 import { RecipeDialog, type IngredientOption, type RecipeFormValues } from "@/app/(app)/menu-catalog/items/_components/recipe-dialog";
 
 export interface RecipeRow {
@@ -29,8 +30,9 @@ export interface RecipeRow {
 
 /** Cost per serving: the verified amount, or "Incomplete" with what is missing (and a separate Estimated figure), or a dash with no recipe. */
 function CostCell({ row }: { row: RecipeRow }) {
+  const { money } = useMoney();
   if (!row.cost) return <>—</>;
-  if (row.cost.state === "VERIFIED") return <>{formatRupees(row.cost.verified!)}</>;
+  if (row.cost.state === "VERIFIED") return <>{money(row.cost.verified!)}</>;
   return (
     <span className="flex flex-col gap-0.5 font-normal">
       <span className="text-muted-foreground" title={row.cost.issues.map((i) => `${i.name}: ${i.reason}`).join("\n")}>
@@ -40,7 +42,7 @@ function CostCell({ row }: { row: RecipeRow }) {
         {row.cost.issues.map((i) => i.name).join(", ")}
       </span>
       <span className="text-xs text-muted-foreground italic" data-testid="cost-estimate">
-        {row.cost.estimate !== null ? `Estimated ${formatRupees(row.cost.estimate)}` : "Estimate unavailable"}
+        {row.cost.estimate !== null ? `Estimated ${money(row.cost.estimate)}` : "Estimate unavailable"}
       </span>
     </span>
   );

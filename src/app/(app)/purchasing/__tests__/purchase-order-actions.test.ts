@@ -215,7 +215,7 @@ describe("Order actions and the Receive stock drawer (L2 area 7, Task 5)", () =>
     expect(text(views.noPhone)).toContain("हि·purchasing.actions.noPhone.title Fresh Farms Traders");
     expect(views.noPhone).toContain(MESSAGE.replace(/\n/g, "\n"));
     expect(text(views.drawer)).toContain("हि·purchasing.receive.title PO-9101");
-    expect(text(views.drawer)).toContain("हि·purchasing.receive.remainingCost 6 kg 300");
+    expect(text(views.drawer)).toContain("हि·purchasing.receive.remainingCost 6 kg ₹ 300");
     expect(views.drawer).toContain("हि·purchasing.receive.quantityFor Paneer");
     expect(text(views.drawerTyped)).toContain("हि·purchasing.receive.extra 2 kg");
 

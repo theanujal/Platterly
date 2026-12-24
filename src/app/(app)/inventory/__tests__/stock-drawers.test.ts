@@ -59,7 +59,7 @@ const EN_MOVEMENT = (EN.inventory as { movement?: unknown }).movement;
 const EN_BATCHES = (EN.inventory as { batches?: unknown }).batches;
 /** Every fixed word of the two drawers, as today's source has it (the keys must hold the same words). */
 const TODAY = [
-  "Stock Movement", "Record movement", "Current stock:", "Type", "Stock In", "Stock Out", "Adjustment (+ or -)", "Quantity", "Unit cost (₹ per", "Cost unknown", "Why is it free?", "Free sample, complimentary goods…", "Expiry date", "(optional)", "Pick a date", "Lot number (optional)", "Note", "Cancel",
+  "Stock Movement", "Record movement", "Current stock:", "Type", "Stock In", "Stock Out", "Adjustment (+ or -)", "Quantity", "Unit cost ({symbol} per", "Cost unknown", "Why is it free?", "Free sample, complimentary goods…", "Expiry date", "(optional)", "Pick a date", "Lot number (optional)", "Note", "Cancel",
   "Batches", "Stock is used oldest batch first", "On hand", "Usable", "Expired", "Quarantined", "of this stock is not in any batch", "In the kitchen, use the batch expiring", "Use order", "Received", "Lot", "Expiry", "Unit cost", "Left", "Status", "Actions", "Opening stock", "Delivery", "Stock in", "Not recorded", "Free", "Not known", "Confirm cost", "Save cost", "Release", "Quarantine", "Used up", "Expires soon", "No stock in any batch.", "Loading…",
 ];
 
@@ -151,7 +151,7 @@ describe("Stock movement and Batches drawers (L2 area 7, Task 3)", () => {
   it("Hindi comes from the keys; typed text, numbers and the type values stay", () => {
     const all = ALL("hi");
     all.forEach((html, i) => expect(englishLeft(html), `view ${i}`).toEqual([]));
-    for (const s of ["हि·inventory.movement.title Paneer", "हि·inventory.movement.types.STOCK_IN", "हि·inventory.movement.quantity kg", "हि·inventory.movement.unitCost kg", "हि·inventory.movement.expiryOptional", "हि·inventory.movement.lot", "हि·inventory.movement.submit", "हि·common.cancel"]) expect(text(all[0])).toContain(s);
+    for (const s of ["हि·inventory.movement.title Paneer", "हि·inventory.movement.types.STOCK_IN", "हि·inventory.movement.quantity kg", "हि·inventory.movement.unitCost ₹ kg", "हि·inventory.movement.expiryOptional", "हि·inventory.movement.lot", "हि·inventory.movement.submit", "हि·common.cancel"]) expect(text(all[0])).toContain(s);
     expect(all[0]).toContain("हि·inventory.movement.pickDate");
     expect(text(all[3])).toContain("हि·inventory.movement.adjustment kg");
     for (const s of ["हि·inventory.batches.title Paneer", "हि·inventory.batches.position.onHand", "हि·inventory.batches.unbatched 1.5 kg", "हि·inventory.batches.source.OPENING", "हि·inventory.batches.state.soon", "हि·inventory.batches.state.quarantined", "हि·inventory.batches.state.expired", "हि·inventory.batches.freeNote free sample", "हि·inventory.batches.left 10 kg", "LOT-7", "free sample"]) expect(text(all[6])).toContain(s);

@@ -14,7 +14,7 @@ import { Search } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { returnOrderItemAction, sendOrderItemsAction } from "../../../kitchen-dashboard/production/actions";
-import { formatRupees } from "@/components/catalog/catalog-display";
+import { useMoney } from "@/lib/money/use-money";
 import { cn } from "cn";
 
 export interface OrderInventoryLineData {
@@ -63,6 +63,7 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
   const router = useRouter();
   const t = useTranslations("orders.inventory");
   const tCommon = useTranslations("common");
+  const { money } = useMoney();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -296,7 +297,7 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
               {showCosts && (
               <div className="flex flex-col gap-1 pl-4" data-testid="sent-cost">
                 <span className="text-xs text-muted-foreground">{t("totalCostBatch")}</span>
-                <span className="text-2xl font-semibold">{sentLines.length === 0 ? "—" : formatRupees(sentLines.reduce((sum, l) => sum + l.sentCost, 0))}</span>
+                <span className="text-2xl font-semibold">{sentLines.length === 0 ? "—" : money(sentLines.reduce((sum, l) => sum + l.sentCost, 0))}</span>
                 {sentLines.some((l) => l.sentCostUnknown > 0) && <span className="text-xs text-muted-foreground">{t("leavesOutUnknown")}</span>}
               </div>
               )}
@@ -333,10 +334,10 @@ export function OrderInventoryPanel({ orderId, data, canEdit, extrasSlot, showCo
                             </span>
                           </TableCell>
                           <TableCell className="px-2.5 py-3 text-sm whitespace-nowrap" data-testid="sent-quantity">{num(line.sent)} {line.unit}</TableCell>
-                          {showCosts && <TableCell className="px-2.5 py-3 text-sm whitespace-nowrap">{costed > 0 ? `${formatRupees(line.sentCost / costed)} / ${line.unit}` : "—"}</TableCell>}
+                          {showCosts && <TableCell className="px-2.5 py-3 text-sm whitespace-nowrap">{costed > 0 ? `${money(line.sentCost / costed)} / ${line.unit}` : "—"}</TableCell>}
                           {showCosts && (
                             <TableCell className="px-2.5 py-3 text-sm font-semibold whitespace-nowrap">
-                              {costed > 0 ? formatRupees(line.sentCost) : "—"}
+                              {costed > 0 ? money(line.sentCost) : "—"}
                               {line.sentCostUnknown > 0 && <span className="block text-xs font-normal text-muted-foreground">{t("costUnknown", { amount: num(line.sentCostUnknown), unit: line.unit })}</span>}
                             </TableCell>
                           )}

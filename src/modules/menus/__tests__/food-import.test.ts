@@ -49,6 +49,13 @@ describe("parseFoodRows", () => {
     expect(errors.map((e) => e.row)).toEqual([3, 4, 5]);
   });
 
+  it("reads prices written with any of the five currencies (W4)", () => {
+    const prices = ["CA$12.50", "A$ 9", "£1,200", "$1,200.00", "₹1,200"];
+    const { rows, errors } = parseFoodRows([TEMPLATE_COLUMNS, ...prices.map((price, i) => [`Dish ${i}`, "", "Veg", price, ""])]);
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => r.price)).toEqual([12.5, 9, 1200, 1200, 1200]);
+  });
+
   it("asks for the missing required columns", () => {
     expect(parseFoodRows([["Category", "Price"]]).missingColumns).toEqual(["Item Name", "Veg / Non-Veg"]);
   });

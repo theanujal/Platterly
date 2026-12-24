@@ -9,7 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import { SectionTabs } from "@/components/app-shell/section-tabs";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
-import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, formatRupees } from "@/components/catalog/catalog-display";
+import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia } from "@/components/catalog/catalog-display";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { CatalogBrowser, type CatalogEntry, type CatalogFilterOption, type CatalogSortOption } from "@/components/catalog/catalog-browser";
 import { AddSupplierDialog, SupplierCardActions } from "./_components/supplier-dialogs";
 import type { SupplierFormValues } from "./_components/supplier-form";
@@ -28,6 +30,8 @@ export default async function SuppliersPage() {
   const [suppliers, productOptions, allLocations] = await Promise.all([listSuppliers(organizationId), listProductOptions(organizationId), active.enabled ? listLocations(organizationId) : Promise.resolve([])]);
   // For the New Inventory Item form opened from Products Supplied; null while multiple locations are off.
   const locations = active.enabled ? allLocations.map((l) => ({ id: l.id, name: l.name })) : null;
+
+  const { money } = formatFor(await getKitchenMoney(organizationId));
 
   const entries: CatalogEntry[] = suppliers.map((s) => {
     const initialValues: SupplierFormValues = {
@@ -55,7 +59,7 @@ export default async function SuppliersPage() {
             titleHref={`/suppliers/${s.id}`}
             description={[s.contactPerson, s.phone].filter(Boolean).join(" · ") || null}
             tags={<Badge variant="outline">Supplies: {supplies}</Badge>}
-            footer={showCosts ? <span className="text-base font-semibold">{formatRupees(s.totalSpend)} spent</span> : undefined}
+            footer={showCosts ? <span className="text-base font-semibold">{money(s.totalSpend)} spent</span> : undefined}
             active={s.isActive}
           />
         </>
@@ -70,7 +74,7 @@ export default async function SuppliersPage() {
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{s.contactPerson ?? "—"}</TableCell>
           <TableCell className="px-3 py-3 text-sm text-muted-foreground">{s.phone ?? "—"}</TableCell>
           <TableCell className="px-3 py-3 text-sm">{supplies}</TableCell>
-          {showCosts && <TableCell className="px-3 py-3 text-sm font-semibold">{formatRupees(s.totalSpend)}</TableCell>}
+          {showCosts && <TableCell className="px-3 py-3 text-sm font-semibold">{money(s.totalSpend)}</TableCell>}
           <TableCell className="px-3 py-3">
             <ActiveBadge active={s.isActive} />
           </TableCell>

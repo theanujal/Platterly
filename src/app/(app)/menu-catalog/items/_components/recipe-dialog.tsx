@@ -15,6 +15,7 @@ import { enterableUnits, friendlyQuantity, toStockUnit } from "@/modules/recipes
 import { costRecipe } from "@/modules/recipes/recipe-cost-math";
 import type { PlanBatch } from "@/modules/inventory/fifo-plan";
 import { UNIT_OPTIONS } from "@/modules/inventory/options";
+import { useMoney } from "@/lib/money/use-money";
 import { createRecipeIngredientAction, deleteRecipeAction, saveRecipeAction, setRecipeStatusAction } from "../actions";
 
 export interface RecipeFormValues {
@@ -70,6 +71,7 @@ export function RecipeDialog({ open, onOpenChange, itemId, name, initialValues, 
 // The form lives inside the drawer so its state starts fresh every time the drawer opens (and a discard really discards).
 function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources, showCost }: Pick<RecipeDialogProps, "onOpenChange" | "itemId" | "initialValues" | "options"> & { copySources: CopySource[]; showCost: boolean }) {
   const router = useRouter();
+  const { money } = useMoney();
   const [extraOptions, setExtraOptions] = useState<IngredientOption[]>([]);
   const allOptions = [...options, ...extraOptions];
   const optionById = new Map(allOptions.map((o) => [o.id, o]));
@@ -311,7 +313,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
             {showCost && <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-4" data-testid="recipe-cost">
               {cost.state === "VERIFIED" ? (
                 <p className="text-sm text-muted-foreground">
-                  Ingredient cost per serving: <span className="font-medium text-foreground">₹{cost.verifiedCostPerServing!.toFixed(2)}</span> <span className="text-xs">(verified from batch costs)</span>
+                  Ingredient cost per serving: <span className="font-medium text-foreground">{money(cost.verifiedCostPerServing!)}</span> <span className="text-xs">(verified from batch costs)</span>
                 </p>
               ) : (
                 <>
@@ -332,7 +334,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
                   <p className="text-xs text-muted-foreground" data-testid="recipe-cost-estimate">
                     {cost.estimatedCostPerServing !== null ? (
                       <>
-                        Estimated: <span className="font-medium text-foreground">₹{cost.estimatedCostPerServing.toFixed(2)}</span> (values stock with no known cost at the item&apos;s own cost; not a verified cost)
+                        Estimated: <span className="font-medium text-foreground">{money(cost.estimatedCostPerServing)}</span> (values stock with no known cost at the item&apos;s own cost; not a verified cost)
                       </>
                     ) : (
                       "Estimate unavailable (an ingredient has no known cost and no item cost to estimate from)."

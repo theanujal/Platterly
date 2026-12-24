@@ -8,7 +8,7 @@ import { intlLocale } from "@/lib/format/locale";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FormDrawer } from "@/components/catalog/form-drawer";
-import { formatRupees } from "@/components/catalog/catalog-display";
+import { useMoney } from "@/lib/money/use-money";
 import { useSensitive } from "@/components/sensitive-access";
 import { Input } from "@/components/ui/input";
 import { confirmBatchCostAction, listBatchesAction, setBatchStatusAction, type BatchRow, type BatchesResult } from "../actions";
@@ -59,6 +59,7 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
   const tCommon = useTranslations("common");
   const locale = useLocale() as Locale;
   const showCost = useSensitive().supplierCosts;
+  const { money } = useMoney();
   const router = useRouter();
   const [data, setData] = useState<BatchesResult | null>(null);
   const [reload, setReload] = useState(0);
@@ -178,7 +179,7 @@ function BatchesBody({ itemId, unit, canEdit }: { itemId: string; unit: string; 
                       <td className="px-3 py-3">
                         {b.unitCost !== null ? (
                           <>
-                            {formatRupees(b.unitCost)}
+                            {money(b.unitCost)}
                             {b.unitCost === 0 && <span className="block text-xs text-muted-foreground">{b.costNote ? t("freeNote", { note: b.costNote }) : t("free")}</span>}
                           </>
                         ) : confirming?.id === b.id ? (

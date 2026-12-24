@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
-import { formatRupees } from "@/components/catalog/catalog-display";
+import { useMoney } from "@/lib/money/use-money";
 import { deleteSupplierPaymentAction, recordSupplierPaymentAction } from "../../purchasing/actions";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 
@@ -28,6 +28,7 @@ export interface PaymentRow {
 /** What has been paid to this supplier, with a form to record another and (for those who may) remove a mistake. */
 export function SupplierPayments({ supplierId, payments, canRecord, canDelete }: { supplierId: string; payments: PaymentRow[]; canRecord: boolean; canDelete: boolean }) {
   const router = useRouter();
+  const { money } = useMoney();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -69,7 +70,7 @@ export function SupplierPayments({ supplierId, payments, canRecord, canDelete }:
                 <TableCell>{new Date(p.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</TableCell>
                 <TableCell>{p.method ? (METHODS[p.method] ?? p.method) : "—"}</TableCell>
                 <TableCell>{p.note ?? "—"}</TableCell>
-                <TableCell className="text-right font-medium">{formatRupees(p.amount)}</TableCell>
+                <TableCell className="text-right font-medium">{money(p.amount)}</TableCell>
                 {canDelete && (
                   <TableCell>
                     <Button type="button" variant="ghost" size="icon-sm" aria-label="Delete payment" onClick={() => setDeletingId(p.id)}>
@@ -105,6 +106,7 @@ export function SupplierPayments({ supplierId, payments, canRecord, canDelete }:
 // The form lives inside the drawer so its state starts fresh every time the drawer opens (and a discard really discards).
 function RecordPaymentForm({ supplierId, onClose }: { supplierId: string; onClose: () => void }) {
   const router = useRouter();
+  const { symbol } = useMoney();
   const kitchenToday = useKitchenToday();
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(kitchenToday);
@@ -128,7 +130,7 @@ function RecordPaymentForm({ supplierId, onClose }: { supplierId: string; onClos
   return (
     <DrawerForm dirty={dirty} onSubmit={submit} error={error} pending={pending} submitLabel="Save payment" onCancel={onClose}>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sp-amount">Amount (₹)</Label>
+            <Label htmlFor="sp-amount">Amount ({symbol})</Label>
             <Input id="sp-amount" type="number" min="0" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">

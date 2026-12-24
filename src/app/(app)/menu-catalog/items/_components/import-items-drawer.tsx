@@ -8,9 +8,11 @@ import { FileDropzone } from "@/components/ui/file-dropzone";
 import { importFoodItemsAction, type BulkActionResult } from "../actions";
 import { BulkResult } from "./bulk-result";
 import { TemplateLinks } from "./add-item-menu";
+import { useMoney } from "@/lib/money/use-money";
 
 export function ImportItemsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const { symbol } = useMoney();
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function ImportItemsDrawer({ open, onClose }: { open: boolean; onClose: (
       <DrawerForm dirty={file !== null && !result} onSubmit={submit} error={error} pending={pending} submitLabel={result ? "Done" : "Import"} onCancel={handleClose}>
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
-            Columns: <strong>Item Name</strong>, Category, <strong>Veg / Non-Veg</strong>, Price, Description. Names already in your Food Items are skipped, and prices left blank become ₹0.
+            Columns: <strong>Item Name</strong>, Category, <strong>Veg / Non-Veg</strong>, Price, Description. Names already in your Food Items are skipped, and prices left blank become {symbol}0.
           </p>
           <TemplateLinks />
         </div>

@@ -13,7 +13,7 @@ import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { TableCell } from "@/components/ui/table";
 import { CatalogBrowser, type CatalogEntry, type CatalogSortOption } from "@/components/catalog/catalog-browser";
 import { CATALOG_GRID_CLASSNAME, CatalogCardBody } from "@/components/catalog/catalog-display";
-import { formatRupees } from "@/components/catalog/catalog-display";
+import { docMoney } from "@/lib/money/format";
 import type { PurchaseOrderStatus } from "@/generated/prisma/enums";
 import { getTranslations } from "next-intl/server";
 
@@ -35,14 +35,15 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
 
   // Orders raised without prices have no value yet (₹0.00 would read as a real total); received stock is valued at the price actually paid on each receipt.
   function totalOf(po: (typeof orders)[number]) {
+    const money = docMoney(po.currency);
     const lines = po.items.map((i) => ({ quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: Number(i.unitCost) }));
     const received = po.items.reduce((sum, i) => {
       const receiptQty = i.receiptLines.reduce((q, l) => q + Number(l.quantity), 0);
       const legacy = Math.max(0, Number(i.receivedQuantity) - receiptQty);
       return sum + i.receiptLines.reduce((v, l) => v + Number(l.quantity) * Number(l.unitCost), 0) + legacy * Number(i.unitCost);
     }, 0);
-    if (isPriced(lines)) return { text: formatRupees(orderedValue(lines)), sort: orderedValue(lines), muted: false };
-    if (received > 0) return { text: t("received", { amount: formatRupees(received) }), sort: received, muted: false };
+    if (isPriced(lines)) return { text: money(orderedValue(lines)), sort: orderedValue(lines), muted: false };
+    if (received > 0) return { text: t("received", { amount: money(received) }), sort: received, muted: false };
     return { text: t("notPriced"), sort: 0, muted: true };
   }
 

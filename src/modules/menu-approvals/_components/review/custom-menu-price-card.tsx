@@ -40,7 +40,7 @@ export function CustomMenuPriceCard({
   withTeam?: boolean;
 }) {
   const t = useTranslations("menuApprovalReview.price");
-  const { money } = useMoney();
+  const { money, symbol } = useMoney();
   if (!canQuote) {
     const quoted = savedPrice !== null && savedPrice !== undefined;
     return (
@@ -67,7 +67,7 @@ export function CustomMenuPriceCard({
     <FormSection icon={Wallet} title={t("title")} description={t("description")}>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="ma-price">{t("label")}</Label>
+          <Label htmlFor="ma-price">{t("label", { symbol })}</Label>
           <Input id="ma-price" type="number" min={0} className="w-40" value={pricePerPlate} onChange={(e) => onPriceChange(e.target.value)} />
         </div>
         <Button type="button" size="md" disabled={pending !== null} onClick={onSave}>

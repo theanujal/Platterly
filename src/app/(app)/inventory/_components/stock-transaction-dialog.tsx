@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { recordStockTransactionAction } from "../actions";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
+import { useMoney } from "@/lib/money/use-money";
 
 const TYPE_VALUES = ["STOCK_IN", "STOCK_OUT", "ADJUSTMENT"] as const;
 
@@ -46,6 +47,7 @@ function StockTransactionForm({
 }: Pick<StockTransactionDialogProps, "onOpenChange" | "itemId" | "unit" | "currentStock" | "tracksExpiry">) {
   const t = useTranslations("inventory");
   const showCost = useSensitive().supplierCosts;
+  const { symbol } = useMoney();
   const router = useRouter();
   const kitchenToday = useKitchenToday();
   const [type, setType] = useState<(typeof TYPE_VALUES)[number]>("STOCK_IN");
@@ -125,7 +127,7 @@ function StockTransactionForm({
       </div>
       {type === "STOCK_IN" && showCost && (
         <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
-          <Label htmlFor="stock-cost">{t("movement.unitCost", { unit })}</Label>
+          <Label htmlFor="stock-cost">{t("movement.unitCost", { unit, symbol })}</Label>
           <Input id="stock-cost" type="number" min="0" step="0.01" disabled={costUnknown} value={costUnknown ? "" : unitCost} onChange={(e) => setUnitCost(e.target.value)} />
           <label className="flex items-center gap-2 text-sm" htmlFor="stock-cost-unknown">
             <Checkbox id="stock-cost-unknown" checked={costUnknown} onCheckedChange={(checked) => setCostUnknown(checked === true)} />

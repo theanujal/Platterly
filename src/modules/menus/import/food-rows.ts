@@ -68,7 +68,7 @@ export function parseFoodRows(table: string[][]): { rows: FoodRow[]; errors: Row
     if (!name) return fail("Item name is missing.");
     const foodType = parseFoodType(cell(r, "foodType"));
     if (!foodType) return fail('Veg / Non-Veg must be "Veg" or "Non-Veg".');
-    const priceText = cell(r, "price").replace(/[₹,\s]/g, "");
+    const priceText = cell(r, "price").replace(/CA\$|A\$|[₹$£,\s]/g, "");
     const price = priceText === "" ? 0 : Number(priceText);
     if (!Number.isFinite(price) || price < 0) return fail("Price must be a number, zero or more.");
     rows.push({

@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatRupees } from "@/components/catalog/catalog-display";
+import { docMoney } from "@/lib/money/format";
 import { PurchaseOrderActions } from "../_components/purchase-order-actions";
 import { dayKeyInZone } from "@/lib/time/date-range";
 import { getLocale, getTimeZone, getTranslations } from "next-intl/server";
@@ -40,6 +40,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
   const lines = po.items.map((i) => ({ id: i.id, name: i.inventory.name, unit: i.inventory.unit, quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: showCosts ? Number(i.unitCost) : 0 }));
 
+  const money = docMoney(po.currency);
   const priced = isPriced(lines);
   // Click-to-chat for a draft: no prices, and the order only becomes "Ordered" once the person confirms they sent it.
   const message = buildPoWhatsappMessage({ supplierName: po.supplier.name, number: po.number, lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, unit: l.unit })) });
@@ -112,8 +113,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
                   <TableCell>
                     {l.receivedQuantity} {l.unit}
                   </TableCell>
-                  {priced && <TableCell>{formatRupees(l.unitCost)}</TableCell>}
-                  {priced && <TableCell className="text-right">{formatRupees(l.quantity * l.unitCost)}</TableCell>}
+                  {priced && <TableCell>{money(l.unitCost)}</TableCell>}
+                  {priced && <TableCell className="text-right">{money(l.quantity * l.unitCost)}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -121,14 +122,14 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
           {priced && (
             <div className="mt-4 flex flex-col items-end gap-1 text-sm">
               <p>
-                {t.rich("total", { amount: formatRupees(orderedValue(lines)), value: (chunks) => <span className="font-semibold">{chunks}</span> })}
+                {t.rich("total", { amount: money(orderedValue(lines)), value: (chunks) => <span className="font-semibold">{chunks}</span> })}
               </p>
             </div>
           )}
           {!priced && <p className="mt-4 text-sm text-muted-foreground">{t(showCosts ? "notPriced" : "costsHidden")}</p>}
           {showCosts && received.value > 0 && (
             <p className="mt-2 text-right text-sm text-muted-foreground">
-              {t.rich("receivedSoFar", { amount: formatRupees(received.value), value: (chunks) => <span className="font-semibold text-foreground">{chunks}</span> })}
+              {t.rich("receivedSoFar", { amount: money(received.value), value: (chunks) => <span className="font-semibold text-foreground">{chunks}</span> })}
             </p>
           )}
         </CardContent>
@@ -162,7 +163,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
                       <TableCell>
                         {l.quantity} {l.unit}
                       </TableCell>
-                      {showCosts && <TableCell>{formatRupees(l.unitCost)}</TableCell>}
+                      {showCosts && <TableCell>{money(l.unitCost)}</TableCell>}
                       <TableCell>{formatDate(l.expiryDate, locale)}</TableCell>
                       <TableCell>{l.lotNumber ?? "—"}</TableCell>
                       <TableCell>{index === 0 ? (r.invoiceNumber ?? "—") : ""}</TableCell>

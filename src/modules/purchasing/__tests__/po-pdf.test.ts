@@ -28,6 +28,13 @@ describe("purchase order PDF", () => {
     expect(pdfTextLines(renderPurchaseOrderPdf(base({ status: "PARTIALLY_RECEIVED", lines })))).toMatchSnapshot();
   });
 
+  it("prints an order raised in dollars with dollars (W4)", () => {
+    const pdf = text(base({ currency: "USD", lines: [{ name: "Rice", unit: "lb", quantity: 100, receivedQuantity: 0, unitCost: 1250 }] }));
+    expect(pdf).toContain("$1,250.00");
+    expect(pdf).toContain("Order total: $125,000.00");
+    expect(pdf).not.toContain("Rs.");
+  });
+
   it("is a PDF with the branding, number, date, status, supplier, items, quantities, units and notes", () => {
     const pdf = text(base());
     expect(pdf.startsWith("%PDF")).toBe(true);
