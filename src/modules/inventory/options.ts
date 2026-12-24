@@ -2,6 +2,7 @@
  * The unit and category choices for Inventory Items, shared by the form, the Excel/CSV import and the ingredient
  * catalog. Pure data and functions (no imports) so the seed script and tests can load it directly.
  */
+/** The units a kitchen in India chooses from (W5 decision 1); kitchens abroad choose from ALL_UNIT_OPTIONS. */
 export const UNIT_OPTIONS = [
   { value: "kg", label: "Kilogram (kg)" },
   { value: "g", label: "Gram (g)" },
@@ -14,6 +15,20 @@ export const UNIT_OPTIONS = [
   { value: "bag", label: "Bag" },
   { value: "bottle", label: "Bottle" },
 ] as const;
+
+/** Every unit any kitchen can use, in the order of ALL_UNITS in packages/contract/src/units.ts (a test checks it). */
+export const ALL_UNIT_OPTIONS: { value: string; label: string }[] = [
+  ...UNIT_OPTIONS,
+  { value: "lb", label: "Pound (lb)" },
+  { value: "oz", label: "Ounce (oz)" },
+  { value: "gallon", label: "Gallon" },
+  { value: "quart", label: "Quart" },
+  { value: "pint", label: "Pint" },
+  { value: "cup", label: "Cup" },
+  { value: "fl oz", label: "Fluid ounce (fl oz)" },
+  { value: "tbsp", label: "Tablespoon (tbsp)" },
+  { value: "tsp", label: "Teaspoon (tsp)" },
+];
 
 export const CATEGORY_OPTIONS: readonly string[] = [
   "Grains & Cereals",
@@ -65,15 +80,26 @@ const UNIT_ALIASES: Record<string, string> = {
   packet: "packet", packets: "packet", pkt: "packet", pkts: "packet", pack: "packet", packs: "packet",
   bag: "bag", bags: "bag", sack: "bag", sacks: "bag",
   bottle: "bottle", bottles: "bottle", btl: "bottle",
+  lb: "lb", lbs: "lb", pound: "lb", pounds: "lb",
+  oz: "oz", ounce: "oz", ounces: "oz",
+  gallon: "gallon", gallons: "gallon", gal: "gallon", gals: "gallon",
+  quart: "quart", quarts: "quart", qt: "quart", qts: "quart",
+  pint: "pint", pints: "pint", pt: "pint", pts: "pint",
+  cup: "cup", cups: "cup",
+  "fl oz": "fl oz", floz: "fl oz", "fluid ounce": "fl oz", "fluid ounces": "fl oz",
+  tbsp: "tbsp", tbsps: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp",
+  tsp: "tsp", tsps: "tsp", teaspoon: "tsp", teaspoons: "tsp",
 };
+const INDIA_UNIT_VALUES: readonly string[] = UNIT_OPTIONS.map((o) => o.value);
 
 const clean = (s: string) => s.trim().toLowerCase().replace(/[().]/g, "").replace(/\s+/g, " ");
 
-/** "Kilogram (kg)", "KGS", "litre" -> the stored unit value, or null when it is not one of the allowed units. */
-export function normalizeUnit(raw: string): string | null {
+/** "Kilogram (kg)", "KGS", "litre" -> the stored unit value, or null when it is not one of the allowed units (India's 10 unless given). */
+export function normalizeUnit(raw: string, allowed: readonly string[] = INDIA_UNIT_VALUES): string | null {
   const v = clean(raw);
   const bracket = /\(([^)]+)\)/.exec(raw)?.[1];
-  return UNIT_ALIASES[v] ?? (bracket ? UNIT_ALIASES[clean(bracket)] : undefined) ?? null;
+  const unit = UNIT_ALIASES[v] ?? (bracket ? UNIT_ALIASES[clean(bracket)] : undefined);
+  return unit && allowed.includes(unit) ? unit : null;
 }
 
 /** Matches a category ignoring case and "&" / "and"; null when it is not one of the allowed categories. */

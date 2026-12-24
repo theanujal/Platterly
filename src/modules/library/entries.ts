@@ -1,6 +1,7 @@
 import "server-only";
 import type { LibraryEntryDoc, LibraryEntryUpdate } from "@platterly/contract";
 import { prisma } from "@/lib/db";
+import { ALL_UNITS } from "@platterly/contract/units";
 import { CATEGORY_OPTIONS, normalizeCategory, normalizeUnit } from "@/modules/inventory/options";
 import { normalizeName } from "./match";
 import { LibraryError } from "./apply";
@@ -69,7 +70,7 @@ export async function updateEntry(update: LibraryEntryUpdate): Promise<"applied"
   }
   let unit: string | undefined;
   if (update.unit) {
-    unit = normalizeUnit(update.unit) ?? undefined;
+    unit = normalizeUnit(update.unit, ALL_UNITS) ?? undefined;
     if (!unit) throw new LibraryError("Choose a valid unit.", 400);
   }
   await prisma.systemIngredient.update({

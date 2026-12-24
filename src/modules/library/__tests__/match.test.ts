@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { LIBRARY_INGREDIENT_CATEGORIES, LIBRARY_UNITS } from "@platterly/contract";
-import { CATEGORY_OPTIONS, UNIT_OPTIONS } from "@/modules/inventory/options";
+import { ALL_UNIT_OPTIONS, CATEGORY_OPTIONS } from "@/modules/inventory/options";
 import { buildLibraryIndex, findLibraryMatch, isJunkName, normalizeName } from "../match";
 
 const library = buildLibraryIndex([
@@ -55,7 +55,7 @@ describe("isJunkName", () => {
 
 describe("the contract's choices match catering's", () => {
   it("units and ingredient categories are the same lists", () => {
-    expect([...LIBRARY_UNITS]).toEqual(UNIT_OPTIONS.map((u) => u.value));
+    expect([...LIBRARY_UNITS]).toEqual(ALL_UNIT_OPTIONS.map((u) => u.value));
     expect([...LIBRARY_INGREDIENT_CATEGORIES]).toEqual([...CATEGORY_OPTIONS]);
   });
 });

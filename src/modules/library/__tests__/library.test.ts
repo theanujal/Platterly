@@ -80,6 +80,15 @@ describe("library scan", () => {
     const ing = await prisma.libraryCandidate.findFirstOrThrow({ where: { kind: "INGREDIENT", name: ingredient } });
     expect([ing.categoryName, ing.unit, ing.kitchenCount]).toEqual(["Spices & Masalas", "kg", 2]);
   });
+
+  it("keeps the unit of an ingredient that kitchens abroad stock in pounds (W5)", async () => {
+    const [a, b] = [await makeOrg(), await makeOrg()];
+    const ingredient = `Pecan ${unique()} Halves`;
+    candidateNames.push(ingredient);
+    for (const org of [a, b]) await prisma.inventory.create({ data: { organizationId: org.id, name: ingredient, category: "Dairy", unit: "lb" } });
+    await runLibraryScan({ organizationIds: [a.id, b.id], minKitchens: 2 });
+    expect((await prisma.libraryCandidate.findFirstOrThrow({ where: { kind: "INGREDIENT", name: ingredient } })).unit).toBe("lb");
+  });
 });
 
 describe("what Ops receives", () => {
@@ -118,6 +127,14 @@ describe("applying a decision", () => {
     expect((await prisma.libraryCandidate.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("APPROVED");
     expect(await applyDecision({ candidateId: c.id, action: "approve", entry })).toBe("already");
     expect(await prisma.systemFoodItem.count({ where: { name: edited } })).toBe(1);
+  });
+
+  it("approves an ingredient in a unit used abroad (W5)", async () => {
+    const name = `Vanilla ${unique()} Extract`;
+    const c = await candidateFor(name, ["x", "y"], "INGREDIENT");
+    const entry = { name, categoryName: "Dairy", foodType: null, unit: "fl oz", description: null };
+    expect(await applyDecision({ candidateId: c.id, action: "approve", entry })).toBe("applied");
+    expect((await prisma.systemIngredient.findFirstOrThrow({ where: { name } })).unit).toBe("fl oz");
   });
 
   it("refuses a name the library already has, and asks for a category and type", async () => {

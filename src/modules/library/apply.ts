@@ -7,6 +7,7 @@ import { catalogImage } from "@/modules/menus/catalog/catalog-images";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { matchesDeclaredType } from "@/lib/storage/file-signature";
 import { getStorageDriver, readStoredFile } from "@/lib/storage/storage";
+import { ALL_UNITS } from "@platterly/contract/units";
 import { CATEGORY_OPTIONS, normalizeCategory, normalizeUnit } from "@/modules/inventory/options";
 import { findLibraryCategory } from "./categories";
 import { normalizeName } from "./match";
@@ -112,7 +113,7 @@ export async function applyDecision(decision: LibraryDecision): Promise<"applied
   }
 
   const category = normalizeCategory(entry?.categoryName ?? candidate.categoryName ?? "");
-  const unit = normalizeUnit(entry?.unit ?? candidate.unit ?? "");
+  const unit = normalizeUnit(entry?.unit ?? candidate.unit ?? "", ALL_UNITS);
   if (!category) throw new LibraryError(`Category must be one of: ${CATEGORY_OPTIONS.join(", ")}.`, 400);
   if (!unit) throw new LibraryError("Choose a unit.", 400);
   const last = await prisma.systemIngredient.aggregate({ _max: { sortOrder: true } });

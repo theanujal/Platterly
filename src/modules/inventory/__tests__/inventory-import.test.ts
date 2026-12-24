@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { toXlsx } from "@/lib/export/tabular";
 import { parseXlsx } from "@/lib/import/read-table";
-import { normalizeCategory, normalizeUnit } from "../options";
+import { ALL_UNITS } from "@platterly/contract/units";
+import { ALL_UNIT_OPTIONS, normalizeCategory, normalizeUnit } from "../options";
 import { mapColumns, parseInventoryRows, TEMPLATE_COLUMNS } from "../import/inventory-rows";
 
 describe("unit and category normalizing", () => {
@@ -13,6 +14,25 @@ describe("unit and category normalizing", () => {
     expect(normalizeUnit("Liter (ltr)")).toBe("ltr");
     expect(normalizeUnit("pkt")).toBe("packet");
     expect(normalizeUnit("bushel")).toBeNull();
+  });
+
+  it("knows only India's units unless the caller allows more (W5)", () => {
+    for (const raw of ["lb", "Pounds", "oz", "cup", "Pound (lb)"]) expect(normalizeUnit(raw), raw).toBeNull();
+    const spellings: Record<string, string[]> = {
+      lb: ["lb", "LBS", "Pounds", "pound"],
+      oz: ["oz", "ounces", "Ounce"],
+      "fl oz": ["fl oz", "Fl. Oz.", "fluid ounce", "Fluid Ounces"],
+      gallon: ["gal", "gallons"],
+      quart: ["qt", "quarts"],
+      pint: ["pt", "pints"],
+      cup: ["cups"],
+      tbsp: ["tbsp", "tablespoons"],
+      tsp: ["tsp", "teaspoon"],
+      kg: ["KGS"],
+    };
+    for (const [unit, raws] of Object.entries(spellings)) for (const raw of raws) expect(normalizeUnit(raw, ALL_UNITS), raw).toBe(unit);
+    for (const o of ALL_UNIT_OPTIONS) expect(normalizeUnit(o.label, ALL_UNITS), o.label).toBe(o.value);
+    expect(normalizeUnit("t", ALL_UNITS)).toBeNull(); // could mean either spoon
   });
 
   it("matches a category ignoring case and '&' / 'and'", () => {

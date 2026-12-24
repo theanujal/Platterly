@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { ALL_UNITS } from "@platterly/contract/units";
 import { normalizeCategory, normalizeUnit } from "@/modules/inventory/options";
 import { buildLibraryIndex, findLibraryMatch, isJunkName, normalizeName } from "./match";
 import type { FoodType, LibraryCandidateKind } from "@/generated/prisma/enums";
@@ -49,7 +50,7 @@ async function ingredientRows(organizationIds?: string[]): Promise<Row[]> {
     take: MAX_ROWS,
     orderBy: { id: "asc" },
   });
-  return items.map((i) => ({ recordId: i.id, organizationId: i.organizationId, name: i.name, categoryName: normalizeCategory(i.category) ?? "Other", foodType: null, unit: normalizeUnit(i.unit) }));
+  return items.map((i) => ({ recordId: i.id, organizationId: i.organizationId, name: i.name, categoryName: normalizeCategory(i.category) ?? "Other", foodType: null, unit: normalizeUnit(i.unit, ALL_UNITS) }));
 }
 
 /** Groups kitchens' own items by name, drops what the library already has, and keeps a candidate for the rest. Returns how many candidates it touched. */

@@ -1,4 +1,5 @@
 import { isRecord, fail, ok, type ParseResult } from "./result";
+import { ALL_UNITS } from "./units";
 
 /**
  * The library review (docs/ops-contract.md section 30): what kitchens add that Platterly's library lacks, and a reviewer's
@@ -14,7 +15,7 @@ export const FOOD_TYPES = ["VEGETARIAN", "NON_VEGETARIAN"] as const;
 export type LibraryFoodType = (typeof FOOD_TYPES)[number];
 
 /** The choices a reviewer picks from. Catering's own lists (src/modules/inventory/options.ts) must match; a catering test checks it. */
-export const LIBRARY_UNITS = ["kg", "g", "ltr", "ml", "pcs", "dozen", "box", "packet", "bag", "bottle"] as const;
+export const LIBRARY_UNITS = ALL_UNITS;
 export const LIBRARY_INGREDIENT_CATEGORIES = [
   "Grains & Cereals", "Pulses & Lentils", "Flours", "Spices & Masalas", "Oils & Ghee", "Dairy", "Vegetables", "Fruits", "Meat & Poultry", "Seafood",
   "Dry Fruits & Nuts", "Sugar & Sweeteners", "Beverages", "Packaging & Disposables", "Cleaning Supplies", "Fuel & Gas", "Other",

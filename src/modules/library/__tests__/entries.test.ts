@@ -62,6 +62,8 @@ describe("library entries (Ops editor)", () => {
     await expect(updateEntry({ id: i.id, kind: "INGREDIENT", unit: "furlong" })).rejects.toMatchObject({ status: 400 });
     await updateEntry({ id: i.id, kind: "INGREDIENT", categoryName: "Dairy", unit: "ltr" });
     expect(await prisma.systemIngredient.findUniqueOrThrow({ where: { id: i.id } })).toMatchObject({ categoryName: "Dairy", unit: "ltr", editedInOps: true });
+    await updateEntry({ id: i.id, kind: "INGREDIENT", unit: "lb" }); // a unit for kitchens abroad (W5)
+    expect((await prisma.systemIngredient.findUniqueOrThrow({ where: { id: i.id } })).unit).toBe("lb");
   });
 
   it("never touches a kitchen's own copy of the dish", async () => {
