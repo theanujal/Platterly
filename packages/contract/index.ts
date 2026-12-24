@@ -20,3 +20,4 @@ export * from "./src/product-billing-profile";
 export * from "./src/country";
 export * from "./src/money";
 export * from "./src/units";
+export * from "./src/tax";
