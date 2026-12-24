@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
-import { NUMBER_LOCALE } from "@/lib/format/locale";
 import { formatFor } from "@/lib/money/format";
 import type { KitchenMoney } from "@platterly/contract/money";
 import { Banknote, CalendarDays, ChevronRight, FileText, IndianRupee,ShoppingBag, Users, type LucideIcon } from "lucide-react";
@@ -64,7 +63,7 @@ export async function KpiTiles(props: KpiTilesProps) {
       href: "/calendar",
       icon: Users,
       chip: "bg-success/10 text-success",
-      value: props.rangeGuests.toLocaleString(NUMBER_LOCALE),
+      value: formatFor(props.km).number(props.rangeGuests),
       label: t("totalGuests"),
       note: t("byEventDate"),
       noteVariant: "success",

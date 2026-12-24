@@ -1,48 +1,50 @@
 import Link from "next/link";
-import { inr, longDate, percent } from "@/modules/invoices/invoice-format";
+import type { KitchenMoney } from "@platterly/contract/money";
+import { formatFor } from "@/lib/money/format";
+import { longDate, percent } from "@/modules/invoices/invoice-format";
 import { monthLabel, type EventsReport, type SalesReport } from "@/modules/reports/report-math";
 import { BarList, ReportSection, ReportTile } from "./report-ui";
 
 /** The Sales and Events views, shared by the kitchen's Reports page and the Super Admin platform report. */
 
-const whole = (n: number) => n.toLocaleString("en-IN");
-
 /** `byLocation`: the figures are one location's, and customers and quotations have no location, so those four tiles are left out. */
-export function SalesView({ sales, byLocation = false }: { sales: SalesReport; byLocation?: boolean }) {
+export function SalesView({ sales, km, byLocation = false }: { sales: SalesReport; km: KitchenMoney; byLocation?: boolean }) {
+  const { money, number: whole } = formatFor(km);
   return (
     <div className="flex flex-col gap-4" data-testid="sales-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        <ReportTile label="Revenue (order totals)" value={inr(sales.revenue)} testId="sales-revenue" />
+        <ReportTile label="Revenue (order totals)" value={money(sales.revenue)} testId="sales-revenue" />
         <ReportTile label="Orders" value={whole(sales.orders)} hint="Cancelled orders are left out" testId="sales-orders" />
-        <ReportTile label="Average order value" value={sales.averageOrderValue === null ? "—" : inr(sales.averageOrderValue)} testId="sales-aov" />
-        <ReportTile label="Confirmed order value" value={inr(sales.confirmedOrderValue)} hint={`${whole(sales.confirmedOrders)} approved, in the kitchen or completed`} testId="sales-confirmed" />
+        <ReportTile label="Average order value" value={sales.averageOrderValue === null ? "—" : money(sales.averageOrderValue)} testId="sales-aov" />
+        <ReportTile label="Confirmed order value" value={money(sales.confirmedOrderValue)} hint={`${whole(sales.confirmedOrders)} approved, in the kitchen or completed`} testId="sales-confirmed" />
         {!byLocation && (
           <>
             <ReportTile label="Enquiries" value={whole(sales.enquiries)} hint="People added in the period" testId="sales-enquiries" />
             <ReportTile label="Conversion rate" value={percent(sales.conversionRate)} hint={`${whole(sales.converted)} of ${whole(sales.enquiries)} placed an order`} testId="sales-conversion" />
-            <ReportTile label="Quotation value" value={inr(sales.quotationValue)} hint={`${whole(sales.quotationsSent)} sent, drafts not counted`} testId="sales-quotations" />
-            <ReportTile label="Accepted quotation value" value={inr(sales.acceptedQuotationValue)} testId="sales-accepted" />
+            <ReportTile label="Quotation value" value={money(sales.quotationValue)} hint={`${whole(sales.quotationsSent)} sent, drafts not counted`} testId="sales-quotations" />
+            <ReportTile label="Accepted quotation value" value={money(sales.acceptedQuotationValue)} testId="sales-accepted" />
           </>
         )}
       </div>
       <ReportSection title="Revenue by month" description="Orders counted in the month they were placed.">
-        <BarList rows={sales.revenueByMonth.map((m) => ({ label: m.label, value: m.revenue, text: inr(m.revenue), sub: `${whole(m.count)} ${m.count === 1 ? "order" : "orders"}` }))} />
+        <BarList rows={sales.revenueByMonth.map((m) => ({ label: m.label, value: m.revenue, text: money(m.revenue), sub: `${whole(m.count)} ${m.count === 1 ? "order" : "orders"}` }))} />
       </ReportSection>
     </div>
   );
 }
 
-export function EventsView({ events, orderLinks, showKitchen = false }: { events: EventsReport; orderLinks: boolean; showKitchen?: boolean }) {
+export function EventsView({ events, km, orderLinks, showKitchen = false }: { events: EventsReport; km: KitchenMoney; orderLinks: boolean; showKitchen?: boolean }) {
+  const { money, number: whole } = formatFor(km);
   return (
     <div className="flex flex-col gap-4" data-testid="events-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <ReportTile label="Events" value={whole(events.events)} hint="Cancelled orders are left out" testId="events-count" />
         <ReportTile label="Total guests" value={whole(events.guests)} testId="events-guests" />
         <ReportTile label="Average guests per event" value={events.averageGuests === null ? "—" : whole(events.averageGuests)} testId="events-average" />
-        <ReportTile label="Revenue (order totals)" value={inr(events.revenue)} testId="events-revenue" />
+        <ReportTile label="Revenue (order totals)" value={money(events.revenue)} testId="events-revenue" />
       </div>
       <ReportSection title="Events by month" description="By the date of the event.">
-        <BarList rows={events.byMonth.map((m) => ({ label: m.label, value: m.count, text: `${whole(m.count)} ${m.count === 1 ? "event" : "events"}`, sub: `${whole(m.guests)} guests · ${inr(m.revenue)}` }))} />
+        <BarList rows={events.byMonth.map((m) => ({ label: m.label, value: m.count, text: `${whole(m.count)} ${m.count === 1 ? "event" : "events"}`, sub: `${whole(m.guests)} guests · ${money(m.revenue)}` }))} />
       </ReportSection>
       <ReportSection title="Events by type">
         {events.byType.length === 0 ? (
@@ -64,7 +66,7 @@ export function EventsView({ events, orderLinks, showKitchen = false }: { events
                     <td className="py-2 pr-4 font-medium">{t.name}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">{whole(t.count)}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">{whole(t.guests)}</td>
-                    <td className="py-2 text-right font-medium tabular-nums">{inr(t.revenue)}</td>
+                    <td className="py-2 text-right font-medium tabular-nums">{money(t.revenue)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -105,7 +107,7 @@ export function EventsView({ events, orderLinks, showKitchen = false }: { events
                     <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">{longDate(o.eventStartDate)}</td>
                     <td className="py-2 pr-4 text-muted-foreground">{o.eventType ?? "—"}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">{o.guests === null ? "—" : whole(o.guests)}</td>
-                    <td className="py-2 text-right font-medium tabular-nums">{inr(o.total)}</td>
+                    <td className="py-2 text-right font-medium tabular-nums">{money(o.total)}</td>
                   </tr>
                 ))}
               </tbody>

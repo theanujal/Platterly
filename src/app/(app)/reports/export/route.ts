@@ -9,6 +9,7 @@ import { loadEventsReport, loadSalesReport } from "@/modules/reports/reports";
 import { loadFinanceReport, loadInventoryReport, loadMenuReport, loadStorefrontReport } from "@/modules/reports/more-reports";
 import { aboutSheet, eventsSheets, financeSheets, inventorySheets, menuSheets, salesSheets, storefrontSheets } from "@/modules/reports/export-sheets";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 
 /**
  * Chunk 24 — the Reports page as a CSV or Excel file: the same tab, period and location the page shows, from the same
@@ -43,19 +44,20 @@ export async function GET(request: Request) {
   };
   const about = aboutSheet({ timeZone: await getTenantTimeZone(organizationId), report: `${tab[0].toUpperCase()}${tab.slice(1)} report`, kitchen: organization.name, location: location?.name ?? null, from: range.from, to: range.to, note: notes[tab] });
 
+  const { currency } = await getKitchenMoney(organizationId);
   let sheets;
-  if (tab === "events") sheets = eventsSheets(await loadEventsReport(scope, range));
-  else if (tab === "menu") sheets = menuSheets(await loadMenuReport(scope, range));
+  if (tab === "events") sheets = eventsSheets(await loadEventsReport(scope, range), currency);
+  else if (tab === "menu") sheets = menuSheets(await loadMenuReport(scope, range), currency);
   else if (tab === "inventory") {
     const r = await loadInventoryReport(scope, range);
-    sheets = inventorySheets(r.stock, r.movements, r.purchases);
+    sheets = inventorySheets(r.stock, r.movements, r.purchases, currency);
   } else if (tab === "finance") {
     const r = await loadFinanceReport(scope, range);
-    sheets = financeSheets(r.finance, r.receivables, r.payables, byLocation);
+    sheets = financeSheets(r.finance, r.receivables, r.payables, byLocation, currency);
   } else if (tab === "storefront") {
     const r = await loadStorefrontReport(scope, range);
-    sheets = storefrontSheets(r.storefront, r.channels, byLocation);
-  } else sheets = salesSheets(await loadSalesReport(scope, range), byLocation);
+    sheets = storefrontSheets(r.storefront, r.channels, byLocation, currency);
+  } else sheets = salesSheets(await loadSalesReport(scope, range), byLocation, currency);
 
   return exportResponse(format, `${organization.name} ${tab} report`, [about, ...sheets]);
 }

@@ -3,9 +3,11 @@ import path from "node:path";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { getStandInvoice } from "@/modules/stand/stand-orders";
 import { renderPlanInvoicePdf, PRODUCT_NAME } from "@/modules/subscriptions/plan-invoice-pdf";
-import { inrPdf } from "@/modules/invoices/invoice-format";
+import { moneyPdf } from "@platterly/contract/money";
 
 // IST, so the invoice date matches the month in its number.
+// Platterly's own invoice: always rupees (W4 decision 1).
+const inrPdf = (n: unknown) => moneyPdf(n, "INR", "en-IN");
 const formatDate = (date: Date) => date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 const addressOf = (p: { addressLine1: string | null; addressLine2: string | null; city: string | null; state: string | null; postalCode: string | null; country: string | null }) =>
   [p.addressLine1, p.addressLine2, [p.city, p.postalCode].filter(Boolean).join(" "), p.state, p.country].filter(Boolean) as string[];

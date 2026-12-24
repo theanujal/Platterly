@@ -5,7 +5,6 @@
  * transform), not just the offending export.
  */
 export interface CurrencyPreferences {
-  symbol: string;
   decimalPlaces: number;
   roundingMode: "none" | "nearest_1" | "nearest_5" | "nearest_10";
 }
@@ -13,7 +12,6 @@ export interface CurrencyPreferences {
 export const CURRENCY_PREFERENCES_KEY = "currency.preferences";
 
 export const DEFAULT_CURRENCY_PREFERENCES: CurrencyPreferences = {
-  symbol: "₹",
   decimalPlaces: 2,
   roundingMode: "none",
 };

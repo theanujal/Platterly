@@ -71,6 +71,7 @@ describe("inventory report", () => {
     expect(m).toMatchObject({ movements: 4, stockInValue: 600, stockOutValue: 240, adjustmentValue: -60, takenForOrders: 2, unknownCostMovements: 1, estimatedUnknownValue: 300 });
     expect(m.busiest[0]).toMatchObject({ name: "Rice", moves: 4, inQty: 10, outQty: 10 });
     expect(movementCostHint(m)).toMatch(/1 movement has no recorded cost.*about ₹300.*estimate, not included/);
+    expect(movementCostHint(m, { currency: "USD", locale: "en-US" })).toContain("about $300");
     expect(movementCostHint(computeMovements([]))).toBeUndefined();
   });
   it("purchases split ordered, received (at the receipt prices) and still to arrive per supplier, and count unpriced orders", () => {

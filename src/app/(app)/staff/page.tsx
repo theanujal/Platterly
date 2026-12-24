@@ -10,6 +10,8 @@ import { SCHEDULE_RANGES as RANGE_OPTIONS, type StaffingStatus } from "@/modules
 import { roleLabel } from "@/lib/auth/role-metadata";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { intlLocale } from "@/lib/format/locale";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,7 @@ const HEAD = "h-12 px-3 text-xs font-semibold tracking-wide text-muted-foregroun
 const CELL = "px-3 py-3 text-sm";
 const STATUS_TONE: Record<StaffingStatus, "warning" | "info" | "success"> = { NOT_STARTED: "warning", IN_PROGRESS: "info", COMPLETE: "success" };
 
-function StatCard({ icon: Icon, tile, value, label, children }: { icon: typeof Users; tile: string; value: number; label: string; children?: React.ReactNode }) {
+function StatCard({ icon: Icon, tile, value, label, children }: { icon: typeof Users; tile: string; value: string; label: string; children?: React.ReactNode }) {
   return (
     <Card>
       <CardContent className="flex items-center gap-4">
@@ -41,7 +43,7 @@ function StatCard({ icon: Icon, tile, value, label, children }: { icon: typeof U
           <Icon className="size-6" aria-hidden />
         </span>
         <div className="flex flex-col gap-1">
-          <span className="text-3xl font-semibold leading-none">{value.toLocaleString("en-IN")}</span>
+          <span className="text-3xl font-semibold leading-none">{value}</span>
           <span className="text-sm text-muted-foreground">{label}</span>
           {children}
         </div>
@@ -67,6 +69,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     hasPermission({ users: ["view"] }, organizationId),
   ]);
   const [t, tr, locale] = await Promise.all([getTranslations("staff"), getTranslations(), getLocale() as Promise<Locale>]);
+  const { number } = formatFor(await getKitchenMoney(organizationId));
   const activeLabels = { active: t("active.active"), inactive: t("active.inactive") };
 
   const needle = q.toLowerCase();
@@ -97,17 +100,17 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="staff-stats">
-        <StatCard icon={CalendarDays} tile="bg-info/10 text-info" value={schedule.length} label={t("stats.upcoming")}>
+        <StatCard icon={CalendarDays} tile="bg-info/10 text-info" value={number(schedule.length)} label={t("stats.upcoming")}>
           <span className="text-xs text-muted-foreground">{t("stats.inNextDays", { days })}</span>
         </StatCard>
-        <StatCard icon={Users} tile="bg-warning/10 text-warning" value={incomplete} label={t("stats.incomplete")}>
+        <StatCard icon={Users} tile="bg-warning/10 text-warning" value={number(incomplete)} label={t("stats.incomplete")}>
           {incomplete > 0 && (
             <Badge variant="warning" className="w-fit">
               {t("stats.needsAttention")}
             </Badge>
           )}
         </StatCard>
-        <StatCard icon={Users} tile="bg-success/10 text-success" value={guests} label={t("stats.guests")}>
+        <StatCard icon={Users} tile="bg-success/10 text-success" value={number(guests)} label={t("stats.guests")}>
           <span className="text-xs text-muted-foreground">{t("stats.acrossUpcoming")}</span>
         </StatCard>
       </div>

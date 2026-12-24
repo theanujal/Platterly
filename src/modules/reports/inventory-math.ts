@@ -1,5 +1,5 @@
 import { round2 } from "@/modules/payments/payment-math";
-import { inrUpTo2 } from "@/modules/invoices/invoice-format";
+import { money, moneyFor, number, type KitchenMoney } from "@platterly/contract/money";
 
 /**
  * Chunk 22.1 — the Inventory report's arithmetic (PRD §51 Inventory): stock value, low stock, what is expiring, stock
@@ -188,18 +188,16 @@ export function computePurchases(orders: { id: string; lines: PurchaseLine[] }[]
   };
 }
 
-const count = new Intl.NumberFormat("en-IN");
-
 /** The note under the Stock value figure, the same wherever the report is shown. */
-export function stockValueHint(stock: StockReport): string {
+export function stockValueHint(stock: StockReport, km: KitchenMoney = moneyFor("INR")): string {
   return stock.incomplete
-    ? `Incomplete: ${count.format(stock.itemsWithUnknownCost)} ${stock.itemsWithUnknownCost === 1 ? "item has" : "items have"} stock with no known cost, which is not valued`
+    ? `Incomplete: ${number(stock.itemsWithUnknownCost, km.locale)} ${stock.itemsWithUnknownCost === 1 ? "item has" : "items have"} stock with no known cost, which is not valued`
     : "Batch cost x quantity left, as of today";
 }
 
 /** The note about movements whose cost was never recorded; the estimate is only a guide and is in none of the totals. */
-export function movementCostHint(movements: MovementReport): string | undefined {
+export function movementCostHint(movements: MovementReport, km: KitchenMoney = moneyFor("INR")): string | undefined {
   if (movements.unknownCostMovements === 0) return undefined;
-  const estimate = movements.estimatedUnknownValue > 0 ? ` At today's item cost they would be about ${inrUpTo2(movements.estimatedUnknownValue)} (an estimate, not included).` : "";
-  return `${count.format(movements.unknownCostMovements)} ${movements.unknownCostMovements === 1 ? "movement has" : "movements have"} no recorded cost and ${movements.unknownCostMovements === 1 ? "is" : "are"} left out.${estimate}`;
+  const estimate = movements.estimatedUnknownValue > 0 ? ` At today's item cost they would be about ${money(movements.estimatedUnknownValue, km.currency, km.locale, "upTo2")} (an estimate, not included).` : "";
+  return `${number(movements.unknownCostMovements, km.locale)} ${movements.unknownCostMovements === 1 ? "movement has" : "movements have"} no recorded cost and ${movements.unknownCostMovements === 1 ? "is" : "are"} left out.${estimate}`;
 }

@@ -12,6 +12,8 @@ import { AuditFilters } from "./_components/audit-filters";
 import { AuditTable } from "./_components/audit-table";
 import { getTimeZone } from "next-intl/server";
 import { instant } from "@/lib/time/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 
 export const metadata: Metadata = {
   title: "Audit Log — Caterly",
@@ -41,6 +43,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
     page: Number(query.page) || 1,
   });
 
+  const { number } = formatFor(await getKitchenMoney(organizationId));
   const pageHref = (page: number) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) if (value && key !== "page") params.set(key, value);
@@ -78,7 +81,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
         }))}
       />
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground" data-testid="audit-paging">
-        <span>{log.total === 0 ? "Nothing recorded for these filters." : `Showing ${log.from}–${log.to} of ${log.total.toLocaleString("en-IN")}`}</span>
+        <span>{log.total === 0 ? "Nothing recorded for these filters." : `Showing ${log.from}–${log.to} of ${number(log.total)}`}</span>
         {log.pages > 1 && (
           <div className="flex items-center gap-2">
             <Button variant="outline" size="md" disabled={log.page <= 1} render={<Link href={pageHref(log.page - 1)} />} nativeButton={false} aria-label="Previous page">

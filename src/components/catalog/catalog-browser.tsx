@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Search, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useMoney } from "@/lib/money/use-money";
 import { ViewToggle } from "@/components/catalog/view-toggle";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -203,6 +204,7 @@ export function CatalogBrowser({
   richList = false,
 }: CatalogBrowserProps) {
   const t = useTranslations("common.catalog");
+  const { number } = useMoney();
   // Indic words run longer: outside English list headers may wrap. (The sort box grows past 160 px for any long label, English "Longest Overdue First" too.)
   const english = useLocale() === "en";
   const [view, setView] = useState<"grid" | "list">(defaultView);
@@ -402,7 +404,7 @@ export function CatalogBrowser({
       {sorted.length > PAGE_SIZE_OPTIONS[0] && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm text-muted-foreground" data-testid="catalog-paging">
           <span>
-            {t("showing", { from: (currentPage - 1) * pageSize + 1, to: (currentPage - 1) * pageSize + paged.length, total: sorted.length.toLocaleString("en-IN") })}
+            {t("showing", { from: (currentPage - 1) * pageSize + 1, to: (currentPage - 1) * pageSize + paged.length, total: number(sorted.length) })}
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">

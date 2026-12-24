@@ -2,7 +2,7 @@ import "server-only";
 import { jsPDF } from "jspdf";
 import type { InvoiceDocument } from "./invoice-document";
 import { longDate, longDay } from "./invoice-format";
-import { moneyFor, moneyPdf } from "@platterly/contract/money";
+import { moneyFor, moneyPdf, number } from "@platterly/contract/money";
 import { DEFAULT_TIME_ZONE, sameDateOnly } from "@/lib/time/timezone";
 
 // The design system's colours (globals.css), as RGB for the PDF.
@@ -279,7 +279,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
     }
     color(TEXT);
     if (invoice.gst.enabled && item.hsnSac) doc.text(item.hsnSac, cols.hsn, y + 14);
-    doc.text(item.quantity.toLocaleString("en-IN"), cols.qty, y + 14, { align: "right" });
+    doc.text(number(item.quantity, moneyFor(invoice.currency).locale), cols.qty, y + 14, { align: "right" });
     doc.text(pdfAmount(item.rate), cols.rate, y + 14, { align: "right" });
     doc.text(pdfAmount(item.amount), cols.amt, y + 14, { align: "right" });
     y += rowHeight;

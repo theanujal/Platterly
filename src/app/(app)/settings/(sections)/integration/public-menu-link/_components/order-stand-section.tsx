@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { InfoBox, SettingsSection } from "../../../../_components/settings-ui";
 import { StandPreview } from "./stand-preview";
 import { startStandOrderAction, verifyStandOrderAction } from "../stand-actions";
-import { inr } from "@/modules/invoices/invoice-format";
+import { money } from "@platterly/contract/money";
 
 const STEP_LABEL: Record<StandFulfilment, string> = { PLACED: "Placed", PRINTING: "Printing", SHIPPED: "Shipped", DELIVERED: "Delivered" };
 const STEP_VARIANT: Record<StandFulfilment, "info" | "warning" | "success" | "neutral"> = { PLACED: "info", PRINTING: "warning", SHIPPED: "info", DELIVERED: "success" };
@@ -42,6 +42,9 @@ interface Props {
 }
 
 /** Settings -> Platterly Link -> Order QR stand (AJ, 2026-10-12): preview the design, choose 1 to 3, ship to the business address (or another), pay, track. */
+// Platterly's own stand price: always rupees, whatever the kitchen's currency (W4 decision 1).
+const inr = (n: number) => money(n, "INR", "en-IN");
+
 export function OrderStandSection({ unavailable, offer, orders, linkUrl, kitchenName, kitchenLogo, qr, shipTo, canOrder }: Props) {
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);

@@ -3,7 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { pdfTextLines } from "../../../../packages/contract/__tests__/pdf-text";
 import { buildInvoiceDocument, type DocumentSource } from "../invoice-document";
-import { inr, inrPdf,inrUpTo2, longDate, percent } from "../invoice-format";
+import { money, moneyPdf } from "@platterly/contract/money";
+import { longDate, percent } from "../invoice-format";
+
+// The old rupee helpers, now money() itself (W4 Task 7); the snapshot stays as it was.
+const inr = (n: unknown) => money(n, "INR", "en-IN");
+const inrUpTo2 = (n: number) => money(n, "INR", "en-IN", "upTo2");
+const inrPdf = (n: unknown) => moneyPdf(n, "INR", "en-IN");
 import { renderInvoicePdf } from "../invoice-pdf";
 import { InvoicePaper } from "@/app/(app)/invoices/_components/invoice-paper";
 

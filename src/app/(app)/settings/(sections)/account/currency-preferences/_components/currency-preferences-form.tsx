@@ -15,7 +15,6 @@ import { toast } from "@/components/ui/toaster";
 export function CurrencyPreferencesForm({ initialValues }: { initialValues: CurrencyPreferences }) {
   const router = useRouter();
   const stopEditing = useStopEditing();
-  const [symbol, setSymbol] = useState(initialValues.symbol);
   const [decimalPlaces, setDecimalPlaces] = useState(initialValues.decimalPlaces);
   const [roundingMode, setRoundingMode] = useState(initialValues.roundingMode);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +26,6 @@ export function CurrencyPreferencesForm({ initialValues }: { initialValues: Curr
     setPending(true);
 
     const formData = new FormData();
-    formData.set("symbol", symbol);
     formData.set("decimalPlaces", String(decimalPlaces));
     formData.set("roundingMode", roundingMode);
     const result = await updateCurrencyPreferencesAction(formData);
@@ -43,10 +41,6 @@ export function CurrencyPreferencesForm({ initialValues }: { initialValues: Curr
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="symbol">Currency Symbol</Label>
-        <Input id="symbol" required maxLength={3} value={symbol} onChange={(e) => setSymbol(e.target.value)} />
-      </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="decimalPlaces">Decimal Places</Label>
         <Input

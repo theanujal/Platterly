@@ -66,7 +66,7 @@ function EventCell({ icon: Icon, label, value, wrap = false }: { icon: LucideIco
  */
 export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAULT_TIME_ZONE }: { doc: InvoiceDocument; t?: Translate; locale?: Locale; timeZone?: string }) {
   // Every amount in the invoice's own currency (W4).
-  const amount = formatFor(moneyFor(doc.currency)).money;
+  const { money: amount, number } = formatFor(moneyFor(doc.currency));
   const half = doc.gst.rate / 2;
   const date = (d: Date) => longDate(d, locale);
   const eventDate = sameDateOnly(doc.event.start, doc.event.end) ? date(doc.event.start) : t("eventRange", { start: date(doc.event.start), end: date(doc.event.end) });
@@ -199,7 +199,7 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
                       {item.hsnSac}
                     </td>
                   )}
-                  <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground max-sm:after:whitespace-pre max-sm:after:content-['_×_']">{item.quantity.toLocaleString("en-IN")}</td>
+                  <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground max-sm:after:whitespace-pre max-sm:after:content-['_×_']">{number(item.quantity)}</td>
                   <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground">{amount(item.rate)}</td>
                   <td className="px-4 py-2.5 text-right max-sm:ml-auto max-sm:p-0 max-sm:pl-3 max-sm:font-medium">{amount(item.amount)}</td>
                 </tr>

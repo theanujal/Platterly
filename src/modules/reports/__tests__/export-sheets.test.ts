@@ -73,6 +73,15 @@ describe("report export sheets (Chunk 24)", () => {
     expect(sheet.rows[0]).toEqual(["4 Oct 2026, 3:30 pm", "Anoop", "Order updated", "order.update", "Order", "abc", "Status: Pending -> Approved"]);
   });
 
+  it("names a UK kitchen's money columns in pounds (W4)", () => {
+    const [summary, byMonth] = salesSheets(sales, false, "GBP");
+    expect(summary.rows[0]).toEqual(["Revenue (order totals, £)", 75000]);
+    expect(byMonth.columns).toContain("Revenue (£)");
+    expect(expensesSheets([], "GBP")[0].columns).toContain("Amount (£)");
+    const text = JSON.stringify([financeSheets(finance, receivables, payables, false, "GBP"), profitabilitySheets([], "GBP"), channelsSheet([], "GBP")]);
+    expect(text).not.toContain("₹");
+  });
+
   // Worldwide step 0: India's report exports locked as they are today (₹ in the column names, India-time dates, numbers as numbers).
   it("India lock: the sales, finance, about and audit sheets are unchanged", () => {
     const now = new Date("2026-10-04T10:00:00Z");

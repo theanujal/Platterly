@@ -159,7 +159,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {(canViewOrders || canViewInventory || canViewKitchen) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {(canViewOrders || canViewKitchen) && <KitchenWorkloadCard rows={snapshot.kitchenWorkload} total={snapshot.kitchenGuestsToday} />}
+          {(canViewOrders || canViewKitchen) && <KitchenWorkloadCard rows={snapshot.kitchenWorkload} total={snapshot.kitchenGuestsToday} km={km} />}
           {canViewInventory && (
             <InventoryOverviewCard
               lowStock={snapshot.inventory.lowStock}

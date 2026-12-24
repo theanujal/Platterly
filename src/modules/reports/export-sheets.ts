@@ -1,3 +1,4 @@
+import { currencySymbol, type Currency } from "@platterly/contract/money";
 import type { Sheet } from "@/lib/export/tabular";
 import type { EventsReport, SalesReport } from "./report-math";
 import type { MenuReport } from "./menu-math";
@@ -17,7 +18,13 @@ import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const summary = (title: string, pairs: [string, string | number | null][]): Sheet => ({ title, columns: ["Measure", "Value"], rows: pairs });
 
-export function salesSheets(sales: SalesReport, byLocation = false): Sheet[] {
+/** The sheets are written with ₹; this puts the kitchen's symbol into the column names and the summary's measure names (W4), never into data cells. */
+function priced(sheets: Sheet[], currency: Currency): Sheet[] {
+  const swap = (text: string) => text.replace("₹", currencySymbol(currency));
+  return sheets.map((s) => ({ ...s, columns: s.columns.map(swap), rows: s.columns[0] === "Measure" ? s.rows.map(([label, ...rest]) => [swap(String(label)), ...rest]) : s.rows }));
+}
+
+export function salesSheets(sales: SalesReport, byLocation = false, currency: Currency = "INR"): Sheet[] {
   const pairs: [string, string | number | null][] = [
     ["Revenue (order totals, ₹)", sales.revenue],
     ["Orders (cancelled left out)", sales.orders],
@@ -35,14 +42,14 @@ export function salesSheets(sales: SalesReport, byLocation = false): Sheet[] {
       ["Accepted quotation value (₹)", sales.acceptedQuotationValue],
     );
   }
-  return [
+  return priced([
     summary("Sales summary", pairs),
     { title: "Revenue by month", columns: ["Month", "Orders", "Guests", "Revenue (₹)"], rows: sales.revenueByMonth.map((m) => [m.label, m.count, m.guests, m.revenue]) },
-  ];
+  ], currency);
 }
 
-export function eventsSheets(events: EventsReport): Sheet[] {
-  return [
+export function eventsSheets(events: EventsReport, currency: Currency = "INR"): Sheet[] {
+  return priced([
     summary("Events summary", [
       ["Events (cancelled left out)", events.events],
       ["Total guests", events.guests],
@@ -56,12 +63,12 @@ export function eventsSheets(events: EventsReport): Sheet[] {
       columns: ["Order", "Customer", "Event type", "Event date", "Guests", "Revenue (₹)", "Kitchen"],
       rows: events.topEvents.map((o) => [o.orderNumber, o.customerName, o.eventType, iso(o.eventStartDate), o.guests, o.total, o.kitchenName]),
     },
-  ];
+  ], currency);
 }
 
-export function menuSheets(menu: MenuReport): Sheet[] {
+export function menuSheets(menu: MenuReport, currency: Currency = "INR"): Sheet[] {
   const dish = (rows: MenuReport["mostSelected"]) => rows.map((d) => [d.name, d.orders, d.asExtra] as (string | number)[]);
-  return [
+  return priced([
     summary("Menu summary", [
       ["Orders counted", menu.ordersCounted],
       ["Different dishes picked", menu.distinctDishes],
@@ -75,11 +82,11 @@ export function menuSheets(menu: MenuReport): Sheet[] {
       columns: ["Menu Type", "Orders", "Meals", "Revenue (₹)", "Average per order (₹)", "Share (%)"],
       rows: menu.menuTypes.map((m) => [m.name, m.orders, m.meals, m.revenue, m.avgPerOrder, m.sharePercent]),
     },
-  ];
+  ], currency);
 }
 
-export function inventorySheets(stock: StockReport, movements: MovementReport, purchases: PurchaseReport): Sheet[] {
-  return [
+export function inventorySheets(stock: StockReport, movements: MovementReport, purchases: PurchaseReport, currency: Currency = "INR"): Sheet[] {
+  return priced([
     summary("Stock summary", [
       ["Items", stock.items],
       ["Stock value, known cost only (₹)", stock.totalValue],
@@ -101,10 +108,10 @@ export function inventorySheets(stock: StockReport, movements: MovementReport, p
     { title: "Expiring soon", columns: ["Item", "Unit", "Stock", "Expires", "Days left"], rows: stock.expiring.map((i) => [i.name, i.unit, i.stock, iso(i.expiryDate), i.daysLeft]) },
     { title: "Busiest items", columns: ["Item", "Unit", "In", "Out", "Movements"], rows: movements.busiest.map((b) => [b.name, b.unit, b.inQty, b.outQty, b.moves]) },
     { title: "Purchases by supplier", columns: ["Supplier", "Orders", "Ordered (₹)", "Received (₹)"], rows: purchases.bySupplier.map((s) => [s.supplierName, s.orders, s.orderedValue, s.receivedValue]) },
-  ];
+  ], currency);
 }
 
-export function financeSheets(finance: FinanceReport, receivables: ReceivablesReport, payables: PayablesReport, byLocation = false): Sheet[] {
+export function financeSheets(finance: FinanceReport, receivables: ReceivablesReport, payables: PayablesReport, byLocation = false, currency: Currency = "INR"): Sheet[] {
   const sheets: Sheet[] = [
     summary("Finance summary", [
       ["Revenue (order totals, ₹)", finance.revenue],
@@ -130,16 +137,16 @@ export function financeSheets(finance: FinanceReport, receivables: ReceivablesRe
       { title: "Owed to suppliers", columns: ["Supplier", "Outstanding (₹)", "Oldest unpaid (days)"], rows: payables.suppliers.map((s) => [s.supplierName, s.outstanding, s.oldestDays]) },
     );
   }
-  return sheets;
+  return priced(sheets, currency);
 }
 
-export function channelsSheet(channels: ChannelRow[]): Sheet {
-  return { title: "Orders by channel", columns: ["Channel", "Orders", "Share (%)", "Average order (₹)", "Revenue (₹)"], rows: channels.map((c) => [c.label, c.orders, c.sharePercent, c.avgOrder, c.revenue]) };
+export function channelsSheet(channels: ChannelRow[], currency: Currency = "INR"): Sheet {
+  return priced([{ title: "Orders by channel", columns: ["Channel", "Orders", "Share (%)", "Average order (₹)", "Revenue (₹)"], rows: channels.map((c) => [c.label, c.orders, c.sharePercent, c.avgOrder, c.revenue]) }], currency)[0];
 }
 
 /** Visit figures happen before anyone picks a location, so a location-scoped export carries only the orders by channel. */
-export function storefrontSheets(s: StorefrontReport, channels: ChannelRow[], byLocation = false): Sheet[] {
-  if (byLocation) return [channelsSheet(channels)];
+export function storefrontSheets(s: StorefrontReport, channels: ChannelRow[], byLocation = false, currency: Currency = "INR"): Sheet[] {
+  if (byLocation) return [channelsSheet(channels, currency)];
   const count = (title: string, label: string, rows: { label: string; count: number }[]): Sheet => ({ title, columns: [label, "Visits"], rows: rows.map((r) => [r.label, r.count]) });
   return [
     summary("Storefront summary", [
@@ -156,7 +163,7 @@ export function storefrontSheets(s: StorefrontReport, channels: ChannelRow[], by
       columns: ["Source", "Visits", "Started", "Reached review", "Ordered", "Visit to order (%)"],
       rows: s.funnel.map((r) => [r.label, r.visits, r.started, r.reachedReview, r.submitted, r.conversionPercent]),
     },
-    channelsSheet(channels),
+    channelsSheet(channels, currency),
     count("Devices", "Device", s.devices),
     count("Browsers", "Browser", s.browsers),
     count("Countries", "Country", s.countries),
@@ -181,19 +188,19 @@ export interface ProfitabilityExportRow extends Profitability {
 }
 
 /** One row per order, as the Profitability page lists them, with the six expense categories alongside. */
-export function profitabilitySheets(rows: ProfitabilityExportRow[]): Sheet[] {
-  return [
+export function profitabilitySheets(rows: ProfitabilityExportRow[], currency: Currency = "INR"): Sheet[] {
+  return priced([
     {
       title: "Profitability",
       columns: ["Order", "Customer", "Event type", "Event date", "Venue", "Revenue (₹)", "Cost (₹)", "Profit (₹)", "Margin (%)", "Food cost (%)", "Expenses recorded", ...ORDER_CATEGORIES.map((c) => `${EXPENSE_CATEGORY_LABEL[c]} (₹)`)],
       rows: rows.map((r) => [r.orderNumber, r.customerName, r.eventTypeName, iso(r.eventStartDate), r.venue, r.revenue, r.totalCost, r.profit, r.marginPercent, r.foodCostPercent, r.expenseCount, ...ORDER_CATEGORIES.map((c) => r.byCategory[c])]),
     },
-  ];
+  ], currency);
 }
 
 /** Every expense, order and company, newest first. Receipt files are named, not embedded. */
-export function expensesSheets(rows: ExpenseListRow[]): Sheet[] {
-  return [
+export function expensesSheets(rows: ExpenseListRow[], currency: Currency = "INR"): Sheet[] {
+  return priced([
     {
       title: "Expenses",
       columns: ["Date", "Applies to", "Order", "Customer", "Category", "Amount (₹)", "Payment method", "Supplier", "Notes", "Repeats", "Receipts"],
@@ -211,7 +218,7 @@ export function expensesSheets(rows: ExpenseListRow[]): Sheet[] {
         e.attachments.map((a) => a.fileName).join("; ") || null,
       ]),
     },
-  ];
+  ], currency);
 }
 
 // A moment in the kitchen's zone, and the zone's name for the column heading ("India time", as before, for India).

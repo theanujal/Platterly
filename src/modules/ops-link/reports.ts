@@ -1,7 +1,8 @@
 import { movementCostHint, stockValueHint } from "@/modules/reports/inventory-math";
 import "server-only";
 import type { ReportBarRow, ReportBlock, ReportDoc, ReportListing } from "@platterly/contract";
-import { inr, percent } from "@/modules/invoices/invoice-format";
+import { money } from "@platterly/contract/money";
+import { percent } from "@/modules/invoices/invoice-format";
 import { loadEventsReport, loadSalesReport } from "@/modules/reports/reports";
 import { loadFinanceReport, loadInventoryReport, loadStorefrontReport } from "@/modules/reports/more-reports";
 import { parseIsoDate, toIsoDate } from "@/modules/expenses/date-range";
@@ -20,6 +21,8 @@ export const CATERING_REPORTS: ReportListing[] = [
   { key: "storefront", label: "Storefront" },
 ];
 
+// shortcut: these totals add every kitchen together and print as rupees (all live kitchens are INR); split by currency before a kitchen abroad can sign up (W7).
+const inr = (n: number) => money(n, "INR", "en-IN");
 const whole = (n: number) => n.toLocaleString("en-IN");
 const plural = (n: number, one: string, many = `${one}s`) => `${whole(n)} ${n === 1 ? one : many}`;
 const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

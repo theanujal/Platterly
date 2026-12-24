@@ -2,7 +2,7 @@ import "server-only";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { PO_STATUS_LABEL, orderedValue } from "./po-math";
-import { currencyOf, moneyFor, moneyPdf } from "@platterly/contract/money";
+import { currencyOf, moneyFor, moneyPdf, number } from "@platterly/contract/money";
 import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 
 /**
@@ -32,7 +32,6 @@ const BORDER: Rgb = [229, 231, 235];
 const BAR: Rgb = [243, 244, 246];
 
 // The standard PDF font has no ₹ glyph, so INR is written "Rs.".
-const quantity = (n: number, unit: string) => `${n.toLocaleString("en-IN", { maximumFractionDigits: 3 })} ${unit}`;
 /** A timestamp is a moment, shown as the calendar day in the kitchen's zone; a date-only column (expected delivery) is shown as stored. */
 const day = (d: Date, timeZone: string) => instant(d, timeZone, "en-IN");
 
@@ -52,6 +51,7 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
   const pricing = poPricing(po.lines);
   const km = moneyFor(currencyOf(po.currency));
   const price = (n: number) => moneyPdf(n, km.currency, km.locale);
+  const quantity = (n: number, unit: string) => `${number(n, km.locale)} ${unit}`;
   const showReceived = po.status === "PARTIALLY_RECEIVED" || po.status === "RECEIVED";
   let y = 50;
   const ensure = (needed: number) => {

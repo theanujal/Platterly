@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { inr, longDate, percent } from "@/modules/invoices/invoice-format";
+import type { KitchenMoney } from "@platterly/contract/money";
+import { formatFor } from "@/lib/money/format";
+import { longDate, percent } from "@/modules/invoices/invoice-format";
 import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 import type { MenuReport } from "@/modules/reports/menu-math";
 import { movementCostHint, stockValueHint, type MovementReport, type PurchaseReport, type StockReport } from "@/modules/reports/inventory-math";
@@ -10,8 +12,6 @@ import { BarList, ReportSection, ReportTile } from "./report-ui";
 
 /** The Menu, Inventory, Finance and Storefront views (Chunk 22), shared by a kitchen's Reports page and the Super Admin platform report. */
 
-const whole = (n: number) => n.toLocaleString("en-IN");
-const qty = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const when = (d: Date, timeZone: string) => instant(d, timeZone, "en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 function Empty({ text = "Nothing in this period." }: { text?: string }) {
@@ -50,7 +50,8 @@ function Table({ columns, rows, testId, min = "28rem" }: { columns: { label: str
 
 // ---------------------------------------------------------------- Menu
 
-export function MenuView({ menu }: { menu: MenuReport }) {
+export function MenuView({ menu, km }: { menu: MenuReport; km: KitchenMoney }) {
+  const { money, number: whole } = formatFor(km);
   return (
     <div className="flex flex-col gap-4" data-testid="menu-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -80,7 +81,7 @@ export function MenuView({ menu }: { menu: MenuReport }) {
           <Table
             testId="menu-types"
             columns={[{ label: "Menu Type" }, { label: "Orders", align: "right" }, { label: "Share", align: "right" }, { label: "Meals", align: "right" }, { label: "Average per order", align: "right" }, { label: "Revenue", align: "right" }]}
-            rows={menu.menuTypes.map((m) => [m.name, whole(m.orders), `${m.sharePercent}%`, whole(m.meals), inr(m.avgPerOrder), inr(m.revenue)])}
+            rows={menu.menuTypes.map((m) => [m.name, whole(m.orders), `${m.sharePercent}%`, whole(m.meals), money(m.avgPerOrder), money(m.revenue)])}
             min="36rem"
           />
         )}
@@ -91,18 +92,20 @@ export function MenuView({ menu }: { menu: MenuReport }) {
 
 // ----------------------------------------------------------- Inventory
 
-export function InventoryView({ stock, movements, purchases }: { stock: StockReport; movements: MovementReport; purchases: PurchaseReport }) {
+export function InventoryView({ stock, movements, purchases, km }: { stock: StockReport; movements: MovementReport; purchases: PurchaseReport; km: KitchenMoney }) {
+  const { money, number: whole } = formatFor(km);
+  const qty = (n: number) => whole(n, { max: 2 });
   return (
     <div className="flex flex-col gap-4" data-testid="inventory-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <ReportTile label="Stock value" value={inr(stock.totalValue)} hint={stockValueHint(stock)} testId="inv-value" />
+        <ReportTile label="Stock value" value={money(stock.totalValue)} hint={stockValueHint(stock, km)} testId="inv-value" />
         <ReportTile label="Low-stock items" value={whole(stock.lowStock.length)} testId="inv-low" />
-        <ReportTile label="Purchases ordered" value={inr(purchases.orderedValue)} hint={`${whole(purchases.orders)} purchase ${purchases.orders === 1 ? "order" : "orders"}`} testId="inv-ordered" />
-        <ReportTile label="Received so far" value={inr(purchases.receivedValue)} hint={`${inr(purchases.stillToReceive)} still to arrive`} testId="inv-received" />
+        <ReportTile label="Purchases ordered" value={money(purchases.orderedValue)} hint={`${whole(purchases.orders)} purchase ${purchases.orders === 1 ? "order" : "orders"}`} testId="inv-ordered" />
+        <ReportTile label="Received so far" value={money(purchases.receivedValue)} hint={`${money(purchases.stillToReceive)} still to arrive`} testId="inv-received" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <ReportSection title="Stock value by category" description="As of today, not limited to the date range.">
-          <BarList rows={stock.byCategory.map((c) => ({ label: c.category, value: c.value, text: inr(c.value), sub: `${whole(c.items)} ${c.items === 1 ? "item" : "items"}` }))} emptyText="No inventory items yet." />
+          <BarList rows={stock.byCategory.map((c) => ({ label: c.category, value: c.value, text: money(c.value), sub: `${whole(c.items)} ${c.items === 1 ? "item" : "items"}` }))} emptyText="No inventory items yet." />
         </ReportSection>
         <ReportSection title="Low-stock items" description="At or below their alert level, lowest first.">
           {stock.lowStock.length === 0 ? (
@@ -129,13 +132,13 @@ export function InventoryView({ stock, movements, purchases }: { stock: StockRep
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <ReportTile label="Stock movements" value={whole(movements.movements)} hint="In the period" testId="inv-moves" />
-        <ReportTile label="Stock in (value)" value={inr(movements.stockInValue)} testId="inv-in" />
-        <ReportTile label="Stock out (value)" value={inr(movements.stockOutValue)} hint={`${whole(movements.takenForOrders)} taken for orders`} testId="inv-out" />
-        <ReportTile label="Adjustments (value)" value={inr(movements.adjustmentValue)} hint="Negative means stock written down" testId="inv-adj" />
+        <ReportTile label="Stock in (value)" value={money(movements.stockInValue)} testId="inv-in" />
+        <ReportTile label="Stock out (value)" value={money(movements.stockOutValue)} hint={`${whole(movements.takenForOrders)} taken for orders`} testId="inv-out" />
+        <ReportTile label="Adjustments (value)" value={money(movements.adjustmentValue)} hint="Negative means stock written down" testId="inv-adj" />
       </div>
-      {movementCostHint(movements) && (
+      {movementCostHint(movements, km) && (
         <p data-testid="inv-unknown-cost" className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-          {movementCostHint(movements)}
+          {movementCostHint(movements, km)}
         </p>
       )}
       <ReportSection title="Busiest items" description="The items with the most stock movements in the period.">
@@ -149,7 +152,7 @@ export function InventoryView({ stock, movements, purchases }: { stock: StockRep
         {purchases.bySupplier.length === 0 ? (
           <Empty />
         ) : (
-          <Table testId="inv-suppliers" columns={[{ label: "Supplier" }, { label: "Orders", align: "right" }, { label: "Ordered", align: "right" }, { label: "Received", align: "right" }]} rows={purchases.bySupplier.map((s) => [s.supplierName, whole(s.orders), inr(s.orderedValue), inr(s.receivedValue)])} min="26rem" />
+          <Table testId="inv-suppliers" columns={[{ label: "Supplier" }, { label: "Orders", align: "right" }, { label: "Ordered", align: "right" }, { label: "Received", align: "right" }]} rows={purchases.bySupplier.map((s) => [s.supplierName, whole(s.orders), money(s.orderedValue), money(s.receivedValue)])} min="26rem" />
         )}
       </ReportSection>
     </div>
@@ -159,14 +162,15 @@ export function InventoryView({ stock, movements, purchases }: { stock: StockRep
 // ------------------------------------------------------------- Finance
 
 /** `byLocation`: one location's orders and their own expenses; supplier payments belong to no location, so payables are left out. */
-export function FinanceView({ finance, receivables, payables, showKitchen = false, orderLinks = false, byLocation = false }: { finance: FinanceReport; receivables: ReceivablesReport; payables: PayablesReport; showKitchen?: boolean; orderLinks?: boolean; byLocation?: boolean }) {
+export function FinanceView({ finance, receivables, payables, km, showKitchen = false, orderLinks = false, byLocation = false }: { finance: FinanceReport; receivables: ReceivablesReport; payables: PayablesReport; km: KitchenMoney; showKitchen?: boolean; orderLinks?: boolean; byLocation?: boolean }) {
+  const { money, number: whole } = formatFor(km);
   return (
     <div className="flex flex-col gap-4" data-testid="finance-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <ReportTile label="Revenue (order totals)" value={inr(finance.revenue)} hint="Cancelled orders are left out" testId="fin-revenue" />
-        <ReportTile label="Expenses" value={inr(finance.expenses)} testId="fin-expenses" />
-        <ReportTile label="Profit" value={inr(finance.profit)} hint={finance.marginPercent === null ? undefined : `${percent(finance.marginPercent)} of revenue`} testId="fin-profit" />
-        <ReportTile label="Owed to you" value={inr(receivables.total)} hint={`${whole(receivables.orders)} ${receivables.orders === 1 ? "order" : "orders"} with a balance.${byLocation ? "" : ` You owe ${inr(payables.total)}`}`} testId="fin-owed" />
+        <ReportTile label="Revenue (order totals)" value={money(finance.revenue)} hint="Cancelled orders are left out" testId="fin-revenue" />
+        <ReportTile label="Expenses" value={money(finance.expenses)} testId="fin-expenses" />
+        <ReportTile label="Profit" value={money(finance.profit)} hint={finance.marginPercent === null ? undefined : `${percent(finance.marginPercent)} of revenue`} testId="fin-profit" />
+        <ReportTile label="Owed to you" value={money(receivables.total)} hint={`${whole(receivables.orders)} ${receivables.orders === 1 ? "order" : "orders"} with a balance.${byLocation ? "" : ` You owe ${money(payables.total)}`}`} testId="fin-owed" />
       </div>
       <ReportSection title="Revenue and expenses by month" description="Revenue by the month the order was placed, expenses by the date they were spent.">
         {finance.months.length === 0 ? (
@@ -175,7 +179,7 @@ export function FinanceView({ finance, receivables, payables, showKitchen = fals
           <Table
             testId="fin-months"
             columns={[{ label: "Month" }, { label: "Revenue", align: "right" }, { label: "Expenses", align: "right" }, { label: "Profit", align: "right" }]}
-            rows={finance.months.map((m) => [m.label, inr(m.revenue), inr(m.expenses), <span key={m.month} className={m.profit < 0 ? "text-destructive" : ""}>{inr(m.profit)}</span>])}
+            rows={finance.months.map((m) => [m.label, money(m.revenue), money(m.expenses), <span key={m.month} className={m.profit < 0 ? "text-destructive" : ""}>{money(m.profit)}</span>])}
             min="26rem"
           />
         )}
@@ -184,17 +188,17 @@ export function FinanceView({ finance, receivables, payables, showKitchen = fals
         <ReportSection title="Revenue and expenses side by side" description="Per month: revenue first, then expenses.">
           <BarList
             rows={finance.months.flatMap((m) => [
-              { label: `${m.label} revenue`, value: m.revenue, text: inr(m.revenue) },
-              { label: `${m.label} expenses`, value: m.expenses, text: inr(m.expenses) },
+              { label: `${m.label} revenue`, value: m.revenue, text: money(m.revenue) },
+              { label: `${m.label} expenses`, value: m.expenses, text: money(m.expenses) },
             ])}
           />
         </ReportSection>
         <ReportSection title="Expenses by category">
-          <BarList rows={finance.expensesByCategory.map((c) => ({ label: c.label, value: c.amount, text: inr(c.amount) }))} />
+          <BarList rows={finance.expensesByCategory.map((c) => ({ label: c.label, value: c.amount, text: money(c.amount) }))} />
         </ReportSection>
       </div>
       <ReportSection title="Receivables: what customers still owe" description="As of today, not limited to the date range. A balance is due on the event date.">
-        <BarList rows={receivables.buckets.map((b) => ({ label: b.label, value: b.amount, text: inr(b.amount), sub: `${whole(b.orders)} ${b.orders === 1 ? "order" : "orders"}` }))} />
+        <BarList rows={receivables.buckets.map((b) => ({ label: b.label, value: b.amount, text: money(b.amount), sub: `${whole(b.orders)} ${b.orders === 1 ? "order" : "orders"}` }))} />
         {receivables.biggest.length > 0 && (
           <Table
             testId="fin-biggest"
@@ -206,7 +210,7 @@ export function FinanceView({ finance, receivables, payables, showKitchen = fals
               </span>,
               o.customerName,
               longDate(o.eventDate),
-              inr(o.balance),
+              money(o.balance),
             ])}
             min="30rem"
           />
@@ -214,9 +218,9 @@ export function FinanceView({ finance, receivables, payables, showKitchen = fals
       </ReportSection>
       {!byLocation && (
       <ReportSection title="Payables: what you owe suppliers" description="Stock received minus payments made, as of today. Payments are applied to the oldest receipts first.">
-        <BarList rows={payables.buckets.map((b) => ({ label: b.label, value: b.amount, text: inr(b.amount) }))} />
+        <BarList rows={payables.buckets.map((b) => ({ label: b.label, value: b.amount, text: money(b.amount) }))} />
         {payables.suppliers.length > 0 && (
-          <Table testId="fin-payables" columns={[{ label: "Supplier" }, { label: "Oldest unpaid", align: "right" }, { label: "Outstanding", align: "right" }]} rows={payables.suppliers.map((s) => [s.supplierName, `${s.oldestDays} ${s.oldestDays === 1 ? "day" : "days"}`, inr(s.outstanding)])} min="22rem" />
+          <Table testId="fin-payables" columns={[{ label: "Supplier" }, { label: "Oldest unpaid", align: "right" }, { label: "Outstanding", align: "right" }]} rows={payables.suppliers.map((s) => [s.supplierName, `${s.oldestDays} ${s.oldestDays === 1 ? "day" : "days"}`, money(s.outstanding)])} min="22rem" />
         )}
       </ReportSection>
       )}
@@ -227,7 +231,8 @@ export function FinanceView({ finance, receivables, payables, showKitchen = fals
 // ---------------------------------------------------------- Storefront
 
 /** `byLocation`: visits happen before anyone picks a location (one public link), so only the orders by channel are shown. */
-export function StorefrontView({ storefront, channels, recent, byLocation = false, timeZone = DEFAULT_TIME_ZONE }: { storefront: StorefrontReport; channels: ChannelRow[]; recent: RecentVisitor[] | null; byLocation?: boolean; timeZone?: string }) {
+export function StorefrontView({ storefront, channels, km, recent, byLocation = false, timeZone = DEFAULT_TIME_ZONE }: { storefront: StorefrontReport; channels: ChannelRow[]; km: KitchenMoney; recent: RecentVisitor[] | null; byLocation?: boolean; timeZone?: string }) {
+  const { money, number: whole } = formatFor(km);
   const s = storefront;
   if (byLocation) {
     return (
@@ -236,7 +241,7 @@ export function StorefrontView({ storefront, channels, recent, byLocation = fals
           <Table
             testId="sf-channels"
             columns={[{ label: "Channel" }, { label: "Orders", align: "right" }, { label: "Share", align: "right" }, { label: "Average order", align: "right" }, { label: "Revenue", align: "right" }]}
-            rows={channels.map((c) => [c.label, whole(c.orders), `${c.sharePercent}%`, inr(c.avgOrder), inr(c.revenue)])}
+            rows={channels.map((c) => [c.label, whole(c.orders), `${c.sharePercent}%`, money(c.avgOrder), money(c.revenue)])}
             min="30rem"
           />
         </ReportSection>
@@ -282,7 +287,7 @@ export function StorefrontView({ storefront, channels, recent, byLocation = fals
         <Table
           testId="sf-channels"
           columns={[{ label: "Channel" }, { label: "Orders", align: "right" }, { label: "Share", align: "right" }, { label: "Average order", align: "right" }, { label: "Revenue", align: "right" }]}
-          rows={channels.map((c) => [c.label, whole(c.orders), `${c.sharePercent}%`, inr(c.avgOrder), inr(c.revenue)])}
+          rows={channels.map((c) => [c.label, whole(c.orders), `${c.sharePercent}%`, money(c.avgOrder), money(c.revenue)])}
           min="30rem"
         />
       </ReportSection>

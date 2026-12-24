@@ -7,7 +7,10 @@ import type { Locale } from "@platterly/messages";
 import en from "../../../../../../packages/messages/en.json";
 import hi from "../../../../../../packages/messages/hi.json";
 import { areaMessages } from "@/i18n/client-messages";
-import { inr, longDate } from "@/modules/invoices/invoice-format";
+import { money } from "@platterly/contract/money";
+import { longDate } from "@/modules/invoices/invoice-format";
+
+const inr = (n: unknown) => money(n, "INR", "en-IN");
 import { OrderPriceLinesProvider, type OrderPriceLine } from "@/modules/orders/live-total";
 import { INVOICES_NAMESPACES } from "../../invoices-namespaces";
 import { ORDERS_NAMESPACES } from "../../../orders/orders-namespaces";

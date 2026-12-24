@@ -5,6 +5,7 @@ import { Detail, DetailGrid, InfoBox, SettingsCard } from "../../../_components/
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { timeZoneOptions } from "@/lib/time/time-zone-options";
 import { prisma } from "@/lib/db";
+import { currencyOf, currencySymbol } from "@platterly/contract/money";
 import { getCurrencyPreferencesAction } from "./actions";
 import { TimeZoneForm } from "./_components/time-zone-form";
 import { CurrencyPreferencesForm } from "./_components/currency-preferences-form";
@@ -20,7 +21,8 @@ export default async function CurrencyPreferencesPage() {
   await requirePermission({ settings: ["view"] }, organizationId);
   const preferences = await getCurrencyPreferencesAction();
   const timeZone = await getTenantTimeZone(organizationId);
-  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  const { countryCode, currency: storedCurrency } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true, currency: true } });
+  const currency = currencyOf(storedCurrency);
   const zoneOptions = timeZoneOptions(countryCode, timeZone);
 
   return (
@@ -31,7 +33,7 @@ export default async function CurrencyPreferencesPage() {
         view={
           <>
             <DetailGrid>
-              <Detail label="Currency Symbol" value={preferences.symbol} />
+              <Detail label="Currency" value={`${currency} (${currencySymbol(currency)})`} />
               <Detail label="Decimal Places" value={String(preferences.decimalPlaces)} />
               <Detail label="Rounding" value={ROUNDING_OPTIONS.find((o) => o.value === preferences.roundingMode)?.label} />
             </DetailGrid>

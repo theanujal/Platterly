@@ -9,6 +9,7 @@ import { CURRENCY_PREFERENCES_KEY, DEFAULT_CURRENCY_PREFERENCES, type CurrencyPr
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 /**
+ * The currency and its symbol come from the kitchen (W4); a `symbol` stored by the older form is ignored.
  * Chunk 5 Group 5.1 — display/formatting only, confirmed judgment call: no
  * second tax regime, India GST stays the only real tax engine. Nothing else
  * reads this yet; later chunks rendering money can look it up when they
@@ -25,13 +26,9 @@ export async function updateCurrencyPreferencesAction(formData: FormData): Promi
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ settings: ["edit"] }, organizationId);
 
-  const symbol = String(formData.get("symbol") ?? "").trim();
   const decimalPlaces = Number(formData.get("decimalPlaces"));
   const roundingModeRaw = String(formData.get("roundingMode") ?? "none");
   const ROUNDING_MODES = ["none", "nearest_1", "nearest_5", "nearest_10"] as const;
-  if (!symbol) {
-    return { ok: false, error: "Currency symbol is required." };
-  }
   if (!Number.isInteger(decimalPlaces) || decimalPlaces < 0 || decimalPlaces > 4) {
     return { ok: false, error: "Decimal places must be a whole number between 0 and 4." };
   }
@@ -41,7 +38,6 @@ export async function updateCurrencyPreferencesAction(formData: FormData): Promi
   const roundingMode = roundingModeRaw as (typeof ROUNDING_MODES)[number];
 
   await setSetting(organizationId, CURRENCY_PREFERENCES_KEY, {
-    symbol,
     decimalPlaces,
     roundingMode,
   } satisfies CurrencyPreferences);

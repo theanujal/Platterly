@@ -3,11 +3,6 @@ import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
 import { DEFAULT_TIME_ZONE, dateOnly, instant } from "@/lib/time/timezone";
 
-export const inr = (n: unknown) => `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** Up to two decimals, none when whole: "₹1,234.5". */
-export const inrUpTo2 = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-/** For PDFs: the standard PDF font has no rupee glyph, so INR is written "Rs.". */
-export const inrPdf = (n: unknown) => `Rs. ${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const percent = (n: number | null) => (n === null ? "—" : `${n.toLocaleString("en-IN", { maximumFractionDigits: 1 })}%`);
 /**
  * A date that is either a picked day (UTC midnight) or a real moment (an online payment, an invoice issued now): a picked day stays that day in

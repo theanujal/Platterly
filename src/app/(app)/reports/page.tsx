@@ -7,6 +7,7 @@ import { loadEventsReport, loadSalesReport } from "@/modules/reports/reports";
 import { loadFinanceReport, loadInventoryReport, loadMenuReport, loadStorefrontReport } from "@/modules/reports/more-reports";
 import { resolveRange, toIsoDate } from "@/modules/expenses/date-range";
 import { todayStartInZone } from "@/lib/time/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { RangeFilter } from "@/app/(app)/profitability/_components/range-filter";
 import { EventsView, SalesView } from "@/components/reports/report-views";
 import { FinanceView, InventoryView, MenuView, StorefrontView } from "@/components/reports/more-report-views";
@@ -44,6 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const tab = allowed.includes(query.tab ?? "") ? (query.tab as string) : allowed[0];
   const range = resolveRange(query, todayStartInZone(new Date(), await getTimeZone()));
   const scope = { organizationId, locationId };
+  const km = await getKitchenMoney(organizationId);
 
   const keep: Record<string, string> = {};
   if (query.from || query.to) {
@@ -104,12 +106,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         basePath="/reports"
         keep={keep}
       />
-      {sales && <SalesView sales={sales} byLocation={Boolean(locationId)} />}
-      {events && <EventsView events={events} orderLinks={canOpenOrders} />}
-      {menu && <MenuView menu={menu} />}
-      {inventory && <InventoryView stock={inventory.stock} movements={inventory.movements} purchases={inventory.purchases} />}
-      {finance && <FinanceView finance={finance.finance} receivables={finance.receivables} payables={finance.payables} orderLinks={canOpenOrders} byLocation={Boolean(locationId)} />}
-      {storefront && <StorefrontView storefront={storefront.storefront} channels={storefront.channels} recent={canSeeVisitors ? storefront.recent : null} byLocation={Boolean(locationId)} timeZone={await getTimeZone()} />}
+      {sales && <SalesView sales={sales} km={km} byLocation={Boolean(locationId)} />}
+      {events && <EventsView events={events} km={km} orderLinks={canOpenOrders} />}
+      {menu && <MenuView menu={menu} km={km} />}
+      {inventory && <InventoryView stock={inventory.stock} movements={inventory.movements} purchases={inventory.purchases} km={km} />}
+      {finance && <FinanceView finance={finance.finance} receivables={finance.receivables} payables={finance.payables} km={km} orderLinks={canOpenOrders} byLocation={Boolean(locationId)} />}
+      {storefront && <StorefrontView storefront={storefront.storefront} channels={storefront.channels} km={km} recent={canSeeVisitors ? storefront.recent : null} byLocation={Boolean(locationId)} timeZone={await getTimeZone()} />}
     </div>
   );
 }

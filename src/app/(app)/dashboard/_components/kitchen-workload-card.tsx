@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { NUMBER_LOCALE } from "@/lib/format/locale";
+import { number, type KitchenMoney } from "@platterly/contract/money";
 import type { MealType } from "@/generated/prisma/enums";
 import { UtensilsCrossed } from "lucide-react";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** Guests to cook for today, by meal. The bar is each meal's share of the day. */
-export async function KitchenWorkloadCard({ rows, total }: { rows: { meal: string; mealType: MealType; guests: number }[]; total: number }) {
+export async function KitchenWorkloadCard({ rows, total, km }: { rows: { meal: string; mealType: MealType; guests: number }[]; total: number; km: KitchenMoney }) {
   const t = await getTranslations("dashboard.kitchenWorkload");
   const tMeal = await getTranslations("mealType");
   return (
@@ -19,7 +19,7 @@ export async function KitchenWorkloadCard({ rows, total }: { rows: { meal: strin
           <CardTitle className="text-lg">{t("title")}</CardTitle>
         </div>
         <CardAction>
-          <span className="text-sm font-semibold">{t("guestsTotal", { count: total.toLocaleString(NUMBER_LOCALE) })}</span>
+          <span className="text-sm font-semibold">{t("guestsTotal", { count: number(total, km.locale) })}</span>
         </CardAction>
       </CardHeader>
       <CardContent>
