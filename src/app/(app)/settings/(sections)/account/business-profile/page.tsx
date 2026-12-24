@@ -124,7 +124,7 @@ export default async function BusinessProfilePage() {
               <SettingsSection icon={Receipt} title="Business & Tax">
                 <DetailGrid>
                   <Detail label="Business Name" value={businessName || "No business name yet"} />
-                  <Detail label="GSTIN" value={organization.gstNumber} />
+                  {organization.countryCode === "IN" && <Detail label="GSTIN" value={organization.gstNumber} />}
                 </DetailGrid>
               </SettingsSection>
 
@@ -156,6 +156,7 @@ export default async function BusinessProfilePage() {
                 showShared: linked,
                 profileVersion: version,
                 businessName,
+                showGstin: organization.countryCode === "IN",
                 gstin: organization.gstNumber ?? "",
                 billingContactName: shared?.contactName ?? "",
                 billingEmail: shared?.contactEmail ?? "",

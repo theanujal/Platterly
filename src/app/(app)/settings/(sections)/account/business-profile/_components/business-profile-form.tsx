@@ -40,6 +40,8 @@ export interface BillingCardValues {
   showShared: boolean;
   profileVersion: string;
   businessName: string;
+  /** GSTIN is for kitchens in India; elsewhere the tax number is in Settings -> Payments. */
+  showGstin: boolean;
   gstin: string;
   billingContactName: string;
   billingEmail: string;
@@ -228,9 +230,11 @@ export function BillingProfileForm({ initialValues }: { initialValues: BillingCa
           <Field id="businessName" label="Business name">
             <IconInput icon={Building} id="businessName" required value={values.businessName} onChange={(e) => setField("businessName", e.target.value)} />
           </Field>
-          <Field id="gstin" label="GSTIN">
-            <Input id="gstin" maxLength={15} placeholder="29ABCDE1234F1Z5" value={values.gstin} onChange={(e) => setField("gstin", e.target.value.toUpperCase())} />
-          </Field>
+          {values.showGstin && (
+            <Field id="gstin" label="GSTIN">
+              <Input id="gstin" maxLength={15} placeholder="29ABCDE1234F1Z5" value={values.gstin} onChange={(e) => setField("gstin", e.target.value.toUpperCase())} />
+            </Field>
+          )}
         </div>
       </SettingsSection>
 

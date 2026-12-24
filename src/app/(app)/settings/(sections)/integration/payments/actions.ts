@@ -16,6 +16,7 @@ import {
   setMethodEnabled,
   type PaymentMethodKey,
 } from "@/modules/payments/payment-settings";
+import { saveTaxSettings } from "@/modules/payments/tax-settings";
 import { testRazorpayKeys } from "@/modules/payments/razorpay";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -87,6 +88,17 @@ export async function saveGstAction(formData: FormData): Promise<ActionResult> {
       type: String(formData.get("gstType") ?? ""),
     });
     await audit({ organizationId, actorUserId: userId, action: "payments.gst_saved", recordType: "TenantSetting", recordId: "payments.gst", after: { rate: Number(formData.get("gstRate")), type: String(formData.get("gstType") ?? ""), showOnInvoices: formData.get("gstShowOnInvoices") === "true" } });
+  });
+}
+
+/** The tax rates of a kitchen outside India: one name, rate and number per row. A row with a blank rate is left out. */
+export async function saveTaxAction(formData: FormData): Promise<ActionResult> {
+  const { organizationId, userId } = await guard();
+  const [names, rates, numbers] = ["taxName", "taxRate", "taxNumber"].map((field) => formData.getAll(field).map(String));
+  const lines = names.map((name, i) => ({ name, rate: rates[i] ?? "", number: numbers[i] ?? "" })).filter((row) => row.rate.trim()).map((row) => ({ ...row, rate: Number(row.rate) }));
+  return run(async () => {
+    await saveTaxSettings(organizationId, { number: String(formData.get("number") ?? ""), lines });
+    await audit({ organizationId, actorUserId: userId, action: "payments.tax_saved", recordType: "TenantSetting", recordId: "payments.tax", after: { lines } });
   });
 }
 

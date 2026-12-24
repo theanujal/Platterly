@@ -149,6 +149,11 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
     logoUrl = uploaded.url;
   }
 
+  // Abroad the wizard has no GST fields; the kitchen's tax rates are in Settings -> Payments.
+  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  const gstNumber = countryCode === "IN" ? stringField(formData, "gstNumber") : undefined;
+  const gstShowOnInvoices = countryCode === "IN" && formData.get("gstShowOnInvoices") === "true";
+
   await updateTenant(
     organizationId,
     {
@@ -163,8 +168,8 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
       orderNumberPrefix: stringField(formData, "orderNumberPrefix")?.toUpperCase(),
       orderNumberNextValue,
       orderNumberPadding,
-      gstNumber: stringField(formData, "gstNumber"),
-      gstShowOnInvoices: formData.get("gstShowOnInvoices") === "true",
+      gstNumber,
+      gstShowOnInvoices,
       websiteUrl: stringField(formData, "websiteUrl"),
       instagramUrl: stringField(formData, "instagramUrl"),
       facebookUrl: stringField(formData, "facebookUrl"),
@@ -176,12 +181,11 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
 
   // The GST rate and type are a per-kitchen setting (payments.gst), saved the same way as Settings -> Payments. Only
   // when a GST number was given; without one the defaults (5%, CGST + SGST) apply.
-  const gstNumber = stringField(formData, "gstNumber");
   if (gstNumber) {
     try {
       await saveGstSettings(organizationId, {
         number: gstNumber,
-        showOnInvoices: formData.get("gstShowOnInvoices") === "true",
+        showOnInvoices: gstShowOnInvoices,
         rate: Number(stringField(formData, "gstRate") ?? DEFAULT_GST_RATE),
         type: stringField(formData, "gstType") ?? "CGST_SGST",
       });

@@ -29,6 +29,8 @@ interface OnboardingWizardProps {
   accountHolderLastName: string;
   /** The phone given at sign-up; pre-fills the business mobile number on step 2. */
   signUpPhone: string;
+  /** GST is for kitchens in India; elsewhere the tax rates are in Settings -> Payments. */
+  showGst: boolean;
 }
 
 // Chunk 4 Group 4.3 — five-step wizard, PRD Updated-doc §3. Redesigned
@@ -39,7 +41,7 @@ interface OnboardingWizardProps {
 // src/app/kitchenlogin/page.tsx). The Organization already exists by the
 // time this renders (provisioned at signup), so "Skip for now" needs no
 // server call, and the final submit is an update, not a create.
-export function OnboardingWizard({ accountHolderFirstName, accountHolderLastName, signUpPhone }: OnboardingWizardProps) {
+export function OnboardingWizard({ accountHolderFirstName, accountHolderLastName, signUpPhone, showGst }: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<WizardState>({ ...EMPTY_WIZARD_STATE, contactPhone: signUpPhone });
@@ -157,12 +159,14 @@ export function OnboardingWizard({ accountHolderFirstName, accountHolderLastName
     status: index + 1 < step ? "completed" : index + 1 === step ? "active" : "pending",
   }));
 
+  const content = step === 3 && !showGst ? { heading: "Order numbers", supportingText: "You can change these later in Settings." } : STEP_CONTENT[step - 1];
+
   return (
     <OnboardingLayout steps={stages}>
       <OnboardingStepHeader
         stepIndicator={`Step ${step} of ${STEP_LABELS.length}`}
-        heading={STEP_CONTENT[step - 1].heading}
-        supportingText={STEP_CONTENT[step - 1].supportingText}
+        heading={content.heading}
+        supportingText={content.supportingText}
       />
 
       {step === 1 && (
@@ -174,7 +178,7 @@ export function OnboardingWizard({ accountHolderFirstName, accountHolderLastName
         />
       )}
       {step === 2 && <ContactAddressStep values={values} setField={setField} />}
-      {step === 3 && <BusinessSetupStep values={values} setField={setField} />}
+      {step === 3 && <BusinessSetupStep showGst={showGst} values={values} setField={setField} />}
       {step === 4 && <OnlinePresenceStep values={values} setField={setField} />}
       {step === 5 && <BrandIdentityStep onLogoSelect={handleLogoSelect} logoError={logoError} />}
 

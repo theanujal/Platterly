@@ -37,7 +37,7 @@ export default async function OnboardingPage() {
 
   // Once the wizard has been finished or skipped it is never shown again, so Back from the Dashboard (or an old link)
   // lands on the Dashboard instead. The finished screen is a separate route, so this redirect cannot cut it short.
-  const organization = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { onboardingCompletedAt: true, onboardingDismissedAt: true } });
+  const organization = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { onboardingCompletedAt: true, onboardingDismissedAt: true, countryCode: true } });
   if (organization.onboardingCompletedAt || organization.onboardingDismissedAt) {
     redirect("/dashboard");
   }
@@ -46,6 +46,7 @@ export default async function OnboardingPage() {
     <OnboardingWizard
       accountHolderFirstName={session.user.firstName ?? ""}
       accountHolderLastName={session.user.lastName ?? ""}
+      showGst={organization.countryCode === "IN"}
       signUpPhone={(session.user as { phone?: string | null }).phone ?? ""}
     />
   );

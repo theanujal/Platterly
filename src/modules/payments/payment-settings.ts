@@ -147,6 +147,8 @@ export async function getGstSettings(organizationId: string): Promise<GstSetting
 }
 
 export async function saveGstSettings(organizationId: string, input: { number: string; showOnInvoices: boolean; rate: number; type: string }) {
+  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  if (countryCode !== "IN") throw new PaymentSettingsError("GST settings are for kitchens in India.");
   const number = input.number.trim().toUpperCase();
   if (number && !/^[0-9A-Z]{15}$/.test(number)) throw new PaymentSettingsError("A GST number is 15 letters and digits, for example 29ABCDE1234F1Z5.");
   if (!Number.isFinite(input.rate) || input.rate < 0 || input.rate > 28) throw new PaymentSettingsError("GST rate must be between 0 and 28.");
