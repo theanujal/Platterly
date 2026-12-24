@@ -10,6 +10,7 @@ import { canonicalUrl } from "@/lib/seo/canonical";
 import { createEventForOrder, lockOrderRow } from "@/modules/orders/order";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { parseCustomCharges, resolveCustomCharges } from "@/modules/orders/custom-charges";
+import { orderTaxOf } from "@/modules/orders/order-tax";
 import { runWhileOrderOpen } from "@/modules/orders/kitchen-lock";
 import { OrderLockedError } from "@/modules/orders/order-lock";
 import { OrderCompletedError } from "@/modules/orders/order-guard";
@@ -112,6 +113,8 @@ async function buildSnapshot(organizationId: string, orderId: string, menuSelect
   }
   const childrenCharge = Number(order.childrenCharge);
   const total = Number(order.total);
+  const tax = orderTaxOf(order);
+  const taxTotal = tax.reduce((sum, line) => sum + line.amount, 0);
   const customCharges = resolveCustomCharges(parseCustomCharges(order.customCharges), Number(order.subtotal)).map((c) => ({ label: c.label, amount: c.amount }));
 
   return {
@@ -157,11 +160,12 @@ async function buildSnapshot(organizationId: string, orderId: string, menuSelect
       liveCountersAmount,
       addOnsAmount,
       childrenCharge,
-      adjustments: total - (pricing.menuAmount + extrasAmount + liveCountersAmount + addOnsAmount + childrenCharge),
+      adjustments: total - taxTotal - (pricing.menuAmount + extrasAmount + liveCountersAmount + addOnsAmount + childrenCharge),
       transportation: Number(order.transportationCost),
       otherCharges: Number(order.otherCharges),
       customCharges,
       discount: Number(order.discount),
+      ...(tax.length > 0 ? { tax } : {}),
     },
     childBelow5Count: order.childBelow5Count ?? 0,
     child5To10Count: order.child5To10Count ?? 0,

@@ -10,6 +10,7 @@ import { StaffButton } from "@/components/staff-button";
 import { Card, Loading, QueryView, styles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { calendarDay } from "@/lib/dates";
+import { orderMoney } from "@/lib/order-money";
 import type { OrderDetail } from "@/lib/types";
 
 /** One order, read-only (web path /orders/[id], so a notification's link opens it as is). Caterly sends only what the role may see. */
@@ -39,7 +40,7 @@ function Order({ order }: { order: OrderDetail }) {
   const format = useFormatter();
   // Event and meal dates are calendar days stored as UTC midnight.
   const day = (iso: string) => calendarDay(format, iso);
-  const money = (n: number) => format.money(n, 0);
+  const { show: money, tax } = orderMoney(order.money, format.money);
   const dates = order.eventStartDate === order.eventEndDate ? day(order.eventStartDate) : `${day(order.eventStartDate)} – ${day(order.eventEndDate)}`;
   return (
     <>
@@ -79,6 +80,7 @@ function Order({ order }: { order: OrderDetail }) {
       </Card>
       {order.money ? (
         <Card title={t("money")}>
+          {tax.map((line) => <Field key={line.label} label={line.label} value={line.value} />)}
           {order.money.total !== undefined ? <Field label={t("total")} value={money(order.money.total)} /> : null}
           {order.money.advance !== undefined ? <Field label={t("advance")} value={money(order.money.advance)} /> : null}
           {order.money.balance !== undefined ? <Field label={t("balance")} value={money(order.money.balance)} /> : null}

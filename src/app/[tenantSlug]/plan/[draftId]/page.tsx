@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
+import { countryOf } from "@platterly/contract";
 import { CheckCircle2, Clock } from "lucide-react";
 import { getPublishedTenantBySlug } from "@/modules/tenants/tenant";
 import { listEventTypes } from "@/modules/events/event-type";
@@ -19,6 +20,8 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { MoneyProvider } from "@/lib/money/use-money";
+import { PlateTaxProvider } from "@/lib/money/use-plate-price";
+import { defaultOrderTax } from "@/modules/payments/tax-settings";
 import { instant } from "@/lib/time/timezone";
 
 interface PlanPageProps {
@@ -289,7 +292,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
   }
 
   // A signed-out page: the steps price in this kitchen's own currency (W4), not the INR default outside a provider.
-  const km = await getKitchenMoney(organization.id);
+  const [km, taxLines] = await Promise.all([getKitchenMoney(organization.id), defaultOrderTax(organization.id)]);
 
   return (
     <Shell
@@ -300,7 +303,9 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
     >
       <ScrollToTop key={step} />
       <WizardStepper tenantSlug={tenantSlug} draftId={draft.id} current={step} reachedStep={draft.currentStep} />
-      <MoneyProvider value={km}>{content}</MoneyProvider>
+      <MoneyProvider value={km}>
+        <PlateTaxProvider value={{ lines: taxLines, country: { tax: countryOf(organization.countryCode).tax } }}>{content}</PlateTaxProvider>
+      </MoneyProvider>
     </Shell>
   );
 }

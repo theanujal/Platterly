@@ -11,6 +11,7 @@ import {
   requestChangesViaLink,
   recallMenuFromCustomer,
   getActiveApprovalUrl,
+  getApprovalFreshness,
   getOrderMenuApproval,
   submitVenueViaLink,
   saveVenueViaLink,
@@ -19,6 +20,10 @@ import {
 } from "@/modules/menu-approvals/approval-link";
 import { setMenuSelectionItems, InvalidMenuSelectionTransitionError } from "@/modules/menu-approvals/menu-approval";
 import { createMenuItem } from "@/modules/menus/item";
+import { buildApprovalView } from "@/modules/menu-approvals/approval-view";
+import { saveTaxSettings } from "@/modules/payments/tax-settings";
+import { createQuotation, getQuotation } from "@/modules/quotations/quotation";
+import { buildQuotationSnapshot } from "@/modules/quotations/quotation-snapshot";
 
 const cleanupOrgIds: string[] = [];
 const cleanupUserIds: string[] = [];
@@ -31,6 +36,7 @@ afterEach(async () => {
   await prisma.menuSelection.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.event.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.order.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
+  await prisma.quotation.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.eventType.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.menuItem.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.customer.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
@@ -537,5 +543,53 @@ describe("snapshot for the redesigned approval page", () => {
     // The order's own charge lines are frozen one by one, so the customer sees the same lines the team does.
     expect(snapshot.breakdown).toMatchObject({ transportation: 500, otherCharges: 300, discount: 100, customCharges: [{ label: "Decoration", amount: 1200 }] });
     expect(snapshot.total).toBe(7900);
+  });
+});
+
+describe("tax in the frozen snapshot (worldwide W6)", () => {
+  type Snapshot = import("@/modules/menu-approvals/approval-snapshot").ApprovalSnapshot;
+
+  async function taxedOrder(over: { countryCode?: string; currency?: string; taxExtra?: boolean }) {
+    const { org, actor, customer } = await makeAdminOrder();
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: over.countryCode ?? "IN", currency: over.currency ?? "INR", gstShowOnInvoices: true, gstNumber: "29ABCDE1234F1Z5" } });
+    if (over.countryCode) await saveTaxSettings(org.id, { number: "", lines: [{ name: "Sales tax", rate: 8.25 }] });
+    const eventType = await createEventType(org.id, { name: "Reception" }, actor.id);
+    const day = new Date("2026-12-05");
+    const input = {
+      customerId: customer.id, eventTypeId: eventType.id, eventStartDate: day, eventEndDate: day, adultCount: 100, totalParticipants: 100, discount: 100, individualPricingEnabled: true,
+      mealPlanEntries: [{ date: day, mealType: "DINNER" as const, price: 11 }],
+    };
+    return { org, actor, input, order: await createOrder(org.id, { ...input, ...(over.taxExtra === false ? { taxExtra: false } : {}) }, actor.id) };
+  }
+  const frozen = async (organizationId: string) => (await prisma.menuVersion.findFirstOrThrow({ where: { menuSelection: { organizationId } } })).snapshot as unknown as Snapshot;
+
+  it("keeps the US sales tax as its own line, on the approval and on the quotation page", async () => {
+    const { org, actor, input, order } = await taxedOrder({ countryCode: "US", currency: "USD" });
+    await sendMenuForApproval(org.id, { orderId: order.id }, actor.id);
+    const quotation = await getQuotation(org.id, (await createQuotation(org.id, input, actor.id)).id);
+    for (const snapshot of [await frozen(org.id), await buildQuotationSnapshot(org.id, quotation!)]) {
+      expect(snapshot.breakdown!.tax).toEqual([{ name: "Sales tax", rate: 8.25, amount: 82.5 }]);
+      const rows = buildApprovalView(snapshot, { currency: "USD", locale: "en-US" }).priceRows;
+      expect(rows.map((row) => row.label)).toEqual(["Menu", "Discount", "Sales tax 8.25%"]);
+      expect(rows.reduce((sum, row) => sum + (row.negative ? -row.amount : row.amount), 0)).toBe(1082.5);
+      expect(snapshot.total).toBe(1082.5);
+    }
+  });
+
+  it("freezes CGST and SGST of a new India order", async () => {
+    const { org, actor, order } = await taxedOrder({});
+    await sendMenuForApproval(org.id, { orderId: order.id }, actor.id);
+    const snapshot = await frozen(org.id);
+    expect(snapshot.breakdown!.tax).toEqual([{ name: "CGST", rate: 2.5, amount: 25 }, { name: "SGST", rate: 2.5, amount: 25 }]);
+    expect(snapshot.total).toBe(1050);
+  });
+
+  it("an India order from before W6 has no tax key, and its sent menu is not reported out of date", async () => {
+    const { org, actor, order } = await taxedOrder({ taxExtra: false });
+    const sent = await sendMenuForApproval(org.id, { orderId: order.id }, actor.id);
+    const snapshot = await frozen(org.id);
+    expect(snapshot.breakdown).not.toHaveProperty("tax");
+    expect(snapshot.breakdown!.adjustments).toBe(-100);
+    expect((await getApprovalFreshness(org.id, sent.menuSelectionId))?.stale).toBe(false);
   });
 });

@@ -43,7 +43,7 @@ export type OrderDetail = {
   /** Present only when the business uses locations. */
   location?: string | null;
   menuApproval: { status: string; kitchenStage: string } | null;
-  money?: { total?: number; advance?: number; balance?: number; paymentStatus?: string };
+  money?: { total?: number; tax?: { name: string; rate: number; amount: number }[]; advance?: number; balance?: number; paymentStatus?: string };
   /** The live invoice, only for someone who may open invoice PDFs. */
   invoice?: { id: string; number: string };
   /** The payments panel: only with the paymentDetails key, on the full order page. */

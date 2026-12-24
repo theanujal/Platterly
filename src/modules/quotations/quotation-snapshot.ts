@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { parseCustomCharges, resolveCustomCharges } from "@/modules/orders/custom-charges";
+import { orderTaxOf } from "@/modules/orders/order-tax";
 import type { ApprovalSnapshot } from "@/modules/menu-approvals/approval-snapshot";
 import type { getQuotation } from "./quotation";
 
@@ -45,6 +46,8 @@ export async function buildQuotationSnapshot(organizationId: string, quotation: 
   }
   const childrenCharge = Number(quotation.childrenCharge);
   const total = Number(quotation.total);
+  const tax = orderTaxOf(quotation);
+  const taxTotal = tax.reduce((sum, line) => sum + line.amount, 0);
   const customCharges = resolveCustomCharges(parseCustomCharges(quotation.customCharges), Number(quotation.subtotal)).map((c) => ({ label: c.label, amount: c.amount }));
   const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : "");
 
@@ -87,11 +90,12 @@ export async function buildQuotationSnapshot(organizationId: string, quotation: 
       liveCountersAmount,
       addOnsAmount,
       childrenCharge,
-      adjustments: total - (pricing.menuAmount + extrasAmount + liveCountersAmount + addOnsAmount + childrenCharge),
+      adjustments: total - taxTotal - (pricing.menuAmount + extrasAmount + liveCountersAmount + addOnsAmount + childrenCharge),
       transportation: Number(quotation.transportationCost),
       otherCharges: Number(quotation.otherCharges),
       customCharges,
       discount: Number(quotation.discount),
+      ...(tax.length > 0 ? { tax } : {}),
     },
     childBelow5Count: quotation.childBelow5Count ?? 0,
     child5To10Count: quotation.child5To10Count ?? 0,

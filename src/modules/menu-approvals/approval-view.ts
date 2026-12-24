@@ -1,4 +1,5 @@
 import { money as formatMoney, type KitchenMoney } from "@platterly/contract/money";
+import { taxLabel } from "@platterly/contract/tax";
 import type { MealType } from "@/generated/prisma/enums";
 import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "./approval-snapshot";
 
@@ -211,6 +212,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMone
       const rest = breakdown.adjustments - explained;
       if (Math.abs(rest) >= 0.01) priceRows.push({ label: "Other adjustments", amount: rest });
     }
+    for (const line of breakdown.tax ?? []) if (line.amount > 0) priceRows.push({ label: taxLabel(line), amount: line.amount });
   }
 
   return {

@@ -11,6 +11,7 @@ import { SummaryRow, SummarySeparator } from "@/components/public/summary-row";
 import { EditDetailsSheet, type EditDetails } from "./edit-details-sheet";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { taxLabel } from "@platterly/contract/tax";
 import { useMoney } from "@/lib/money/use-money";
 import type { DraftQuote } from "@/modules/menu-approvals/storefront-draft";
 import type { MealType } from "@/generated/prisma/enums";
@@ -288,6 +289,9 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                   )}
                 </PriceBlock>
               )}
+              {quote.tax.filter((line) => line.amount > 0).map((line) => (
+                <PriceBlock key={line.name} title={taxLabel(line)} amount={line.amount} />
+              ))}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t-2 border-border pt-4">

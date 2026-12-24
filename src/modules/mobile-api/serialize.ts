@@ -6,6 +6,7 @@ import type { getPurchaseOrder, listPurchaseOrders, listReceipts } from "@/modul
 import { isPriced, listValue, orderedValue, remainingQuantity } from "@/modules/purchasing/po-math";
 import { buildPoWhatsappMessage, whatsappOrderLink } from "@/modules/purchasing/po-whatsapp";
 import { getGuestCount } from "@/modules/orders/order-card";
+import { orderTaxOf } from "@/modules/orders/order-tax";
 import type { getKitchenPrepSheet, listKitchenProductionBoard } from "@/modules/menu-approvals/menu-approval";
 
 /** What the person may see on the dashboard: the web page's own checks (orders, inventory and kitchen view; the orderPrices and paymentDetails keys). */
@@ -73,8 +74,9 @@ export function orderDetailForApp(
   approval: { status: string; kitchenProductionStatus: string } | null,
   can: Money & { contacts: boolean; showLocation: boolean },
 ) {
+  const tax = orderTaxOf(o).map(({ name, rate, amount }) => ({ name, rate, amount }));
   const money = {
-    ...(can.orderPrices ? { total: Number(o.total) } : {}),
+    ...(can.orderPrices ? { total: Number(o.total), ...(tax.length > 0 ? { tax } : {}) } : {}),
     ...(can.paymentDetails ? { advance: Number(o.advance), balance: Number(o.balance), paymentStatus: o.paymentStatus } : {}),
   };
   return {

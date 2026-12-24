@@ -215,3 +215,24 @@ describe("a kitchen abroad (W4)", () => {
     expect(JSON.stringify(view)).not.toContain("₹");
   });
 });
+
+describe("tax on top of the price (worldwide W6)", () => {
+  const bill: ApprovalSnapshot["breakdown"] = { menuAmount: 1000, extrasAmount: 0, liveCountersAmount: 0, addOnsAmount: 0, childrenCharge: 0, adjustments: -100, transportation: 0, otherCharges: 0, customCharges: [], discount: 100 };
+  const sum = (view: ReturnType<typeof buildApprovalView>) => view.priceRows.reduce((total, row) => total + (row.negative ? -row.amount : row.amount), 0);
+
+  it("has one row for the US sales tax, and the rows add up to the total", () => {
+    const view = buildApprovalView({ ...base, total: 974.25, breakdown: { ...bill, tax: [{ name: "Sales tax", rate: 8.25, amount: 74.25 }] } }, { currency: "USD", locale: "en-US" });
+    expect(view.priceRows.map((row) => row.label)).toEqual(["Menu", "Discount", "Sales tax 8.25%"]);
+    expect(sum(view)).toBe(974.25);
+  });
+
+  it("has a CGST row and an SGST row in India", () => {
+    const view = buildApprovalView({ ...base, total: 945, breakdown: { ...bill, tax: [{ name: "CGST", rate: 2.5, amount: 22.5 }, { name: "SGST", rate: 2.5, amount: 22.5 }] } }, INDIA);
+    expect(view.priceRows.slice(2)).toEqual([{ label: "CGST 2.5%", amount: 22.5 }, { label: "SGST 2.5%", amount: 22.5 }]);
+    expect(sum(view)).toBe(945);
+  });
+
+  it("shows today's rows for a version saved before W6", () => {
+    expect(buildApprovalView({ ...base, total: 900, breakdown: bill }, INDIA).priceRows.map((row) => row.label)).toEqual(["Menu", "Discount"]);
+  });
+});

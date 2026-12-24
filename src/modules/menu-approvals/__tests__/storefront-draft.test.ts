@@ -22,6 +22,7 @@ import { createMenu } from "@/modules/menus/menu";
 import { createCategory } from "@/modules/menus/category";
 import { createMenuItem } from "@/modules/menus/item";
 import { createAddOn } from "@/modules/addons/addon";
+import { saveTaxSettings } from "@/modules/payments/tax-settings";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { addDaysIso, dayKeyInZone } from "@/lib/time/date-range";
 
@@ -345,6 +346,26 @@ describe("quote + final submit (Order created only here)", () => {
     expect(quote.addOns.map((a) => a.amount)).toEqual([10 * 60, 1000]);
     expect(quote.childrenCharge).toBe(2 * 250); // 5-10 yrs at 50% of the 500 plate
     expect(quote.total).toBe(30000 + 7200 + 600 + 1000 + 500);
+  });
+
+  it("adds the kitchen's tax to the estimate, and the order gets the same total (W6)", async () => {
+    const net = 30000 + 7200 + 600 + 1000 + 500;
+    const cases = [
+      { data: { countryCode: "US", currency: "USD" }, line: { name: "Sales tax", rate: 8.25 }, tax: [3242.25] },
+      { data: { countryCode: "GB", currency: "GBP" }, line: { name: "VAT", rate: 20 }, tax: [7860] },
+      { data: { gstShowOnInvoices: true, gstNumber: "29ABCDE1234F1Z5" }, line: null, tax: [982.5, 982.5] },
+    ];
+    for (const { data, line, tax } of cases) {
+      const t = await setup();
+      await prisma.organization.update({ where: { id: t.org.id }, data });
+      if (line) await saveTaxSettings(t.org.id, { number: "", lines: [line] });
+      const { draft } = await completeDraft(t);
+      const quote = await buildDraftQuote(t.org.id, (await getDraft(t.org.id, draft.id))!.data);
+      expect(quote.tax.map((l) => l.amount)).toEqual(tax);
+      expect(quote.total).toBe(net + tax.reduce((a, b) => a + b, 0));
+      const order = await prisma.order.findUniqueOrThrow({ where: { id: (await submitDraft(t.org.id, draft.id)).orderId } });
+      expect(Number(order.total)).toBe(quote.total);
+    }
   });
 
   it("creates the Order/Event/MenuSelection at submit, at the quoted total, with quantity 1 and the extra flagged", async () => {

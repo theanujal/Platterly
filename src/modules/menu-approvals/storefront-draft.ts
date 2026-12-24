@@ -1,10 +1,12 @@
 import "server-only";
+import { taxOn, type ChargedTaxLine } from "@platterly/contract/tax";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import { findCustomerByPhone, createCustomer } from "@/modules/customers/customer";
 import { createOrder, createEventForOrder, computeChildrenCharge, type OrderItemCatalogInput } from "@/modules/orders/order";
 import { ownVisitId } from "@/modules/storefront-visits/visits";
+import { defaultOrderTax } from "@/modules/payments/tax-settings";
 import { addOnOfferedOnMenu } from "@/modules/addons/addon";
 import { getMenuForOrderPicker, type OrderPickerSection } from "@/modules/menus/menu";
 import { createMenuSelection, mirrorSelectionItemsFromMealPlan } from "./menu-approval";
@@ -464,6 +466,9 @@ export interface DraftQuote {
   extras: QuoteExtra[];
   addOns: QuoteAddOn[];
   childrenCharge: number;
+  /** The kitchen's tax on everything above (worldwide W6), as the order will charge it; empty when it charges none. */
+  tax: ChargedTaxLine[];
+  /** With the tax. */
   total: number;
   /** Each meal's own part, in the order the meals are served. */
   perMeal: DraftMealQuote[];
@@ -532,6 +537,7 @@ export async function buildDraftQuote(organizationId: string, data: DraftData): 
   const childrenCharge = computeChildrenCharge(childMenu, data.childBelow5Count, data.child5To10Count);
   const first = perMeal[0];
   const menuAmount = perMeal.reduce((sum, m) => sum + m.menuAmount, 0);
+  const { gross, lines: tax } = taxOn(perMeal.reduce((sum, m) => sum + m.total, 0) + childrenCharge, await defaultOrderTax(organizationId));
   return {
     isCustomMenu: perMeal.some((m) => m.isCustomMenu),
     menuName: perMeal.find((m) => m.menuName)?.menuName ?? null,
@@ -543,7 +549,8 @@ export async function buildDraftQuote(organizationId: string, data: DraftData): 
     extras: mergeById(perMeal.flatMap((m) => m.extras)),
     addOns: mergeById(perMeal.flatMap((m) => m.addOns)),
     childrenCharge,
-    total: perMeal.reduce((sum, m) => sum + m.total, 0) + childrenCharge,
+    tax,
+    total: gross,
     perMeal,
   };
 }

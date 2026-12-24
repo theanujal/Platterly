@@ -10,7 +10,7 @@ import { IconInput } from "@/components/ui/icon-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FoodItemDetailsDialog } from "@/components/catalog/food-item-details-dialog";
 import { FormCard } from "@/components/public/form-section";
-import { useMoney } from "@/lib/money/use-money";
+import { usePlatePrice } from "@/lib/money/use-plate-price";
 import type { StorefrontMenuItem, StorefrontMenuSection } from "@/modules/menus/menu";
 import { requiredShortfalls, splitPicks } from "@/modules/menu-approvals/storefront-selection";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -37,7 +37,7 @@ const sectionKey = (section: StorefrontMenuSection) => section.categoryId ?? "ot
  */
 export function DishesSection({ menuName, sections, guests, isCustomMenu, itemIds, onItemIdsChange, fold }: DishesSectionProps) {
   const compact = useIsMobile();
-  const { money } = useMoney();
+  const plate = usePlatePrice();
   const setItemIds = onItemIdsChange;
   const [detail, setDetail] = useState<{ item: StorefrontMenuItem; categoryName: string } | null>(null);
   const [extraPrompt, setExtraPrompt] = useState<{ item: StorefrontMenuItem; categoryName: string; cap: number } | null>(null);
@@ -147,7 +147,7 @@ export function DishesSection({ menuName, sections, guests, isCustomMenu, itemId
           <div className="flex min-w-0 flex-col gap-1.5">
             <h4 className="text-base font-semibold leading-snug">{item.name}</h4>
             <div className="flex flex-wrap items-center gap-2">
-              {additional && <Badge variant="warning">Extra · {money(item.price)}/plate</Badge>}
+              {additional && <Badge variant="warning">Extra · {plate(item.price).main}/plate</Badge>}
               <Badge variant={veg ? "success" : "danger"}>{veg ? "Veg" : "Non-Veg"}</Badge>
               <ItemHighlightBadges highlights={item.highlights} className="contents" />
             </div>
@@ -376,7 +376,7 @@ export function DishesSection({ menuName, sections, guests, isCustomMenu, itemId
               <div className="flex flex-col gap-2 text-center text-sm text-muted-foreground">
                 <p>
                   {extraPrompt.item.name} is available at an additional charge of{" "}
-                  <span className="font-semibold text-foreground">{money(extraPrompt.item.price * guests)}</span> (Inclusive of all {guests} guests).
+                  <span className="font-semibold text-foreground">{plate(extraPrompt.item.price * guests).main}</span> (Inclusive of all {guests} guests).
                 </p>
                 <p>
                   Please select one of the included {extraPrompt.categoryName} options, or add {extraPrompt.item.name} by paying the additional charge.
@@ -393,7 +393,7 @@ export function DishesSection({ menuName, sections, guests, isCustomMenu, itemId
                     setExtraPrompt(null);
                   }}
                 >
-                  Add {extraPrompt.item.name} (+{money(extraPrompt.item.price * guests)})
+                  Add {extraPrompt.item.name} (+{plate(extraPrompt.item.price * guests).main})
                 </Button>
               </DialogFooter>
             </>

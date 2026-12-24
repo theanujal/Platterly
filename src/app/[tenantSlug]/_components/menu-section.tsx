@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { IconInput } from "@/components/ui/icon-input";
 import { FormCard } from "@/components/public/form-section";
-import { useMoney } from "@/lib/money/use-money";
+import { usePlatePrice } from "@/lib/money/use-plate-price";
 import type { StorefrontMenu } from "@/modules/menus/menu";
 import type { MenuChoice } from "@/modules/menu-approvals/storefront-draft";
 import { cn } from "cn";
@@ -29,7 +29,7 @@ interface MenuSectionProps {
  * menu stays, as a compact card with "Change". Nothing is picked for the customer.
  */
 export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCancelChange }: MenuSectionProps) {
-  const { money } = useMoney();
+  const plate = usePlatePrice();
   const [query, setQuery] = useState("");
   const [details, setDetails] = useState<StorefrontMenu | null>(null);
 
@@ -65,10 +65,11 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
             <p className="text-sm text-muted-foreground">
               {pickedMenu ? (
                 <>
-                  {money(pickedMenu.pricePerPlate)} / plate
+                  {plate(pickedMenu.pricePerPlate).main} / plate
                   <Button type="button" variant="link" className="ml-3 h-auto p-0 font-medium" onClick={() => setDetails(pickedMenu)}>
                     View details
                   </Button>
+                  <PriceWithoutTax text={plate(pickedMenu.pricePerPlate).detail} />
                 </>
               ) : (
                 "Hand-picked dishes. Our team confirms the price per plate."
@@ -130,7 +131,8 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                     <span className="text-base font-semibold">
-                      {money(menu.pricePerPlate)} <span className="text-xs font-normal text-muted-foreground">/ plate</span>
+                      {plate(menu.pricePerPlate).main} <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">/ plate</span>
+                      <PriceWithoutTax text={plate(menu.pricePerPlate).detail} />
                     </span>
                     <Button type="button" size="md" variant={isSelected ? "default" : "outline"} aria-pressed={isSelected} onClick={() => onChoose({ kind: "MENU", menuId: menu.id })}>
                       {isSelected && <Check />}
@@ -199,7 +201,10 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
                 <div className="flex min-w-0 flex-col gap-4">
                   <div className="flex items-center justify-between gap-3">
                     <Badge variant={details.menuType === "VEGETARIAN" ? "success" : "danger"}>{details.menuType === "VEGETARIAN" ? "Veg" : "Non-Veg"}</Badge>
-                    <p className="text-sm font-semibold">{money(details.pricePerPlate)} / plate</p>
+                    <p className="text-sm font-semibold">
+                      {plate(details.pricePerPlate).main} / plate
+                      <PriceWithoutTax text={plate(details.pricePerPlate).detail} />
+                    </p>
                   </div>
                   {details.description && <p className="whitespace-pre-line text-sm text-muted-foreground">{details.description}</p>}
                   {details.sections.length > 0 && (
@@ -238,6 +243,11 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
       </Dialog>
     );
   }
+}
+
+/** Under a price that includes the tax: the same price without it. */
+export function PriceWithoutTax({ text }: { text: string | null }) {
+  return text && <span className="block text-xs font-normal text-muted-foreground">{text}</span>;
 }
 
 /** The numbered heading each Build Your Menu section starts with. */

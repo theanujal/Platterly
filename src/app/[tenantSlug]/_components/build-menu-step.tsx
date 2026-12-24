@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import { StepFooter } from "@/components/public/step-footer";
 import { Button } from "@/components/ui/button";
+import { taxLabel } from "@platterly/contract/tax";
 import { useMoney } from "@/lib/money/use-money";
+import { usePlatePrice } from "@/lib/money/use-plate-price";
 import type { StorefrontMenu, StorefrontMenuSection } from "@/modules/menus/menu";
 import type { DraftQuote, MenuChoice } from "@/modules/menu-approvals/storefront-draft";
 import type { MealType } from "@/generated/prisma/enums";
@@ -82,6 +84,7 @@ function scrollToRef(element: HTMLElement | null) {
 export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, customSections, addOns, guests, days, event, editDetails, initial, openExtras = false }: BuildMenuStepProps) {
   const router = useRouter();
   const { money } = useMoney();
+  const plate = usePlatePrice();
   const [choice, setChoice] = useState<MenuChoice | null>(initial.choice);
   const [listOpen, setListOpen] = useState(initial.choice === null);
   // The dishes card folds away once complete; the customer can reopen it. Reopening never survives dropping below complete.
@@ -188,6 +191,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
   }
 
   const total = hasMenu && quote ? money(quote.total) : "—";
+  const includedTax = hasMenu && quote ? quote.tax.filter((line) => line.amount > 0) : [];
   const totalLabel = isCustomMenu ? "Estimated total (excl. menu price)" : "Estimated Total";
   const dishesLine = `${itemIds.length} dish${itemIds.length === 1 ? "" : "es"} selected${split.extraIds.length > 0 ? ` (${split.extraIds.length} extra)` : ""}`;
   const addOnsLine = `${addOnIds.length} add-on${addOnIds.length === 1 ? "" : "s"} selected`;
@@ -270,7 +274,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
                 <div className="flex flex-col">
                   <h3 className="text-base font-semibold">Enhance your event</h3>
                   <p className="text-sm text-muted-foreground">
-                    {addOnIds.length > 0 ? `${addOnsLine} · ${money(extrasTotal)}` : "Optional live counters, add-ons and setup style. Tap Continue to see them, or open them now."}
+                    {addOnIds.length > 0 ? `${addOnsLine} · ${plate(extrasTotal).main}` : "Optional live counters, add-ons and setup style. Tap Continue to see them, or open them now."}
                   </p>
                 </div>
               </div>
@@ -320,7 +324,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
               {hasMenu ? (
                 <p>
                   {isCustomMenu ? "Custom Menu" : pickedMenu?.name}
-                  {!isCustomMenu && pickedMenu && <span className="text-muted-foreground"> · {money(pickedMenu.pricePerPlate)} / plate</span>}
+                  {!isCustomMenu && pickedMenu && <span className="text-muted-foreground"> · {plate(pickedMenu.pricePerPlate).main} / plate</span>}
                 </p>
               ) : (
                 <p className="text-muted-foreground">Not chosen yet</p>
@@ -337,7 +341,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
               )}
               {split.extraIds.length > 0 && quote && quote.extras.length > 0 && (
                 <p className="font-medium" data-testid="extras-summary">
-                  Extras: {money(quote.extras.reduce((sum, extra) => sum + extra.amount, 0))}
+                  Extras: {plate(quote.extras.reduce((sum, extra) => sum + extra.amount, 0)).main}
                 </p>
               )}
               <h4 className="mt-3 text-sm font-semibold">Add-ons &amp; Live Counters</h4>
@@ -349,6 +353,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
               <span className="text-3xl font-bold text-primary" data-testid="estimated-total" aria-live="polite">
                 {total}
               </span>
+              {includedTax.length > 0 && <span className="text-sm">Includes {includedTax.map(taxLabel).join(" + ")}</span>}
               <span className="text-xs text-muted-foreground">Final pricing is confirmed by the kitchen after reviewing your menu and event requirements.</span>
             </div>
           </div>

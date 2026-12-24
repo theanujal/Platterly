@@ -141,6 +141,16 @@ describe("GET /api/mobile/v1/orders/:id", () => {
     expect(accounts.money).toEqual({ total: 5000, advance: 1000, balance: 4000, paymentStatus: "PARTIALLY_PAID" });
   });
 
+  it("lists the tax only with the order-prices key, and has no tax key for an order from before W6", async () => {
+    const k = await kitchen();
+    const taxed = await k.order("T-1", "2030-02-03", { total: 1082.5, taxTotal: 82.5, taxExtra: true, taxLines: [{ name: "Sales tax", rate: 8.25, number: "TX-1", amount: 82.5 }] });
+    const old = await k.order("T-2", "2030-02-04");
+    const token = await person(k.org.id, "accounts");
+    expect((await (await detail(token, taxed.id)).json()).money).toMatchObject({ total: 1082.5, tax: [{ name: "Sales tax", rate: 8.25, amount: 82.5 }] });
+    expect((await (await detail(token, old.id)).json()).money).not.toHaveProperty("tax");
+    expect(await (await detail(await person(k.org.id, "salesEvents"), taxed.id)).json()).not.toHaveProperty("money");
+  });
+
   it("404 for another kitchen's order or one at a location the person is held away from; 403 for a role with no order access", async () => {
     const k = await kitchen();
     const other = await kitchen();

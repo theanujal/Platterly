@@ -1,3 +1,4 @@
+import type { ChargedTaxLine } from "@platterly/contract/tax";
 import type { MealType } from "@/generated/prisma/enums";
 
 // Client-safe (types only). The frozen content of one sent menu version —
@@ -52,7 +53,7 @@ export interface ApprovalSnapshot {
     liveCountersAmount: number;
     addOnsAmount: number;
     childrenCharge: number;
-    /** Whatever else moves the total (discount, transport, other charges); 0 for most orders. */
+    /** Whatever else moves the total (discount, transport, other charges), without the tax; 0 for most orders. */
     adjustments: number;
     /** From 2026-10-16 versions on: the order's own charge lines, as the Pricing Details card lists them. Absent on older versions, which only carry `adjustments`. */
     transportation?: number;
@@ -60,6 +61,8 @@ export interface ApprovalSnapshot {
     customCharges?: { label: string; amount: number }[];
     /** A positive amount taken off the total. */
     discount?: number;
+    /** The tax on top of the price (worldwide W6). Absent when none is charged, and on orders from before W6. */
+    tax?: ChargedTaxLine[];
   };
   childBelow5Count?: number;
   child5To10Count?: number;
