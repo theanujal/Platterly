@@ -24,7 +24,8 @@
       "@platterly/platform-contract": ["./packages/platform-contract/index.ts"],
       "@platterly/messages": ["./packages/messages/index.ts"],
       "@platterly/contract/plan-invoice-pdf": ["./packages/contract/src/plan-invoice-pdf.ts"],
-      "@platterly/contract/money": ["./packages/contract/src/money.ts"]
+      "@platterly/contract/money": ["./packages/contract/src/money.ts"],
+      "@platterly/contract/units": ["./packages/contract/src/units.ts"]
     }
   },
   "include": [
