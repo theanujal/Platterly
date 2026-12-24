@@ -1,6 +1,6 @@
 import type { ApprovalSnapshot } from "./approval-snapshot";
 import { MEAL_TYPE_LABEL } from "./approval-snapshot";
-import { money, type KitchenMoney } from "@platterly/contract/money";
+import { kitchenMoney, money, type KitchenMoney } from "@platterly/contract/money";
 
 // Client-safe. Compares what the customer was sent (a frozen snapshot) with what the order says now, in words for the team.
 
@@ -17,7 +17,7 @@ const MAX_REASONS = 6;
  * dates, and every meal's menu, price and dishes. An empty list means the customer's page still shows the order as it is.
  * Fields an older snapshot never stored (adults, children) are left out of the comparison rather than reported as changes.
  */
-export function snapshotChanges(sent: ApprovalSnapshot, live: ApprovalSnapshot, km: KitchenMoney = { currency: "INR", locale: "en-IN" }): string[] {
+export function snapshotChanges(sent: ApprovalSnapshot, live: ApprovalSnapshot, km: KitchenMoney = kitchenMoney({})): string[] {
   const reasons: string[] = [];
   const amount = (n: number) => money(n, km.currency, km.locale, "upTo2");
 

@@ -1,12 +1,11 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import type { KitchenMoney } from "@platterly/contract/money";
+import { kitchenMoney, type KitchenMoney } from "@platterly/contract/money";
 import { formatFor, type MoneyFormat } from "./format";
 
 // Outside a provider (a test render, a page outside the app layout) it is India, as every page printed before W4.
-const INDIA: KitchenMoney = { currency: "INR", locale: "en-IN" };
-const MoneyContext = createContext<KitchenMoney>(INDIA);
+const MoneyContext = createContext<KitchenMoney>(kitchenMoney({}));
 
 /** Set by src/app/(app)/layout.tsx from the organization row it already reads. Signed-out pages pass their kitchen's money as a prop instead. */
 export function MoneyProvider({ value, children }: { value: KitchenMoney; children: ReactNode }) {
