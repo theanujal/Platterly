@@ -8,6 +8,8 @@ import { listMenus } from "@/modules/menus/menu";
 import { usableQueues } from "@/modules/inventory/batches";
 import { listInventoryItems } from "@/modules/inventory/inventory";
 import { listRecipes } from "@/modules/recipes/recipe";
+import { cupWeightOf, formLine } from "@/modules/recipes/recipe-math";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
 import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
@@ -34,20 +36,21 @@ export default async function ItemsPage() {
   // Dish prices and recipe costs are sensitive data, separate from opening the catalog (AJ, 2026-10-17).
   const prices = await sensitiveAccess(organizationId);
   const { money } = formatFor(await getKitchenMoney(organizationId));
-  const [items, categories, menus, inventory, recipes, catalog] = await Promise.all([
+  const [items, categories, menus, inventory, recipes, catalog, units] = await Promise.all([
     listMenuItems(organizationId),
     listCategories(organizationId),
     listMenus(organizationId),
     listInventoryItems(organizationId),
     listRecipes(organizationId),
     listCatalog(organizationId),
+    getKitchenUnits(organizationId),
   ]);
   const queues = prices.recipeCosts ? await usableQueues(organizationId, inventory.map((i) => i.id)) : new Map<string, never[]>();
-  const ingredientOptions = inventory.map((i) => ({ id: i.id, name: i.name, unit: i.unit, itemCost: prices.recipeCosts && i.costPerUnit !== null ? Number(i.costPerUnit) : null, queue: queues.get(i.id) ?? [] }));
+  const ingredientOptions = inventory.map((i) => ({ id: i.id, name: i.name, unit: i.unit, cup: cupWeightOf(i), itemCost: prices.recipeCosts && i.costPerUnit !== null ? Number(i.costPerUnit) : null, queue: queues.get(i.id) ?? [] }));
   const recipeByItem = new Map(
     recipes.map((r) => [
       r.menuItemId,
-      { yieldServings: r.yieldServings.toString(), notes: r.notes ?? "", ingredients: r.ingredients.map((i) => ({ inventoryId: i.inventoryId, quantity: i.quantity.toString() })), status: r.status },
+      { yieldServings: r.yieldServings.toString(), notes: r.notes ?? "", ingredients: r.ingredients.map((i) => formLine(i, units)), status: r.status },
     ]),
   );
 

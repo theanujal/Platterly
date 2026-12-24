@@ -169,8 +169,9 @@ export function DrawerForm({
         </p>
       )}
       {/* Other languages only: the row wraps when long labels can't share it at 375 px, buttons stay right.
-          English keeps its old one-row layout exactly (Sharath 2026-12-15, live kitchens). */}
-      <div className="flex items-center justify-between gap-3 border-t border-border p-4 sm:px-5 [&:not(:lang(en))]:flex-wrap [&:not(:lang(en))]:gap-x-2">
+          English keeps its old one-row layout exactly (Sharath 2026-12-15, live kitchens), except on a phone with a `startSlot`,
+          where Save was pushed off the screen. */}
+      <div className={cn("flex items-center justify-between gap-3 border-t border-border p-4 sm:px-5 [&:not(:lang(en))]:flex-wrap [&:not(:lang(en))]:gap-x-2", startSlot && "max-sm:flex-wrap")}>
         <div className="flex items-center gap-4">
           {active && (
             <div className="flex items-center gap-3">
@@ -182,7 +183,7 @@ export function DrawerForm({
           )}
           {startSlot}
         </div>
-        <div className="flex items-center gap-2 [&:not(:lang(en))]:ml-auto [&:not(:lang(en))]:flex-wrap [&:not(:lang(en))]:justify-end">
+        <div className={cn("flex items-center gap-2 [&:not(:lang(en))]:ml-auto [&:not(:lang(en))]:flex-wrap [&:not(:lang(en))]:justify-end", startSlot && "max-sm:ml-auto")}>
           <Button type="button" variant="outline" onClick={() => (guard ? guard.confirmDiscard(onCancel) : onCancel())}>
             {t("cancel")}
           </Button>

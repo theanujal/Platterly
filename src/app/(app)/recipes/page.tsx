@@ -4,6 +4,8 @@ import { listMenuItems } from "@/modules/menus/item";
 import { listRecipes } from "@/modules/recipes/recipe";
 import { listInventoryItems } from "@/modules/inventory/inventory";
 import { usableQueues } from "@/modules/inventory/batches";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { cupWeightOf, formLine, storedLineQuantity } from "@/modules/recipes/recipe-math";
 import { costRecipe } from "@/modules/recipes/recipe-cost-math";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { RecipesBrowser, type RecipeRow } from "./_components/recipes-browser";
@@ -19,12 +21,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RecipesPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ recipes: ["view"] }, organizationId);
-  const [items, recipes, inventory, canEdit, showCost] = await Promise.all([
+  const [items, recipes, inventory, canEdit, showCost, units] = await Promise.all([
     listMenuItems(organizationId, { isActive: true }),
     listRecipes(organizationId),
     listInventoryItems(organizationId),
     hasPermission({ recipes: ["edit"] }, organizationId),
     canSee("recipeCosts", organizationId),
+    getKitchenUnits(organizationId),
   ]);
 
   // Each recipe is costed from the batches it would actually use (FIFO, oldest first); the item's own cost is only an estimate.
@@ -45,7 +48,7 @@ export default async function RecipesPage() {
             inventoryId: i.inventoryId,
             name: i.inventory.name,
             unit: i.inventory.unit,
-            quantity: Number(i.quantity),
+            quantity: storedLineQuantity(i, units),
             queue: queues.get(i.inventoryId) ?? [],
             itemCost: itemCost.get(i.inventoryId) ?? null,
           })),
@@ -68,13 +71,13 @@ export default async function RecipesPage() {
         ? {
             yieldServings: recipe.yieldServings.toString(),
             notes: recipe.notes ?? "",
-            ingredients: recipe.ingredients.map((i) => ({ inventoryId: i.inventoryId, quantity: i.quantity.toString() })),
+            ingredients: recipe.ingredients.map((i) => formLine(i, units)),
             status: recipe.status,
           }
         : null,
     };
   });
-  const ingredientOptions = inventory.map((i) => ({ id: i.id, name: i.name, unit: i.unit, itemCost: showCost ? itemCost.get(i.id) ?? null : null, queue: queues.get(i.id) ?? [] }));
+  const ingredientOptions = inventory.map((i) => ({ id: i.id, name: i.name, unit: i.unit, cup: cupWeightOf(i), itemCost: showCost ? itemCost.get(i.id) ?? null : null, queue: queues.get(i.id) ?? [] }));
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">

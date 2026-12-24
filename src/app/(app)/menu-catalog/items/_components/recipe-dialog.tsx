@@ -11,10 +11,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { enterableUnits, friendlyQuantity, toStockUnit } from "@/modules/recipes/recipe-math";
+import { suggestedUnit, unitsOffered, type CupWeight } from "@platterly/contract/units";
+import { useUnits } from "@/lib/units/use-units";
+import { enterableUnits, friendlyQuantity, recipeStockQuantity, toStockUnit } from "@/modules/recipes/recipe-math";
 import { costRecipe } from "@/modules/recipes/recipe-cost-math";
 import type { PlanBatch } from "@/modules/inventory/fifo-plan";
-import { UNIT_OPTIONS } from "@/modules/inventory/options";
+import { ALL_UNIT_OPTIONS } from "@/modules/inventory/options";
 import { useMoney } from "@/lib/money/use-money";
 import { createRecipeIngredientAction, deleteRecipeAction, saveRecipeAction, setRecipeStatusAction } from "../actions";
 
@@ -31,6 +33,8 @@ export interface IngredientOption {
   id: string;
   name: string;
   unit: string;
+  /** What 1 cup or 1 tbsp of it weighs (kitchens abroad), so cups can be used for an item kept by weight. */
+  cup: CupWeight | null;
   /** The item's own cost per unit: only for the separate estimate, never for the verified cost. */
   itemCost: number | null;
   /** The usable stock in the order it would be used (unbatched first, then batches oldest first), for the cost preview. */
@@ -72,6 +76,9 @@ export function RecipeDialog({ open, onOpenChange, itemId, name, initialValues, 
 function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources, showCost }: Pick<RecipeDialogProps, "onOpenChange" | "itemId" | "initialValues" | "options"> & { copySources: CopySource[]; showCost: boolean }) {
   const router = useRouter();
   const { money } = useMoney();
+  const kitchenUnits = useUnits();
+  const abroad = kitchenUnits.countryCode !== "IN";
+  const newItemUnits = unitsOffered(kitchenUnits);
   const [extraOptions, setExtraOptions] = useState<IngredientOption[]>([]);
   const allOptions = [...options, ...extraOptions];
   const optionById = new Map(allOptions.map((o) => [o.id, o]));
@@ -82,7 +89,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
       const stock = optionById.get(r.inventoryId)?.unit;
       const q = Number.parseFloat(r.quantity);
       if (!stock || r.unit || !(q > 0)) return r;
-      const f = friendlyQuantity(q, stock);
+      const f = friendlyQuantity(q, stock, kitchenUnits);
       return f.unit === stock ? r : { ...r, quantity: String(f.quantity), unit: f.unit };
     }),
   });
@@ -96,13 +103,17 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
   const [active, setActive] = useState(initialValues?.status === "ACTIVE");
   const dirty = useIsDirty({ values, active });
 
+  /** For the cost preview: the same sum the server does. */
+  const stockQuantity = (quantity: number, unit: string, option: IngredientOption) =>
+    abroad ? recipeStockQuantity({ quantity, enteredQuantity: quantity, enteredUnit: unit, stockUnit: option.unit, cup: option.cup }, kitchenUnits) : toStockUnit(quantity, unit, option.unit);
+
   const yieldNumber = Number.parseFloat(values.yieldServings);
   // The same FIFO rule as real consumption, run on the stock as it is now: nothing is deducted by looking at the cost.
   const cost = costRecipe(
     values.ingredients.flatMap((row) => {
       const option = optionById.get(row.inventoryId);
       const quantity = Number.parseFloat(row.quantity);
-      return option && quantity > 0 ? [{ inventoryId: option.id, name: option.name, unit: option.unit, quantity: toStockUnit(quantity, row.unit ?? option.unit, option.unit), queue: option.queue, itemCost: option.itemCost }] : [];
+      return option && quantity > 0 ? [{ inventoryId: option.id, name: option.name, unit: option.unit, quantity: stockQuantity(quantity, row.unit ?? option.unit, option), queue: option.queue, itemCost: option.itemCost }] : [];
     }),
     yieldNumber > 0 ? yieldNumber : 0,
   );
@@ -133,7 +144,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
       setError(result.error);
       return;
     }
-    setExtraOptions((list) => [...list, { id: result.id, name: result.name, unit: result.unit, itemCost: null, queue: [] }]);
+    setExtraOptions((list) => [...list, { id: result.id, name: result.name, unit: result.unit, cup: null, itemCost: null, queue: [] }]);
     setRow(creating.index, { inventoryId: result.id, unit: result.unit });
     setCreating(null);
   }
@@ -149,6 +160,8 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
         .filter((r) => r.inventoryId)
         .map((r) => {
           const stock = optionById.get(r.inventoryId)?.unit ?? r.unit ?? "";
+          // Abroad the server works out the stock quantity from what was typed.
+          if (abroad) return { inventoryId: r.inventoryId, quantity: Number.parseFloat(r.quantity), entered: { quantity: Number.parseFloat(r.quantity), unit: r.unit ?? stock } };
           return { inventoryId: r.inventoryId, quantity: toStockUnit(Number.parseFloat(r.quantity), r.unit ?? stock, stock) };
         }),
     });
@@ -222,21 +235,23 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
               <Input id="recipe-yield" type="number" min="0" step="0.01" required value={values.yieldServings} onChange={(e) => setValues((v) => ({ ...v, yieldServings: e.target.value }))} />
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-5 sm:gap-3">
               <Label>Ingredients</Label>
               {values.ingredients.map((row, index) => {
-                const stockUnit = optionById.get(row.inventoryId)?.unit;
+                const option = optionById.get(row.inventoryId);
+                const stockUnit = option?.unit;
                 const unit = row.unit ?? stockUnit;
-                const units = stockUnit ? enterableUnits(stockUnit) : [];
+                const units = stockUnit ? enterableUnits(stockUnit, kitchenUnits, option?.cup) : [];
                 return (
-                  <div key={index} className="flex items-end gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div key={index} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+                    {/* On a phone the ingredient takes a line of its own, so its name can be read. */}
+                    <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto sm:flex-1">
                       <SearchableSelect
                         aria-label={`Ingredient ${index + 1}`}
                         placeholder="Search an inventory item"
                         searchPlaceholder="Search ingredients…"
                         emptyLabel="No inventory item matches."
-                        onCreate={(typed) => setCreating({ index, name: typed, unit: "kg" })}
+                        onCreate={(typed) => setCreating({ index, name: typed, unit: suggestedUnit("kg", kitchenUnits) })}
                         options={allOptions
                           .filter((o) => o.id === row.inventoryId || !values.ingredients.some((r) => r.inventoryId === o.id))
                           .map((o) => ({ value: o.id, label: o.name, hint: o.unit }))}
@@ -244,7 +259,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
                         onValueChange={(v) => setRow(index, { inventoryId: v, unit: undefined })}
                       />
                     </div>
-                    <div className="flex w-36 flex-col gap-1.5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:w-36 sm:flex-none">
                       <Input aria-label={`Quantity ${index + 1}`} type="number" min="0" step="0.001" placeholder="Qty" value={row.quantity} onChange={(e) => setRow(index, { quantity: e.target.value })} />
                     </div>
                     <div className="flex w-24 flex-col gap-1.5">
@@ -275,17 +290,17 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
                 <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted p-3">
                   <p className="text-sm font-medium">New ingredient: {creating.name}</p>
                   <p className="text-xs text-muted-foreground">It is added to Inventory with zero stock. Pick the unit you buy and stock it in.</p>
-                  <div className="flex items-end gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+                    <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto sm:flex-1">
                       <Label htmlFor="recipe-new-unit">Stock unit</Label>
-                      <Select items={Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, o.label]))} value={creating.unit} onValueChange={(v) => setCreating({ ...creating, unit: v ?? "kg" })}>
+                      <Select items={Object.fromEntries(ALL_UNIT_OPTIONS.map((o) => [o.value, o.label]))} value={creating.unit} onValueChange={(v) => setCreating({ ...creating, unit: v ?? "kg" })}>
                         <SelectTrigger id="recipe-new-unit" className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {UNIT_OPTIONS.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {o.label}
+                          {newItemUnits.map((u) => (
+                            <SelectItem key={u} value={u}>
+                              {ALL_UNIT_OPTIONS.find((o) => o.value === u)?.label}
                             </SelectItem>
                           ))}
                         </SelectContent>

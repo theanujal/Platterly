@@ -251,3 +251,32 @@ describe("Production planning and stock take (Chunk 18.4)", () => {
     }
   });
 });
+
+describe("needs from typed amounts, abroad (W5)", () => {
+  it("scales what was typed and rounds once; the stored quantity stands in when the cup weight is gone; a need that rounds to zero does not block sending", async () => {
+    const { org, actor, order, paneer } = await setup(50, 100);
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "US", measurementSystem: "US_CUSTOMARY" } });
+    const vanilla = await createInventoryItem(org.id, { name: "Vanilla", category: "Other", unit: "gallon" }, actor.id);
+    const flour = await createInventoryItem(org.id, { name: "Flour", category: "Flours", unit: "lb", cupWeight: { grams: 120, per: "cup" } }, actor.id);
+    const dishId = (await prisma.menuItem.findFirstOrThrow({ where: { organizationId: org.id, name: "Paneer Masala" } })).id;
+    const recipe = async (tsp: number) => {
+      await saveRecipe(org.id, dishId, { yieldServings: 11, ingredients: [
+        { inventoryId: vanilla.id, quantity: 1, entered: { quantity: tsp, unit: "tsp" } },
+        { inventoryId: flour.id, quantity: 1, entered: { quantity: 1, unit: "cup" } },
+        { inventoryId: paneer.id, quantity: 1, entered: { quantity: 1, unit: "kg" } },
+      ] }, actor.id);
+      await setRecipeStatus(org.id, dishId, "ACTIVE", actor.id);
+    };
+    const need = async (id: string) => (await getOrderInventory(org.id, order.id))?.lines.find((l) => l.inventoryId === id)?.required;
+    await recipe(10); // 110 servings = 100 tsp
+    expect(await need(vanilla.id)).toBe(0.13);
+    expect(await need(flour.id)).toBe(2.646);
+    await prisma.inventory.update({ where: { id: flour.id }, data: { cupWeightGrams: null, cupWeightPer: null } });
+    expect(await need(flour.id)).toBe(2.65); // 0.265 stored x 10
+    await prisma.inventory.update({ where: { id: flour.id }, data: { cupWeightGrams: 120, cupWeightPer: "cup" } });
+    await recipe(0.03);
+    expect(await need(vanilla.id)).toBe(0);
+    await approve(order.id);
+    await expect(sendOrderItems(org.id, order.id, actor.id)).resolves.toBeTruthy();
+  });
+});

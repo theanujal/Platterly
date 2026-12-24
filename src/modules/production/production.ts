@@ -8,6 +8,9 @@ import { lockAndReadOrder } from "@/modules/orders/kitchen-lock";
 import { getKitchenRules } from "@/modules/kitchen/kitchen-rules";
 import { cookQuantity } from "@/modules/menu-approvals/kitchen-production-status";
 import { consumeStock, InsufficientStockError, orderStockCost, restoreOrderStock, stockPosition, usableStockMap } from "@/modules/inventory/batches";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { storedLineQuantity } from "@/modules/recipes/recipe-math";
+import type { KitchenUnits } from "@platterly/contract/units";
 import { aggregateNeeds, quantityToTake, withStock, type PlanDish } from "./production-math";
 import { round3 } from "@/modules/payments/payment-math";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
@@ -27,7 +30,7 @@ const ORDER_PLAN_INCLUDE = {
     include: {
       items: {
         where: { itemType: "MENU_ITEM" as const, menuItemId: { not: null } },
-        include: { menuItem: { select: { id: true, name: true, recipe: { include: { ingredients: { include: { inventory: { select: { id: true, name: true, unit: true } } } } } } } } },
+        include: { menuItem: { select: { id: true, name: true, recipe: { include: { ingredients: { include: { inventory: { select: { id: true, name: true, unit: true, cupWeightGrams: true, cupWeightPer: true } } } } } } } } },
       },
     },
   },
@@ -39,7 +42,7 @@ async function loadPlanOrder(organizationId: string, orderId: string, db: Prisma
   return db.order.findFirst({ where: { id: orderId, organizationId }, include: ORDER_PLAN_INCLUDE });
 }
 
-function dishesOf(order: PlanOrder, servings: number): PlanDish[] {
+function dishesOf(order: PlanOrder, servings: number, units: KitchenUnits): PlanDish[] {
   return order.mealPlanEntries.flatMap((entry) =>
     entry.items.flatMap((item) => {
       const dish = item.menuItem;
@@ -52,7 +55,7 @@ function dishesOf(order: PlanOrder, servings: number): PlanDish[] {
           // Only an Active recipe is used for production, stock planning and stock deduction; a Draft is reported, never counted.
           draftRecipe: dish.recipe?.status === "DRAFT",
           recipe: dish.recipe?.status === "ACTIVE"
-            ? { yieldServings: Number(dish.recipe.yieldServings), lines: dish.recipe.ingredients.map((i) => ({ inventoryId: i.inventoryId, name: i.inventory.name, unit: i.inventory.unit, quantity: Number(i.quantity) })) }
+            ? { yieldServings: Number(dish.recipe.yieldServings), lines: dish.recipe.ingredients.map((i) => ({ inventoryId: i.inventoryId, name: i.inventory.name, unit: i.inventory.unit, quantity: storedLineQuantity(i, units) })) }
             : null,
         },
       ];
@@ -105,10 +108,10 @@ export interface OrderInventoryLine {
 export async function getOrderInventory(organizationId: string, orderId: string) {
   const order = await loadPlanOrder(organizationId, orderId);
   if (!order) return null;
-  const { extraPercent } = await getKitchenRules(organizationId);
+  const [{ extraPercent }, units] = await Promise.all([getKitchenRules(organizationId), getKitchenUnits(organizationId)]);
   const guests = guestsFor(order);
   const servings = guests > 0 ? cookQuantity(guests, extraPercent) : 0;
-  const { lines: recipeLines, withoutRecipe, draftRecipe } = aggregateNeeds(dishesOf(order, servings));
+  const { lines: recipeLines, withoutRecipe, draftRecipe } = aggregateNeeds(dishesOf(order, servings, units));
 
   const extras = new Map<string, number>();
   for (const event of order.events) for (const r of event.requiredInventory) extras.set(r.inventoryId, round3((extras.get(r.inventoryId) ?? 0) + Number(r.quantity)));
@@ -224,7 +227,9 @@ async function assertRecipesUnchanged(tx: Prisma.TransactionClient, organization
   // Read again now that the locks are held: this sees every change that was committed before them.
   const locked = await loadPlanOrder(organizationId, orderId, tx);
   if (!locked) throw new StockTakeError("Order not found.");
-  const now = new Map(aggregateNeeds(dishesOf(locked, plan.servings)).lines.map((l) => [l.inventoryId, l.needed]));
+  // A need too small for the stock column rounds to zero; it is left out on both sides, or it would read as a change.
+  const needs = aggregateNeeds(dishesOf(locked, plan.servings, await getKitchenUnits(organizationId))).lines;
+  const now = new Map(needs.filter((l) => l.needed > 0).map((l) => [l.inventoryId, l.needed]));
   const confirmed = new Map(plan.lines.filter((l) => l.fromRecipes > 0).map((l) => [l.inventoryId, l.fromRecipes]));
   const same = now.size === confirmed.size && [...confirmed].every(([id, quantity]) => now.get(id) !== undefined && Math.abs((now.get(id) ?? 0) - quantity) < 0.0005);
   if (!same) throw new StockTakeError("The recipes for this order changed while you were confirming (a recipe was returned to Draft or edited). Review the order and try again. Nothing was sent.");
@@ -343,7 +348,7 @@ export async function returnAllOrderItemsInTransaction(tx: Prisma.TransactionCli
  * kitchen with an event in that window, its needs, and the combined shortfall for orders whose stock is not taken yet.
  */
 export async function getProductionPlan(organizationId: string, locationId?: string | null) {
-  const [{ daysBeforeEvent, extraPercent }, timeZone] = await Promise.all([getKitchenRules(organizationId), getTenantTimeZone(organizationId)]);
+  const [{ daysBeforeEvent, extraPercent }, timeZone, units] = await Promise.all([getKitchenRules(organizationId), getTenantTimeZone(organizationId), getKitchenUnits(organizationId)]);
   // The same window as the Kitchen board: event days are UTC midnights, counted from the kitchen's own today.
   const start = todayStartInZone(new Date(), timeZone);
   const end = new Date(start.getTime() + (daysBeforeEvent + 1) * 86_400_000);
@@ -357,7 +362,7 @@ export async function getProductionPlan(organizationId: string, locationId?: str
   const perOrder = orders.map((order) => {
     const guests = guestsFor(order);
     const servings = guests > 0 ? cookQuantity(guests, extraPercent) : 0;
-    const { lines, withoutRecipe, draftRecipe } = aggregateNeeds(dishesOf(order, servings));
+    const { lines, withoutRecipe, draftRecipe } = aggregateNeeds(dishesOf(order, servings, units));
     return { id: order.id, orderNumber: order.orderNumber, customer: order.customer.name, eventStartDate: order.eventStartDate, guests, servings, lines, withoutRecipe, draftRecipe, taken: order.stockDeductedAt !== null };
   });
 

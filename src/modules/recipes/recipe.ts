@@ -1,13 +1,16 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { cupWeightOf, toStockUnit, typedAmount } from "./recipe-math";
 import { RULES, validateInput, checkMoney } from "@/lib/validation";
 
 export interface RecipeInput {
   /** Servings the quantities below make. */
   yieldServings: number;
   notes?: string;
-  ingredients: { inventoryId: string; quantity: number }[];
+  /** `entered` is what the cook typed (kitchens abroad, W5): the server then works out `quantity` itself and ignores the one sent. Ignored in India. */
+  ingredients: { inventoryId: string; quantity: number; entered?: { quantity: number; unit: string } }[];
 }
 
 const MAX_INGREDIENTS = 100;
@@ -15,7 +18,7 @@ const MAX_INGREDIENTS = 100;
 export class RecipeStatusError extends Error {}
 
 const recipeInclude = {
-  ingredients: { include: { inventory: { select: { id: true, name: true, unit: true } } }, orderBy: { inventory: { name: "asc" as const } } },
+  ingredients: { include: { inventory: { select: { id: true, name: true, unit: true, cupWeightGrams: true, cupWeightPer: true } } }, orderBy: { inventory: { name: "asc" as const } } },
 };
 
 export async function getRecipeForItem(organizationId: string, menuItemId: string) {
@@ -32,8 +35,23 @@ export async function listItemIdsWithRecipe(organizationId: string): Promise<Set
   return new Set(rows.map((r) => r.menuItemId));
 }
 
-const sameIngredients = (stored: { inventoryId: string; quantity: unknown }[], input: { inventoryId: string; quantity: number }[]) =>
-  stored.length === input.length && input.every((i) => stored.some((s) => s.inventoryId === i.inventoryId && Number(s.quantity) === i.quantity));
+interface SavedLine {
+  inventoryId: string;
+  quantity: number;
+  enteredQuantity: number | null;
+  enteredUnit: string | null;
+}
+
+// Two typed amounts are compared as typed: 1 cup and 16 tbsp differ, and a new cup weight on the item is not a change to the recipe.
+const sameIngredients = (stored: { inventoryId: string; quantity: unknown; enteredQuantity: unknown; enteredUnit: string | null }[], input: SavedLine[]) =>
+  stored.length === input.length &&
+  input.every((i) =>
+    stored.some(
+      (s) =>
+        s.inventoryId === i.inventoryId &&
+        (s.enteredUnit && i.enteredUnit ? s.enteredUnit === i.enteredUnit && Number(s.enteredQuantity) === i.enteredQuantity : Number(s.quantity) === i.quantity),
+    ),
+  );
 
 /** Creates or fully replaces the item's recipe. Every ingredient must be an Inventory item of this kitchen. */
 export async function saveRecipe(organizationId: string, menuItemId: string, input: RecipeInput, actorUserId: string) {
@@ -45,19 +63,32 @@ export async function saveRecipe(organizationId: string, menuItemId: string, inp
 
   const ids = input.ingredients.map((i) => i.inventoryId);
   if (new Set(ids).size !== ids.length) throw new Error("Each ingredient can be listed only once.");
-  for (const line of input.ingredients) {
-    if (!(line.quantity > 0)) throw new Error("Every ingredient needs a quantity greater than zero.");
-    checkMoney(line.quantity, "ingredient quantity", { max: 1_000_000_000 });
-  }
+  const units = await getKitchenUnits(organizationId);
+  // What was typed is kept at the column's 3 decimals, and the stock quantity is worked out from that.
+  const typed = input.ingredients.map((i) => (units.countryCode !== "IN" && i.entered ? { quantity: Math.round(i.entered.quantity * 1000) / 1000, unit: i.entered.unit } : null));
+  input.ingredients.forEach((line, index) => {
+    const quantity = typed[index] ? typed[index].quantity : line.quantity;
+    if (!(quantity > 0)) throw new Error("Every ingredient needs a quantity greater than zero.");
+    checkMoney(quantity, "ingredient quantity", { max: 1_000_000_000 });
+  });
 
   await prisma.menuItem.findFirstOrThrow({ where: { id: menuItemId, organizationId }, select: { id: true } });
-  const found = await prisma.inventory.count({ where: { id: { in: ids }, organizationId } });
-  if (found !== ids.length) throw new Error("One of the ingredients is not in your inventory.");
+  const items = new Map((await prisma.inventory.findMany({ where: { id: { in: ids }, organizationId }, select: { id: true, unit: true, cupWeightGrams: true, cupWeightPer: true } })).map((i) => [i.id, i]));
+  if (items.size !== ids.length) throw new Error("One of the ingredients is not in your inventory.");
+  const lines: SavedLine[] = input.ingredients.map((line, index) => {
+    const entry = typed[index];
+    if (!entry) return { inventoryId: line.inventoryId, quantity: line.quantity, enteredQuantity: null, enteredUnit: null };
+    const item = items.get(line.inventoryId)!;
+    // 1/8 tsp of an item kept in gallons rounds to 0: the stored quantity is never below the column's smallest step.
+    const quantity = Math.max(0.001, toStockUnit(entry.quantity, entry.unit, item.unit, units, cupWeightOf(item)));
+    checkMoney(quantity, "ingredient quantity", { max: 999_999_999 });
+    return { inventoryId: line.inventoryId, quantity, enteredQuantity: entry.quantity, enteredUnit: entry.unit };
+  });
 
   const before = await getRecipeForItem(organizationId, menuItemId);
   // Approval is for the recipe as it was approved: a change to the servings or the ingredients sends an Active recipe back to Draft
   // for re-approval. A new recipe is always a Draft, and a change to the notes alone keeps the status.
-  const changed = !before || Number(before.yieldServings) !== input.yieldServings || !sameIngredients(before.ingredients, input.ingredients);
+  const changed = !before || Number(before.yieldServings) !== input.yieldServings || !sameIngredients(before.ingredients, lines);
   const recipe = await prisma.$transaction(async (tx) => {
     const saved = await tx.recipe.upsert({
       where: { menuItemId },
@@ -66,7 +97,7 @@ export async function saveRecipe(organizationId: string, menuItemId: string, inp
     });
     await tx.recipeIngredient.deleteMany({ where: { recipeId: saved.id } });
     await tx.recipeIngredient.createMany({
-      data: input.ingredients.map((i) => ({ recipeId: saved.id, inventoryId: i.inventoryId, quantity: i.quantity })),
+      data: lines.map((line) => ({ recipeId: saved.id, ...line })),
     });
     return tx.recipe.findUniqueOrThrow({ where: { id: saved.id }, include: recipeInclude });
   });
@@ -100,13 +131,14 @@ export async function deleteRecipe(organizationId: string, menuItemId: string, a
 export async function copyRecipe(organizationId: string, fromMenuItemId: string, toMenuItemId: string, actorUserId: string) {
   const source = await getRecipeForItem(organizationId, fromMenuItemId);
   if (!source) throw new Error("That dish has no recipe to copy.");
+  const units = await getKitchenUnits(organizationId);
   return saveRecipe(
     organizationId,
     toMenuItemId,
     {
       yieldServings: Number(source.yieldServings),
       notes: source.notes ?? undefined,
-      ingredients: source.ingredients.map((i) => ({ inventoryId: i.inventoryId, quantity: Number(i.quantity) })),
+      ingredients: source.ingredients.map((i) => ({ inventoryId: i.inventoryId, quantity: Number(i.quantity), entered: typedAmount(i, units) })),
     },
     actorUserId,
   );

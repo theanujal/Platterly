@@ -140,7 +140,7 @@ export async function setMenuItemActiveAction(id: string, isActive: boolean): Pr
 export interface RecipePayload {
   yieldServings: number;
   notes?: string;
-  ingredients: { inventoryId: string; quantity: number }[];
+  ingredients: { inventoryId: string; quantity: number; entered?: { quantity: number; unit: string } }[];
 }
 
 export async function saveRecipeAction(menuItemId: string, payload: RecipePayload): Promise<ActionResult> {

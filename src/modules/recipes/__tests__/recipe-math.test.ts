@@ -23,7 +23,8 @@ describe("recipe maths", () => {
   });
 });
 
-import { enterableUnits, friendlyQuantity, toStockUnit } from "../recipe-math";
+import { enterableUnits, formLine, friendlyQuantity, recipeStockQuantity, toStockUnit } from "../recipe-math";
+import { kitchenUnits } from "@platterly/contract/units";
 
 describe("unit conversion for recipe quantities", () => {
   it("offers the small and big unit of a weight or volume, and only its own unit otherwise", () => {
@@ -43,5 +44,46 @@ describe("unit conversion for recipe quantities", () => {
     expect(friendlyQuantity(0.05, "ltr")).toEqual({ quantity: 50, unit: "ml" });
     expect(friendlyQuantity(2, "kg")).toEqual({ quantity: 2, unit: "kg" });
     expect(friendlyQuantity(0.5, "pcs")).toEqual({ quantity: 0.5, unit: "pcs" });
+  });
+});
+
+describe("recipe units abroad (W5)", () => {
+  const US = kitchenUnits({ countryCode: "US", measurementSystem: "US_CUSTOMARY" });
+  const cup = { grams: 120, per: "cup" as const };
+
+  it("offers only units that convert, cups by weight only with a cup weight", () => {
+    expect(enterableUnits("lb", US)).toEqual(["lb", "oz", "kg", "g"]);
+    expect(enterableUnits("lb", US, cup)).toEqual(expect.arrayContaining(["cup", "tbsp", "tsp"]));
+    expect(enterableUnits("box", US)).toEqual(["box"]);
+    expect(enterableUnits("tin", US)).toEqual(["tin"]);
+    expect(enterableUnits("kg", kitchenUnits({}))).toEqual(["kg", "g"]);
+  });
+
+  it("converts, and refuses instead of keeping the number", () => {
+    expect(toStockUnit(8, "oz", "lb", US)).toBe(0.5);
+    expect(toStockUnit(1, "cup", "lb", US, cup)).toBe(0.265);
+    expect(() => toStockUnit(1, "cup", "lb", US)).toThrow("That unit cannot be used for this item.");
+  });
+
+  it("shows small amounts in the small unit", () => {
+    expect(friendlyQuantity(0.5, "lb", US)).toEqual({ quantity: 8, unit: "oz" });
+    expect(friendlyQuantity(0.5, "gallon", US)).toEqual({ quantity: 64, unit: "fl oz" });
+    expect(friendlyQuantity(0.7, "kg", US)).toEqual({ quantity: 700, unit: "g" });
+    expect(friendlyQuantity(2, "lb", US)).toEqual({ quantity: 2, unit: "lb" });
+    expect(friendlyQuantity(0.5, "box", US)).toEqual({ quantity: 0.5, unit: "box" });
+  });
+
+  it("uses what was typed while it converts, else the stored quantity", () => {
+    const line = { quantity: 0.063, enteredQuantity: 1, enteredUnit: "oz", stockUnit: "lb", cup: null };
+    expect(recipeStockQuantity(line, US)).toBe(0.0625);
+    expect(recipeStockQuantity({ ...line, enteredUnit: "cup" }, US)).toBe(0.063);
+    expect(recipeStockQuantity({ ...line, enteredQuantity: null, enteredUnit: null }, US)).toBe(0.063);
+  });
+
+  it("gives the form the typed amount while it converts, else the stock amount", () => {
+    const row = { inventoryId: "i", quantity: "0.265", enteredQuantity: "1", enteredUnit: "cup", inventory: { unit: "lb", cupWeightGrams: "120", cupWeightPer: "cup" } };
+    expect(formLine(row, US)).toEqual({ inventoryId: "i", quantity: "1", unit: "cup" });
+    expect(formLine({ ...row, inventory: { unit: "lb", cupWeightGrams: null, cupWeightPer: null } }, US)).toEqual({ inventoryId: "i", quantity: "0.265" });
+    expect(formLine({ ...row, enteredQuantity: null, enteredUnit: null }, kitchenUnits({}))).toEqual({ inventoryId: "i", quantity: "0.265" });
   });
 });
