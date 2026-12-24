@@ -16,6 +16,7 @@ interface InventoryCardActionsProps {
   unit: string;
   currentStock: number;
   initialValues: InventoryFormValues;
+  unitLocked?: boolean;
   suppliers: { id: string; name: string }[];
   locations?: { id: string; name: string }[] | null;
   variant?: "overlay" | "plain";
@@ -23,7 +24,7 @@ interface InventoryCardActionsProps {
 }
 
 /** 3-dot menu on an inventory card, or the Stock / Edit / Delete icons on a list row. Stock and Edit open drawers. */
-export function InventoryCardActions({ itemId, name, unit, currentStock, initialValues, suppliers, locations, variant, canEdit = true }: InventoryCardActionsProps) {
+export function InventoryCardActions({ itemId, name, unit, currentStock, initialValues, unitLocked, suppliers, locations, variant, canEdit = true }: InventoryCardActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
   const [batchesOpen, setBatchesOpen] = useState(false);
@@ -59,7 +60,7 @@ export function InventoryCardActions({ itemId, name, unit, currentStock, initial
       />
       <StockTransactionDialog open={stockOpen} onOpenChange={setStockOpen} itemId={itemId} name={name} unit={unit} currentStock={currentStock} tracksExpiry={initialValues.tracksExpiry} />
       <BatchesDrawer open={batchesOpen} onOpenChange={setBatchesOpen} itemId={itemId} name={name} unit={unit} canEdit={canEdit} />
-      <EditInventoryDialog open={editOpen} onOpenChange={setEditOpen} itemId={itemId} initialValues={initialValues} suppliers={suppliers} locations={locations} />
+      <EditInventoryDialog open={editOpen} onOpenChange={setEditOpen} itemId={itemId} initialValues={initialValues} unitLocked={unitLocked} suppliers={suppliers} locations={locations} />
     </>
   );
 }

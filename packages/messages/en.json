@@ -3065,6 +3065,10 @@
       "tracksExpiryHint": "When on, every new batch of this item needs an expiry date, and expired stock is never used automatically.",
       "unit": "Base Stock Unit",
       "unitPlaceholder": "Select a base stock unit",
+      "unitLocked": "This item already has stock or recipes, so its unit can't change. Add a new item instead.",
+      "cupWeight": "Weight of 1 Cup or Tablespoon",
+      "cupWeightPer": "Cup or tablespoon",
+      "cupWeightHint": "Optional. With it, a recipe can use cups for an item you stock by weight, and the other way round.",
       "lowStock": "Low Stock Alert",
       "expiry": "Expiry Date",
       "cost": "Cost Per Unit",
@@ -3399,6 +3403,15 @@
     "box": "Box",
     "packet": "Packet",
     "bag": "Bag",
-    "bottle": "Bottle"
+    "bottle": "Bottle",
+    "lb": "Pound (lb)",
+    "oz": "Ounce (oz)",
+    "gallon": "Gallon",
+    "quart": "Quart",
+    "pint": "Pint",
+    "cup": "Cup",
+    "fl oz": "Fluid ounce (fl oz)",
+    "tbsp": "Tablespoon (tbsp)",
+    "tsp": "Teaspoon (tsp)"
   }
 }

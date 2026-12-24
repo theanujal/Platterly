@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { toXlsx } from "@/lib/export/tabular";
 import { parseXlsx } from "@/lib/import/read-table";
-import { ALL_UNITS } from "@platterly/contract/units";
+import { ALL_UNITS, kitchenUnits, unitsOffered } from "@platterly/contract/units";
+import { buildInventoryTemplate } from "../import/import";
 import { ALL_UNIT_OPTIONS, normalizeCategory, normalizeUnit } from "../options";
 import { mapColumns, parseInventoryRows, TEMPLATE_COLUMNS } from "../import/inventory-rows";
 
@@ -67,6 +68,32 @@ describe("parseInventoryRows", () => {
       [10, "Sugar", "Other", "kg", undefined, undefined, undefined, undefined],
     ]);
     expect(errors.map((e) => e.row)).toEqual([4, 5, 6, 7, 8]);
+  });
+
+  it("reads the units used abroad only for a kitchen abroad (W5)", () => {
+    const table = [TEMPLATE_COLUMNS, ...["LBS", "Pounds", "Fl. Oz.", "gal", "oz", "stone"].map((unit, i) => [`Item ${i}`, "Dairy", unit, "", "", "", ""])];
+    const us = unitsOffered(kitchenUnits({ countryCode: "US", measurementSystem: "US_CUSTOMARY" }));
+    const abroad = parseInventoryRows(table, us);
+    expect(abroad.rows.map((r) => r.unit)).toEqual(["lb", "lb", "fl oz", "gallon", "oz"]);
+    expect(abroad.errors).toEqual([{ row: 7, name: "Item 5", reason: `Unit must be one of: ${us.join(", ")}.` }]);
+    const india = parseInventoryRows(table);
+    expect(india.rows).toEqual([]);
+    expect(india.errors[0].reason).toBe("Unit must be one of: kg, g, ltr, ml, pcs, dozen, box, packet, bag, bottle.");
+  });
+
+  it("keeps India's template as it was and writes lb in the US one (W5)", () => {
+    const rows = (unit: string) => [["Basmati Rice", "Grains & Cereals", unit, 95, 25, 10, "Dry store"], ["Paneer", "Dairy", unit, 320, null, null, "Cold room"]];
+    const xlsx = (unit: string) => toXlsx([{ title: "Inventory Items", columns: TEMPLATE_COLUMNS, rows: rows(unit) }]);
+    const us = kitchenUnits({ countryCode: "US", measurementSystem: "US_CUSTOMARY" });
+    expect(buildInventoryTemplate("csv")).toMatchInlineSnapshot(`
+      "﻿Item Name,Category,Unit,Purchase Price,Opening Stock,Low Stock Alert,Storage Location
+      Basmati Rice,Grains & Cereals,kg,95,25,10,Dry store
+      Paneer,Dairy,kg,320,,,Cold room
+      "
+    `);
+    expect(buildInventoryTemplate("csv", kitchenUnits({}))).toBe(buildInventoryTemplate("csv"));
+    expect(parseXlsx(buildInventoryTemplate("xlsx") as Uint8Array)).toEqual(parseXlsx(xlsx("kg")));
+    expect(parseXlsx(buildInventoryTemplate("xlsx", us) as Uint8Array)).toEqual(parseXlsx(xlsx("lb")));
   });
 
   it("reads costs written with any of the five currencies (W4)", () => {

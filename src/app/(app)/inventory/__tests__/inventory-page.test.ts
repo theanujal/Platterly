@@ -33,7 +33,7 @@ vi.mock("@/components/app-shell/section-tabs", () => ({ SectionTabs: () => null 
 vi.mock("@/modules/locations/active-location", () => ({ getActiveLocation: async () => ({ locationId: null, enabled: true }) }));
 vi.mock("@/modules/locations/locations", () => ({ listLocations: async () => [{ id: "k1", name: "Main Kitchen" }] }));
 vi.mock("@/modules/locations/scope", () => ({ sharedOrAt: () => ({}) }));
-vi.mock("@/modules/inventory/inventory", () => ({ listInventoryItems: async () => data.items }));
+vi.mock("@/modules/inventory/inventory", () => ({ listInventoryItems: async () => data.items, lockedUnitIds: async () => new Set() }));
 vi.mock("@/modules/inventory/batches", () => ({ expiryByItem: async () => data.expiry }));
 vi.mock("@/modules/inventory/valuation", () => ({ valueStock: async () => data.valuation }));
 vi.mock("@/modules/suppliers/supplier", () => ({ listSupplierOptions: async () => [{ id: "s1", name: "Fresh Farms Traders" }] }));
@@ -59,6 +59,8 @@ import { EditInventoryDialog } from "../_components/edit-inventory-dialog";
 import { ImportInventoryDrawer } from "../_components/import-inventory-drawer";
 import { IngredientPickerDrawer } from "../_components/ingredient-picker-drawer";
 import { BulkResult } from "../_components/bulk-result";
+import { UnitsProvider } from "@/lib/units/use-units";
+import { kitchenUnits } from "@platterly/contract/units";
 
 /** Stand-in Hindi: every leaf becomes "हि·<key>" plus its ICU arguments and tags; a plural keeps its shape so the count still picks a branch. */
 function fakeHindi(node: unknown, path: string): unknown {
@@ -162,6 +164,19 @@ describe("Stock page and item drawers (L2 area 7, Task 2)", () => {
       expect(wrap(h(BulkResult, { result: RESULT }), "en")).toMatchSnapshot("result");
       expect(wrap(h(BulkResult, { result: RESULT_ONE }), "en")).toMatchSnapshot("result none");
     });
+  });
+
+  it("the item form abroad: the cup weight, and the reason when the unit is locked (W5)", () => {
+    const us = (props: Record<string, unknown>) => {
+      const el = h(InventoryForm, { suppliers: [], locations: null, submitLabel: "Save", onSubmit: async () => ({ ok: true as const }), onSuccess: () => {}, onCancel: () => {}, ...props });
+      return wrap(h(UnitsProvider, { value: kitchenUnits({ countryCode: "US", measurementSystem: "US_CUSTOMARY" }), children: el }), "en");
+    };
+    const locked = us({ unitLocked: true, initialValues: { name: "Flour", unit: "lb", cupWeightGrams: "120", cupWeightPer: "cup" } });
+    expect(text(locked)).toContain("so its unit can't change");
+    expect(text(locked)).toContain("Pound (lb)");
+    expect(locked).toMatch(/id="inv-cup-weight"[^>]*value="120"|value="120"[^>]*id="inv-cup-weight"/);
+    expect(us({ initialValues: { unit: "box" } })).not.toContain("inv-cup-weight");
+    expect(form(false)).not.toContain("inv-cup-weight");
   });
 
   // Review Focus 1: the status filter's value is a code, so it filters the same rows in every language.

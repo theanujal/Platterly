@@ -9,11 +9,15 @@ import {
   recordStockTransaction,
   getInventoryOverviewStats,
   listLowStockItems,
+  unitLocked,
   InventoryInUseError,
 } from "@/modules/inventory/inventory";
 import { createEventType } from "@/modules/events/event-type";
 import { createCustomer } from "@/modules/customers/customer";
 import { createEvent } from "@/modules/events/event";
+import { createSupplier } from "@/modules/suppliers/supplier";
+import { createMenuItem } from "@/modules/menus/item";
+import { saveRecipe } from "@/modules/recipes/recipe";
 
 const cleanupOrgIds: string[] = [];
 const cleanupUserIds: string[] = [];
@@ -24,6 +28,9 @@ afterEach(async () => {
   await prisma.event.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.customer.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.eventType.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
+  await prisma.purchaseOrder.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
+  await prisma.recipe.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
+  await prisma.menuItem.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.inventory.deleteMany({ where: { organizationId: { in: cleanupOrgIds } } });
   await prisma.organization.deleteMany({ where: { id: { in: cleanupOrgIds } } });
   await prisma.user.deleteMany({ where: { id: { in: cleanupUserIds } } });
@@ -31,9 +38,9 @@ afterEach(async () => {
   cleanupUserIds.length = 0;
 });
 
-async function makeOrg() {
+async function makeOrg(country: { countryCode?: string; measurementSystem?: "METRIC" | "US_CUSTOMARY" } = {}) {
   const org = await prisma.organization.create({
-    data: { id: crypto.randomUUID(), name: "Inventory Test Org", slug: `inv-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() },
+    data: { ...country, id: crypto.randomUUID(), name: "Inventory Test Org", slug: `inv-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() },
   });
   cleanupOrgIds.push(org.id);
   return org;
@@ -283,5 +290,66 @@ describe("deleteInventoryItem — in-use guard (Chunk 9, EventRequiredInventory'
 
     await deleteInventoryItem(org.id, item.id, actor.id);
     expect(await getInventoryItem(org.id, item.id)).toBeNull();
+  });
+});
+
+describe("units abroad (W5 Task 4)", () => {
+  const US = { countryCode: "US", measurementSystem: "US_CUSTOMARY" as const };
+  const LOCKED = "This item already has stock or recipes, so its unit can't change. Add a new item instead.";
+  const rice = { name: "Rice", category: "Grains & Cereals", unit: "lb" };
+
+  it("checks the unit abroad and takes any in India, as before", async () => {
+    const [us, india, actor] = [await makeOrg(US), await makeOrg(), await makeActor()];
+    expect((await createInventoryItem(us.id, rice, actor.id)).unit).toBe("lb");
+    await expect(createInventoryItem(us.id, { ...rice, name: "Oats", unit: "stone" }, actor.id)).rejects.toThrow("Choose a unit from the list.");
+    expect((await createInventoryItem(india.id, { ...rice, unit: "tin" }, actor.id)).unit).toBe("tin");
+  });
+
+  it("locks the unit abroad once the item is used; other fields still save", async () => {
+    const [us, actor] = [await makeOrg(US), await makeActor()];
+    const used = await createInventoryItem(us.id, rice, actor.id, 40);
+    await expect(updateInventoryItem(us.id, used.id, { ...rice, unit: "oz" }, actor.id)).rejects.toThrow(LOCKED);
+    expect(await updateInventoryItem(us.id, used.id, { ...rice, name: "Long Rice" }, actor.id)).toMatchObject({ name: "Long Rice", unit: "lb" });
+    const unused = await createInventoryItem(us.id, { ...rice, name: "Oats" }, actor.id);
+    expect((await updateInventoryItem(us.id, unused.id, { ...rice, name: "Oats", unit: "oz" }, actor.id)).unit).toBe("oz");
+    await expect(updateInventoryItem(us.id, unused.id, { ...rice, name: "Oats", unit: "stone" }, actor.id)).rejects.toThrow("Choose a unit from the list.");
+  });
+
+  it("counts a recipe line, a purchase order line and an order's needed item as use", async () => {
+    const [us, other, actor] = [await makeOrg(US), await makeOrg(US), await makeActor()];
+    const [a, b, c] = [await createInventoryItem(us.id, rice, actor.id), await createInventoryItem(us.id, { ...rice, name: "B" }, actor.id), await createInventoryItem(us.id, { ...rice, name: "C" }, actor.id)];
+    for (const item of [a, b, c]) expect(await unitLocked(us.id, item.id)).toBe(false);
+    const dish = await createMenuItem(us.id, { name: "Pilaf", foodType: "VEGETARIAN", price: 10 }, actor.id);
+    await saveRecipe(us.id, dish.id, { yieldServings: 10, ingredients: [{ inventoryId: a.id, quantity: 2 }] }, actor.id);
+    const supplier = await createSupplier(us.id, { name: "Farm" }, actor.id);
+    await prisma.purchaseOrder.create({ data: { organizationId: us.id, supplierId: supplier.id, number: "PO-W5", items: { create: { inventoryId: b.id, quantity: 5, unitCost: 1 } } } });
+    const customer = await createCustomer(us.id, { name: "Ann", phone: "+12125550123" }, actor.id);
+    const eventType = await createEventType(us.id, { name: "Wedding" }, actor.id);
+    const event = await createEvent(us.id, { customerId: customer.id, eventTypeId: eventType.id, startDate: new Date(Date.now() + 864e5), endDate: new Date(Date.now() + 9e7), guestCount: 10, name: "Party" }, actor.id);
+    await prisma.eventRequiredInventory.create({ data: { eventId: event.id, inventoryId: c.id, quantity: 1 } });
+    for (const item of [a, b, c]) expect(await unitLocked(us.id, item.id), item.name).toBe(true);
+    expect(await unitLocked(other.id, a.id)).toBe(false);
+  });
+
+  it("lets India change the unit of an item with stock, as before (decision 4)", async () => {
+    const [india, actor] = [await makeOrg(), await makeActor()];
+    const item = await createInventoryItem(india.id, { ...rice, unit: "kg" }, actor.id, 100);
+    expect(await unitLocked(india.id, item.id)).toBe(false);
+    expect((await updateInventoryItem(india.id, item.id, { ...rice, unit: "g" }, actor.id)).unit).toBe("g");
+  });
+
+  it("saves the cup weight abroad, refuses a bad one, and ignores it in India", async () => {
+    const [us, india, actor] = [await makeOrg(US), await makeOrg(), await makeActor()];
+    const cups = (i: { cupWeightGrams: unknown; cupWeightPer: string | null }) => [i.cupWeightGrams === null ? null : Number(i.cupWeightGrams), i.cupWeightPer];
+    const flour = { ...rice, name: "Flour", cupWeight: { grams: 120, per: "cup" as const } };
+    const item = await createInventoryItem(us.id, flour, actor.id);
+    expect(cups(item)).toEqual([120, "cup"]);
+    expect(cups(await updateInventoryItem(us.id, item.id, { ...rice, name: "Flour" }, actor.id))).toEqual([120, "cup"]); // left out = unchanged
+    expect(cups(await updateInventoryItem(us.id, item.id, { ...flour, cupWeight: { grams: 8, per: "tbsp" } }, actor.id))).toEqual([8, "tbsp"]);
+    for (const cupWeight of [{ grams: 0, per: "cup" }, { grams: -5, per: "cup" }, { grams: 0.0001, per: "cup" }, { grams: 1e8, per: "cup" }, { grams: NaN, per: "cup" }, { grams: 120, per: "pint" }])
+      await expect(updateInventoryItem(us.id, item.id, { ...flour, cupWeight: cupWeight as never }, actor.id), JSON.stringify(cupWeight)).rejects.toThrow("Enter how many grams 1 cup or 1 tbsp weighs");
+    expect(cups(await updateInventoryItem(us.id, item.id, { ...flour, cupWeight: null }, actor.id))).toEqual([null, null]);
+    expect(cups(await createInventoryItem(us.id, { ...flour, name: "Cans", unit: "box" }, actor.id))).toEqual([null, null]); // a counted unit has no cup
+    expect(cups(await createInventoryItem(india.id, { ...flour, unit: "kg" }, actor.id))).toEqual([null, null]);
   });
 });

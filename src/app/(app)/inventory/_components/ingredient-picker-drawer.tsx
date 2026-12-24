@@ -10,10 +10,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { UNIT_OPTIONS } from "@/modules/inventory/options";
+import { unitsOffered } from "@platterly/contract/units";
+import { useUnits } from "@/lib/units/use-units";
 import { addIngredientsAction, type BulkActionResult } from "../actions";
 import { BulkResult } from "./bulk-result";
-import { categoryLabel } from "../inventory-labels";
+import { categoryLabel, unitLabel } from "../inventory-labels";
 
 export interface IngredientOption {
   id: string;
@@ -30,7 +31,8 @@ export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boole
   const t = useTranslations("inventory.catalog");
   const tUnit = useTranslations("stockUnit");
   const tCategory = useTranslations("inventoryCategory");
-  const unitItems = Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, tUnit(o.value)]));
+  const units = unitsOffered(useUnits());
+  const unitItems = Object.fromEntries(units.map((u) => [u, unitLabel(tUnit, u)]));
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("ALL");
   const [selected, setSelected] = useState<Map<string, string>>(new Map()); // id -> chosen unit
@@ -130,9 +132,9 @@ export function IngredientPickerDrawer({ open, onClose, catalog }: { open: boole
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {UNIT_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {unitItems[option.value]}
+                          {units.map((unit) => (
+                            <SelectItem key={unit} value={unit}>
+                              {unitItems[unit]}
                             </SelectItem>
                           ))}
                         </SelectContent>

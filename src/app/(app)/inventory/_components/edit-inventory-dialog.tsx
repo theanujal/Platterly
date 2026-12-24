@@ -11,11 +11,12 @@ interface EditInventoryDialogProps {
   onOpenChange: (open: boolean) => void;
   itemId: string;
   initialValues: InventoryFormValues;
+  unitLocked?: boolean;
   suppliers: { id: string; name: string }[];
   locations?: { id: string; name: string }[] | null;
 }
 
-export function EditInventoryDialog({ open, onOpenChange, itemId, initialValues, suppliers, locations }: EditInventoryDialogProps) {
+export function EditInventoryDialog({ open, onOpenChange, itemId, initialValues, unitLocked, suppliers, locations }: EditInventoryDialogProps) {
   const router = useRouter();
   const t = useTranslations("inventory.edit");
 
@@ -23,6 +24,7 @@ export function EditInventoryDialog({ open, onOpenChange, itemId, initialValues,
     <FormDrawer open={open} onOpenChange={onOpenChange} title={t("title")}>
       <InventoryForm
         initialValues={initialValues}
+        unitLocked={unitLocked}
         suppliers={suppliers}
         locations={locations}
         submitLabel={t("submit")}

@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/auth", () => ({
     },
   },
 }));
-vi.mock("@/modules/ops-link/entitlements", () => ({ isLocked: async () => false }));
+vi.mock("@/modules/ops-link/entitlements", async (actual) => ({ ...(await actual<typeof import("@/modules/ops-link/entitlements")>()), isLocked: async () => false }));
 // forbidden() only works inside the Next runtime; here it throws the same 403 marker so a refusal can be told from any other failure.
 vi.mock("next/navigation", () => ({
   forbidden: () => {
@@ -32,7 +32,7 @@ import { createMenuItem } from "@/modules/menus/item";
 import { createInventoryItem } from "@/modules/inventory/inventory";
 import { getRecipeForItem, saveRecipe } from "@/modules/recipes/recipe";
 import { defaultGrants, saveRoleGrants } from "@/modules/roles/role-grants";
-import { saveRecipeAction, setRecipeStatusAction } from "@/app/(app)/menu-catalog/items/actions";
+import { createRecipeIngredientAction, saveRecipeAction, setRecipeStatusAction } from "@/app/(app)/menu-catalog/items/actions";
 
 const orgIds: string[] = [];
 const userIds: string[] = [];
@@ -148,5 +148,14 @@ describe("another business is still shut out", () => {
     expect(await status(b.org.id, b.dish.id)).toBe("DRAFT"); // and their own recipe is untouched too
     expect(await auditCount(a.org.id)).toBe(0);
     expect(await auditCount(b.org.id)).toBe(0);
+  });
+});
+
+describe("an ingredient added from the recipe form", () => {
+  it("must be in a unit the kitchen uses (W5)", async () => {
+    const { org, owner } = await newKitchen("India Kitchen");
+    signedInAs(owner, org.id);
+    expect(await createRecipeIngredientAction("Butter", "lb")).toEqual({ ok: false, error: "Choose a unit from the list." });
+    expect(await createRecipeIngredientAction("Butter", "kg")).toMatchObject({ ok: true, unit: "kg" });
   });
 });

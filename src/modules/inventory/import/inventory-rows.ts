@@ -1,4 +1,5 @@
-import { CATEGORY_OPTIONS, normalizeCategory, normalizeUnit, UNIT_OPTIONS } from "../options";
+import { INDIA_UNITS } from "@platterly/contract/units";
+import { CATEGORY_OPTIONS, normalizeCategory, normalizeUnit } from "../options";
 
 /** Pure part of the inventory import: header mapping and row checks. No database. */
 export const MAX_IMPORT_ROWS = 1000;
@@ -57,8 +58,8 @@ function parseNumber(text: string, label: string, max: number): { value?: number
   return { value: Math.round(value * 100) / 100 };
 }
 
-/** `table[0]` is the header. Row numbers are the spreadsheet's own (header = 1). Fully blank rows are ignored. */
-export function parseInventoryRows(table: string[][]): { rows: InventoryRow[]; errors: RowError[]; missingColumns: string[] } {
+/** `table[0]` is the header. Row numbers are the spreadsheet's own (header = 1). Fully blank rows are ignored. `units` = the units this kitchen can use. */
+export function parseInventoryRows(table: string[][], units: readonly string[] = INDIA_UNITS): { rows: InventoryRow[]; errors: RowError[]; missingColumns: string[] } {
   const map = mapColumns(table[0] ?? []);
   const missingColumns = [map.name === undefined ? "Item Name" : null, map.unit === undefined ? "Unit" : null].filter((c): c is string => c !== null);
   if (missingColumns.length) return { rows: [], errors: [], missingColumns };
@@ -72,8 +73,8 @@ export function parseInventoryRows(table: string[][]): { rows: InventoryRow[]; e
     const name = cell(r, "name");
     const fail = (reason: string) => errors.push({ row, name, reason });
     if (!name) return fail("Item name is missing.");
-    const unit = normalizeUnit(cell(r, "unit"));
-    if (!unit) return fail(`Unit must be one of: ${UNIT_OPTIONS.map((u) => u.value).join(", ")}.`);
+    const unit = normalizeUnit(cell(r, "unit"), units);
+    if (!unit) return fail(`Unit must be one of: ${units.join(", ")}.`);
     const categoryText = cell(r, "category");
     const category = categoryText ? normalizeCategory(categoryText) : "Other";
     if (!category) return fail(`Category must be one of: ${CATEGORY_OPTIONS.join(", ")}.`);

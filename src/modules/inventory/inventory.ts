@@ -7,6 +7,9 @@ import { valueStock } from "./valuation";
 import { defaultTracksExpiry, checkUnitCost, checkQuantityPrecision } from "@/modules/purchasing/receipt-rules";
 import { consumeStock, createBatch, isExpired, isExpiringSoon, todayDate } from "./batches";
 import type { InventoryTransactionType } from "@/generated/prisma/enums";
+import { unitsOffered, type CupWeight, type KitchenUnits } from "@platterly/contract/units";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { COUNTED_UNITS } from "./options";
 
 export interface InventoryItemInput {
   name: string;
@@ -24,6 +27,8 @@ export interface InventoryItemInput {
   expiryDate?: Date;
   /** Whether new batches must carry an expiry date. On create, left out = the category's default; on update, left out = unchanged. */
   tracksExpiry?: boolean;
+  /** Kitchens abroad only (W5): what 1 cup or 1 tbsp of this weighs. Null = none; undefined = leave as it is. Ignored in India. */
+  cupWeight?: CupWeight | null;
 }
 
 export interface StockTransactionInput {
@@ -66,6 +71,36 @@ async function assertNameFree(organizationId: string, name: string, kitchenId: s
   if (clash) throw new InventoryNameTakenError(`An inventory item named "${name.trim()}" already exists here.`);
 }
 
+/** Abroad an item's unit must be on the kitchen's list. India keeps taking any text: older items hold free-typed units. */
+function assertUnitOffered(unit: string, k: KitchenUnits) {
+  if (k.countryCode !== "IN" && !unitsOffered(k).includes(unit)) throw new Error("Choose a unit from the list.");
+}
+
+/** The two cup-weight columns to write; none for India or when the caller left it out. An item counted in pieces has no cup. */
+function cupWeightData(input: InventoryItemInput, k: KitchenUnits) {
+  if (k.countryCode === "IN" || input.cupWeight === undefined) return {};
+  if (input.cupWeight === null || COUNTED_UNITS.includes(input.unit)) return { cupWeightGrams: null, cupWeightPer: null };
+  const { grams, per } = input.cupWeight;
+  // The column holds 3 decimals and up to 7 digits before them.
+  if (!(grams >= 0.001 && grams <= 9_999_999) || (per !== "cup" && per !== "tbsp")) throw new Error("Enter how many grams 1 cup or 1 tbsp weighs, more than zero.");
+  return { cupWeightGrams: grams, cupWeightPer: per };
+}
+
+/**
+ * The items whose unit can no longer change: one with a stock movement, a recipe line, a purchase order line or an order that
+ * needs it, because those quantities were written in that unit. Always empty for India (W5 decision 4).
+ */
+export async function lockedUnitIds(organizationId: string, id?: string): Promise<Set<string>> {
+  if ((await getKitchenUnits(organizationId)).countryCode === "IN") return new Set();
+  const used = await prisma.inventory.findMany({
+    where: { id, organizationId, OR: [{ transactions: { some: {} } }, { recipeIngredients: { some: {} } }, { purchaseOrderItems: { some: {} } }, { requiredByEvents: { some: {} } }] },
+    select: { id: true },
+  });
+  return new Set(used.map((i) => i.id));
+}
+
+export const unitLocked = async (organizationId: string, inventoryId: string): Promise<boolean> => (await lockedUnitIds(organizationId, inventoryId)).has(inventoryId);
+
 /** Opening stock is created here as a real STOCK_IN ledger entry, not a bare column write — the ledger stays the one source of truth for every stock change. */
 export async function createInventoryItem(
   organizationId: string,
@@ -80,6 +115,9 @@ export async function createInventoryItem(
   await assertLocation(organizationId, input.kitchenId);
   checkMoney(openingStock, "opening stock", { max: 1_000_000_000 });
   await assertNameFree(organizationId, input.name, input.kitchenId ?? null);
+  const units = await getKitchenUnits(organizationId);
+  assertUnitOffered(input.unit, units);
+  const cupWeight = cupWeightData(input, units);
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.inventory.create({
       data: {
@@ -96,6 +134,7 @@ export async function createInventoryItem(
         kitchenId: input.kitchenId ?? null,
         expiryDate: input.expiryDate,
         tracksExpiry: input.tracksExpiry ?? defaultTracksExpiry(input.category),
+        ...cupWeight,
       },
     });
 
@@ -140,6 +179,12 @@ export async function updateInventoryItem(
   await assertLocation(organizationId, input.kitchenId);
   const before = await prisma.inventory.findFirstOrThrow({ where: { id, organizationId } });
   await assertNameFree(organizationId, input.name, input.kitchenId !== undefined ? input.kitchenId : before.kitchenId, id);
+  const units = await getKitchenUnits(organizationId);
+  if (input.unit !== before.unit) {
+    assertUnitOffered(input.unit, units);
+    if (await unitLocked(organizationId, id)) throw new Error("This item already has stock or recipes, so its unit can't change. Add a new item instead.");
+  }
+  const cupWeight = cupWeightData(input, units);
 
   const after = await prisma.inventory.update({
     where: { id },
@@ -156,6 +201,7 @@ export async function updateInventoryItem(
       ...(input.kitchenId !== undefined ? { kitchenId: input.kitchenId } : {}),
       expiryDate: input.expiryDate,
       ...(input.tracksExpiry !== undefined ? { tracksExpiry: input.tracksExpiry } : {}),
+      ...cupWeight,
     },
   });
 

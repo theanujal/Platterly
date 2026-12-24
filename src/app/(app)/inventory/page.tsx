@@ -3,7 +3,7 @@ import { Boxes } from "lucide-react";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { listLocations } from "@/modules/locations/locations";
 import { requireActiveOrganization, requirePermission, hasPermission, canSee } from "@/lib/auth/require-session";
-import { listInventoryItems } from "@/modules/inventory/inventory";
+import { listInventoryItems, lockedUnitIds } from "@/modules/inventory/inventory";
 import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import { SectionTabs } from "@/components/app-shell/section-tabs";
@@ -54,11 +54,12 @@ export default async function InventoryPage() {
   // Unit costs and stock value are supplier costs (Sensitive data), separate from opening Stock & Supplies (AJ, 2026-10-17).
   const showCosts = await canSee("supplierCosts", organizationId);
   const active = await getActiveLocation(organizationId, session.user.id);
-  const [items, supplierOptions, allLocations, catalog] = await Promise.all([
+  const [items, supplierOptions, allLocations, catalog, unitLockedIds] = await Promise.all([
     listInventoryItems(organizationId, active.locationId),
     listSupplierOptions(organizationId),
     active.enabled ? listLocations(organizationId) : Promise.resolve([]),
     listIngredientCatalog(organizationId, active.locationId),
+    lockedUnitIds(organizationId),
   ]);
   const [expiry, valuation] = await Promise.all([expiryByItem(organizationId, items.map((i) => i.id)), valueStock(organizationId, sharedOrAt(active.locationId))]);
   const canEditStock = await hasPermission({ inventory: ["edit"] }, organizationId);
@@ -87,6 +88,8 @@ export default async function InventoryPage() {
       expiryDate: toDateInputValue(item.expiryDate),
       tracksExpiry: item.tracksExpiry,
       imageUrl: item.image,
+      cupWeightGrams: item.cupWeightGrams?.toString() ?? "",
+      cupWeightPer: item.cupWeightPer ?? "cup",
     };
 
     return {
@@ -104,7 +107,7 @@ export default async function InventoryPage() {
                 <Badge variant="outline" className="h-10 border-transparent bg-background px-3.5 text-sm text-foreground shadow-sm">
                   {category(item.category)}
                 </Badge>
-                <InventoryCardActions itemId={item.id} name={item.name} unit={item.unit} currentStock={stock} initialValues={initialValues} suppliers={supplierOptions} locations={locations} />
+                <InventoryCardActions itemId={item.id} name={item.name} unit={item.unit} currentStock={stock} initialValues={initialValues} unitLocked={unitLockedIds.has(item.id)} suppliers={supplierOptions} locations={locations} />
               </>
             }
           />
@@ -143,7 +146,7 @@ export default async function InventoryPage() {
           </TableCell>
           <TableCell className="px-3 py-3">
             <div className="flex justify-end">
-              <InventoryCardActions itemId={item.id} name={item.name} unit={item.unit} currentStock={stock} initialValues={initialValues} suppliers={supplierOptions} locations={locations} variant="plain" canEdit={canEditStock} />
+              <InventoryCardActions itemId={item.id} name={item.name} unit={item.unit} currentStock={stock} initialValues={initialValues} unitLocked={unitLockedIds.has(item.id)} suppliers={supplierOptions} locations={locations} variant="plain" canEdit={canEditStock} />
             </div>
           </TableCell>
         </>

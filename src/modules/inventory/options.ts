@@ -51,7 +51,7 @@ export const CATEGORY_OPTIONS: readonly string[] = [
 ];
 
 /** Units counted in whole numbers; a low stock alert in these must be a whole number too (weights and volumes may have decimals). */
-const COUNTED_UNITS: readonly string[] = ["pcs", "dozen", "box", "packet", "bag", "bottle"];
+export const COUNTED_UNITS: readonly string[] = ["pcs", "dozen", "box", "packet", "bag", "bottle"];
 
 /** The `step` for a low stock alert typed in the given base stock unit. */
 export function lowStockStep(unit: string): string {

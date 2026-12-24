@@ -18,6 +18,7 @@ import { importInventoryItems } from "@/modules/inventory/import/import";
 import { addIngredientsFromCatalog } from "@/modules/inventory/catalog/catalog";
 import { catalogImageFromForm } from "@/lib/storage/catalog-image";
 import type { InventoryTransactionType } from "@/generated/prisma/enums";
+import type { CupWeight } from "@platterly/contract/units";
 import { numberField, stringField, toErrorResult } from "@/lib/form-data";
 
 /** `id` is set by the create action, so a caller that opened the form from elsewhere (the supplier drawer) can pick the new item. */
@@ -38,6 +39,8 @@ async function buildInput(organizationId: string, formData: FormData): Promise<I
   const unit = stringField(formData, "unit");
   if (!unit) throw new Error("Unit is required.");
 
+  const cupWeightGrams = numberField(formData, "cupWeightGrams");
+
   const image = await catalogImageFromForm(organizationId, "inventory", formData);
 
   return {
@@ -55,6 +58,8 @@ async function buildInput(organizationId: string, formData: FormData): Promise<I
     expiryDate: dateField(formData, "expiryDate"),
     // Left out of the form data = the category's default on create, unchanged on update.
     tracksExpiry: formData.has("tracksExpiry") ? formData.get("tracksExpiry") === "true" : undefined,
+    // Only sent by a kitchen abroad; blank clears it. createInventoryItem and updateInventoryItem check both values.
+    cupWeight: !formData.has("cupWeightGrams") ? undefined : cupWeightGrams === undefined ? null : { grams: cupWeightGrams, per: stringField(formData, "cupWeightPer") as CupWeight["per"] },
   };
 }
 

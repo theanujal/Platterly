@@ -19,8 +19,8 @@ afterEach(async () => {
   orgIds.length = userIds.length = ingredientIds.length = 0;
 });
 
-async function makeOrg() {
-  const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), name: "Inv Bulk Org", slug: `invbulk-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() } });
+async function makeOrg(country: { countryCode?: string; measurementSystem?: "METRIC" | "US_CUSTOMARY" } = {}) {
+  const org = await prisma.organization.create({ data: { ...country, id: crypto.randomUUID(), name: "Inv Bulk Org", slug: `invbulk-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() } });
   orgIds.push(org.id);
   return org;
 }
@@ -140,5 +140,28 @@ describe("kitchens never see each other's inventory", () => {
     await updateInventoryItem(a.id, mineA.id, { ...base, name, unit: "g", costPerUnit: 99 }, actor.id);
     expect(Number((await prisma.inventory.findUniqueOrThrow({ where: { id: mineB.id } })).costPerUnit ?? 0)).toBe(0);
     expect((await prisma.inventory.findUniqueOrThrow({ where: { id: mineB.id } })).unit).toBe("ltr");
+  });
+});
+
+describe("units abroad (W5 Task 4)", () => {
+  it("offers each kitchen its own unit for a catalogue ingredient and takes only units on its list", async () => {
+    const [us, india, actor] = [await makeOrg({ countryCode: "US", measurementSystem: "US_CUSTOMARY" }), await makeOrg(), await makeActor()];
+    const make = async (unit: string) => {
+      const m = await prisma.systemIngredient.create({ data: { name: `W5 ${unit} ${crypto.randomUUID()}`, categoryName: "Dairy", unit } });
+      ingredientIds.push(m.id);
+      return m.id;
+    };
+    const [kg, lb] = [await make("kg"), await make("lb")];
+    const offered = async (org: string, id: string) => (await listIngredientCatalog(org, null)).find((c) => c.id === id)?.unit;
+    expect([await offered(us.id, kg), await offered(us.id, lb), await offered(india.id, kg), await offered(india.id, lb)]).toEqual(["lb", "lb", "kg", "kg"]);
+    expect((await addIngredientsFromCatalog(us.id, [{ id: kg, unit: "lb" }], actor.id, null)).created).toBe(1);
+    expect((await addIngredientsFromCatalog(india.id, [{ id: kg, unit: "lb" }], actor.id, null)).failed).toHaveLength(1);
+  });
+
+  it("imports a US file in pounds and gallons", async () => {
+    const [us, actor] = [await makeOrg({ countryCode: "US", measurementSystem: "US_CUSTOMARY" }), await makeActor()];
+    const result = await importInventoryItems(us.id, csv(["Flour,Flours,LBS,1,40,", "Oil,Oils & Ghee,gal,,,"]), actor.id, null);
+    expect(result).toMatchObject({ created: 2, failed: [], invalidRows: [] });
+    expect((await listInventoryItems(us.id)).map((i) => [i.name, i.unit, Number(i.stockCount)])).toEqual([["Flour", "lb", 40], ["Oil", "gallon", 0]]);
   });
 });

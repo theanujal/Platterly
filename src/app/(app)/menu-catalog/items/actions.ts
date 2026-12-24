@@ -10,6 +10,8 @@ import { importFoodItems } from "@/modules/menus/import/import";
 import { addCatalogItems } from "@/modules/menus/catalog/catalog";
 import { saveRecipe, deleteRecipe, setRecipeStatus } from "@/modules/recipes/recipe";
 import { createInventoryItem } from "@/modules/inventory/inventory";
+import { unitsOffered } from "@platterly/contract/units";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
 import { myHeldLocation } from "@/modules/locations/active-location";
 import type {
   FoodType,
@@ -180,6 +182,7 @@ export async function createRecipeIngredientAction(
   // Writing a recipe may need an ingredient the store has not listed yet; adding it (zero stock) belongs to writing the recipe.
   await requirePermission({ recipes: ["create"] }, organizationId);
   try {
+    if (!unitsOffered(await getKitchenUnits(organizationId)).includes(unit)) throw new Error("Choose a unit from the list.");
     const kitchenId = await myHeldLocation(organizationId, session.user.id);
     const item = await createInventoryItem(organizationId, { name: name.trim(), category: "Other", unit, kitchenId }, session.user.id);
     revalidatePath("/inventory");

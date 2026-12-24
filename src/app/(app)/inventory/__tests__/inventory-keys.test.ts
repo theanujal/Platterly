@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import en from "../../../../../packages/messages/en.json";
 import { areaMessages } from "@/i18n/client-messages";
-import { CATEGORY_OPTIONS, UNIT_OPTIONS } from "@/modules/inventory/options";
+import { ALL_UNIT_OPTIONS, CATEGORY_OPTIONS } from "@/modules/inventory/options";
 import { PO_STATUS_LABEL } from "@/modules/purchasing/po-math";
 import { INVENTORY_NAMESPACES, PURCHASING_NAMESPACES, RECIPES_NAMESPACES } from "../inventory-namespaces";
 import { CATEGORY_KEY, categoryLabel } from "../inventory-labels";
@@ -49,7 +49,7 @@ describe("inventory group text (L2 area 7)", () => {
   it("matches the module data exactly", () => {
     expect(Object.values(messages.inventoryCategory)).toEqual([...CATEGORY_OPTIONS]);
     expect(Object.keys(messages.inventoryCategory)).toEqual(CATEGORY_OPTIONS.map((c) => CATEGORY_KEY[c]));
-    expect(messages.stockUnit).toEqual(Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, o.label])));
+    expect(messages.stockUnit).toEqual(Object.fromEntries(ALL_UNIT_OPTIONS.map((o) => [o.value, o.label])));
     expect(messages.poStatus).toEqual(PO_STATUS_LABEL);
   });
 

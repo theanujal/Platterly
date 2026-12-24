@@ -6,15 +6,18 @@ import { useSensitive } from "@/components/sensitive-access";
 import { Boxes, IndianRupee, BellRing, CalendarDays, MapPin } from "lucide-react";
 import { DrawerForm, useIsDirty } from "@/components/catalog/form-drawer";
 import { IconInput } from "@/components/ui/icon-input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { defaultTracksExpiry } from "@/modules/purchasing/receipt-rules";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageDropzone } from "@/components/ui/image-dropzone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATEGORY_OPTIONS, UNIT_OPTIONS, lowStockError, lowStockStep } from "@/modules/inventory/options";
+import { CATEGORY_OPTIONS, COUNTED_UNITS, lowStockError, lowStockStep } from "@/modules/inventory/options";
+import { unitsOffered } from "@platterly/contract/units";
+import { useUnits } from "@/lib/units/use-units";
 import type { ActionResult } from "../actions";
-import { categoryLabel } from "../inventory-labels";
+import { categoryLabel, unitLabel } from "../inventory-labels";
 
 export interface InventoryFormValues {
   name: string;
@@ -32,6 +35,9 @@ export interface InventoryFormValues {
   /** New batches of this item must carry an expiry date. */
   tracksExpiry: boolean;
   imageUrl: string | null;
+  /** Kitchens abroad only (W5): what 1 cup or 1 tbsp of this weighs in grams; empty = not known. */
+  cupWeightGrams: string;
+  cupWeightPer: string;
 }
 
 export const EMPTY_INVENTORY_VALUES: InventoryFormValues = {
@@ -47,12 +53,16 @@ export const EMPTY_INVENTORY_VALUES: InventoryFormValues = {
   expiryDate: "",
   tracksExpiry: false,
   imageUrl: null,
+  cupWeightGrams: "",
+  cupWeightPer: "cup",
 };
 
 interface InventoryFormProps {
   initialValues?: Partial<InventoryFormValues>;
   /** The New Inventory Item form is short: cost, supplier, expiry and opening stock are not asked at creation (stock only ever changes through a Stock In/Out/Adjustment entry; cost and supplier come from Purchasing or the Edit form). */
   creating?: boolean;
+  /** The item is used, so its unit cannot change (kitchens abroad only). */
+  unitLocked?: boolean;
   suppliers: { id: string; name: string }[];
   /** Null while multiple locations are off; the field is then hidden and not sent. */
   locations?: { id: string; name: string }[] | null;
@@ -63,7 +73,7 @@ interface InventoryFormProps {
   onCancel: () => void;
 }
 
-export function InventoryForm({ initialValues, creating, suppliers, locations, onSubmit, onSuccess, submitLabel, onCancel }: InventoryFormProps) {
+export function InventoryForm({ initialValues, creating, unitLocked, suppliers, locations, onSubmit, onSuccess, submitLabel, onCancel }: InventoryFormProps) {
   const showCost = useSensitive().supplierCosts;
   const [values, setValues] = useState<InventoryFormValues>({ ...EMPTY_INVENTORY_VALUES, ...initialValues });
   const [image, setImage] = useState<File | null>(null);
@@ -75,6 +85,12 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
   const t = useTranslations("inventory.form");
   const tUnit = useTranslations("stockUnit");
   const tCategory = useTranslations("inventoryCategory");
+  const kitchenUnits = useUnits();
+  // An item saved before the unit was a dropdown may hold a unit that is not on the list: keep it selectable, as the category does.
+  const offered = unitsOffered(kitchenUnits);
+  const units = initialValues?.unit && !offered.includes(initialValues.unit) ? [initialValues.unit, ...offered] : offered;
+  const abroad = kitchenUnits.countryCode !== "IN";
+  const showCupWeight = abroad && values.unit !== "" && !COUNTED_UNITS.includes(values.unit);
 
   function setField<K extends keyof InventoryFormValues>(key: K, value: InventoryFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -106,6 +122,10 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
       formData.set("costPerUnit", values.costPerUnit);
       formData.set("supplierId", values.supplierId);
       formData.set("expiryDate", values.expiryDate);
+    }
+    if (abroad) {
+      formData.set("cupWeightGrams", showCupWeight ? values.cupWeightGrams : "");
+      formData.set("cupWeightPer", values.cupWeightPer);
     }
     if (locations) formData.set("kitchenId", values.kitchenId);
     if (image) formData.set("image", image);
@@ -186,18 +206,23 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="inv-unit">{t("unit")}</Label>
-          <Select items={Object.fromEntries(UNIT_OPTIONS.map((o) => [o.value, tUnit(o.value)]))} value={values.unit} onValueChange={(v) => setField("unit", v ?? "")}>
-            <SelectTrigger id="inv-unit" className="w-full">
+          <Select items={Object.fromEntries(units.map((u) => [u, unitLabel(tUnit, u)]))} value={values.unit} disabled={unitLocked} onValueChange={(v) => setField("unit", v ?? "")}>
+            <SelectTrigger id="inv-unit" className="w-full" aria-describedby={unitLocked ? "inv-unit-locked" : undefined}>
               <SelectValue placeholder={t("unitPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
-              {UNIT_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {tUnit(option.value)}
+              {units.map((unit) => (
+                <SelectItem key={unit} value={unit}>
+                  {unitLabel(tUnit, unit)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {unitLocked && (
+            <p id="inv-unit-locked" className="text-xs text-muted-foreground">
+              {t("unitLocked")}
+            </p>
+          )}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="inv-low-stock">{t("lowStock")}</Label>
@@ -211,6 +236,38 @@ export function InventoryForm({ initialValues, creating, suppliers, locations, o
             onChange={(e) => setField("lowStockThreshold", e.target.value)}
           />
         </div>
+        {showCupWeight && (
+          <div className="col-span-2 flex flex-col gap-1.5">
+            <Label htmlFor="inv-cup-weight">{t("cupWeight")}</Label>
+            <div className="flex items-center gap-2 text-sm">
+              <span>1</span>
+              <Select items={{ cup: tUnit("cup"), tbsp: tUnit("tbsp") }} value={values.cupWeightPer} onValueChange={(v) => setField("cupWeightPer", v ?? "cup")}>
+                <SelectTrigger aria-label={t("cupWeightPer")} className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cup">{tUnit("cup")}</SelectItem>
+                  <SelectItem value="tbsp">{tUnit("tbsp")}</SelectItem>
+                </SelectContent>
+              </Select>
+              <span>=</span>
+              <Input
+                id="inv-cup-weight"
+                type="number"
+                step="0.001"
+                min="0.001"
+                className="min-w-0 flex-1"
+                aria-describedby="inv-cup-weight-hint"
+                value={values.cupWeightGrams}
+                onChange={(e) => setField("cupWeightGrams", e.target.value)}
+              />
+              <span>g</span>
+            </div>
+            <p id="inv-cup-weight-hint" className="text-xs text-muted-foreground">
+              {t("cupWeightHint")}
+            </p>
+          </div>
+        )}
         {!creating && (
           <>
         <div className="flex flex-col gap-1.5">
