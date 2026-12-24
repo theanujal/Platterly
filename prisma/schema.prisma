@@ -1271,6 +1271,9 @@ model Inventory {
   // Whether new batches of this item must carry an expiry date. The category gives the default when an item is created; this
   // switch is what receiving and Stock In actually check.
   tracksExpiry      Boolean      @default(false)
+  // Worldwide W5: what 1 cup or 1 tbsp weighs ("cup" or "tbsp"), so a recipe in cups can use an item kept by weight. Null in India.
+  cupWeightGrams    Decimal?     @db.Decimal(10, 3)
+  cupWeightPer      String?
   // Chunk 23: which location holds this item. Null = shared by every location.
   kitchenId         String?
   kitchen           Kitchen?     @relation(fields: [kitchenId], references: [id], onDelete: SetNull)
@@ -1627,6 +1630,9 @@ model RecipeIngredient {
   inventoryId String
   inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
   quantity    Decimal   @db.Decimal(12, 3)
+  // Worldwide W5: what the cook typed ("1 cup"); `quantity` stays in the item's stock unit. Null in India.
+  enteredQuantity Decimal? @db.Decimal(12, 3)
+  enteredUnit     String?
 
   @@unique([recipeId, inventoryId])
   @@index([inventoryId])

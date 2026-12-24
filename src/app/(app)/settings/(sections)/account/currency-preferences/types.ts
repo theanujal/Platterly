@@ -22,3 +22,10 @@ export const ROUNDING_OPTIONS: { value: CurrencyPreferences["roundingMode"]; lab
   { value: "nearest_5", label: "Nearest 5" },
   { value: "nearest_10", label: "Nearest 10" },
 ];
+
+/** W5 decision 7: shown only outside India. */
+export const MEASUREMENT_OPTIONS = [
+  { value: "METRIC", label: "Metric (kg, litres)" },
+  { value: "US_CUSTOMARY", label: "US customary (lb, gallons)" },
+] as const;
+export type MeasurementSystem = (typeof MEASUREMENT_OPTIONS)[number]["value"];

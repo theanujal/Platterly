@@ -16,6 +16,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { SensitiveAccessProvider } from "@/components/sensitive-access";
 import { MoneyProvider } from "@/lib/money/use-money";
 import { kitchenMoney } from "@platterly/contract/money";
+import { UnitsProvider } from "@/lib/units/use-units";
+import { kitchenUnits } from "@platterly/contract/units";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { getLocale, getTranslations } from "next-intl/server";
 import { intlLocale } from "@/lib/format/locale";
@@ -53,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [organization, subscription, inbox, push] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
       where: { id: organizationId },
-      select: { name: true, logo: true, countryCode: true, currency: true },
+      select: { name: true, logo: true, countryCode: true, currency: true, measurementSystem: true },
     }),
     getCurrentSubscription(organizationId),
     getInbox(organizationId, session.user.id),
@@ -120,6 +122,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <SensitiveAccessProvider flags={sensitive}>
     <MoneyProvider value={kitchenMoney(organization)}>
+    <UnitsProvider value={kitchenUnits(organization)}>
     <SidebarProvider defaultOpen={defaultOpen}>
       <Suspense><NavigationProgress /></Suspense>
       <AppSidebar organizationName={organization.name} trial={noPlanCards ? null : trial} notice={notice} grace={noPlanCards ? null : grace} renewal={noPlanCards ? null : renewal} allowedHrefs={allowedHrefs} logoSrc={`${platformAuthOrigin()}/api/product-logo/caterly`} />
@@ -145,6 +148,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         />
       </SidebarInset>
     </SidebarProvider>
+    </UnitsProvider>
     </MoneyProvider>
     </SensitiveAccessProvider>
   );

@@ -9,7 +9,9 @@ import { currencyOf, currencySymbol } from "@platterly/contract/money";
 import { getCurrencyPreferencesAction } from "./actions";
 import { TimeZoneForm } from "./_components/time-zone-form";
 import { CurrencyPreferencesForm } from "./_components/currency-preferences-form";
-import { ROUNDING_OPTIONS } from "./types";
+import { MeasurementForm } from "./_components/measurement-form";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { MEASUREMENT_OPTIONS, ROUNDING_OPTIONS } from "./types";
 
 export const metadata: Metadata = {
   title: "Currency & Time Zone — Caterly",
@@ -23,6 +25,7 @@ export default async function CurrencyPreferencesPage() {
   const timeZone = await getTenantTimeZone(organizationId);
   const { countryCode, currency: storedCurrency } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true, currency: true } });
   const currency = currencyOf(storedCurrency);
+  const units = await getKitchenUnits(organizationId);
   const zoneOptions = timeZoneOptions(countryCode, timeZone);
 
   return (
@@ -59,6 +62,23 @@ export default async function CurrencyPreferencesPage() {
         }
         edit={<TimeZoneForm initialValue={timeZone} options={zoneOptions} />}
       />
+      {units.countryCode === "IN" ? null : (
+        <EditablePanel
+          editLabel="Edit Units"
+          heading={<h2 className="text-sm font-semibold">Measurement System</h2>}
+          view={
+            <>
+              <DetailGrid>
+                <Detail label="Units" value={MEASUREMENT_OPTIONS.find((o) => o.value === units.measurementSystem)?.label} />
+              </DetailGrid>
+              <InfoBox tone="neutral">
+                <p>Changes which units are listed first. Items you already have keep their unit.</p>
+              </InfoBox>
+            </>
+          }
+          edit={<MeasurementForm initialValue={units.measurementSystem} />}
+        />
+      )}
     </SettingsCard>
   );
 }

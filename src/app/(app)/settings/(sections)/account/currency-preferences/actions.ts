@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { getSetting, setSetting } from "@/lib/settings/settings";
 import { TIME_ZONE_SETTING_KEY, isValidTimeZone } from "@/lib/time/timezone";
-import { CURRENCY_PREFERENCES_KEY, DEFAULT_CURRENCY_PREFERENCES, type CurrencyPreferences } from "./types";
+import { prisma } from "@/lib/db";
+import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { CURRENCY_PREFERENCES_KEY, DEFAULT_CURRENCY_PREFERENCES, MEASUREMENT_OPTIONS, type CurrencyPreferences } from "./types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -55,5 +57,19 @@ export async function updateTimeZoneAction(formData: FormData): Promise<ActionRe
 
   await setSetting(organizationId, TIME_ZONE_SETTING_KEY, timeZone);
   revalidatePath("/settings/account/currency-preferences");
+  return { ok: true };
+}
+
+/** Which units are listed first and suggested (W5). It converts no item. India has one system, so it cannot be changed there. */
+export async function updateMeasurementSystemAction(formData: FormData): Promise<ActionResult> {
+  const { organizationId } = await requireActiveOrganization();
+  await requirePermission({ settings: ["edit"] }, organizationId);
+
+  const measurementSystem = MEASUREMENT_OPTIONS.find((o) => o.value === formData.get("measurementSystem"))?.value;
+  if (!measurementSystem) return { ok: false, error: "Pick a measurement system." };
+  if ((await getKitchenUnits(organizationId)).countryCode === "IN") return { ok: false, error: "The measurement system can't be changed for a business in India." };
+
+  await prisma.organization.update({ where: { id: organizationId }, data: { measurementSystem } });
+  revalidatePath("/", "layout"); // the app layout hands the units to every page
   return { ok: true };
 }
