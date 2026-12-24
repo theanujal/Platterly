@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { IconInput } from "@/components/ui/icon-input";
 import { FormCard } from "@/components/public/form-section";
-import { formatInr } from "@/lib/format-currency";
+import { useMoney } from "@/lib/money/use-money";
 import type { StorefrontMenu } from "@/modules/menus/menu";
 import type { MenuChoice } from "@/modules/menu-approvals/storefront-draft";
 import { cn } from "cn";
@@ -29,6 +29,7 @@ interface MenuSectionProps {
  * menu stays, as a compact card with "Change". Nothing is picked for the customer.
  */
 export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCancelChange }: MenuSectionProps) {
+  const { money } = useMoney();
   const [query, setQuery] = useState("");
   const [details, setDetails] = useState<StorefrontMenu | null>(null);
 
@@ -64,7 +65,7 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
             <p className="text-sm text-muted-foreground">
               {pickedMenu ? (
                 <>
-                  {formatInr(pickedMenu.pricePerPlate)} / plate
+                  {money(pickedMenu.pricePerPlate)} / plate
                   <Button type="button" variant="link" className="ml-3 h-auto p-0 font-medium" onClick={() => setDetails(pickedMenu)}>
                     View details
                   </Button>
@@ -129,7 +130,7 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                     <span className="text-base font-semibold">
-                      {formatInr(menu.pricePerPlate)} <span className="text-xs font-normal text-muted-foreground">/ plate</span>
+                      {money(menu.pricePerPlate)} <span className="text-xs font-normal text-muted-foreground">/ plate</span>
                     </span>
                     <Button type="button" size="md" variant={isSelected ? "default" : "outline"} aria-pressed={isSelected} onClick={() => onChoose({ kind: "MENU", menuId: menu.id })}>
                       {isSelected && <Check />}
@@ -198,7 +199,7 @@ export function MenuSection({ menus, choice, listOpen, onChoose, onChange, onCan
                 <div className="flex min-w-0 flex-col gap-4">
                   <div className="flex items-center justify-between gap-3">
                     <Badge variant={details.menuType === "VEGETARIAN" ? "success" : "danger"}>{details.menuType === "VEGETARIAN" ? "Veg" : "Non-Veg"}</Badge>
-                    <p className="text-sm font-semibold">{formatInr(details.pricePerPlate)} / plate</p>
+                    <p className="text-sm font-semibold">{money(details.pricePerPlate)} / plate</p>
                   </div>
                   {details.description && <p className="whitespace-pre-line text-sm text-muted-foreground">{details.description}</p>}
                   {details.sections.length > 0 && (

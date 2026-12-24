@@ -9,7 +9,7 @@ import { FormCard } from "@/components/public/form-section";
 import type { ApprovalAddOnView, ApprovalMealView, ApprovalView } from "@/modules/menu-approvals/approval-view";
 import { formatApprovalDay } from "@/modules/menu-approvals/approval-view";
 import { cn } from "cn";
-import { inr } from "@/modules/invoices/invoice-format";
+import { formatFor } from "@/lib/money/format";
 
 const MEAL_ICON = { BREAKFAST: Sunrise, LUNCH: Sun, HITEA: Coffee, DINNER: Moon, OTHER: UtensilsCrossed } as const;
 
@@ -58,6 +58,7 @@ export function ReviewMenuColumn({
   eventExtra?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const { money } = formatFor(view.money);
   // The dishes popup: every meal ("all") or one meal (its key).
   const [dishesFor, setDishesFor] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(view.meals.map((meal) => meal.key)));
@@ -101,7 +102,7 @@ export function ReviewMenuColumn({
                 icon={<ConciergeBell className="size-5" />}
                 label={view.menus.length > 1 ? "Selected Menus" : "Selected Menu"}
                 value={view.menus.length > 1 ? undefined : view.isCustomMenu ? "Custom Menu" : (view.menu?.name ?? "Your menu")}
-                sub={view.menus.length > 1 ? undefined : view.menu?.pricePerPlate != null && !view.isCustomMenu ? `${inr(view.menu.pricePerPlate)} / plate` : view.isCustomMenu ? "Priced by our team" : undefined}
+                sub={view.menus.length > 1 ? undefined : view.menu?.pricePerPlate != null && !view.isCustomMenu ? `${money(view.menu.pricePerPlate)} / plate` : view.isCustomMenu ? "Priced by our team" : undefined}
                 action={
                   <>
                     {view.menus.length > 1 && (
@@ -109,7 +110,7 @@ export function ReviewMenuColumn({
                         {view.menus.map((menu) => (
                           <li key={menu.name} className="font-semibold">
                             {menu.name}
-                            {menu.pricePerPlate != null && <span className="font-normal text-muted-foreground"> ({inr(menu.pricePerPlate)} / plate)</span>}
+                            {menu.pricePerPlate != null && <span className="font-normal text-muted-foreground"> ({money(menu.pricePerPlate)} / plate)</span>}
                           </li>
                         ))}
                       </ul>
@@ -360,7 +361,7 @@ function AddOnList({ rows, testId }: { rows: ApprovalAddOnView[]; testId?: strin
     <ul className="flex flex-col gap-2" data-testid={testId}>
       {rows.map((addOn) => {
         // "₹70.00 / plate" -> the amount in the brand colour, the unit muted; "Included in package" stays whole.
-        const [amount, ...unit] = addOn.priceLabel.startsWith("₹") ? addOn.priceLabel.split(" ") : [addOn.priceLabel];
+        const [amount, ...unit] = /^[₹$£]/.test(addOn.priceLabel) ? addOn.priceLabel.split(" ") : [addOn.priceLabel];
         return (
           <li key={addOn.key} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
             <IconTile icon={KIND_ICON[addOn.kind]} />

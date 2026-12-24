@@ -1,3 +1,4 @@
+import { money as formatMoney, type KitchenMoney } from "@platterly/contract/money";
 import type { MealType } from "@/generated/prisma/enums";
 import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "./approval-snapshot";
 
@@ -36,6 +37,8 @@ export interface ApprovalPriceRow {
 }
 
 export interface ApprovalView {
+  /** The currency and number locale every amount on the page is printed in (W4). */
+  money: KitchenMoney;
   eventType: string | null;
   dateText: string;
   guests: number | null;
@@ -62,16 +65,13 @@ export interface ApprovalView {
 
 const OTHER = "Other dishes";
 
-function formatInr(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
 // Dates in the snapshot are UTC-midnight ISO days: format them in UTC so they never shift a day.
 export function formatApprovalDay(iso: string): string {
   return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export function buildApprovalView(snapshot: ApprovalSnapshot): ApprovalView {
+export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMoney): ApprovalView {
+  const price = (amount: number) => formatMoney(amount, money.currency, money.locale);
   const sameDay = snapshot.eventStartDate === snapshot.eventEndDate;
   // A quotation can be sent before the date is fixed.
   const dateText = !snapshot.eventStartDate ? "Date to be confirmed" : sameDay ? formatApprovalDay(snapshot.eventStartDate) : `${formatApprovalDay(snapshot.eventStartDate)} – ${formatApprovalDay(snapshot.eventEndDate)}`;
@@ -102,13 +102,13 @@ export function buildApprovalView(snapshot: ApprovalSnapshot): ApprovalView {
       if (item.itemType !== "ADD_ON") continue;
       const key = item.catalogId ?? item.name;
       if (addOnMap.has(key)) continue;
-      const price = item.unitPrice ?? 0;
+      const unit = item.unitPrice ?? 0;
       const perPlate = item.priceType === "PER_PLATE";
       addOnMap.set(key, {
         key,
         name: item.name,
         kind: item.addOnType === "LIVE_COUNTER" ? "LIVE_COUNTER" : "ADD_ON",
-        priceLabel: item.included || price === 0 ? "Included in package" : `${formatInr(price)} ${perPlate ? "/ plate" : "flat"}`,
+        priceLabel: item.included || unit === 0 ? "Included in package" : `${price(unit)} ${perPlate ? "/ plate" : "flat"}`,
       });
     }
   }
@@ -118,7 +118,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot): ApprovalView {
       if (item.itemType === "ADD_ON" || !item.isExtra) continue;
       const key = `extra-${item.catalogId ?? item.name}`;
       if (addOnMap.has(key)) continue;
-      addOnMap.set(key, { key, name: item.name, kind: "EXTRA_ITEM", priceLabel: `${formatInr(item.unitPrice ?? 0)} / plate` });
+      addOnMap.set(key, { key, name: item.name, kind: "EXTRA_ITEM", priceLabel: `${price(item.unitPrice ?? 0)} / plate` });
     }
   }
 
@@ -174,14 +174,14 @@ export function buildApprovalView(snapshot: ApprovalSnapshot): ApprovalView {
             // Every menu gets its multiplication, at the rate it was actually charged (an Individual Pricing rate can differ from the menu's list price).
             const rates = own.map((meal) => (adults > 0 ? priced.amountOf(meal) / adults : 0));
             const sameRate = priced.perPlate && adults > 0 && rates.every((rate) => Math.abs(rate - rates[0]) < 0.005);
-            priceRows.push({ label: entry.name, detail: sameRate ? `${formatInr(rates[0])} × ${adults} adults${own.length > 1 ? ` × ${own.length} meals` : ""}` : undefined, amount });
+            priceRows.push({ label: entry.name, detail: sameRate ? `${price(rates[0])} × ${adults} adults${own.length > 1 ? ` × ${own.length} meals` : ""}` : undefined, amount });
           }
         } else {
           priceRows.push({ label: "Menus", detail: menus.map((entry) => entry.name).join(" · "), amount: breakdown.menuAmount });
         }
       } else {
         // Only spell the multiplication out when it adds up, e.g. not under Individual Pricing.
-        const detail = rate !== null && adults > 0 && Math.abs(rate * adults * mealCount - breakdown.menuAmount) < 0.01 ? `${formatInr(rate)} × ${adults} adults${mealCount > 1 ? ` × ${mealCount} meals` : ""}` : undefined;
+        const detail = rate !== null && adults > 0 && Math.abs(rate * adults * mealCount - breakdown.menuAmount) < 0.01 ? `${price(rate)} × ${adults} adults${mealCount > 1 ? ` × ${mealCount} meals` : ""}` : undefined;
         priceRows.push({ label: menu ? menu.name : "Menu", detail, amount: breakdown.menuAmount });
       }
     }
@@ -214,6 +214,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot): ApprovalView {
   }
 
   return {
+    money,
     eventType: snapshot.eventTypeName,
     dateText,
     guests: snapshot.guests,

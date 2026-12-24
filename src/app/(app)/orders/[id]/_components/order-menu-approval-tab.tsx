@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { NUMBER_LOCALE } from "@/lib/format/locale";
+import { useMoney } from "@/lib/money/use-money";
 import { ClipboardCheck, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,8 @@ function StaleLinkNotice({ menuSelectionId, freshness, unsavedOrderEdits }: { me
   const [error, setError] = useState<string | null>(null);
   const t = useTranslations("orders.menuTab");
   const tReview = useTranslations("menuApprovalReview");
-  const priceDiffers = Math.abs(freshness.sentTotal - freshness.currentTotal) >= 0.005;
+  const { money } = useMoney();
+  const priceDiffers =Math.abs(freshness.sentTotal - freshness.currentTotal) >= 0.005;
   async function resend() {
     if (unsavedOrderEdits) return setError(tReview("errors.unsavedOrderEdits"));
     setPending(true);
@@ -64,7 +65,7 @@ function StaleLinkNotice({ menuSelectionId, freshness, unsavedOrderEdits }: { me
         <p className="flex min-w-0 flex-1 items-start gap-2">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            {priceDiffers ? t("olderPrice", { amount: `₹${freshness.sentTotal.toLocaleString(NUMBER_LOCALE, { maximumFractionDigits: 2 })}` }) : t("olderVersion")}
+            {priceDiffers ? t("olderPrice", { amount: money(freshness.sentTotal, "upTo2") }) : t("olderVersion")}
           </span>
         </p>
         <Button type="button" size="md" disabled={pending} onClick={() => void resend()}>

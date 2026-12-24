@@ -52,6 +52,8 @@ const order = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never;
 
+const KM = { currency: "INR", locale: "en-IN" } as const;
+
 describe("orders list text (L2 area 2, Part A)", () => {
   it("the catalog list's own text comes from common.catalog, so it works on a page with no orders provider", () => {
     const entries: CatalogEntry[] = Array.from({ length: 42 }, (_, i) => ({ id: `e${i}`, href: `/x/${i}`, searchText: `entry ${i}`, card: h("div", null, `card ${i}`), listRow: h("td", null, `row ${i}`) }));
@@ -67,7 +69,7 @@ describe("orders list text (L2 area 2, Part A)", () => {
   });
 
   it("the order card shows the kind, countdown, payment and menu approval in the person's language", () => {
-    const el = h(OrderCard, { order: order(), now: NOW, timeZone: "Asia/Kolkata", canEdit: true, canDelete: true });
+    const el = h(OrderCard, { order: order(), now: NOW, timeZone: "Asia/Kolkata", km: KM, canEdit: true, canDelete: true });
     const enText = text(render(el, areaMessages(EN, ORDERS_NAMESPACES) as Messages));
     for (const s of ["Multi Order", "Event Date", "8–9 Dec 2026", "Starts in", "5 days", "Menu sent", "Waiting for customer approval.", "Order Amount", "₹30,000", "Partially Paid", "₹10,000 paid · ₹20,000 pending"]) expect(enText, s).toContain(s);
     const hi = withOverrides({ "orderKind.MULTI": "बहु ऑर्डर", "orders.card.countdown.startsIn": "शुरू होने में", "orders.card.menuApproval.SENT_TO_CUSTOMER.title": "मेनू भेजा गया", "orders.card.payment.partial": "{paid} मिले · {pending} बाकी" });
@@ -76,11 +78,11 @@ describe("orders list text (L2 area 2, Part A)", () => {
   });
 
   it("the card's countdown and payment words follow the count and the state", () => {
-    const tomorrow = text(render(h(OrderCard, { order: order({ eventStartDate: new Date("2026-12-04T00:00:00Z"), eventEndDate: new Date("2026-12-04T00:00:00Z"), paymentStatus: "PAID" }), now: NOW, timeZone: "Asia/Kolkata", canEdit: false, canDelete: false }), areaMessages(EN, ORDERS_NAMESPACES) as Messages));
+    const tomorrow = text(render(h(OrderCard, { order: order({ eventStartDate: new Date("2026-12-04T00:00:00Z"), eventEndDate: new Date("2026-12-04T00:00:00Z"), paymentStatus: "PAID" }), now: NOW, timeZone: "Asia/Kolkata", km: KM, canEdit: false, canDelete: false }), areaMessages(EN, ORDERS_NAMESPACES) as Messages));
     expect(tomorrow).toContain("Tomorrow");
     expect(tomorrow).toContain("1 day");
     expect(tomorrow).toContain("Paid in full");
-    const unpaid = text(render(h(OrderListCells, { order: order({ paymentStatus: "UNPAID", events: [] }), now: NOW, timeZone: "Asia/Kolkata" }), areaMessages(EN, ORDERS_NAMESPACES) as Messages));
+    const unpaid = text(render(h(OrderListCells, { order: order({ paymentStatus: "UNPAID", events: [] }), now: NOW, timeZone: "Asia/Kolkata", km: KM }), areaMessages(EN, ORDERS_NAMESPACES) as Messages));
     expect(unpaid).toContain("Unpaid");
     expect(unpaid).toContain("Multi Order");
     expect(unpaid).toContain("Not Started");

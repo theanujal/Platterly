@@ -23,7 +23,8 @@ import { ApprovedMenuCard, guestDetail } from "./approved-menu-card";
 import { PaymentDialog } from "./payment-dialog";
 import { OrderNumberRow } from "./order-number-row";
 import { PriceSummary } from "./price-summary";
-import { inr } from "@/modules/invoices/invoice-format";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
 
 const venueTypeItems = Object.fromEntries(VENUE_TYPE_OPTIONS.map((o) => [o.value, o.label]));
 
@@ -38,6 +39,7 @@ export interface VenuePayment {
   balance: number;
   advancePercent: number;
   orderNumber: string | null;
+  money: KitchenMoney;
 }
 
 type VenueValues = Omit<VenueDetails, "venueType"> & { venueType: string };
@@ -181,6 +183,7 @@ export function VenueScreen({
   orderNumber?: string | null;
 }) {
   const router = useRouter();
+  const { money } = formatFor(view.money);
   const days = view.events;
   const manyDates = new Set(days.map((day) => day.date)).size > 1;
   const canDiffer = days.length > 1;
@@ -310,7 +313,7 @@ export function VenueScreen({
   );
 
   const priceSummary = (
-    <PriceSummary rows={view.priceRows} total={view.total}>
+    <PriceSummary money={view.money} rows={view.priceRows} total={view.total}>
       {!perEvent && error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -449,7 +452,7 @@ export function VenueScreen({
                 {activeDay.menus.map((menu) => (
                   <div key={menu.name}>
                     <p className="font-semibold">{menu.name}</p>
-                    {menu.pricePerPlate != null && <p className="text-muted-foreground">{inr(menu.pricePerPlate)} / plate</p>}
+                    {menu.pricePerPlate != null && <p className="text-muted-foreground">{money(menu.pricePerPlate)} / plate</p>}
                   </div>
                 ))}
               </div>

@@ -77,6 +77,7 @@ export default async function TenantStorefrontPage({ params, searchParams }: Sto
       addressCountry: organization.country,
     },
     menuItems: [],
+    currency: organization.currency,
   });
 
   return (

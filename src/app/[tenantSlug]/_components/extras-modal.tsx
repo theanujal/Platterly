@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { Check, Flame, Gift, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { formatInr } from "@/lib/format-currency";
+import { useMoney } from "@/lib/money/use-money";
 import { cn } from "cn";
 
 export interface StorefrontAddOn {
@@ -80,6 +80,7 @@ export function ExtrasModal({ open, onClose, ...body }: ExtrasModalProps) {
 }
 
 function ExtrasBody({ addOns, guests, days, addOnIds, onDone, busy = false }: Omit<ExtrasModalProps, "open" | "onClose">) {
+  const { money } = useMoney();
   const [picked, setPicked] = useState<string[]>(addOnIds);
 
   function toggle(addOn: StorefrontAddOn, single: boolean) {
@@ -146,12 +147,12 @@ function ExtrasBody({ addOns, guests, days, addOnIds, onDone, busy = false }: Om
                             <span className="text-sm font-semibold text-success">Included</span>
                           ) : (
                             <span className="text-sm font-semibold text-primary">
-                              {formatInr(addOn.price)} <span className="font-normal text-muted-foreground">{addOn.priceType === "PER_PLATE" ? "/ plate" : group.type === "SETUP_STYLE" ? "" : "flat"}</span>
+                              {money(addOn.price)} <span className="font-normal text-muted-foreground">{addOn.priceType === "PER_PLATE" ? "/ plate" : group.type === "SETUP_STYLE" ? "" : "flat"}</span>
                             </span>
                           )}
                           {!addOn.included && addOn.priceType === "PER_PLATE" && (
                             <span className="text-xs text-muted-foreground">
-                              {formatInr(addOn.price * guests)} for {guests} guests
+                              {money(addOn.price * guests)} for {guests} guests
                             </span>
                           )}
                         </span>
@@ -168,7 +169,7 @@ function ExtrasBody({ addOns, guests, days, addOnIds, onDone, busy = false }: Om
           <div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:gap-0">
             <span className="text-sm text-muted-foreground">Extras total</span>
             <span className="text-2xl font-bold text-primary" data-testid="extras-total" aria-live="polite">
-              {formatInr(total)}
+              {money(total)}
             </span>
           </div>
           <div className="flex gap-3">

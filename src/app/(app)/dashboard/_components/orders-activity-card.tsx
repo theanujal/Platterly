@@ -8,6 +8,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { Activity } from "lucide-react";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "cn";
+import { useMoney } from "@/lib/money/use-money";
 
 export interface ActivityPoint {
   date: string;
@@ -47,13 +48,15 @@ function Segmented<T extends string>({ items, value, onChange, label }: { items:
 export function OrdersActivityCard({ activity, showMoney, rangeLabel }: { activity: ActivityPoint[]; showMoney: boolean; rangeLabel: string }) {
   const t = useTranslations("dashboard.ordersActivity");
   const locale = useLocale() as Locale;
-  const compactRupees = new Intl.NumberFormat(intlLocale(locale), { notation: "compact", maximumFractionDigits: 1 });
+  const km = useMoney();
+  // India compacts by language (lakh); a kitchen abroad by its own country.
+  const compact = new Intl.NumberFormat(km.currency === "INR" ? intlLocale(locale) : km.locale, { notation: "compact", maximumFractionDigits: 1 });
   const metrics = (showMoney ? METRICS : METRICS.filter((m) => m.key !== "revenue")).map((m) => ({ key: m.key, label: t(m.key) }));
   const [metric, setMetric] = useState<(typeof METRICS)[number]["key"]>("orders");
   // The range comes from the Dashboard's date picker (the old 7D / 30D / 3M / 1Y buttons are gone): `activity` is already that period.
   const visible = activity;
   const hasData = visible.some((p) => p[metric] > 0);
-  const format = (value: number) => (metric === "revenue" ? `₹${compactRupees.format(value)}` : String(value));
+  const format = (value: number) => (metric === "revenue" ? `${km.symbol}${compact.format(value)}` : String(value));
 
   return (
     <Card className="h-full">

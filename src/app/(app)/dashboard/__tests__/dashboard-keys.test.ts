@@ -5,7 +5,7 @@ import { createTranslator } from "use-intl";
 import en from "../../../../../packages/messages/en.json";
 import hi from "../../../../../packages/messages/hi.json";
 import { PRESETS, describeRange } from "@/lib/time/date-range";
-import { formatAmount, formatAmountExact, formatEventDates } from "@/modules/orders/order-card";
+import { formatEventDates } from "@/modules/orders/order-card";
 import { greetingKey } from "../_components/dashboard-header";
 
 const t = (messages: object, locale: string) => createTranslator({ locale: locale as "en", messages: messages as never }) as unknown as (key: string, values?: Record<string, unknown>) => string;
@@ -46,10 +46,7 @@ describe("dashboard text (L2)", () => {
     expect(hiLine).toContain("2");
   });
 
-  it("formats money, dates and ranges as before in English, and gives text in the other languages", () => {
-    expect(formatAmount(125000)).toBe("₹1,25,000");
-    expect(formatAmount(1215.5)).toBe("₹1,215.50");
-    expect(formatAmountExact(64440)).toBe("₹64,440.00");
+  it("formats dates and ranges as before in English, and gives text in the other languages", () => {
     expect(describeRange({ from: "2026-10-01", to: "2026-10-31" })).toBe("1 Oct – 31 Oct 2026");
     // Event dates as stored: UTC midnight of the day (W3).
     expect(formatEventDates(new Date(Date.UTC(2026, 11, 5)), new Date(Date.UTC(2026, 11, 6)))).toBe("5–6 Dec 2026");

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormSection } from "@/app/(app)/orders/_components/order-form-parts";
-import { formatCurrency } from "./approval-format";
+import { useMoney } from "@/lib/money/use-money";
 import type { ApprovalPending } from "./types";
 
 /**
@@ -40,6 +40,7 @@ export function CustomMenuPriceCard({
   withTeam?: boolean;
 }) {
   const t = useTranslations("menuApprovalReview.price");
+  const { money } = useMoney();
   if (!canQuote) {
     const quoted = savedPrice !== null && savedPrice !== undefined;
     return (
@@ -48,8 +49,8 @@ export function CustomMenuPriceCard({
           {quoted ? (
             <p>
               {t.rich("quoted", {
-                price: formatCurrency(savedPrice),
-                total: formatCurrency(savedPrice * menuGuests),
+                price: money(savedPrice),
+                total: money(savedPrice * menuGuests),
                 guests: menuGuests,
                 strong: (chunks) => <span className="font-medium">{chunks}</span>,
               })}
@@ -72,7 +73,7 @@ export function CustomMenuPriceCard({
         <Button type="button" size="md" disabled={pending !== null} onClick={onSave}>
           {pending === "price" ? t("saving") : t("save")}
         </Button>
-        {quotedAmount !== null && <span className="pb-2 text-sm text-muted-foreground">{t("amount", { amount: formatCurrency(quotedAmount), guests: menuGuests })}</span>}
+        {quotedAmount !== null && <span className="pb-2 text-sm text-muted-foreground">{t("amount", { amount: money(quotedAmount), guests: menuGuests })}</span>}
       </div>
       {savedPrice === null && <p className="text-sm text-muted-foreground">{t("needed")}</p>}
     </FormSection>

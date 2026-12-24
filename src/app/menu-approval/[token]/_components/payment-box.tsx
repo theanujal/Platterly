@@ -5,7 +5,8 @@ import { ChevronRight, CreditCard, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
-import { inr } from "@/modules/invoices/invoice-format";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
 import { cn } from "cn";
 import type { PayView } from "@/app/pay/[token]/pay-view";
 import { createApprovalPaymentLinkAction } from "../actions";
@@ -21,18 +22,19 @@ export type PaymentMode = "advance" | "balance";
  * pop-up shown right after the venue details, which then embeds the kitchen's payment screen. "Not now" is fine: the same
  * payment link is sent to the customer anyway.
  */
-export function PaymentChoice({ token, advance, balance, advancePercent, mode = "advance", onPay, onNotNow }: { token: string; advance: number; balance: number; advancePercent: number; mode?: PaymentMode; onPay: (pay: PayView) => void; onNotNow: () => void }) {
+export function PaymentChoice({ token, advance, balance, advancePercent, mode = "advance", onPay, onNotNow, money: km }: { money: KitchenMoney; token: string; advance: number; balance: number; advancePercent: number; mode?: PaymentMode; onPay: (pay: PayView) => void; onNotNow: () => void }) {
   const [choice, setChoice] = useState<Choice>(mode === "balance" ? "BALANCE" : "ADVANCE");
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { money } = formatFor(km);
 
   const amount = choice === "ADVANCE" ? advance : choice === "BALANCE" ? balance : Number(custom) || 0;
   const options: { key: Choice; title: string; hint: string; value: string | null }[] = [
     mode === "balance"
-      ? { key: "BALANCE", title: "Remaining balance", hint: "Settle your order in full", value: inr(balance) }
-      : { key: "ADVANCE", title: "Advance", hint: `${advancePercent}% to confirm your date`, value: inr(advance) },
-    { key: "CUSTOM", title: "Other amount", hint: `Pay any amount you like, up to ${inr(balance)}`, value: null },
+      ? { key: "BALANCE", title: "Remaining balance", hint: "Settle your order in full", value: money(balance) }
+      : { key: "ADVANCE", title: "Advance", hint: `${advancePercent}% to confirm your date`, value: money(advance) },
+    { key: "CUSTOM", title: "Other amount", hint: `Pay any amount you like, up to ${money(balance)}`, value: null },
   ];
 
   async function pay() {
@@ -72,7 +74,7 @@ export function PaymentChoice({ token, advance, balance, advancePercent, mode = 
       </div>
       {choice === "CUSTOM" && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="pay-custom">Amount (up to {inr(balance)})</Label>
+          <Label htmlFor="pay-custom">Amount (up to {money(balance)})</Label>
           <IconInput icon={CreditCard} id="pay-custom" type="number" min={1} max={balance} step="0.01" value={custom} onChange={(e) => setCustom(e.target.value)} />
         </div>
       )}
@@ -82,7 +84,7 @@ export function PaymentChoice({ token, advance, balance, advancePercent, mode = 
         </p>
       )}
       <Button type="button" className="w-full" disabled={pending} onClick={pay}>
-        {pending ? "Opening…" : `Pay ${inr(amount)}`}
+        {pending ? "Opening…" : `Pay ${money(amount)}`}
         <ChevronRight />
       </Button>
       <div className="flex items-start gap-3 rounded-lg bg-accent/70 p-3 text-sm">

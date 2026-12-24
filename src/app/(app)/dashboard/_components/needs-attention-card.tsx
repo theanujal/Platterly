@@ -2,7 +2,8 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { CalendarClock, CheckCircle2, ChevronRight, CircleAlert, ClipboardCheck, MessageSquareText, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatAmountExact } from "@/modules/orders/order-card";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
 
 interface NeedsAttentionCardProps {
   overdue: { count: number; amount: number; top: { customerName: string; orderNumber: string | null; balance: number } | null };
@@ -12,6 +13,7 @@ interface NeedsAttentionCardProps {
   showMoney: boolean;
   showOrders: boolean;
   showQuotations: boolean;
+  km: KitchenMoney;
 }
 
 interface Item {
@@ -25,8 +27,9 @@ interface Item {
 const MAX_ITEMS = 6;
 
 /** What needs a decision today, each one a direct link to where it is dealt with. */
-export async function NeedsAttentionCard({ overdue, pendingReviewOrders, awaitingApprovalOrders, quotationsAwaitingResponse, showMoney, showOrders, showQuotations }: NeedsAttentionCardProps) {
+export async function NeedsAttentionCard({ overdue, pendingReviewOrders, awaitingApprovalOrders, quotationsAwaitingResponse, showMoney, showOrders, showQuotations, km }: NeedsAttentionCardProps) {
   const t = await getTranslations("dashboard.needsAttention");
+  const { money } = formatFor(km);
   const items: Item[] = [
     showMoney &&
       overdue.count > 0 && {
@@ -35,8 +38,8 @@ export async function NeedsAttentionCard({ overdue, pendingReviewOrders, awaitin
         tone: "bg-destructive/10 text-destructive",
         title: t("paymentsOverdue", { count: overdue.count }),
         detail: overdue.top
-          ? t("overdueDetail", { amount: formatAmountExact(overdue.amount), customer: overdue.top.customerName, hasOrder: overdue.top.orderNumber ? "yes" : "no", order: overdue.top.orderNumber ?? "", more: overdue.count > 1 ? overdue.count - 1 : 0 })
-          : t("overdueBalance", { amount: formatAmountExact(overdue.amount) }),
+          ? t("overdueDetail", { amount: money(overdue.amount), customer: overdue.top.customerName, hasOrder: overdue.top.orderNumber ? "yes" : "no", order: overdue.top.orderNumber ?? "", more: overdue.count > 1 ? overdue.count - 1 : 0 })
+          : t("overdueBalance", { amount: money(overdue.amount) }),
       },
     showOrders &&
       pendingReviewOrders > 0 && {

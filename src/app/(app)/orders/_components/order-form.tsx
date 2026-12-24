@@ -40,7 +40,7 @@ import { FormTabs, type FormTab } from "./form-tabs";
 import { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardChildPricingMenuId, priceMeals, type ChildPricingType } from "@/modules/orders/meal-pricing";
 import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } from "@/components/orders/form-helpers";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
-import { inrPlain } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { orderBlockingField } from "@/modules/orders/required-fields";
 import { formatDateRange } from "@/modules/orders/order-card";
@@ -312,6 +312,7 @@ export function OrderForm({
   const tMeal = useTranslations("mealType");
   const tCard = useTranslations("orders.card");
   const locale = useLocale() as Locale;
+  const { money, symbol } = useMoney();
   const todayIso = useKitchenToday();
   const tf = (key: string) => t(`fields.${key}` as never);
   const notSet = t("notSet");
@@ -434,8 +435,8 @@ export function OrderForm({
   const childPricingMenuId = deriveStandardChildPricingMenuId(values.mealPlanEntries) ?? "";
   const childPricingMenu = menus.find((m) => m.id === childPricingMenuId);
   // The menu's default child prices, as the pricing card shows them.
-  const below5PriceText = !childPricingMenu ? "" : childPricingMenu.childUnder5Chargeable ? t("pricing.pricePerPlate", { amount: inrPlain(childPricingMenu.childUnder5Price ?? 0) }) : t("pricing.complimentary");
-  const from5PriceText = !childPricingMenu ? "" : childPricingMenu.child5To10PricingType === "PERCENTAGE" ? t("pricing.percentOfPlate", { percent: childPricingMenu.child5To10PriceValue ?? 0 }) : t("pricing.pricePerPlate", { amount: inrPlain(childPricingMenu.child5To10PriceValue ?? 0) });
+  const below5PriceText = !childPricingMenu ? "" : childPricingMenu.childUnder5Chargeable ? t("pricing.pricePerPlate", { amount: money(childPricingMenu.childUnder5Price ?? 0) }) : t("pricing.complimentary");
+  const from5PriceText = !childPricingMenu ? "" : childPricingMenu.child5To10PricingType === "PERCENTAGE" ? t("pricing.percentOfPlate", { percent: childPricingMenu.child5To10PriceValue ?? 0 }) : t("pricing.pricePerPlate", { amount: money(childPricingMenu.child5To10PriceValue ?? 0) });
   // Same rule as the server (usesIndividualChildRates): the Individual Pricing switch or the method.
   const individualChildRates =
     values.pricingMethod === "INDIVIDUAL" ||
@@ -555,7 +556,7 @@ export function OrderForm({
     transportationRate: num(values.transportationCost),
     customChargeLines: parseCustomCharges(values.customCharges.map(customChargeInput)),
   });
-  const perHead = (charge: number, count: number) => t("summary.perHead", { count, amount: inrPlain(count > 0 ? charge / count : 0) });
+  const perHead = (charge: number, count: number) => t("summary.perHead", { count, amount: money(count > 0 ? charge / count : 0) });
   const priceLines: OrderPriceLine[] = [
     { label: t("summary.meals"), amount: mealsSubtotal, icon: "meals" },
     ...(mealItemsSubtotal > 0 ? [{ label: t("summary.extras"), amount: mealItemsSubtotal, icon: "meals" as const }] : []),
@@ -1332,12 +1333,12 @@ export function OrderForm({
   /** The ₹ / % choice joined to its amount box. */
   const amountGroup = (opts: { label: string; mode: "FIXED" | "PERCENTAGE"; onMode: (mode: "FIXED" | "PERCENTAGE") => void; inputId?: string; inputLabel?: string; value: string; onValue: (value: string) => void }) => (
     <div className="flex items-center">
-      <Select items={{ FIXED: "₹", PERCENTAGE: "%" }} value={opts.mode} onValueChange={(v) => opts.onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
+      <Select items={{ FIXED: symbol, PERCENTAGE: "%" }} value={opts.mode} onValueChange={(v) => opts.onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
         <SelectTrigger aria-label={t("pricing.typeAria", { label: opts.label })} className="w-16 rounded-r-none border-r-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="FIXED">₹</SelectItem>
+          <SelectItem value="FIXED">{symbol}</SelectItem>
           <SelectItem value="PERCENTAGE">%</SelectItem>
         </SelectContent>
       </Select>
@@ -1386,7 +1387,7 @@ export function OrderForm({
               <div className="flex items-center gap-2">
                 <div className="flex items-center">
                   <span className="flex h-10 w-12 items-center justify-center rounded-l-lg border border-r-0 border-input text-sm" aria-hidden>
-                    ₹
+                    {symbol}
                   </span>
                   <Input
                     aria-label={t("pricing.pricePerPlateAria", { meal: row.title })}
@@ -1403,12 +1404,12 @@ export function OrderForm({
               {/* What the price was before: the menu's own price, so the team can see what they are changing. */}
               {row.menuName !== t("noMenu") && (
                 <span className="text-xs text-muted-foreground" data-testid="default-plate-price">
-                  {t("pricing.menuPrice", { amount: inrPlain(row.menuPrice) })}
+                  {t("pricing.menuPrice", { amount: money(row.menuPrice) })}
                 </span>
               )}
               </div>
             ) : (
-              <span className="shrink-0 font-medium">{inrPlain(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">{t("pricing.perPlateUnit")}</span></span>
+              <span className="shrink-0 font-medium">{money(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">{t("pricing.perPlateUnit")}</span></span>
             )}
           </div>
         ))
@@ -1465,18 +1466,18 @@ export function OrderForm({
     <div className="flex flex-col gap-2.5 text-sm">
       <div className="flex items-center justify-between gap-3">
         <span className="text-muted-foreground">{t("summary.totalAmount")}</span>
-        <span className="text-base font-semibold">{inrPlain(mealItemsSubtotal + mealsSubtotal)}</span>
+        <span className="text-base font-semibold">{money(mealItemsSubtotal + mealsSubtotal)}</span>
       </div>
       {carriedOverItemsSubtotal > 0 && (
         <div className="flex items-center justify-between gap-3">
           <span className="text-muted-foreground">{t("summary.carriedOver")}</span>
-          <span>{inrPlain(carriedOverItemsSubtotal)}</span>
+          <span>{money(carriedOverItemsSubtotal)}</span>
         </div>
       )}
       {below5Count + child5To10Count > 0 && (
         <div className="flex items-center justify-between gap-3">
           <span className="text-muted-foreground">{t("summary.childrenCharges")}</span>
-          <span>{inrPlain(childrenCharge)}</span>
+          <span>{money(childrenCharge)}</span>
         </div>
       )}
     </div>
@@ -1577,7 +1578,7 @@ export function OrderForm({
         <span className="font-semibold">{t("summary.grandTotal")}</span>
         <span className="text-xs font-normal">{t("pricing.grandTotalHelp")}</span>
       </span>
-      <span className="text-xl font-semibold">{inrPlain(total)}</span>
+      <span className="text-xl font-semibold">{money(total)}</span>
     </div>
   </SummaryCard>
   );
@@ -1644,13 +1645,13 @@ export function OrderForm({
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>
-            <span className="font-medium">{inrPlain(row.amount)}</span>
+            <span className="font-medium">{money(row.amount)}</span>
           </div>
         ))}
       </div>
       <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 font-semibold text-accent-foreground">
         <span>{t("summary.grandTotal")}</span>
-        <span className="text-lg">{inrPlain(total)}</span>
+        <span className="text-lg">{money(total)}</span>
       </div>
     </SummaryCard>
   );

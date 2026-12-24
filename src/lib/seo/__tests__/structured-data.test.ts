@@ -61,6 +61,7 @@ describe("buildRestaurantJsonLd (Chunk 8 Group 8.3)", () => {
     const jsonLd = buildRestaurantJsonLd({
       name: "Full Menu Co",
       url: "https://platterly.in/full",
+      currency: "GBP",
       menuItems: [
         { name: "Paneer Tikka", description: "Grilled cottage cheese", price: 150 },
         { name: "Mystery Dish" },
@@ -73,7 +74,7 @@ describe("buildRestaurantJsonLd (Chunk 8 Group 8.3)", () => {
           "@type": "MenuItem",
           name: "Paneer Tikka",
           description: "Grilled cottage cheese",
-          offers: { "@type": "Offer", price: 150, priceCurrency: "INR" },
+          offers: { "@type": "Offer", price: 150, priceCurrency: "GBP" },
         },
         { "@type": "MenuItem", name: "Mystery Dish" },
       ],

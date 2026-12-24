@@ -17,6 +17,8 @@ import { ScrollToTop } from "../../_components/scroll-to-top";
 import { KitchenContactLinks } from "../../_components/kitchen-contact-links";
 import { CopyButton } from "@/components/ui/copy-button";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { MoneyProvider } from "@/lib/money/use-money";
 import { instant } from "@/lib/time/timezone";
 
 interface PlanPageProps {
@@ -286,6 +288,9 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
     );
   }
 
+  // A signed-out page: the steps price in this kitchen's own currency (W4), not the INR default outside a provider.
+  const km = await getKitchenMoney(organization.id);
+
   return (
     <Shell
       organization={organization}
@@ -295,7 +300,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
     >
       <ScrollToTop key={step} />
       <WizardStepper tenantSlug={tenantSlug} draftId={draft.id} current={step} reachedStep={draft.currentStep} />
-      {content}
+      <MoneyProvider value={km}>{content}</MoneyProvider>
     </Shell>
   );
 }

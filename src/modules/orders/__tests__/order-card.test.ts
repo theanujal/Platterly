@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE, ORDER_STATUS_TONE } from "@/modules/orders/order-status";
 import {
-  formatAmountExact,
   formatDateRange,
   formatEventDates,
   formatEventWhen,
@@ -138,11 +137,6 @@ describe("getGuestCount", () => {
 });
 
 describe("list view helpers", () => {
-  it("always shows two decimals with Indian grouping in the Total column", () => {
-    expect(formatAmountExact(64440)).toBe("₹64,440.00");
-    expect(formatAmountExact(121558.14)).toBe("₹1,21,558.14");
-  });
-
   it("formats a single-day and a multi-day event, compactly when it stays within one month", () => {
     expect(formatEventDates(day("2026-12-05"), day("2026-12-05"))).toMatch(/5 Dec(?:t)? 2026|5 Dec 2026/);
     expect(formatEventDates(day("2026-12-05"), day("2026-12-06"))).toMatch(/^5–6 Dec 2026$/);

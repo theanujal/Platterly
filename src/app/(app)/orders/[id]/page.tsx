@@ -54,7 +54,8 @@ import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { customerHasApproved, derivePaymentState, isPaymentOverdue } from "@/modules/payments/payment-math";
 import type { OrderKind } from "@/generated/prisma/enums";
 import type { LucideIcon } from "lucide-react";
-import { inrPlain } from "@/modules/invoices/invoice-format";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("orders.meta");
@@ -94,6 +95,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     hasPermission({ orders: ["view"] }, organizationId),
   ]);
   const can = { editOrders: canEditOrders, approveMenus: canApproveMenus, viewOrders: canViewOrders };
+  const { money } = formatFor(await getKitchenMoney(organizationId));
   const mode = orderPageMode(can);
   // Sensitive data is separate from module access (AJ, 2026-10-17): opening an order shows no price, payment or cost without its own key.
   const prices = await sensitiveAccess(organizationId);
@@ -398,7 +400,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                         <span>{item.name}</span>
                         <span className="text-muted-foreground">× {item.quantity}</span>
                       </div>
-                      <span className="font-medium">{inrPlain(Number(item.unitPrice) * item.quantity)}</span>
+                      <span className="font-medium">{money(Number(item.unitPrice) * item.quantity)}</span>
                     </div>
                   ))}
                 </div>

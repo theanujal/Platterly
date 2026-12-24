@@ -4,8 +4,6 @@ import { intlLocale } from "@/lib/format/locale";
 import { DEFAULT_TIME_ZONE, dateOnly, instant } from "@/lib/time/timezone";
 
 export const inr = (n: unknown) => `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** Without thousands separators: "₹1234.50". */
-export const inrPlain = (n: number) => `₹${n.toFixed(2)}`;
 /** Up to two decimals, none when whole: "₹1,234.5". */
 export const inrUpTo2 = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 /** For PDFs: the standard PDF font has no rupee glyph, so INR is written "Rs.". */

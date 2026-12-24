@@ -1,3 +1,6 @@
+"use client";
+
+import { useMoney } from "@/lib/money/use-money";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
@@ -6,7 +9,7 @@ export type AmountMode = "FIXED" | "PERCENTAGE";
 
 /**
  * An amount box with its unit joined on the left, the number right-aligned (AJ, 2026-10-16). With `onMode` the unit is a
- * ₹ / % dropdown; without it the unit is a plain ₹ and the amount is always a rupee price.
+ * currency / % dropdown; without it the unit is the plain currency symbol and the amount is always a price.
  */
 export function AmountInput({
   id,
@@ -28,21 +31,22 @@ export function AmountInput({
   required?: boolean;
   className?: string;
 }) {
+  const { symbol } = useMoney();
   return (
     <div className={cn("flex items-center", className)}>
       {onMode ? (
-        <Select items={{ FIXED: "₹", PERCENTAGE: "%" }} value={mode} onValueChange={(v) => onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
+        <Select items={{ FIXED: symbol, PERCENTAGE: "%" }} value={mode} onValueChange={(v) => onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
           <SelectTrigger aria-label={`${label} type`} className="w-16 rounded-r-none border-r-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="FIXED">₹</SelectItem>
+            <SelectItem value="FIXED">{symbol}</SelectItem>
             <SelectItem value="PERCENTAGE">%</SelectItem>
           </SelectContent>
         </Select>
       ) : (
         <span aria-hidden className="flex h-10 w-16 items-center justify-center rounded-l-lg border border-r-0 border-input bg-muted text-sm text-muted-foreground">
-          ₹
+          {symbol}
         </span>
       )}
       <Input

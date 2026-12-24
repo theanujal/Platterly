@@ -4,10 +4,6 @@ import { intlLocale } from "@/lib/format/locale";
 
 // Pure helpers for the review components (moved unchanged from menu-approval-review.tsx).
 
-export function formatCurrency(amount: number) {
-  return `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // money: lakh grouping in every language
-}
-
 /** "1 Oct 2026, 3:00 pm" in English, in the person's language otherwise. */
 export function formatDateTime(date: Date, locale: Locale) {
   return new Date(date).toLocaleString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });

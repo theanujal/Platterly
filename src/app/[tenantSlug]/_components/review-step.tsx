@@ -11,7 +11,7 @@ import { SummaryRow, SummarySeparator } from "@/components/public/summary-row";
 import { EditDetailsSheet, type EditDetails } from "./edit-details-sheet";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatInr } from "@/lib/format-currency";
+import { useMoney } from "@/lib/money/use-money";
 import type { DraftQuote } from "@/modules/menu-approvals/storefront-draft";
 import type { MealType } from "@/generated/prisma/enums";
 import { saveAddOnsAction, saveItemsAction, submitDraftAction } from "../actions";
@@ -61,6 +61,7 @@ interface ReviewStepProps {
  */
 export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }: ReviewStepProps) {
   const router = useRouter();
+  const { money } = useMoney();
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -174,10 +175,10 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                           <span className="text-sm text-muted-foreground">{summary.meals.find((m) => m.mealType === mealQuote.mealType)!.extraCategories[extra.id]}</span>
                         )}
                         <span className="text-xs text-muted-foreground">
-                          {formatInr(extra.price)} × {quote.guests} guests
+                          {money(extra.price)} × {quote.guests} guests
                         </span>
                       </div>
-                      <span className="font-semibold text-primary">{formatInr(extra.amount)}</span>
+                      <span className="font-semibold text-primary">{money(extra.amount)}</span>
                       <RemoveButton label={several ? `Remove ${extra.name} from ${labelOf(mealQuote.mealType)}` : `Remove ${extra.name}`} disabled={pending} onClick={() => removeExtra(mealQuote.mealType, extra.id)} />
                     </div>
                   )),
@@ -196,11 +197,11 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                         {several && <span className="text-sm text-muted-foreground">{labelOf(mealQuote.mealType)}</span>}
                         {!addOn.included && addOn.priceType === "PER_PLATE" && (
                           <span className="text-xs text-muted-foreground">
-                            {formatInr(addOn.price)} × {quote.guests} guests
+                            {money(addOn.price)} × {quote.guests} guests
                           </span>
                         )}
                       </div>
-                      <span className="font-semibold text-primary">{addOn.included ? "Included" : formatInr(addOn.amount)}</span>
+                      <span className="font-semibold text-primary">{addOn.included ? "Included" : money(addOn.amount)}</span>
                       <RemoveButton label={several ? `Remove ${addOn.name} from ${labelOf(mealQuote.mealType)}` : `Remove ${addOn.name}`} disabled={pending} onClick={() => removeAddOn(mealQuote.mealType, addOn.id)} />
                     </div>
                   )),
@@ -258,7 +259,7 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                     key={mealQuote.mealType}
                     title={several ? `${labelOf(mealQuote.mealType)} · ${mealQuote.menuName ?? "Menu"}` : (mealQuote.menuName ?? "Menu")}
                     amount={mealQuote.menuAmount}
-                    detail={`${formatInr(mealQuote.pricePerPlate ?? 0)} × ${quote.guests} guests${quote.days > 1 ? ` × ${quote.days} days` : ""}`}
+                    detail={`${money(mealQuote.pricePerPlate ?? 0)} × ${quote.guests} guests${quote.days > 1 ? ` × ${quote.days} days` : ""}`}
                   />
                 ),
               )}
@@ -269,7 +270,7 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                     m.extras.map((e) => (
                       <li key={`${m.mealType}-${e.id}`}>
                         {several ? `${labelOf(m.mealType)} · ` : ""}
-                        {e.name}: {formatInr(e.price)} × {quote.guests}{quote.days > 1 ? ` × ${quote.days} days` : ""}
+                        {e.name}: {money(e.price)} × {quote.guests}{quote.days > 1 ? ` × ${quote.days} days` : ""}
                       </li>
                     )),
                   )}
@@ -281,7 +282,7 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                     m.addOns.map((a) => (
                       <li key={`${m.mealType}-${a.id}`}>
                         {several ? `${labelOf(m.mealType)} · ` : ""}
-                        {a.name}: {a.included ? "Included in package" : a.priceType === "PER_PLATE" ? `${formatInr(a.price)} × ${quote.guests}${quote.days > 1 ? ` × ${quote.days} days` : ""}` : `${formatInr(a.price)}${quote.days > 1 ? ` × ${quote.days} days` : ""}`}
+                        {a.name}: {a.included ? "Included in package" : a.priceType === "PER_PLATE" ? `${money(a.price)} × ${quote.guests}${quote.days > 1 ? ` × ${quote.days} days` : ""}` : `${money(a.price)}${quote.days > 1 ? ` × ${quote.days} days` : ""}`}
                       </li>
                     )),
                   )}
@@ -292,7 +293,7 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
             <div className="flex items-center justify-between gap-3 border-t-2 border-border pt-4">
               <span className="text-lg font-semibold">{quote.isCustomMenu ? "Total so far (excl. menu price)" : "Grand Total"}</span>
               <span data-testid="review-total" className="text-3xl font-bold text-primary">
-                {formatInr(quote.total)}
+                {money(quote.total)}
               </span>
             </div>
           </div>
@@ -360,11 +361,12 @@ function RemoveButton({ label, disabled, onClick }: { label: string; disabled: b
 }
 
 function PriceBlock({ title, amount, detail, accent, children }: { title: string; amount: number; detail?: string; accent?: boolean; children?: React.ReactNode }) {
+  const { money } = useMoney();
   return (
     <div className="flex flex-col gap-1 border-b border-border pb-4 last:border-b-0">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-semibold">{title}</span>
-        <span className={accent ? "text-base font-semibold text-primary" : "text-base font-semibold"}>{formatInr(amount)}</span>
+        <span className={accent ? "text-base font-semibold text-primary" : "text-base font-semibold"}>{money(amount)}</span>
       </div>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       {children && <ul className="flex flex-col gap-0.5 pl-3 text-xs text-muted-foreground [&>li]:list-disc">{children}</ul>}

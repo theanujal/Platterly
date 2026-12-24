@@ -2,14 +2,16 @@ import { CircleCheck, ReceiptText } from "lucide-react";
 import { FormCard } from "@/components/public/form-section";
 import type { ApprovalPriceRow } from "@/modules/menu-approvals/approval-view";
 import { cn } from "cn";
-import { inr } from "@/modules/invoices/invoice-format";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
 
 /**
  * The Price Summary card: every line that makes up the total, as the team's Pricing Details card lists them, and the Grand Total.
  * The menu has been checked by the team before it reaches the customer, so this is the final amount, not an estimate (AJ, 2026-10-16).
  * `children` is the slot under the total (the Approve / Request Changes actions on the review screen).
  */
-export function PriceSummary({ rows, total, children, className, footnote }: { rows: ApprovalPriceRow[]; total: number; children?: React.ReactNode; className?: string; /** Replaces the "final amount" note; `null` hides it. */ footnote?: React.ReactNode | null }) {
+export function PriceSummary({ rows, total, children, className, footnote, money: km }: { money: KitchenMoney; rows: ApprovalPriceRow[]; total: number;children?: React.ReactNode; className?: string; /** Replaces the "final amount" note; `null` hides it. */ footnote?: React.ReactNode | null }) {
+  const { money } = formatFor(km);
   return (
     <FormCard className={cn("gap-4 md:p-5", className)}>
       <div className="flex items-center gap-3">
@@ -29,7 +31,7 @@ export function PriceSummary({ rows, total, children, className, footnote }: { r
               </dt>
               <dd className={cn("shrink-0 font-medium tabular-nums", row.negative && "text-success")}>
                 {row.negative ? "−" : ""}
-                {inr(row.amount)}
+                {money(row.amount)}
               </dd>
             </div>
           ))}
@@ -39,7 +41,7 @@ export function PriceSummary({ rows, total, children, className, footnote }: { r
       <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3">
         <span className="text-sm font-semibold text-accent-foreground">Grand Total</span>
         <span className="text-xl font-bold text-primary tabular-nums" data-testid="approval-total">
-          {inr(total)}
+          {money(total)}
         </span>
       </div>
       {footnote === undefined ? (

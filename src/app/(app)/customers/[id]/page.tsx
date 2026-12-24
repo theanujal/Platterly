@@ -10,7 +10,9 @@ import { prefillMenuUrl } from "@/modules/customers/prefill-link";
 import { getCustomer } from "@/modules/customers/customer";
 import { listAbandonedOrders } from "@/modules/menu-approvals/storefront-draft";
 import { stepKey } from "@/modules/menu-approvals/storefront-draft-constants";
-import { formatAmountExact, getGuestCount } from "@/modules/orders/order-card";
+import { getGuestCount } from "@/modules/orders/order-card";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -95,6 +97,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const canSeeIp = await hasPermission({ tenant: ["view"] }, organizationId);
   // Order and quotation totals are order prices (Sensitive data): opening a customer shows none without that right (AJ, 2026-10-17).
   const showPrices = await canSee("orderPrices", organizationId);
+  const { money } = formatFor(await getKitchenMoney(organizationId));
   const arrival = await loadArrival(organizationId, id, canSeeIp);
   const [customer, canEdit, canDelete, organization, orders, quotations, allDrafts, customerNotes] = await Promise.all([
     getCustomer(organizationId, id),
@@ -139,7 +142,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           </div>
           <Stat caption={t("rows.eventType")}>{order.eventType?.name ?? "—"}</Stat>
           <Stat caption={t("rows.guests")}>{guests ?? "—"}</Stat>
-          {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
+          {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? money(total) : "—"}</Stat>}
           <div className="flex flex-wrap items-center gap-2">
             {order.menuPreference && (
               <span className={cn("flex items-center gap-1 text-xs font-medium", isVeg ? "text-success" : "text-destructive")}>
@@ -175,7 +178,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           </div>
           <Stat caption={t("rows.eventType")}>{quotation.eventType?.name ?? "—"}</Stat>
           <Stat caption={t("rows.eventDate")}>{formatEventDay(quotation.eventStartDate)}</Stat>
-          {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? formatAmountExact(total) : "—"}</Stat>}
+          {showPrices && <Stat caption={t("rows.total")}>{total > 0 ? money(total) : "—"}</Stat>}
           <Badge variant={QUOTE_STATUS_VARIANT[quotation.status]}>
             <StatusIcon data-icon="inline-start" />
             {tQuote(quotation.status)}

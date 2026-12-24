@@ -219,6 +219,6 @@ export async function loadMenuApprovalReviewData(
     approvalUrl,
     venueDetailsSubmittedAt: order.venueDetailsSubmittedAt?.toISOString() ?? null,
     viewVersion: options.viewVersion ?? null,
-    freshness: showPrices || !freshness ? freshness : { ...freshness, sentTotal: 0, currentTotal: 0, reasons: freshness.reasons.map((r) => r.replace(/\s*\(₹[^)]*\)/g, "")) },
+    freshness: showPrices || !freshness ? freshness : { ...freshness, sentTotal: 0, currentTotal: 0, reasons: freshness.reasons.map((r) => r.replace(/\s*\(-?[₹$£][^)]*\)/g, "")) },
   };
 }

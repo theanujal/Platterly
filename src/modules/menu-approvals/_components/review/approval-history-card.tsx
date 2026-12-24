@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
-import { formatCurrency, formatDateTime } from "./approval-format";
+import { formatDateTime } from "./approval-format";
+import { useMoney } from "@/lib/money/use-money";
 import type { VersionView } from "./types";
 
 /**
@@ -32,6 +33,7 @@ export function ApprovalVersionRows({
   const t = useTranslations("menuApprovalReview.history");
   const tStatus = useTranslations("menuApprovalStatus");
   const locale = useLocale() as Locale;
+  const { money } = useMoney();
   return (
     <div className="flex flex-col gap-2" data-testid="menu-history-card">
       <span className="text-sm font-medium">{t("title")}</span>
@@ -49,7 +51,7 @@ export function ApprovalVersionRows({
             </div>
             <p className="text-xs text-muted-foreground">
               {t("sent", { date: formatDateTime(version.sentAt ?? version.createdAt, locale) })}
-              {version.snapshot && showPrices ? ` · ${formatCurrency(version.snapshot.total)}` : ""}
+              {version.snapshot && showPrices ? ` · ${money(version.snapshot.total)}` : ""}
             </p>
             <Button
               type="button"

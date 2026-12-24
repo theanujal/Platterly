@@ -5,7 +5,8 @@ import type { badgeVariants } from "@/components/ui/badge";
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, type Tone } from "@/modules/orders/order-status";
 import type { OrderStatus, OrderKind } from "@/generated/prisma/enums";
 import { useTranslations } from "next-intl";
-import { formatAmount, type PaymentBreakdown } from "@/modules/orders/order-card";
+import type { PaymentBreakdown } from "@/modules/orders/order-card";
+import type { MoneyFormat } from "@/lib/money/format";
 
 // Shared by the Orders page's list rows and its cards (order-card.tsx).
 
@@ -76,16 +77,17 @@ export const ORDER_KIND_ICON: Record<OrderKind, LucideIcon> = {
 };
 
 /** The payment badge and the line under it, worded in the person's language (the module keeps its English `label`/`summary`). */
-export function usePaymentText() {
+export function usePaymentText(money: MoneyFormat["money"]) {
   const t = useTranslations("orders.card.payment");
   const tStatus = useTranslations("paymentStatus");
+  const amount = (n: number) => money(n, "auto");
   return {
     label: (p: PaymentBreakdown) => (p.kind === "OVERDUE" ? t("overdue") : tStatus(p.kind)),
     summary: (p: PaymentBreakdown) => {
       if (p.kind === "PAID") return t("paidInFull");
-      if (p.kind === "OVERDUE") return t("overdueAmount", { amount: formatAmount(p.pending) });
-      if (p.kind === "UNPAID") return t("pendingAmount", { amount: formatAmount(p.pending) });
-      return t("partial", { paid: formatAmount(p.paid), pending: formatAmount(p.pending) });
+      if (p.kind === "OVERDUE") return t("overdueAmount", { amount: amount(p.pending) });
+      if (p.kind === "UNPAID") return t("pendingAmount", { amount: amount(p.pending) });
+      return t("partial", { paid: amount(p.paid), pending: amount(p.pending) });
     },
   };
 }

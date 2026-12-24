@@ -4,6 +4,7 @@ import { issueToken, resolveToken } from "@/lib/secure-access/token";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { buildApprovalView, type ApprovalMealView } from "@/modules/menu-approvals/approval-view";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { tenantTodayStart } from "@/modules/payments/payment-math";
 import type { ApprovalSnapshot } from "@/modules/menu-approvals/approval-snapshot";
 import type { KitchenProductionStatus, MenuSelectionStatus } from "@/generated/prisma/enums";
@@ -118,7 +119,7 @@ export async function resolveShare(token: string, now = new Date()): Promise<Res
   const version = await prisma.menuVersion.findUnique({ where: { menuSelectionId_versionNumber: { menuSelectionId: selection.id, versionNumber: selection.currentVersion } }, select: { snapshot: true } });
   if (!version?.snapshot) return { ok: false };
   const snapshot = version.snapshot as unknown as ApprovalSnapshot;
-  const approval = buildApprovalView(snapshot);
+  const approval = buildApprovalView(snapshot, await getKitchenMoney(resolved.organizationId));
 
   const venue = [order.venue, order.eventAddress].filter(Boolean).join(", ") || approval.location;
   return {

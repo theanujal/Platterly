@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { pdfTextLines } from "../../../../packages/contract/__tests__/pdf-text";
 import { buildInvoiceDocument, type DocumentSource } from "../invoice-document";
-import { inr, inrPdf, inrPlain, inrUpTo2, longDate, percent } from "../invoice-format";
+import { inr, inrPdf,inrUpTo2, longDate, percent } from "../invoice-format";
 import { renderInvoicePdf } from "../invoice-pdf";
 import { InvoicePaper } from "@/app/(app)/invoices/_components/invoice-paper";
 
@@ -82,7 +82,6 @@ describe("India lock: invoice and receipt", () => {
   it("the money and date helpers print exactly today's Indian format", () => {
     expect(inr(1234567.5)).toBe("₹12,34,567.50");
     expect(inr(0)).toBe("₹0.00");
-    expect(inrPlain(1234.5)).toBe("₹1234.50");
     expect(inrUpTo2(1234567.5)).toBe("₹12,34,567.5");
     expect(inrUpTo2(100)).toBe("₹100");
     expect(inrPdf(1234567.5)).toBe("Rs. 12,34,567.50");

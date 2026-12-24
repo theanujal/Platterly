@@ -5,7 +5,7 @@ import { Check, ChefHat, CookingPot, Flame, Globe, Info, Layers, Plus, Salad, Sp
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { formatInr } from "@/lib/format-currency";
+import { useMoney } from "@/lib/money/use-money";
 import type { StorefrontMenuItem } from "@/modules/menus/menu";
 
 interface FoodItemDetailsDialogProps {
@@ -40,6 +40,7 @@ const DETAIL_ICONS: Record<string, LucideIcon> = {
  * Add-to/Remove-from-Selection footer. Built shared so the admin's Create Order picker can adopt it later.
  */
 export function FoodItemDetailsDialog({ item, categoryName, open, onOpenChange, selected, onToggle, hidePrice }: FoodItemDetailsDialogProps) {
+  const { money } = useMoney();
   if (!item) return null;
   const isVeg = item.foodType === "VEGETARIAN";
 
@@ -65,7 +66,7 @@ export function FoodItemDetailsDialog({ item, categoryName, open, onOpenChange, 
             </div>
             {!hidePrice && (
               <div>
-                <p className="text-xl font-semibold text-primary">{formatInr(item.price)}</p>
+                <p className="text-xl font-semibold text-primary">{money(item.price)}</p>
                 <p className="text-xs text-muted-foreground">Charged only if this is added beyond the picks included in your menu price.</p>
               </div>
             )}

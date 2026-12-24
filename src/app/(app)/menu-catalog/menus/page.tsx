@@ -12,7 +12,9 @@ import {
   type CatalogFilterOption,
   type CatalogSortOption,
 } from "@/components/catalog/catalog-browser";
-import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell, FoodTypeTag, formatRupees } from "@/components/catalog/catalog-display";
+import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell, FoodTypeTag } from "@/components/catalog/catalog-display";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { AddMenuDialog } from "./_components/add-menu-dialog";
 import { MenuCardActions } from "./_components/menu-card-actions";
 import { MenuReorderButtons } from "./_components/menu-reorder-buttons";
@@ -28,6 +30,8 @@ export default async function MenusPage() {
   // The layout checks this too, but a layout is skipped on in-section navigation, so the page holds its own check.
   await requirePermission({ menus: ["view"] }, organizationId);
   const [menus, categories, showPrices] = await Promise.all([listMenus(organizationId), listCategories(organizationId), canSee("menuPrices", organizationId)]);
+
+  const { money } = formatFor(await getKitchenMoney(organizationId));
 
   const categoryOptions = categories.map((c) => ({ id: c.id, name: c.name }));
   // The order customers see the menus in on the storefront (listMenus is already sorted by it).
@@ -77,7 +81,7 @@ export default async function MenusPage() {
             footer={
               showPrices ? (
                 <>
-                  <span className="text-base font-semibold">{formatRupees(Number(menu.pricePerPlate))}</span>
+                  <span className="text-base font-semibold">{money(Number(menu.pricePerPlate), "exact")}</span>
                   <span className="text-xs text-muted-foreground">per plate</span>
                 </>
               ) : undefined
@@ -97,7 +101,7 @@ export default async function MenusPage() {
           {showPrices && (
             <TableCell className="px-3 py-3">
               <div className="flex flex-col">
-                <span className="text-sm font-semibold">{formatRupees(Number(menu.pricePerPlate))}</span>
+                <span className="text-sm font-semibold">{money(Number(menu.pricePerPlate), "exact")}</span>
                 <span className="text-xs text-muted-foreground">per plate</span>
               </div>
             </TableCell>

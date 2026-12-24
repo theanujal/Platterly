@@ -29,6 +29,7 @@ import {
 } from "./menu-approval";
 import type { ApprovalSnapshot } from "./approval-snapshot";
 import { snapshotChanges } from "./snapshot-diff";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import type { MenuSelectionStatus, VenueType } from "@/generated/prisma/enums";
 
 /**
@@ -352,7 +353,7 @@ export async function getApprovalFreshness(organizationId: string, menuSelection
   const sent = version?.snapshot as ApprovalSnapshot | null | undefined;
   if (!sent) return null;
   const live = await buildSnapshot(organizationId, selection.event.orderId, menuSelectionId);
-  const reasons = snapshotChanges(sent, live);
+  const reasons = snapshotChanges(sent, live, await getKitchenMoney(organizationId));
   return { stale: reasons.length > 0, reasons, sentTotal: sent.total, currentTotal: live.total };
 }
 

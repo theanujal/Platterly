@@ -1,6 +1,6 @@
 import type { ApprovalSnapshot } from "./approval-snapshot";
 import { MEAL_TYPE_LABEL } from "./approval-snapshot";
-import { inrUpTo2 } from "@/modules/invoices/invoice-format";
+import { money, type KitchenMoney } from "@platterly/contract/money";
 
 // Client-safe. Compares what the customer was sent (a frozen snapshot) with what the order says now, in words for the team.
 
@@ -17,10 +17,11 @@ const MAX_REASONS = 6;
  * dates, and every meal's menu, price and dishes. An empty list means the customer's page still shows the order as it is.
  * Fields an older snapshot never stored (adults, children) are left out of the comparison rather than reported as changes.
  */
-export function snapshotChanges(sent: ApprovalSnapshot, live: ApprovalSnapshot): string[] {
+export function snapshotChanges(sent: ApprovalSnapshot, live: ApprovalSnapshot, km: KitchenMoney = { currency: "INR", locale: "en-IN" }): string[] {
   const reasons: string[] = [];
+  const amount = (n: number) => money(n, km.currency, km.locale, "upTo2");
 
-  if (Math.abs(sent.total - live.total) >= 0.005) reasons.push(`The price changed (${inrUpTo2(sent.total)} to ${inrUpTo2(live.total)})`);
+  if (Math.abs(sent.total - live.total) >= 0.005) reasons.push(`The price changed (${amount(sent.total)} to ${amount(live.total)})`);
   if (sent.adultCount !== undefined && live.adultCount !== undefined) {
     if (sent.adultCount !== live.adultCount) reasons.push(`Adults changed (${sent.adultCount} to ${live.adultCount})`);
   } else if ((sent.guests ?? 0) !== (live.guests ?? 0)) {

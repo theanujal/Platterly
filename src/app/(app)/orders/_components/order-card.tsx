@@ -5,7 +5,9 @@ import { getEventTypeIcon } from "@/lib/event-type-icons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
 import type { listOrders } from "@/modules/orders/order";
-import { formatAmount, formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown, getCardCountdown, summarizeMenuApproval } from "@/modules/orders/order-card";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
+import { formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown, getCardCountdown, summarizeMenuApproval } from "@/modules/orders/order-card";
 import { OrderCardMenu } from "./order-card-menu";
 import { isOrderLocked } from "@/modules/orders/order-lock";
 import { ORDER_KIND_ICON, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_SURFACE, usePaymentText } from "./order-display";
@@ -41,6 +43,7 @@ interface OrderCardProps {
   showMoney?: boolean;
   /** Payment status and balance (Sensitive data: paymentDetails). */
   showPayment?: boolean;
+  km: KitchenMoney;
 }
 
 /**
@@ -49,13 +52,14 @@ interface OrderCardProps {
  * card in a `<Link>`, because the 3-dot menu is an interactive control and
  * can't be nested inside an anchor.
  */
-export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney = true, showPayment = true }: OrderCardProps) {
+export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney = true, showPayment = true, km }: OrderCardProps) {
+  const { money } = formatFor(km);
   const tOrder = useTranslations("orderStatus");
   const tKind = useTranslations("orderKind");
   const t = useTranslations("orders.card");
   const tMenu = useTranslations("orders.cardMenu");
   const locale = useLocale() as Locale;
-  const { label: paymentLabel, summary: paymentSummary } = usePaymentText();
+  const { label: paymentLabel, summary: paymentSummary } = usePaymentText(money);
   const StatusIcon = STATUS_ICON[order.status];
   const OrderKindIcon = ORDER_KIND_ICON[order.orderKind];
 
@@ -160,7 +164,7 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
           <>
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">{t("orderAmount")}</span>
-              <span className="text-xl font-bold">{formatAmount(total)}</span>
+              <span className="text-xl font-bold">{money(total, "auto")}</span>
             </div>
             {showPayment && (
               <div className="flex flex-col items-start gap-1.5 @sm:items-end @sm:text-right">

@@ -6,7 +6,9 @@ import { Clock, CreditCard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormCard } from "@/components/public/form-section";
-import { inr, longDay } from "@/modules/invoices/invoice-format";
+import { longDay } from "@/modules/invoices/invoice-format";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
 import { instant } from "@/lib/time/timezone";
 import type { CustomerPaymentView } from "@/modules/payments/payment";
 import { ContactLinks } from "./contact-links";
@@ -41,7 +43,9 @@ export function PaymentStatusCard({
   pay,
   contact,
   timeZone,
+  money: km,
 }: {
+  money: KitchenMoney;
   /** The kitchen's zone, for the payment dates. */
   timeZone: string;
   view: CustomerPaymentView;
@@ -53,6 +57,7 @@ export function PaymentStatusCard({
   contact: { phone: string | null; email: string | null };
 }) {
   const router = useRouter();
+  const { money } = formatFor(km);
   const [payOpen, setPayOpen] = useState(false);
   const waiting = view.awaiting > 0;
 
@@ -93,26 +98,26 @@ export function PaymentStatusCard({
       <dl className="flex flex-col gap-2 rounded-lg bg-accent/60 p-4 text-sm">
         <div className="flex items-center justify-between gap-3">
           <dt className="text-muted-foreground">Order total</dt>
-          <dd className="font-semibold tabular-nums">{inr(view.total)}</dd>
+          <dd className="font-semibold tabular-nums">{money(view.total)}</dd>
         </div>
         <div className="flex items-center justify-between gap-3">
           <dt className="text-muted-foreground">Amount paid</dt>
           <dd className="font-semibold text-success tabular-nums" data-testid="payment-received">
-            {inr(view.paid)}
+            {money(view.paid)}
           </dd>
         </div>
         {waiting && (
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">Awaiting confirmation</dt>
             <dd className="font-semibold tabular-nums" data-testid="payment-awaiting">
-              {inr(view.awaiting)}
+              {money(view.awaiting)}
             </dd>
           </div>
         )}
         <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
           <dt className="text-muted-foreground">Balance due</dt>
           <dd className="text-xl font-bold text-primary tabular-nums" data-testid="payment-due">
-            {inr(view.balance)}
+            {money(view.balance)}
           </dd>
         </div>
         {orderNumber && (
@@ -151,7 +156,7 @@ export function PaymentStatusCard({
                   <p className="truncate text-xs text-muted-foreground">Ref {payment.reference}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-semibold tabular-nums">{inr(payment.amount)}</span>
+                  <span className="font-semibold tabular-nums">{money(payment.amount)}</span>
                   <Badge variant={STATUS[payment.status].variant}>{STATUS[payment.status].label}</Badge>
                 </div>
               </div>

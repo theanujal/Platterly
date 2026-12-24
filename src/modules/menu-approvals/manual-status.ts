@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { KeyedError } from "@/lib/errors";
 import { ORDER_STATUS_LABEL, MENU_SELECTION_STATUS_LABEL } from "@/modules/orders/order-status";
 import { syncOrderStatus, lockMenuSelection, runHandoffTransaction } from "./menu-approval";
@@ -13,8 +15,6 @@ import { returnAllOrderItems } from "@/modules/production/production";
 import { createInvoiceOnKitchenHandoff } from "@/modules/invoices/invoice";
 import type { ApprovalSnapshot } from "./approval-snapshot";
 import type { KitchenProductionStatus, MenuSelectionStatus, OrderStatus } from "@/generated/prisma/enums";
-
-const formatMoney = (amount: number) => `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A refused hand-made change. `message` is the English; a `key` under `menuApprovalReview.errors` words it in the person's language. */
 export class ManualStatusChangeError extends KeyedError {}
@@ -118,8 +118,9 @@ export async function changeStatusManually(
       const seen = (lastSent?.snapshot as ApprovalSnapshot | null)?.total;
       const priced = await tx.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { total: true } });
       if (typeof seen === "number" && Math.abs(Number(priced.total) - seen) > 0.005) {
-        const was = formatMoney(seen);
-        const now = formatMoney(Number(priced.total));
+        const { money } = formatFor(await getKitchenMoney(organizationId));
+        const was = money(seen);
+        const now = money(Number(priced.total));
         throw new ManualStatusChangeError(
           `The price has changed since the customer last saw this menu (it was ${was}, it is now ${now}). Send the updated menu and let the customer approve it; a status change can't replace that approval.`,
           { key: "menuApprovalReview.errors.priceChanged", params: { was, now } },

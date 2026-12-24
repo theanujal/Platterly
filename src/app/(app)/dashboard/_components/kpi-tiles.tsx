@@ -2,9 +2,10 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import { NUMBER_LOCALE } from "@/lib/format/locale";
-import { CalendarDays, ChevronRight, FileText, IndianRupee, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
+import { Banknote, CalendarDays, ChevronRight, FileText, IndianRupee,ShoppingBag, Users, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatAmount } from "@/modules/orders/order-card";
 import { cn } from "cn";
 
 interface Tile {
@@ -30,6 +31,7 @@ interface KpiTilesProps {
   pendingRevenueOrders: number;
   openQuotations: number;
   quotationsAwaiting: number;
+  km: KitchenMoney;
 }
 
 /** The row of five headline numbers. A tile shows only when the role may see what it counts. */
@@ -70,9 +72,9 @@ export async function KpiTiles(props: KpiTilesProps) {
     props.showMoney && {
       key: "revenue",
       href: "/orders",
-      icon: IndianRupee,
+      icon: props.km.currency === "INR" ? IndianRupee : Banknote,
       chip: "bg-primary/10 text-primary",
-      value: formatAmount(props.pendingRevenue),
+      value: formatFor(props.km).money(props.pendingRevenue, "auto"),
       label: t("pendingRevenue"),
       note: t("orders", { count: props.pendingRevenueOrders }),
       noteVariant: "warning",

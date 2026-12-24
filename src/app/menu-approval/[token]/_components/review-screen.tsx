@@ -108,7 +108,7 @@ export function ReviewScreen({ token, view, onApprove, orderNumber = null }: { t
 
         {/* Right: the final price and the decision, beside the menu on a wide screen */}
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <PriceSummary rows={view.priceRows} total={view.total}>
+          <PriceSummary money={view.money} rows={view.priceRows} total={view.total}>
             {(mode === "changes" || error) && (
               <div ref={changesRef} className="flex flex-col gap-3">
                 {mode === "changes" && (

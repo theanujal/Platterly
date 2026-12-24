@@ -3,7 +3,8 @@ import { isPaymentOverdue } from "@/modules/payments/payment-math";
 import { dateOnly, sameDateOnly, todayStartInZone } from "@/lib/time/timezone";
 import type { Tone } from "./order-status";
 import type { Locale } from "@platterly/messages";
-import { NUMBER_LOCALE, intlLocale } from "@/lib/format/locale";
+import { intlLocale } from "@/lib/format/locale";
+import { money } from "@platterly/contract/money";
 
 /**
  * Orders card (AJ, 2026-09-26) — the derived, display-only values the card
@@ -13,19 +14,8 @@ import { NUMBER_LOCALE, intlLocale } from "@/lib/format/locale";
  *
  * Tones are the shared Badge legend (see Tone in order-status.ts).
  */
-// Same in every language (NUMBER_LOCALE).
-const INR_WHOLE = new Intl.NumberFormat(NUMBER_LOCALE, { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 0 });
-const INR_FRACTIONAL = new Intl.NumberFormat(NUMBER_LOCALE, { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** Indian digit grouping, paise only when there are some: ₹60,000 but ₹1,21,558.14. */
-export function formatAmount(amount: number): string {
-  return Number.isInteger(amount) ? INR_WHOLE.format(amount) : INR_FRACTIONAL.format(amount);
-}
-
-/** Always two decimals with Indian grouping (₹64,440.00) — the list view's Total column, where amounts line up in a column. */
-export function formatAmountExact(amount: number): string {
-  return INR_FRACTIONAL.format(amount);
-}
+// Only for PaymentBreakdown's English `summary`; screens word it with the kitchen's money (usePaymentText).
+const englishAmount = (amount: number) => money(amount, "INR", "en-IN", "auto");
 
 export type { Tone };
 
@@ -154,9 +144,9 @@ export function getPaymentBreakdown(
   const paid = order.paymentStatus === "UNPAID" ? 0 : Math.min(order.advance, order.total);
   const pending = Math.max(order.total - paid, 0);
   // Overdue is calculated, not stored (AJ, 2026-10-12): see isPaymentOverdue.
-  if (isPaymentOverdue(order, now, timeZone)) return { label: "Overdue", tone: "danger", summary: `${formatAmount(pending)} overdue`, kind: "OVERDUE", paid, pending };
-  if (order.paymentStatus === "UNPAID") return { label: "Unpaid", tone: "danger", summary: `${formatAmount(order.total)} pending`, kind: "UNPAID", paid, pending };
-  return { label: "Partially Paid", tone: "info", summary: `${formatAmount(paid)} paid · ${formatAmount(pending)} pending`, kind: "PARTIALLY_PAID", paid, pending };
+  if (isPaymentOverdue(order, now, timeZone)) return { label: "Overdue", tone: "danger", summary: `${englishAmount(pending)} overdue`, kind: "OVERDUE", paid, pending };
+  if (order.paymentStatus === "UNPAID") return { label: "Unpaid", tone: "danger", summary: `${englishAmount(order.total)} pending`, kind: "UNPAID", paid, pending };
+  return { label: "Partially Paid", tone: "info", summary: `${englishAmount(paid)} paid · ${englishAmount(pending)} pending`, kind: "PARTIALLY_PAID", paid, pending };
 }
 
 /** Guests shown on the card: the explicit total, else the sum of the age-band counts, else null. */

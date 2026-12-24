@@ -38,7 +38,7 @@ import { FormTabs, type FormTab } from "../../orders/_components/form-tabs";
 import { computeChildrenCharge, computeIndividualChildrenCharge, deriveStandardChildPricingMenuId, priceMeals, type ChildPricingType } from "@/modules/orders/meal-pricing";
 import { customChargeInput, daysUntilPreview, enumerateDates, startsInPreview } from "@/components/orders/form-helpers";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
-import { inrPlain } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
 import { quotationMissingField } from "@/modules/quotations/required-fields";
 import { formatDateRange } from "@/modules/orders/order-card";
@@ -222,6 +222,7 @@ export function QuotationForm({
   const tMeal = useTranslations("mealType");
   const tCountdown = useTranslations("orders.card.countdown");
   const locale = useLocale() as Locale;
+  const { money, symbol } = useMoney();
   const todayIso = useKitchenToday();
   const tf = (key: string) => t(`fields.${key}` as never);
   const notSet = t("notSet");
@@ -794,7 +795,7 @@ export function QuotationForm({
     });
 
   /** The child-pricing menu's own rates, as words: "₹150 per plate", "Complimentary", "50% of the plate price". */
-  const perPlate = (amount: number) => t("pricing.pricePerPlate", { amount: inrPlain(amount) });
+  const perPlate = (amount: number) => t("pricing.pricePerPlate", { amount: money(amount) });
   const childBelow5Rate = childPricingMenu ? (childPricingMenu.childUnder5Chargeable ? perPlate(childPricingMenu.childUnder5Price ?? 0) : t("pricing.complimentary")) : "";
   const child5To10Rate = childPricingMenu
     ? childPricingMenu.child5To10PricingType === "PERCENTAGE"
@@ -813,12 +814,12 @@ export function QuotationForm({
   /** The ₹ / % choice joined to its amount box. */
   const amountGroup = (opts: { label: string; mode: "FIXED" | "PERCENTAGE"; onMode: (mode: "FIXED" | "PERCENTAGE") => void; inputId?: string; inputLabel?: string; value: string; onValue: (value: string) => void }) => (
     <div className="flex items-center">
-      <Select items={{ FIXED: "₹", PERCENTAGE: "%" }} value={opts.mode} onValueChange={(v) => opts.onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
+      <Select items={{ FIXED: symbol, PERCENTAGE: "%" }} value={opts.mode} onValueChange={(v) => opts.onMode(v === "PERCENTAGE" ? "PERCENTAGE" : "FIXED")}>
         <SelectTrigger aria-label={t("pricing.typeAria", { label: opts.label })} className="w-16 rounded-r-none border-r-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="FIXED">₹</SelectItem>
+          <SelectItem value="FIXED">{symbol}</SelectItem>
           <SelectItem value="PERCENTAGE">%</SelectItem>
         </SelectContent>
       </Select>
@@ -867,7 +868,7 @@ export function QuotationForm({
               <div className="flex items-center gap-2">
                 <div className="flex items-center">
                   <span className="flex h-10 w-12 items-center justify-center rounded-l-lg border border-r-0 border-input text-sm" aria-hidden>
-                    ₹
+                    {symbol}
                   </span>
                   <Input
                     aria-label={t("pricing.pricePerPlateAria", { meal: row.title })}
@@ -884,12 +885,12 @@ export function QuotationForm({
               {/* What the price was before: the menu's own price, so the team can see what they are changing. */}
               {row.hasMenu && (
                 <span className="text-xs text-muted-foreground" data-testid="default-plate-price">
-                  {t("pricing.menuPrice", { amount: inrPlain(row.menuPrice) })}
+                  {t("pricing.menuPrice", { amount: money(row.menuPrice) })}
                 </span>
               )}
               </div>
             ) : (
-              <span className="shrink-0 font-medium">{inrPlain(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">{t("pricing.perPlateUnit")}</span></span>
+              <span className="shrink-0 font-medium">{money(row.menuPrice)} <span className="text-xs font-normal text-muted-foreground">{t("pricing.perPlateUnit")}</span></span>
             )}
           </div>
         ))
@@ -947,12 +948,12 @@ export function QuotationForm({
     <div className="flex flex-col gap-2.5 text-sm">
       <div className="flex items-center justify-between gap-3">
         <span className="text-muted-foreground">{t("summary.totalAmount")}</span>
-        <span className="text-base font-semibold">{inrPlain(mealItemsSubtotal + mealsSubtotal)}</span>
+        <span className="text-base font-semibold">{money(mealItemsSubtotal + mealsSubtotal)}</span>
       </div>
       {(Number(values.childBelow5Count) || 0) + (Number(values.child5To10Count) || 0) > 0 && (
         <div className="flex items-center justify-between gap-3">
           <span className="text-muted-foreground">{t("summary.childrenCharges")}</span>
-          <span>{inrPlain(childrenCharge)}</span>
+          <span>{money(childrenCharge)}</span>
         </div>
       )}
     </div>
@@ -1053,7 +1054,7 @@ export function QuotationForm({
         <span className="font-semibold">{t("summary.grandTotal")}</span>
         <span className="text-xs font-normal">{t("pricing.grandTotalHelp")}</span>
       </span>
-      <span className="text-xl font-semibold">{inrPlain(total)}</span>
+      <span className="text-xl font-semibold">{money(total)}</span>
     </div>
     <div className="flex items-start gap-2 rounded-lg bg-info/10 p-3 text-xs text-info">
       <Info className="mt-0.5 size-4 shrink-0" />
@@ -1075,13 +1076,13 @@ export function QuotationForm({
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{row.label}</span>
-            <span className="font-medium">{inrPlain(row.amount)}</span>
+            <span className="font-medium">{money(row.amount)}</span>
           </div>
         ))}
       </div>
       <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 font-semibold text-accent-foreground">
         <span>{t("summary.grandTotal")}</span>
-        <span className="text-lg">{inrPlain(total)}</span>
+        <span className="text-lg">{money(total)}</span>
       </div>
     </SummaryCard>
   );

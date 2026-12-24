@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
+import { useMoney } from "@/lib/money/use-money";
 import { requiredShortfalls, splitPicks } from "@/modules/menu-approvals/storefront-selection";
 import type { MenuPickerData } from "@/modules/menus/menu";
 
@@ -47,8 +48,6 @@ interface FoodItemSelectionDrawerProps {
 }
 
 const bold = (chunks: React.ReactNode) => <span className="font-semibold">{chunks}</span>;
-
-const formatInr = (amount: number) => `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 function FoodTypeBadge({ foodType }: { foodType: "VEGETARIAN" | "NON_VEGETARIAN" }) {
   const t = useTranslations("menuPlanner.drawer");
@@ -111,6 +110,8 @@ export function FoodItemSelectionDrawer({
   const t = useTranslations("menuPlanner.drawer");
   const tDishes = useTranslations("menuPlanner.dishes");
   const tCommon = useTranslations("common");
+  const { money } = useMoney();
+  const amount = (n: number) => money(n, "upTo2");
   // The server names the uncategorised section "Other Items" (categoryId null): that one shows in the person's language, kitchen categories as typed.
   const sectionName = (section: { categoryId: string | null; categoryName: string }) => (section.categoryId === null ? tDishes("otherItems") : section.categoryName);
   const [data, setData] = useState<MenuPickerData | null>(null);
@@ -376,7 +377,7 @@ export function FoodItemSelectionDrawer({
                                   <span className="truncate text-sm font-medium">{item.name}</span>
                                   {isExtra && (
                                     <span>
-                                      <Badge variant="warning">{hidePrices ? t("extra") : t("extraPrice", { amount: formatInr(item.price * guestCount) })}</Badge>
+                                      <Badge variant="warning">{hidePrices ? t("extra") : t("extraPrice", { amount: amount(item.price * guestCount) })}</Badge>
                                     </span>
                                   )}
                                 </span>
@@ -427,8 +428,8 @@ export function FoodItemSelectionDrawer({
                                     : hidePrices
                                       ? t(addOn.priceType === "PER_PLATE" ? "perPlateCharge" : "onceCharge")
                                       : addOn.priceType === "PER_PLATE"
-                                        ? t("perPlatePrice", { price: formatInr(addOn.price), total: formatInr(addOn.price * guestCount), count: String(guestCount) })
-                                        : t("flatPrice", { price: formatInr(addOn.price) })}
+                                        ? t("perPlatePrice", { price: amount(addOn.price), total: amount(addOn.price * guestCount), count: String(guestCount) })
+                                        : t("flatPrice", { price: amount(addOn.price) })}
                                 </span>
                               </span>
                             </TableCell>
@@ -473,7 +474,7 @@ export function FoodItemSelectionDrawer({
                 <p className="text-sm">
                   {hidePrices
                     ? t.rich("extraBodyNoPrice", { name: extraPrompt.name, b: bold })
-                    : t.rich("extraBody", { name: extraPrompt.name, price: formatInr(extraPrompt.price), count: String(guestCount), total: formatInr(extraPrompt.price * guestCount), b: bold })}
+                    : t.rich("extraBody", { name: extraPrompt.name, price: amount(extraPrompt.price), count: String(guestCount), total: amount(extraPrompt.price * guestCount), b: bold })}
                 </p>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setExtraPrompt(null)}>

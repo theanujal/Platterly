@@ -127,6 +127,7 @@ export function QuotationReview({
 
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
           <PriceSummary
+            money={view.money}
             rows={view.priceRows}
             total={view.total}
             footnote={

@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FoodItemSelectionDrawer, type PickedItem } from "@/components/catalog/food-item-selection-drawer";
 import type { MenuPickerData } from "@/modules/menus/menu";
 import { cn } from "cn";
-import { inrPlain } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 import { intlLocale } from "@/lib/format/locale";
 import type { Locale } from "@platterly/messages";
 
@@ -186,6 +186,7 @@ export function MenuPlanningSection({
   const t = useTranslations("menuPlanner");
   const tMeal = useTranslations("mealType");
   const locale = useLocale() as Locale;
+  const { money } = useMoney();
   const day = (iso: string, opts: Intl.DateTimeFormatOptions) => formatDay(iso, opts, locale);
   const [focusedDate, setFocusedDate] = useState<string | null>(days[0] ?? null);
   const [copyOpen, setCopyOpen] = useState(false);
@@ -351,10 +352,10 @@ export function MenuPlanningSection({
                 <span>
                   {individualPricingEnabled
                     ? entry.price
-                      ? inrPlain(Number(entry.price))
+                      ? money(Number(entry.price))
                       : "—"
                     : assignedMenu
-                      ? inrPlain(assignedMenu.price)
+                      ? money(assignedMenu.price)
                       : "—"}
                 </span>
                 <span className="text-xs text-muted-foreground">{t("meal.perPlate")}</span>

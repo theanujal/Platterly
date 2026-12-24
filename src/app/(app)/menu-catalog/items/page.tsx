@@ -12,7 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
-import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell, FoodTypeTag, formatRupees } from "@/components/catalog/catalog-display";
+import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell, FoodTypeTag } from "@/components/catalog/catalog-display";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { CatalogBrowser, type CatalogEntry, type CatalogFilterOption, type CatalogSortOption } from "@/components/catalog/catalog-browser";
 import { AddItemDialog } from "./_components/add-item-dialog";
 import { AddItemMenu } from "./_components/add-item-menu";
@@ -31,6 +33,7 @@ export default async function ItemsPage() {
   await requirePermission({ menus: ["view"] }, organizationId);
   // Dish prices and recipe costs are sensitive data, separate from opening the catalog (AJ, 2026-10-17).
   const prices = await sensitiveAccess(organizationId);
+  const { money } = formatFor(await getKitchenMoney(organizationId));
   const [items, categories, menus, inventory, recipes, catalog] = await Promise.all([
     listMenuItems(organizationId),
     listCategories(organizationId),
@@ -111,7 +114,7 @@ export default async function ItemsPage() {
                 {recipeByItem.has(item.id) && <Badge variant={recipeByItem.get(item.id)?.status === "DRAFT" ? "warning" : "info"}>{recipeByItem.get(item.id)?.status === "DRAFT" ? "Draft recipe" : "Recipe"}</Badge>}
               </>
             }
-            footer={prices.menuPrices ? <span className="text-base font-semibold">{formatRupees(Number(item.price))}</span> : undefined}
+            footer={prices.menuPrices ? <span className="text-base font-semibold">{money(Number(item.price), "exact")}</span> : undefined}
             active={item.isActive}
           />
         </>
@@ -129,7 +132,7 @@ export default async function ItemsPage() {
               {recipeByItem.has(item.id) && <Badge variant={recipeByItem.get(item.id)?.status === "DRAFT" ? "warning" : "info"}>{recipeByItem.get(item.id)?.status === "DRAFT" ? "Draft recipe" : "Recipe"}</Badge>}
             </div>
           </TableCell>
-          {prices.menuPrices && <TableCell className="px-3 py-3 text-sm font-semibold">{formatRupees(Number(item.price))}</TableCell>}
+          {prices.menuPrices && <TableCell className="px-3 py-3 text-sm font-semibold">{money(Number(item.price), "exact")}</TableCell>}
           <TableCell className="px-3 py-3">
             <ActiveBadge active={item.isActive} />
           </TableCell>

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Search, Loader2 } from "lucide-react";
 import { searchOrdersAction, type GlobalSearchResult } from "@/app/(app)/actions";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { inrPlain } from "@/modules/invoices/invoice-format";
+import { useMoney } from "@/lib/money/use-money";
 
 
 // Header search — client name, Order Number, or phone number, all via
@@ -18,6 +18,7 @@ export function GlobalSearch() {
   const router = useRouter();
   const t = useTranslations("shell.search");
   const tOrder = useTranslations("orderStatus");
+  const { money } = useMoney();
   const containerRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GlobalSearchResult[]>([]);
@@ -96,7 +97,7 @@ export function GlobalSearch() {
                       </span>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-0.5">
-                      {result.total !== null && <span className="text-xs font-semibold">{inrPlain(result.total)}</span>}
+                      {result.total !== null && <span className="text-xs font-semibold">{money(result.total)}</span>}
                       <span className="text-[11px] text-muted-foreground">{tOrder(result.status)}</span>
                     </div>
                   </button>

@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { buildApprovalView } from "@/modules/menu-approvals/approval-view";
 import type { ApprovalSnapshot } from "@/modules/menu-approvals/approval-snapshot";
 
+const INDIA = { currency: "INR", locale: "en-IN" } as const;
+
 const base: ApprovalSnapshot = {
   customerName: "Asha Rao",
   eventTypeName: "Wedding",
@@ -42,7 +44,7 @@ const rich: ApprovalSnapshot = {
 
 describe("buildApprovalView", () => {
   it("groups dishes by category and keeps add-ons out of the dish list", () => {
-    const view = buildApprovalView(rich);
+    const view = buildApprovalView(rich, INDIA);
     expect(view.meals).toHaveLength(1);
     expect(view.meals[0].groups.map((g) => [g.category, g.items.map((i) => i.name)])).toEqual([
       ["Main Course", ["Dal Makhani", "Paneer Butter Masala"]],
@@ -52,7 +54,7 @@ describe("buildApprovalView", () => {
   });
 
   it("describes the proposed menu and the event", () => {
-    const view = buildApprovalView(rich);
+    const view = buildApprovalView(rich, INDIA);
     expect(view.menu).toEqual({ name: "North Indian Menu", description: "A rich spread", image: "/menu.png", pricePerPlate: 400, extraMenus: [] });
     expect(view.dateText).toMatch(/^19 Sep(t)? 2026$/); // the month abbreviation depends on the ICU data
     expect(view.guests).toBe(99);
@@ -60,7 +62,7 @@ describe("buildApprovalView", () => {
   });
 
   it("lists extra dishes, live counters and included add-ons with their price labels", () => {
-    const view = buildApprovalView(rich);
+    const view = buildApprovalView(rich, INDIA);
     expect(view.addOns.map((a) => [a.name, a.kind, a.priceLabel])).toEqual([
       ["Chaat Counter", "LIVE_COUNTER", "₹2,000.00 flat"],
       ["Welcome Drink", "ADD_ON", "Included in package"],
@@ -69,13 +71,13 @@ describe("buildApprovalView", () => {
   });
 
   it("builds the price rows, spelling out menu x guests only when it adds up", () => {
-    const view = buildApprovalView(rich);
+    const view = buildApprovalView(rich, INDIA);
     expect(view.priceRows.map((r) => r.label)).toEqual(["North Indian Menu", "Extra Items", "Live Counters", "Discount & other charges"]);
     expect(view.priceRows[0]).toMatchObject({ detail: "₹400.00 × 99 adults", amount: 39600 });
     expect(view.total).toBe(44000);
 
     // Individual pricing: the typed meal price doesn't equal rate x guests, so no multiplication is shown.
-    const individual = buildApprovalView({ ...rich, breakdown: { ...rich.breakdown!, menuAmount: 30000 } });
+    const individual = buildApprovalView({ ...rich, breakdown: { ...rich.breakdown!, menuAmount: 30000 } }, INDIA);
     expect(individual.priceRows[0].detail).toBeUndefined();
   });
 
@@ -97,7 +99,7 @@ describe("buildApprovalView", () => {
         customCharges: [{ label: "Decoration", amount: 1200 }],
         discount: 3975,
       },
-    });
+    }, INDIA);
     expect(view.priceRows.map((r) => r.label)).toEqual(["North Indian Menu", "Extra Items", "Live Counters", "Children charges", "Transportation Cost", "Extra / Service Cost", "Decoration", "Discount"]);
     expect(view.priceRows.find((r) => r.label === "Children charges")).toMatchObject({ detail: "4 under 5 · 6 aged 5–10", amount: 1500 });
     expect(view.priceRows.find((r) => r.label === "Discount")).toMatchObject({ amount: 3975, negative: true });
@@ -108,7 +110,7 @@ describe("buildApprovalView", () => {
   });
 
   it("keeps whatever the charge lines do not explain as Other adjustments", () => {
-    const view = buildApprovalView({ ...rich, breakdown: { ...rich.breakdown!, adjustments: 250, transportation: 0, otherCharges: 0, customCharges: [], discount: 0 } });
+    const view = buildApprovalView({ ...rich, breakdown: { ...rich.breakdown!, adjustments: 250, transportation: 0, otherCharges: 0, customCharges: [], discount: 0 } }, INDIA);
     expect(view.priceRows.at(-1)).toMatchObject({ label: "Other adjustments", amount: 250 });
   });
 
@@ -117,24 +119,24 @@ describe("buildApprovalView", () => {
     const view = buildApprovalView({
       ...rich,
       meals: [meal, { ...meal, mealType: "LUNCH", menuName: "South Indian Menu", pricePerPlate: 350 }, { ...meal, mealType: "HITEA", menuName: "South Indian Menu", pricePerPlate: 350 }],
-    });
+    }, INDIA);
     expect(view.menus).toEqual([
       { name: "North Indian Menu", pricePerPlate: 400, image: "/menu.png" },
       { name: "South Indian Menu", pricePerPlate: 350, image: "/menu.png" },
     ]);
-    expect(buildApprovalView(rich).menus).toEqual([{ name: "North Indian Menu", pricePerPlate: 400, image: "/menu.png" }]);
+    expect(buildApprovalView(rich, INDIA).menus).toEqual([{ name: "North Indian Menu", pricePerPlate: 400, image: "/menu.png" }]);
   });
 
   it("two meals on one day each show their own dishes, and the multiplier covers the meals", () => {
     const meal = rich.meals[0];
-    const view = buildApprovalView({ ...rich, meals: [meal, { ...meal, mealType: "LUNCH" }], breakdown: { ...rich.breakdown!, menuAmount: 400 * 99 * 2 } });
+    const view = buildApprovalView({ ...rich, meals: [meal, { ...meal, mealType: "LUNCH" }], breakdown: { ...rich.breakdown!, menuAmount: 400 * 99 * 2 } }, INDIA);
     expect(view.meals.map((m) => m.label)).toEqual(["Dinner", "Lunch"]);
     expect(view.priceRows[0].detail).toBe("₹400.00 × 99 adults × 2 meals");
     expect(view.addOns).toHaveLength(3); // each add-on and extra is listed once
   });
 
   it("a Custom Menu has no menu price row", () => {
-    const view = buildApprovalView({ ...rich, isCustomMenu: true, meals: [{ ...rich.meals[0], menuName: null, pricePerPlate: null }] });
+    const view = buildApprovalView({ ...rich, isCustomMenu: true, meals: [{ ...rich.meals[0], menuName: null, pricePerPlate: null }] }, INDIA);
     expect(view.menu).toBeNull();
     expect(view.priceRows.map((r) => r.label)).not.toContain("North Indian Menu");
     expect(view.isCustomMenu).toBe(true);
@@ -146,7 +148,7 @@ describe("buildApprovalView", () => {
       meals: [{ date: "2026-09-19", mealType: "LUNCH", menuName: "Classic", items: [{ name: "Dal", quantity: 1, itemType: "MENU_ITEM" }, { name: "Raita", quantity: 1, itemType: "ADD_ON" }] }],
       selectedItems: [{ name: "Loose Dish", isExtra: true }],
     };
-    const view = buildApprovalView(old);
+    const view = buildApprovalView(old, INDIA);
     expect(view.meals[0].groups).toEqual([{ category: "Other dishes", items: [{ name: "Dal", isExtra: false }] }]);
     expect(view.priceRows).toEqual([]);
     expect(view.total).toBe(44000);
@@ -167,7 +169,7 @@ describe("buildApprovalView", () => {
     };
 
     it("prices each menu on its own line instead of naming only the first", () => {
-      const view = buildApprovalView(multi);
+      const view = buildApprovalView(multi, INDIA);
       expect(view.priceRows).toEqual([
         { label: "North Indian Menu", detail: "₹400.00 × 100 adults × 2 meals", amount: 80000 },
         { label: "South Indian Menu", detail: "₹300.00 × 100 adults", amount: 30000 },
@@ -182,7 +184,7 @@ describe("buildApprovalView", () => {
         child5To10Count: 20,
         meals: [{ ...meal("2026-10-31", "LUNCH", "North Indian Menu", 400), price: 1600 }, { ...meal("2026-10-31", "DINNER", "South Indian", 300), price: 300 }],
         breakdown: { ...multi.breakdown!, menuAmount: 65 * (1600 + 300) },
-      });
+      }, INDIA);
       expect(view.priceRows).toEqual([
         { label: "North Indian Menu", detail: "₹1,600.00 × 65 adults", amount: 104000 },
         { label: "South Indian", detail: "₹300.00 × 65 adults", amount: 19500 },
@@ -190,17 +192,26 @@ describe("buildApprovalView", () => {
     });
 
     it("shows one combined line when the per-menu amounts cannot be reproduced", () => {
-      const view = buildApprovalView({ ...multi, breakdown: { ...multi.breakdown!, menuAmount: 12345 } });
+      const view = buildApprovalView({ ...multi, breakdown: { ...multi.breakdown!, menuAmount: 12345 } }, INDIA);
       expect(view.priceRows).toEqual([{ label: "Menus", detail: "North Indian Menu · South Indian Menu", amount: 12345 }]);
     });
 
     it("lists every meal slot as an event, with its day number and menu", () => {
-      const view = buildApprovalView(multi);
+      const view = buildApprovalView(multi, INDIA);
       expect(view.events.map((e) => [e.key, e.dayNumber, e.mealLabel, e.menus.map((m) => m.name)])).toEqual([
         ["2026-09-19-LUNCH", 1, "Lunch", ["North Indian Menu"]],
         ["2026-09-19-DINNER", 1, "Dinner", ["South Indian Menu"]],
         ["2026-09-20-LUNCH", 2, "Lunch", ["North Indian Menu"]],
       ]);
     });
+  });
+});
+
+describe("a kitchen abroad (W4)", () => {
+  it("prints its own currency in every price label", () => {
+    const view = buildApprovalView(rich, { currency: "GBP", locale: "en-GB" });
+    expect(view.money).toEqual({ currency: "GBP", locale: "en-GB" });
+    expect(view.addOns.map((a) => a.priceLabel)).toContain("£2,000.00 flat");
+    expect(JSON.stringify(view)).not.toContain("₹");
   });
 });

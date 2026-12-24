@@ -9,7 +9,9 @@ import { TableCell } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { CatalogBrowser, type CatalogEntry, type CatalogFilterOption, type CatalogSortOption } from "@/components/catalog/catalog-browser";
-import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell, formatRupees } from "@/components/catalog/catalog-display";
+import { ActiveBadge, CATALOG_GRID_CLASSNAME, CatalogCardBody, CatalogCardMedia, CatalogNameCell } from "@/components/catalog/catalog-display";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor, type MoneyFormat } from "@/lib/money/format";
 import { AddAddOnDialog } from "./_components/add-addon-dialog";
 import { AddOnCardActions } from "./_components/addon-card-actions";
 import type { AddOnFormValues } from "./_components/addon-form";
@@ -36,9 +38,9 @@ function menusLabel(addOn: { appliesToAllMenus: boolean; menus: { menuId: string
   return names.length > 0 ? names.join(", ") : "No menus";
 }
 
-function formatPrice(price: number, priceType: "PER_PLATE" | "FIXED", included = false) {
+function formatPrice(money: MoneyFormat["money"], price: number, priceType: "PER_PLATE" | "FIXED", included = false) {
   if (included) return "Included";
-  const amount = formatRupees(price);
+  const amount = money(price, "exact");
   return priceType === "PER_PLATE" ? `${amount} / plate` : `${amount} flat`;
 }
 
@@ -46,6 +48,7 @@ export default async function AddOnsPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ menus: ["view"] }, organizationId);
   const [addOns, menus, showPrices] = await Promise.all([listAddOns(organizationId), listMenus(organizationId), canSee("menuPrices", organizationId)]);
+  const { money } = formatFor(await getKitchenMoney(organizationId));
   const availableMenus = menus.map((m) => ({ id: m.id, name: m.name }));
   const menuNames = new Map(availableMenus.map((m) => [m.id, m.name]));
 
@@ -97,7 +100,7 @@ export default async function AddOnsPage() {
                 </div>
               ) : (
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-base font-semibold">{formatPrice(Number(addOn.price), addOn.priceType)}</span>
+                  <span className="text-base font-semibold">{formatPrice(money, Number(addOn.price), addOn.priceType)}</span>
                   <span className="truncate text-xs text-muted-foreground" title={menusLabel(addOn, menuNames)}>
                     {menusLabel(addOn, menuNames)}
                   </span>
@@ -116,7 +119,7 @@ export default async function AddOnsPage() {
           <TableCell className="px-3 py-3">
             <AddOnTypeBadge type={addOn.type} />
           </TableCell>
-          {showPrices && <TableCell className="px-3 py-3 text-sm font-semibold">{formatPrice(Number(addOn.price), addOn.priceType, addOn.includedInPackage)}</TableCell>}
+          {showPrices && <TableCell className="px-3 py-3 text-sm font-semibold">{formatPrice(money, Number(addOn.price), addOn.priceType, addOn.includedInPackage)}</TableCell>}
           <TableCell className="max-w-64 px-3 py-3 text-sm text-muted-foreground">{menusLabel(addOn, menuNames)}</TableCell>
           <TableCell className="px-3 py-3">
             <ActiveBadge active={addOn.isActive} />

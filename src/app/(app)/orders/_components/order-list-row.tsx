@@ -8,7 +8,9 @@ import { approvalColumnStatus } from "@/modules/orders/approval-list";
 import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
-import { formatAmountExact, formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown } from "@/modules/orders/order-card";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
+import { formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown } from "@/modules/orders/order-card";
 import { ORDER_KIND_ICON, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_TEXT, usePaymentText } from "./order-display";
 
 type OrderListItem = Awaited<ReturnType<typeof listOrders>>[number];
@@ -24,13 +26,14 @@ const INLINE_START_ICON = { "data-icon": "inline-start" } as LucideProps;
  * so the two views can't disagree. The row click itself is CatalogBrowser's;
  * the customer name is also a real link so the row is keyboard-reachable.
  */
-export function OrderListCells({ order, now, timeZone, showMoney = true, showPayment = true }: { order: OrderListItem; now: Date; timeZone?: string; showMoney?: boolean; showPayment?: boolean }) {
+export function OrderListCells({ order, now, timeZone, showMoney = true, showPayment = true, km }: { order: OrderListItem; now: Date; timeZone?: string; showMoney?: boolean; showPayment?: boolean; km: KitchenMoney }) {
+  const { money } = formatFor(km);
   const tOrder = useTranslations("orderStatus");
   const tMenu = useTranslations("menuApprovalStatus");
   const tKind = useTranslations("orderKind");
   const t = useTranslations("orders.card");
   const locale = useLocale() as Locale;
-  const { label: paymentLabel } = usePaymentText();
+  const { label: paymentLabel } = usePaymentText(money);
   const StatusIcon = STATUS_ICON[order.status];
   const OrderKindIcon = ORDER_KIND_ICON[order.orderKind];
   const total = Number(order.total);
@@ -92,7 +95,7 @@ export function OrderListCells({ order, now, timeZone, showMoney = true, showPay
       {showMoney && (
         <TableCell className="px-3 py-3">
           <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold whitespace-nowrap">{formatAmountExact(total)}</span>
+            <span className="text-sm font-semibold whitespace-nowrap">{money(total)}</span>
             {showPayment && <span className={`text-xs font-medium ${TONE_TEXT[payment.tone]}`}>{paymentLabel(payment)}</span>}
           </div>
         </TableCell>

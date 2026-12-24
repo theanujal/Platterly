@@ -19,6 +19,7 @@ import { getCustomerPaymentView, orderBalance } from "@/modules/payments/payment
 import { advanceAmount } from "@/modules/payments/payment-math";
 import { getPaymentSettingsView } from "@/modules/payments/payment-settings";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { instant } from "@/lib/time/timezone";
 
 // The tab names the order ("Order ORD-0002 – Kitchen name") so the customer can find it again; an order created before numbering keeps the generic title.
@@ -56,6 +57,7 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   }
 
   // What is owed and how the customer can pay: the pop-up after the venue details, and the Payment card once confirmed.
+  const km = await getKitchenMoney(link.organizationId);
   const [paymentSettings, money, paymentView, tokenRow, timeZone] = await Promise.all([
     getPaymentSettingsView(link.organizationId),
     link.orderId ? orderBalance(link.organizationId, link.orderId) : Promise.resolve(null),
@@ -68,10 +70,10 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   const owes = money !== null && money.balance > 0;
   const canPay = owes && paymentSettings.customersCanPay;
   const advance = money ? advanceAmount(money.total, money.paid, paymentSettings.advancePercent) : 0;
-  const venuePayment: VenuePayment | null = canPay && money ? { advance, balance: money.balance, advancePercent: paymentSettings.advancePercent, orderNumber: money.orderNumber } : null;
+  const venuePayment: VenuePayment | null = canPay && money ? { advance, balance: money.balance, advancePercent: paymentSettings.advancePercent, orderNumber: money.orderNumber, money: km } : null;
 
   const orderNumber = money?.orderNumber ?? null;
-  const view = buildApprovalView(link.snapshot);
+  const view = buildApprovalView(link.snapshot, km);
   const brand = { name: link.organizationName, logo: link.organizationLogo };
 
   if (link.stage === "REVIEW") {
@@ -108,9 +110,9 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
         </div>
         <div className="order-1 flex flex-col gap-4 lg:order-2">
           {paymentView && (paymentView.payments.length > 0 || paymentView.balance > 0) && (
-            <PaymentStatusCard view={paymentView} kitchenName={link.organizationName} orderNumber={orderNumber} token={token} pay={venuePayment} contact={link.organizationContact} timeZone={timeZone} />
+            <PaymentStatusCard view={paymentView} kitchenName={link.organizationName} orderNumber={orderNumber} token={token} pay={venuePayment} contact={link.organizationContact} timeZone={timeZone} money={km} />
           )}
-          <PriceSummary rows={view.priceRows} total={view.total} />
+          <PriceSummary money={km} rows={view.priceRows} total={view.total} />
           <VenueSummaryCard view={view} venue={link.venue} perEvent={link.venuePerEvent ? link.eventVenues : null} />
         </div>
       </div>

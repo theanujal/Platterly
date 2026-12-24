@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission, hasPermission, sensitiveAccess } from "@/lib/auth/require-session";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { listOrders } from "@/modules/orders/order";
 import { parseApprovalFilter, parseOrdersView } from "@/modules/orders/approval-list";
 import { listEventTypes } from "@/modules/events/event-type";
@@ -41,6 +42,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const { status, orderKind, eventType, approval, view, from, to } = await searchParams;
   const range = parseOptionalRange(from, to);
   const timeZone = await getTenantTimeZone(organizationId);
+  const km = await getKitchenMoney(organizationId);
   const [t, tNav, tRange] = await Promise.all([getTranslations("orders.list"), getTranslations("shell.nav"), getTranslations("common.dateRange")]);
   const ordersView = parseOrdersView(view);
   const approvalFilter = parseApprovalFilter(approval);
@@ -89,8 +91,8 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
         newest: order.createdAt.getTime(),
         eventDate: order.eventStartDate.getTime(),
       },
-      card: <OrderCard key={`card-${order.id}`} order={order} now={now} timeZone={timeZone} canEdit={canEdit} canDelete={canDelete} showMoney={showMoney} showPayment={showPayment} />,
-      listRow: <OrderListCells key={`row-${order.id}`} order={order} now={now} timeZone={timeZone} showMoney={showMoney} showPayment={showPayment} />,
+      card: <OrderCard key={`card-${order.id}`} order={order} now={now} timeZone={timeZone} canEdit={canEdit} canDelete={canDelete} showMoney={showMoney} showPayment={showPayment} km={km} />,
+      listRow: <OrderListCells key={`row-${order.id}`} order={order} now={now} timeZone={timeZone} showMoney={showMoney} showPayment={showPayment} km={km} />,
     };
   });
 

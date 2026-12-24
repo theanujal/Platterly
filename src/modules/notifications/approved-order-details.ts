@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { canonicalUrl } from "@/lib/seo/canonical";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { enableShare } from "@/modules/orders/order-share";
 import { buildApprovalView, formatApprovalDay } from "@/modules/menu-approvals/approval-view";
 import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "@/modules/menu-approvals/approval-snapshot";
@@ -77,7 +78,7 @@ export async function approvedOrderEmailDetails(organizationId: string, orderId:
   if (!selection) return null;
   const version = await prisma.menuVersion.findUnique({ where: { menuSelectionId_versionNumber: { menuSelectionId: selection.id, versionNumber: selection.currentVersion } }, select: { id: true, snapshot: true } });
   if (!version?.snapshot) return null;
-  const view = buildApprovalView(version.snapshot as unknown as ApprovalSnapshot);
+  const view = buildApprovalView(version.snapshot as unknown as ApprovalSnapshot, await getKitchenMoney(organizationId));
 
   const statusToken = await prisma.secureAccessToken.findFirst({ where: { organizationId, resourceType: "MENU_APPROVAL", resourceId: version.id, revokedAt: null }, orderBy: { createdAt: "desc" }, select: { token: true } });
   const shareUrl = await enableShare(organizationId, orderId);

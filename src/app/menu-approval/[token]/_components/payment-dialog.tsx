@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { inr } from "@/modules/invoices/invoice-format";
+import { formatFor } from "@/lib/money/format";
+import type { KitchenMoney } from "@platterly/contract/money";
 import type { PayView } from "@/app/pay/[token]/pay-view";
 import { PayClient } from "@/app/pay/[token]/_components/pay-client";
 import { PaymentChoice, type PaymentMode } from "./payment-box";
@@ -22,7 +23,9 @@ export function PaymentDialog({
   advancePercent,
   orderNumber,
   mode = "advance",
+  money: km,
 }: {
+  money: KitchenMoney;
   open: boolean;
   /** Not now, or paid: go on to the confirmation. */
   onDone: () => void;
@@ -37,6 +40,7 @@ export function PaymentDialog({
   const [pay, setPay] = useState<PayView | null>(null);
   // Razorpay's checkout window is outside this pop-up: while it is open the pop-up must not trap focus or it cannot be typed into.
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const { money } = formatFor(km);
 
   return (
     // Controlled and never closed from inside the primitive: clicking outside and Esc ask it to close, and are ignored.
@@ -46,10 +50,10 @@ export function PaymentDialog({
           <DialogTitle>{mode === "balance" ? "Pay the balance" : "Secure your date"}</DialogTitle>
           <DialogDescription>
             {pay
-              ? `Paying for ${orderNumber ? `order ${orderNumber}` : "your order"}. Balance due: ${inr(balance)}.`
+              ? `Paying for ${orderNumber ? `order ${orderNumber}` : "your order"}. Balance due: ${money(balance)}.`
               : mode === "balance"
-                ? `Pay what is left of your order in full, or any amount you like. Balance due: ${inr(balance)}${orderNumber ? ` · Order ${orderNumber}` : ""}.`
-                : `Your venue details are in. Pay the advance now, or any amount you like. Balance due: ${inr(balance)}${orderNumber ? ` · Order ${orderNumber}` : ""}.`}
+                ? `Pay what is left of your order in full, or any amount you like. Balance due: ${money(balance)}${orderNumber ? ` · Order ${orderNumber}` : ""}.`
+                : `Your venue details are in. Pay the advance now, or any amount you like. Balance due: ${money(balance)}${orderNumber ? ` · Order ${orderNumber}` : ""}.`}
           </DialogDescription>
         </DialogHeader>
         {pay ? (
@@ -58,7 +62,7 @@ export function PaymentDialog({
             embedded={{ onChangeAmount: () => setPay(null), onFinished: onDone, onNotNow: onDone, onCheckoutChange: setCheckoutOpen }}
           />
         ) : (
-          <PaymentChoice token={token} advance={advance} balance={balance} advancePercent={advancePercent} mode={mode} onPay={setPay} onNotNow={onDone} />
+          <PaymentChoice money={km} token={token} advance={advance} balance={balance} advancePercent={advancePercent} mode={mode} onPay={setPay} onNotNow={onDone} />
         )}
       </DialogContent>
     </Dialog>

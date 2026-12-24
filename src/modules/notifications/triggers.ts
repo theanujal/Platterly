@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { notify } from "@/lib/notifications/notify";
-import { formatInr } from "@/lib/format-currency";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
+import { formatFor } from "@/lib/money/format";
 import { orderBalance } from "@/modules/payments/payment";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { unsubscribeUrl } from "@/lib/notifications/unsubscribe";
@@ -313,15 +314,16 @@ export function onQuotationResponded(organizationId: string, quotationId: string
 export function onPaymentActivity(organizationId: string, orderId: string, amount: number, kind: "received" | "upi_claimed") {
   return safely("onPaymentActivity", async () => {
     const c = await loadOrderContext(organizationId, orderId);
+    const { money } = formatFor(await getKitchenMoney(organizationId));
     await notifyTeam({
       organizationId,
       event: kind === "received" ? "payment.received" : "payment.upi_claimed",
       requires: "paymentDetails",
       email: true,
-      text: notificationText(kind === "received" ? "paymentReceived" : "paymentUpiClaimed", { customerName: c.customerName, orderNumber: c.orderNumber, amount: formatInr(amount) }),
+      text: notificationText(kind === "received" ? "paymentReceived" : "paymentUpiClaimed", { customerName: c.customerName, orderNumber: c.orderNumber, amount: money(amount) }),
       payload: emailPayload(c, { amount }),
     });
-    if (kind === "received") await notifyKitchenWhatsApp(organizationId, "payment.received", [c.customerName, formatInr(amount), c.orderNumber]);
+    if (kind === "received") await notifyKitchenWhatsApp(organizationId, "payment.received", [c.customerName, money(amount), c.orderNumber]);
   });
 }
 
@@ -329,11 +331,12 @@ export function onPaymentActivity(organizationId: string, orderId: string, amoun
 export function onOrderOverpaid(organizationId: string, orderId: string, paid: number, total: number) {
   return safely("onOrderOverpaid", async () => {
     const c = await loadOrderContext(organizationId, orderId);
+    const { money } = formatFor(await getKitchenMoney(organizationId));
     await notifyTeam({
       organizationId,
       event: "payment.overpaid",
       requires: "paymentDetails",
-      text: notificationText("paymentOverpaid", { customerName: c.customerName, orderNumber: c.orderNumber, paid: formatInr(paid), total: formatInr(total) }),
+      text: notificationText("paymentOverpaid", { customerName: c.customerName, orderNumber: c.orderNumber, paid: money(paid), total: money(total) }),
       payload: emailPayload(c, { paid, total }),
     });
   });
@@ -546,7 +549,7 @@ async function sendKitchenWhatsAppDigests(now: Date, zoneOf: (id: string) => Pro
     const key = `${organizationId}:overdue:${dayKey}`;
     if (await alreadySent(organizationId, "payment.overdue_digest", key)) continue;
     await safely("overdue digest", async () => {
-      await notifyKitchenWhatsApp(organizationId, "payment.overdue_digest", [count, formatInr(balance)], key);
+      await notifyKitchenWhatsApp(organizationId, "payment.overdue_digest", [count, formatFor(await getKitchenMoney(organizationId)).money(balance)], key);
       sent += 1;
     });
   }
@@ -684,7 +687,7 @@ export async function runDueNotifications(now: Date = new Date()): Promise<DueRu
           roles: ["owner", "manager", "accounts"],
           requires: "paymentDetails",
           event: "payment.overdue_team",
-          text: notificationText("paymentOverdue", { customerName: c.customerName, orderNumber: c.orderNumber, balance: formatInr(c.balance) }),
+          text: notificationText("paymentOverdue", { customerName: c.customerName, orderNumber: c.orderNumber, balance: formatFor(await getKitchenMoney(organizationId)).money(c.balance) }),
           payload: emailPayload(c, { dedupeKey: teamKey }),
         });
       }

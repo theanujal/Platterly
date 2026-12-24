@@ -8,6 +8,7 @@ import { buildQuotationSnapshot } from "@/modules/quotations/quotation-snapshot"
 import { QuotationReview } from "./_components/quotation-review";
 import type { QuotationStatus } from "@/generated/prisma/enums";
 import { dateOnly } from "@/lib/time/timezone";
+import { currencyOf, moneyFor } from "@platterly/contract/money";
 
 export const metadata: Metadata = {
   title: "Quotation — Caterly",
@@ -93,7 +94,8 @@ export default async function PublicQuotationPage({ params }: { params: Promise<
   }
 
   const isExpiredByDate = isQuotationPastValidity(quotation.validUntil);
-  const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation));
+  // A saved document prints in its own currency.
+  const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation), moneyFor(currencyOf(quotation.currency)));
   const validUntil = quotation.validUntil ? dateOnly(quotation.validUntil, "en-IN") : null;
   const statusMessage =
     quotation.status === "ACCEPTED"

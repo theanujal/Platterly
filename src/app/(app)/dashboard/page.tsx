@@ -9,6 +9,7 @@ import { isProfileComplete } from "@/modules/tenants/tenant";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { getDashboardSnapshot, redactDashboardSnapshot } from "./_data";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { dayKeyInZone, describeRange, MAX_RANGE_DAYS, parseDashboardRange } from "@/lib/time/date-range";
 import { OnboardingNudgeBanner } from "./_components/onboarding-nudge-banner";
 import { CustomLinkDialog } from "./_components/custom-link-dialog";
@@ -46,6 +47,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const rangeError = rangeErrorCode ? tRange(`error.${rangeErrorCode}`, { max: MAX_RANGE_DAYS }) : null;
   // Revenue, totals and what is owed are sensitive data, separate from seeing the dashboard (AJ, 2026-10-17): they are removed here, on the server, for a role without them.
   const prices = await sensitiveAccess(organizationId);
+  const km = await getKitchenMoney(organizationId);
   const snapshot = redactDashboardSnapshot(await getDashboardSnapshot(organizationId, locationId, range), prices);
   // Only the person who can actually save a slug change should see the
   // popup nudging them to (AJ, 2026-09-19) — it was showing to every role,
@@ -111,6 +113,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         pendingRevenueOrders={snapshot.outstandingOrdersCount}
         openQuotations={snapshot.openQuotations}
         quotationsAwaiting={snapshot.quotationsAwaitingResponse}
+        km={km}
       />
 
       {canViewOrders && (
@@ -149,6 +152,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             showMoney={canSeeMoney}
             showOrders={canViewOrders}
             showQuotations={canViewQuotations}
+            km={km}
           />
         </div>
       )}

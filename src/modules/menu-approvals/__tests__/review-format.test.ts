@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import en from "../../../../packages/messages/en.json";
-import { BANNER_CLASS, EDITABLE_STATUSES, WITH_CUSTOMER, formatCurrency, formatDateTime, stageBanner } from "@/modules/menu-approvals/_components/review/approval-format";
+import { BANNER_CLASS, EDITABLE_STATUSES, WITH_CUSTOMER, formatDateTime, stageBanner } from "@/modules/menu-approvals/_components/review/approval-format";
 import { EDITABLE_STATUSES as SERVER_EDITABLE_STATUSES } from "@/modules/menu-approvals/menu-approval";
 import { MENU_SELECTION_STATUS_ORDER } from "@/modules/orders/order-status";
 
@@ -30,12 +30,6 @@ describe("status groups", () => {
 });
 
 describe("formatting", () => {
-  it("writes rupees with Indian grouping and two decimals", () => {
-    expect(formatCurrency(0)).toBe("₹0.00");
-    expect(formatCurrency(40000)).toBe("₹40,000.00");
-    expect(formatCurrency(1234567.5)).toBe("₹12,34,567.50");
-  });
-
   it("writes a date and time in the en-IN style, from a Date", () => {
     const text = formatDateTime(new Date("2026-10-01T09:30:00Z"), "en");
     expect(text).toMatch(/^1 Oct 2026, \d{1,2}:\d{2}\s?(am|pm)$/i);

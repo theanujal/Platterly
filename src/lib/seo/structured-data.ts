@@ -18,6 +18,8 @@ export interface RestaurantJsonLdInput {
     addressCountry?: string | null;
   };
   menuItems?: { name: string; description?: string | null; price?: number }[];
+  /** The kitchen's currency (W4); INR when not given. */
+  currency?: string;
 }
 
 /** The JSON for a `<script type="application/ld+json">`. A kitchen's own text is in it, so `<` is escaped: `</script>` in a name can't end the tag and run code. */
@@ -49,7 +51,7 @@ export function buildRestaurantJsonLd(input: RestaurantJsonLdInput): Record<stri
               name: item.name,
               ...(item.description ? { description: item.description } : {}),
               ...(item.price !== undefined
-                ? { offers: { "@type": "Offer", price: item.price, priceCurrency: "INR" } }
+                ? { offers: { "@type": "Offer", price: item.price, priceCurrency: input.currency ?? "INR" } }
                 : {}),
             })),
           },

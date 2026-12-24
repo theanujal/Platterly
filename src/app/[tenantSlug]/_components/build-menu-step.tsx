@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import { StepFooter } from "@/components/public/step-footer";
 import { Button } from "@/components/ui/button";
-import { formatInr } from "@/lib/format-currency";
+import { useMoney } from "@/lib/money/use-money";
 import type { StorefrontMenu, StorefrontMenuSection } from "@/modules/menus/menu";
 import type { DraftQuote, MenuChoice } from "@/modules/menu-approvals/storefront-draft";
 import type { MealType } from "@/generated/prisma/enums";
@@ -81,6 +81,7 @@ function scrollToRef(element: HTMLElement | null) {
  */
 export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, customSections, addOns, guests, days, event, editDetails, initial, openExtras = false }: BuildMenuStepProps) {
   const router = useRouter();
+  const { money } = useMoney();
   const [choice, setChoice] = useState<MenuChoice | null>(initial.choice);
   const [listOpen, setListOpen] = useState(initial.choice === null);
   // The dishes card folds away once complete; the customer can reopen it. Reopening never survives dropping below complete.
@@ -186,7 +187,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
     }
   }
 
-  const total = hasMenu && quote ? formatInr(quote.total) : "—";
+  const total = hasMenu && quote ? money(quote.total) : "—";
   const totalLabel = isCustomMenu ? "Estimated total (excl. menu price)" : "Estimated Total";
   const dishesLine = `${itemIds.length} dish${itemIds.length === 1 ? "" : "es"} selected${split.extraIds.length > 0 ? ` (${split.extraIds.length} extra)` : ""}`;
   const addOnsLine = `${addOnIds.length} add-on${addOnIds.length === 1 ? "" : "s"} selected`;
@@ -269,7 +270,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
                 <div className="flex flex-col">
                   <h3 className="text-base font-semibold">Enhance your event</h3>
                   <p className="text-sm text-muted-foreground">
-                    {addOnIds.length > 0 ? `${addOnsLine} · ${formatInr(extrasTotal)}` : "Optional live counters, add-ons and setup style. Tap Continue to see them, or open them now."}
+                    {addOnIds.length > 0 ? `${addOnsLine} · ${money(extrasTotal)}` : "Optional live counters, add-ons and setup style. Tap Continue to see them, or open them now."}
                   </p>
                 </div>
               </div>
@@ -319,7 +320,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
               {hasMenu ? (
                 <p>
                   {isCustomMenu ? "Custom Menu" : pickedMenu?.name}
-                  {!isCustomMenu && pickedMenu && <span className="text-muted-foreground"> · {formatInr(pickedMenu.pricePerPlate)} / plate</span>}
+                  {!isCustomMenu && pickedMenu && <span className="text-muted-foreground"> · {money(pickedMenu.pricePerPlate)} / plate</span>}
                 </p>
               ) : (
                 <p className="text-muted-foreground">Not chosen yet</p>
@@ -336,7 +337,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
               )}
               {split.extraIds.length > 0 && quote && quote.extras.length > 0 && (
                 <p className="font-medium" data-testid="extras-summary">
-                  Extras: {formatInr(quote.extras.reduce((sum, extra) => sum + extra.amount, 0))}
+                  Extras: {money(quote.extras.reduce((sum, extra) => sum + extra.amount, 0))}
                 </p>
               )}
               <h4 className="mt-3 text-sm font-semibold">Add-ons &amp; Live Counters</h4>
