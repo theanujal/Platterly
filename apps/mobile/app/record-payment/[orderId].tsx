@@ -55,7 +55,7 @@ function Form({ order }: { order: OrderDetail }) {
   });
   return (
     <Card title={[order.orderNumber, order.customer.name].filter(Boolean).join(" · ")}>
-      <Text style={styles.strong}>{t("balanceNow", { amount: format.number(balance, { style: "currency", currency: "INR", maximumFractionDigits: 2 }) })}</Text>
+      <Text style={styles.strong}>{t("balanceNow", { amount: format.money(balance) })}</Text>
       <Text style={styles.label} nativeID="amount-label">
         {t("amount")}
       </Text>

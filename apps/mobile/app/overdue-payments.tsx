@@ -27,7 +27,7 @@ export default function OverduePaymentsScreen() {
 function Overdue({ row, can }: { row: OverdueRow; can: OverdueList["can"] }) {
   const t = useTranslations("mobile.payments");
   const format = useFormatter();
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+  const money = (n: number) => format.money(n, 0);
   // Event dates are calendar days stored as UTC midnight.
   const ended = format.dateTime(new Date(row.eventEndDate), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   return (
@@ -43,15 +43,15 @@ function Overdue({ row, can }: { row: OverdueRow; can: OverdueList["can"] }) {
       <Text style={styles.detail}>{[ended, row.eventTypeName, row.venue].filter(Boolean).join(" · ")}</Text>
       <View style={styles.row}>
         <Text style={styles.label}>{t("total")}</Text>
-        <Text style={styles.strong}>{inr(row.total)}</Text>
+        <Text style={styles.strong}>{money(row.total)}</Text>
       </View>
       <View style={styles.row}>
         <Text style={styles.label}>{t("paid")}</Text>
-        <Text style={styles.strong}>{inr(row.paid)}</Text>
+        <Text style={styles.strong}>{money(row.paid)}</Text>
       </View>
       <View style={styles.row}>
         <Text style={styles.label}>{t("balanceDue")}</Text>
-        <Text style={[styles.title, { color: "#dc2626" }]}>{inr(row.balance)}</Text>
+        <Text style={[styles.title, { color: "#dc2626" }]}>{money(row.balance)}</Text>
       </View>
       {can.record ? <Button label={t("record")} onPress={() => router.push(`/record-payment/${row.id}`)} /> : null}
       {can.openOrders ? <Button label={t("openOrder")} onPress={() => router.push(`/orders/${row.id}`)} secondary /> : null}

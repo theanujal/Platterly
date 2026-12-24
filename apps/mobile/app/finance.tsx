@@ -72,7 +72,7 @@ export default function FinanceScreen() {
 
 function Profitability({ data }: { data: ProfitabilityList }) {
   const t = useTranslations("mobile.finance");
-  const { inr, percent, day } = useMoney();
+  const { money, percent, day } = useMoney();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<(typeof SORTS)[number]>("newest");
   const { totals, range } = data;
@@ -88,9 +88,9 @@ function Profitability({ data }: { data: ProfitabilityList }) {
       <Text style={styles.detail}>{ranged && range.from && range.to ? t("rangeOrders", { from: day(range.from), to: day(range.to), count: data.orders.length }) : t("allOrders", { count: data.orders.length })}</Text>
       <Tiles
         tiles={[
-          { label: t("revenueTotal"), value: inr(totals.revenue) },
-          { label: t("costTotal"), value: inr(totals.cost) },
-          { label: totals.profit < 0 ? t("loss") : t("profit"), value: inr(totals.profit), color: totals.profit < 0 ? RED : GREEN },
+          { label: t("revenueTotal"), value: money(totals.revenue) },
+          { label: t("costTotal"), value: money(totals.cost) },
+          { label: totals.profit < 0 ? t("loss") : t("profit"), value: money(totals.profit), color: totals.profit < 0 ? RED : GREEN },
           { label: t("margin"), value: percent(totals.marginPercent) },
         ]}
       />
@@ -106,7 +106,7 @@ function Profitability({ data }: { data: ProfitabilityList }) {
 
 function ProfitCard({ row, open }: { row: ProfitRow; open: boolean }) {
   const t = useTranslations("mobile.finance");
-  const { inr, percent, day } = useMoney();
+  const { money, percent, day } = useMoney();
   const body = (
     <Card>
       <View style={styles.row}>
@@ -116,12 +116,12 @@ function ProfitCard({ row, open }: { row: ProfitRow; open: boolean }) {
       <Text style={styles.strong}>{row.customerName}</Text>
       <Text style={styles.detail}>{[day(row.eventDate), row.eventTypeName].filter(Boolean).join(" · ")}</Text>
       {row.venue ? <Text style={styles.detail}>{row.venue}</Text> : null}
-      <Figure label={t("revenue")} value={inr(row.revenue)} />
-      <Figure label={t("cost")} value={inr(row.totalCost)} />
+      <Figure label={t("revenue")} value={money(row.revenue)} />
+      <Figure label={t("cost")} value={money(row.totalCost)} />
       <Figure label={t("foodCost")} value={percent(row.foodCostPercent)} />
       <View style={styles.row}>
         <Text style={[styles.strong, { color: row.profit < 0 ? RED : GREEN }]}>
-          {row.profit < 0 ? t("loss") : t("profit")}: {inr(row.profit)}
+          {row.profit < 0 ? t("loss") : t("profit")}: {money(row.profit)}
         </Text>
         <Text style={styles.strong}>{t("marginValue", { margin: percent(row.marginPercent) })}</Text>
       </View>
@@ -138,7 +138,7 @@ function ProfitCard({ row, open }: { row: ProfitRow; open: boolean }) {
 
 function Expenses({ data }: { data: ExpenseList }) {
   const t = useTranslations("mobile.finance");
-  const { inr } = useMoney();
+  const { money } = useMoney();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("ALL");
   const labels = useServerLabels();
@@ -148,9 +148,9 @@ function Expenses({ data }: { data: ExpenseList }) {
       <Text style={styles.detail}>{t("onWeb")}</Text>
       <Tiles
         tiles={[
-          { label: t("orderExpenses"), value: inr(data.totals.order) },
-          { label: t("companyExpenses"), value: inr(data.totals.company) },
-          { label: t("allExpenses"), value: inr(data.totals.all) },
+          { label: t("orderExpenses"), value: money(data.totals.order) },
+          { label: t("companyExpenses"), value: money(data.totals.company) },
+          { label: t("allExpenses"), value: money(data.totals.all) },
         ]}
       />
       <Chips label={t("kind")} options={KINDS.map((id) => ({ id, label: t(`kinds.${id}`) }))} value={kind} onChange={(v) => setKind(v as typeof kind)} />

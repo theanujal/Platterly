@@ -89,12 +89,12 @@ function Today({ today }: { today: NonNullable<Dashboard["today"]> }) {
 function Money({ money }: { money: NonNullable<Dashboard["money"]> }) {
   const t = useTranslations("mobile.dashboard");
   const format = useFormatter();
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+  const cash = (n: number) => format.money(n, 0);
   return (
     <Card title={t("money")}>
-      <Line label={t("outstanding")} value={inr(money.outstanding)} />
+      <Line label={t("outstanding")} value={cash(money.outstanding)} />
       <Text style={styles.label}>{t("outstandingOrders", { count: money.outstandingOrders })}</Text>
-      <Line label={t("overdue")} value={inr(money.overdue.amount)} />
+      <Line label={t("overdue")} value={cash(money.overdue.amount)} />
       <Text style={styles.label}>{t("overdueOrders", { count: money.overdue.count })}</Text>
       {money.overdue.count > 0 ? <Button label={t("seeOverdue")} onPress={() => router.push("/overdue-payments")} secondary /> : null}
     </Card>

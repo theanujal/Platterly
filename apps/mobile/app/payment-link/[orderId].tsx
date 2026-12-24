@@ -12,8 +12,8 @@ import type { OrderDetail, PaymentLink } from "@/lib/types";
 type Kind = "ADVANCE" | "BALANCE" | "CUSTOM";
 
 /** The text sent to the customer stays English whatever the staff member's app language, like the customer emails (Sharath, 2026-12-02). */
-const shareMessage = (amount: number, order: string, url: string) =>
-  `Please pay ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount)} for your order ${order}: ${url}`;
+const shareMessage = (amount: string, order: string, url: string) =>
+  `Please pay ${amount} for your order ${order}: ${url}`;
 
 /**
  * Make a payment link (web: the Create Payment Link dialog) and show it as a QR for the customer to scan off this phone, or share it (WhatsApp, …)
@@ -39,7 +39,7 @@ function LinkForm({ order }: { order: OrderDetail }) {
   const common = useTranslations("mobile.common");
   const format = useFormatter();
   const { api } = useAuth();
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+  const money = (n: number) => format.money(n);
   const [kind, setKind] = useState<Kind>("ADVANCE");
   const [custom, setCustom] = useState("");
   const create = useMutation({
@@ -51,12 +51,12 @@ function LinkForm({ order }: { order: OrderDetail }) {
     const link = create.data;
     return (
       <Card title={title}>
-        <Text style={styles.strong}>{t("scan", { amount: inr(link.amount) })}</Text>
+        <Text style={styles.strong}>{t("scan", { amount: money(link.amount) })}</Text>
         <Image source={{ uri: link.qr }} accessibilityLabel={t("linkTitle")} style={{ width: 260, height: 260, alignSelf: "center" }} testID="payment-qr" />
         <Text selectable style={[styles.detail, { fontFamily: "monospace", fontSize: 13 }]} testID="payment-link-url">
           {link.url}
         </Text>
-        <Button label={t("share")} onPress={() => void Share.share({ message: shareMessage(link.amount, order.orderNumber ?? "", link.url) }).catch(() => undefined)} />
+        <Button label={t("share")} onPress={() => void Share.share({ message: shareMessage(money(link.amount), order.orderNumber ?? "", link.url) }).catch(() => undefined)} />
         <Button label={t("another")} onPress={() => create.reset()} secondary />
       </Card>
     );
@@ -70,7 +70,7 @@ function LinkForm({ order }: { order: OrderDetail }) {
         onChange={setKind}
         options={[
           { value: "ADVANCE", label: t("advance"), hint: t("advanceHint") },
-          { value: "BALANCE", label: t("balance"), hint: t("balanceHint", { amount: inr(order.money?.balance ?? 0) }) },
+          { value: "BALANCE", label: t("balance"), hint: t("balanceHint", { amount: money(order.money?.balance ?? 0) }) },
           { value: "CUSTOM", label: t("custom"), hint: t("customHint") },
         ]}
       />

@@ -121,28 +121,28 @@ function useWhole() {
 function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
   const labels = useServerLabels();
-  const { inr, percent } = useMoney();
+  const { money, percent } = useMoney();
   const { whole } = useWhole();
   return (
     <>
       <Tiles
         tiles={[
-          { label: t("revenue"), value: inr(data.revenue) },
+          { label: t("revenue"), value: money(data.revenue) },
           { label: t("sales.orders"), value: whole(data.orders), hint: t("cancelledOut") },
-          { label: t("sales.aov"), value: data.averageOrderValue === null ? "—" : inr(data.averageOrderValue) },
-          { label: t("sales.confirmed"), value: inr(data.confirmedOrderValue), hint: t("sales.confirmedHint", { count: whole(data.confirmedOrders) }) },
+          { label: t("sales.aov"), value: data.averageOrderValue === null ? "—" : money(data.averageOrderValue) },
+          { label: t("sales.confirmed"), value: money(data.confirmedOrderValue), hint: t("sales.confirmedHint", { count: whole(data.confirmedOrders) }) },
           ...(byLocation
             ? []
             : [
                 { label: t("sales.enquiries"), value: whole(data.enquiries), hint: t("sales.enquiriesHint") },
                 { label: t("sales.conversion"), value: percent(data.conversionRate), hint: t("sales.conversionHint", { converted: whole(data.converted), enquiries: whole(data.enquiries) }) },
-                { label: t("sales.quotations"), value: inr(data.quotationValue), hint: t("sales.quotationsHint", { count: whole(data.quotationsSent) }) },
-                { label: t("sales.accepted"), value: inr(data.acceptedQuotationValue) },
+                { label: t("sales.quotations"), value: money(data.quotationValue), hint: t("sales.quotationsHint", { count: whole(data.quotationsSent) }) },
+                { label: t("sales.accepted"), value: money(data.acceptedQuotationValue) },
               ]),
         ]}
       />
       <Section title={t("sales.byMonth")} note={t("sales.byMonthNote")}>
-        <BarRows empty={t("nothing")} rows={data.revenueByMonth.map((m) => ({ label: labels.month(m.month, m.label), value: m.revenue, text: inr(m.revenue), sub: t("orders", { count: m.count }) }))} />
+        <BarRows empty={t("nothing")} rows={data.revenueByMonth.map((m) => ({ label: labels.month(m.month, m.label), value: m.revenue, text: money(m.revenue), sub: t("orders", { count: m.count }) }))} />
       </Section>
     </>
   );
@@ -151,7 +151,7 @@ function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
 function Events({ data, open }: { data: EventsData; open: boolean }) {
   const t = useTranslations("mobile.reports");
   const labels = useServerLabels();
-  const { inr, day } = useMoney();
+  const { money, day } = useMoney();
   const { whole } = useWhole();
   return (
     <>
@@ -160,11 +160,11 @@ function Events({ data, open }: { data: EventsData; open: boolean }) {
           { label: t("eventsTab.events"), value: whole(data.events), hint: t("cancelledOut") },
           { label: t("eventsTab.guests"), value: whole(data.guests) },
           { label: t("eventsTab.average"), value: data.averageGuests === null ? "—" : whole(data.averageGuests) },
-          { label: t("revenue"), value: inr(data.revenue) },
+          { label: t("revenue"), value: money(data.revenue) },
         ]}
       />
       <Section title={t("eventsTab.byMonth")} note={t("eventsTab.byMonthNote")}>
-        <BarRows empty={t("nothing")} rows={data.byMonth.map((m) => ({ label: labels.month(m.month, m.label), value: m.count, text: t("events", { count: m.count }), sub: t("eventsTab.byMonthSub", { guests: whole(m.guests), revenue: inr(m.revenue) }) }))} />
+        <BarRows empty={t("nothing")} rows={data.byMonth.map((m) => ({ label: labels.month(m.month, m.label), value: m.count, text: t("events", { count: m.count }), sub: t("eventsTab.byMonthSub", { guests: whole(m.guests), revenue: money(m.revenue) }) }))} />
       </Section>
       <Section title={t("eventsTab.byType")}>
         <Rows
@@ -174,7 +174,7 @@ function Events({ data, open }: { data: EventsData; open: boolean }) {
             lines: [
               [t("eventsTab.eventsCol"), whole(r.count)],
               [t("eventsTab.guestsCol"), whole(r.guests)],
-              [t("revenueShort"), inr(r.revenue)],
+              [t("revenueShort"), money(r.revenue)],
             ],
           }))}
         />
@@ -188,7 +188,7 @@ function Events({ data, open }: { data: EventsData; open: boolean }) {
             lines: [
               [[day(o.eventStartDate), o.eventType].filter(Boolean).join(" · "), ""],
               [t("eventsTab.guestsCol"), o.guests === null ? "—" : whole(o.guests)],
-              [t("revenueShort"), inr(o.total)],
+              [t("revenueShort"), money(o.total)],
             ],
           }))}
         />
@@ -199,7 +199,7 @@ function Events({ data, open }: { data: EventsData; open: boolean }) {
 
 function Menu({ data }: { data: MenuData }) {
   const t = useTranslations("mobile.reports");
-  const { inr } = useMoney();
+  const { money } = useMoney();
   const { whole } = useWhole();
   const never = data.neverPicked;
   return (
@@ -231,8 +231,8 @@ function Menu({ data }: { data: MenuData }) {
               [t("menu.ordersCol"), whole(m.orders)],
               [t("menu.share"), `${m.sharePercent}%`],
               [t("menu.meals"), whole(m.meals)],
-              [t("menu.average"), inr(m.avgPerOrder)],
-              [t("revenueShort"), inr(m.revenue)],
+              [t("menu.average"), money(m.avgPerOrder)],
+              [t("revenueShort"), money(m.revenue)],
             ],
           }))}
         />
@@ -243,22 +243,22 @@ function Menu({ data }: { data: MenuData }) {
 
 function Inventory({ data }: { data: InventoryData }) {
   const t = useTranslations("mobile.reports");
-  const { inr, day } = useMoney();
+  const { money, day } = useMoney();
   const { whole, qty } = useWhole();
   const { stock, movements, purchases } = data;
-  const unknown = movements.unknownCostMovements > 0 ? [t("inventory.unknownCost", { count: movements.unknownCostMovements }), movements.estimatedUnknownValue > 0 ? t("inventory.unknownEstimate", { amount: inr(movements.estimatedUnknownValue) }) : ""].filter(Boolean).join(" ") : null;
+  const unknown = movements.unknownCostMovements > 0 ? [t("inventory.unknownCost", { count: movements.unknownCostMovements }), movements.estimatedUnknownValue > 0 ? t("inventory.unknownEstimate", { amount: money(movements.estimatedUnknownValue) }) : ""].filter(Boolean).join(" ") : null;
   return (
     <>
       <Tiles
         tiles={[
-          { label: t("inventory.value"), value: inr(stock.totalValue), hint: stock.incomplete ? t("inventory.valueIncomplete", { count: stock.itemsWithUnknownCost }) : t("inventory.valueHint") },
+          { label: t("inventory.value"), value: money(stock.totalValue), hint: stock.incomplete ? t("inventory.valueIncomplete", { count: stock.itemsWithUnknownCost }) : t("inventory.valueHint") },
           { label: t("inventory.low"), value: whole(stock.lowStock.length) },
-          { label: t("inventory.ordered"), value: inr(purchases.orderedValue), hint: t("inventory.orderedHint", { count: purchases.orders }) },
-          { label: t("inventory.received"), value: inr(purchases.receivedValue), hint: t("inventory.receivedHint", { amount: inr(purchases.stillToReceive) }) },
+          { label: t("inventory.ordered"), value: money(purchases.orderedValue), hint: t("inventory.orderedHint", { count: purchases.orders }) },
+          { label: t("inventory.received"), value: money(purchases.receivedValue), hint: t("inventory.receivedHint", { amount: money(purchases.stillToReceive) }) },
         ]}
       />
       <Section title={t("inventory.byCategory")} note={t("inventory.byCategoryNote")}>
-        <BarRows empty={t("inventory.noItems")} rows={stock.byCategory.map((c) => ({ label: c.category, value: c.value, text: inr(c.value), sub: t("items", { count: c.items }) }))} />
+        <BarRows empty={t("inventory.noItems")} rows={stock.byCategory.map((c) => ({ label: c.category, value: c.value, text: money(c.value), sub: t("items", { count: c.items }) }))} />
       </Section>
       <Section title={t("inventory.low")} note={t("inventory.lowNote")}>
         <Rows
@@ -290,9 +290,9 @@ function Inventory({ data }: { data: InventoryData }) {
       <Tiles
         tiles={[
           { label: t("inventory.movements"), value: whole(movements.movements), hint: t("inventory.inPeriod") },
-          { label: t("inventory.in"), value: inr(movements.stockInValue) },
-          { label: t("inventory.out"), value: inr(movements.stockOutValue), hint: t("inventory.outHint", { count: whole(movements.takenForOrders) }) },
-          { label: t("inventory.adjustments"), value: inr(movements.adjustmentValue), hint: t("inventory.adjustmentsHint") },
+          { label: t("inventory.in"), value: money(movements.stockInValue) },
+          { label: t("inventory.out"), value: money(movements.stockOutValue), hint: t("inventory.outHint", { count: whole(movements.takenForOrders) }) },
+          { label: t("inventory.adjustments"), value: money(movements.adjustmentValue), hint: t("inventory.adjustmentsHint") },
         ]}
       />
       {unknown ? <Text style={styles.label}>{unknown}</Text> : null}
@@ -316,8 +316,8 @@ function Inventory({ data }: { data: InventoryData }) {
             title: s.supplierName,
             lines: [
               [t("menu.ordersCol"), whole(s.orders)],
-              [t("inventory.orderedCol"), inr(s.orderedValue)],
-              [t("inventory.receivedCol"), inr(s.receivedValue)],
+              [t("inventory.orderedCol"), money(s.orderedValue)],
+              [t("inventory.receivedCol"), money(s.receivedValue)],
             ],
           }))}
         />
@@ -328,17 +328,17 @@ function Inventory({ data }: { data: InventoryData }) {
 
 function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
-  const { inr, percent, day } = useMoney();
+  const { money, percent, day } = useMoney();
   const labels = useServerLabels();
   const { finance, receivables, payables } = data;
   return (
     <>
       <Tiles
         tiles={[
-          { label: t("revenue"), value: inr(finance.revenue), hint: t("cancelledOut") },
-          { label: t("finance.expenses"), value: inr(finance.expenses) },
-          { label: t("finance.profit"), value: inr(finance.profit), hint: finance.marginPercent === null ? undefined : t("finance.profitHint", { margin: percent(finance.marginPercent) }), color: finance.profit < 0 ? RED : undefined },
-          { label: t("finance.owed"), value: inr(receivables.total), hint: byLocation ? t("finance.owedHint", { count: receivables.orders }) : t("finance.owedHintPayables", { count: receivables.orders, amount: inr(payables.total) }) },
+          { label: t("revenue"), value: money(finance.revenue), hint: t("cancelledOut") },
+          { label: t("finance.expenses"), value: money(finance.expenses) },
+          { label: t("finance.profit"), value: money(finance.profit), hint: finance.marginPercent === null ? undefined : t("finance.profitHint", { margin: percent(finance.marginPercent) }), color: finance.profit < 0 ? RED : undefined },
+          { label: t("finance.owed"), value: money(receivables.total), hint: byLocation ? t("finance.owedHint", { count: receivables.orders }) : t("finance.owedHintPayables", { count: receivables.orders, amount: money(payables.total) }) },
         ]}
       />
       <Section title={t("finance.months")} note={t("finance.monthsNote")}>
@@ -347,9 +347,9 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
             key: m.month,
             title: labels.month(m.month, m.label),
             lines: [
-              [t("revenueShort"), inr(m.revenue)],
-              [t("finance.expenses"), inr(m.expenses)],
-              [t("finance.profit"), inr(m.profit)],
+              [t("revenueShort"), money(m.revenue)],
+              [t("finance.expenses"), money(m.expenses)],
+              [t("finance.profit"), money(m.profit)],
             ],
           }))}
         />
@@ -358,16 +358,16 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
         <BarRows
           empty={t("nothing")}
           rows={finance.months.flatMap((m) => [
-            { label: t("finance.monthRevenue", { month: labels.month(m.month, m.label) }), value: m.revenue, text: inr(m.revenue) },
-            { label: t("finance.monthExpenses", { month: labels.month(m.month, m.label) }), value: m.expenses, text: inr(m.expenses) },
+            { label: t("finance.monthRevenue", { month: labels.month(m.month, m.label) }), value: m.revenue, text: money(m.revenue) },
+            { label: t("finance.monthExpenses", { month: labels.month(m.month, m.label) }), value: m.expenses, text: money(m.expenses) },
           ])}
         />
       </Section>
       <Section title={t("finance.byCategory")}>
-        <BarRows empty={t("nothing")} rows={finance.expensesByCategory.map((c) => ({ label: labels.expenseCategory(c.category, c.label), value: c.amount, text: inr(c.amount) }))} />
+        <BarRows empty={t("nothing")} rows={finance.expensesByCategory.map((c) => ({ label: labels.expenseCategory(c.category, c.label), value: c.amount, text: money(c.amount) }))} />
       </Section>
       <Section title={t("finance.receivables")} note={t("finance.receivablesNote")}>
-        <BarRows empty={t("nothing")} rows={receivables.buckets.map((b) => ({ label: labels.receivableBucket(b.key ?? "", b.label), value: b.amount, text: inr(b.amount), sub: t("orders", { count: b.orders }) }))} />
+        <BarRows empty={t("nothing")} rows={receivables.buckets.map((b) => ({ label: labels.receivableBucket(b.key ?? "", b.label), value: b.amount, text: money(b.amount), sub: t("orders", { count: b.orders }) }))} />
         {receivables.biggest.length > 0 ? (
           <Rows
             rows={receivables.biggest.map((o) => ({
@@ -376,7 +376,7 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
               onPress: open ? () => router.push(`/orders/${o.id}`) : undefined,
               lines: [
                 [t("finance.eventDate"), day(o.eventDate)],
-                [t("finance.balance"), inr(o.balance)],
+                [t("finance.balance"), money(o.balance)],
               ],
             }))}
           />
@@ -384,7 +384,7 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
       </Section>
       {byLocation ? null : (
         <Section title={t("finance.payables")} note={t("finance.payablesNote")}>
-          <BarRows empty={t("nothing")} rows={payables.buckets.map((b) => ({ label: labels.payableBucket(b.key ?? "", b.label), value: b.amount, text: inr(b.amount) }))} />
+          <BarRows empty={t("nothing")} rows={payables.buckets.map((b) => ({ label: labels.payableBucket(b.key ?? "", b.label), value: b.amount, text: money(b.amount) }))} />
           {payables.suppliers.length > 0 ? (
             <Rows
               rows={payables.suppliers.map((s) => ({
@@ -392,7 +392,7 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
                 title: s.supplierName,
                 lines: [
                   [t("finance.oldest"), t("days", { count: s.oldestDays })],
-                  [t("finance.outstanding"), inr(s.outstanding)],
+                  [t("finance.outstanding"), money(s.outstanding)],
                 ],
               }))}
             />
@@ -405,7 +405,7 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
 
 function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
-  const { inr, percent } = useMoney();
+  const { money, percent } = useMoney();
   const { whole } = useWhole();
   const format = useFormatter();
   const labels = useServerLabels();
@@ -421,8 +421,8 @@ function Storefront({ data, byLocation }: { data: StorefrontData; byLocation: bo
           lines: [
             [t("menu.ordersCol"), whole(c.orders)],
             [t("menu.share"), `${c.sharePercent}%`],
-            [t("storefront.averageOrder"), inr(c.avgOrder)],
-            [t("revenueShort"), inr(c.revenue)],
+            [t("storefront.averageOrder"), money(c.avgOrder)],
+            [t("revenueShort"), money(c.revenue)],
           ],
         }))}
       />

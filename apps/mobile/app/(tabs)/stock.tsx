@@ -82,8 +82,8 @@ function Order({ po }: { po: PoRow }) {
   const t = useTranslations("mobile.stock");
   const poStatus = useTranslations("poStatus");
   const format = useFormatter();
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 2 });
-  const value = po.value === undefined ? null : po.value === null ? t("notPriced") : po.value.kind === "ordered" ? inr(po.value.amount) : t("receivedSoFar", { amount: inr(po.value.amount) });
+  const money = (n: number) => format.money(n);
+  const value = po.value === undefined ? null : po.value === null ? t("notPriced") : po.value.kind === "ordered" ? money(po.value.amount) : t("receivedSoFar", { amount: money(po.value.amount) });
   return (
     <Pressable accessibilityRole="link" onPress={() => router.push(`/purchasing/${po.id}`)} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#f1f5f9", gap: 2, minHeight: 44 }}>
       <View style={styles.row}>

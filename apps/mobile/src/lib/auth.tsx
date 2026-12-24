@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, createApi } from "./api";
 import { CATERLY_URL } from "./config";
+import { kitchenMoney } from "./money";
 import { queryClient } from "./query";
 import { savedLocation, tokens } from "./tokens";
 
@@ -8,7 +9,8 @@ import { savedLocation, tokens } from "./tokens";
 export type Me = {
   /** `locale`: the saved language (shared with the web), null until the person picks one. */
   user: { id: string; name: string; email: string; locale: string | null };
-  organization: { id: string; name: string };
+  /** `countryCode`, `currency`: the kitchen's (W2); missing from an older server. */
+  organization: { id: string; name: string; countryCode?: string; currency?: string };
   role: string;
   location: { enabled: boolean; locationId: string | null; locked: boolean; canSwitch: boolean; options: { id: string; name: string }[] };
   /**
@@ -93,4 +95,10 @@ export function useAuth() {
 export function useKitchenZone() {
   const { state } = useAuth();
   return (state.status === "signedIn" && state.me.timeZone) || "Asia/Kolkata";
+}
+
+/** The kitchen's currency and number locale (W4); India until /me says otherwise. */
+export function useKitchenMoney() {
+  const { state } = useAuth();
+  return kitchenMoney(state.status === "signedIn" ? state.me : undefined);
 }

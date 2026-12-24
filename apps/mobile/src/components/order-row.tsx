@@ -17,7 +17,7 @@ export function OrderRow({ row }: { row: DashboardOrderRow }) {
     <Pressable accessibilityRole="link" onPress={() => router.push(`/orders/${row.id}`)} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#f1f5f9", gap: 2, minHeight: 44 }}>
       <View style={styles.row}>
         <Text style={[styles.strong, { flexShrink: 1 }]}>{row.customerName}</Text>
-        {row.total !== undefined ? <Text style={styles.strong}>{format.number(row.total, { style: "currency", currency: "INR", maximumFractionDigits: 0 })}</Text> : null}
+        {row.total !== undefined ? <Text style={styles.strong}>{format.money(row.total, 0)}</Text> : null}
       </View>
       <Text style={styles.detail}>{facts}</Text>
       <Text style={styles.label}>{[status(row.status as never), row.paymentStatus ? paid(row.paymentStatus as never) : null].filter(Boolean).join(" · ")}</Text>

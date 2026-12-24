@@ -108,8 +108,8 @@ function Line({ line, value, onChange }: { line: PoLine; value: LineValues; onCh
     <Card title={line.name}>
       {field(t("lineQuantity", { unit: line.unit, remaining: line.remaining }), "quantity", "decimal")}
       {quantity > line.remaining ? field(t("extraReason"), "extraReason") : null}
-      {field(t("lineCost"), "unitCost", "decimal")}
-      {line.lastCost != null ? <Text style={styles.label}>{t("lastCost", { cost: format.number(line.lastCost, { style: "currency", currency: "INR", maximumFractionDigits: 2 }) })}</Text> : null}
+      {field(t("lineCost", { symbol: format.symbol }), "unitCost", "decimal")}
+      {line.lastCost != null ? <Text style={styles.label}>{t("lastCost", { cost: format.money(line.lastCost) })}</Text> : null}
       {value.unitCost.trim() !== "" && Number(value.unitCost) === 0 ? field(t("freeReason"), "costNote") : null}
       {field(line.expiryRequired ? t("lineExpiry") : t("lineExpiryOptional"), "expiryDate", "numeric")}
       {field(t("lineLot"), "lotNumber")}

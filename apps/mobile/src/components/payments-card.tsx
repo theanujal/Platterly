@@ -51,7 +51,7 @@ function Payment({ payment, canManage }: { payment: PaymentRow; canManage: boole
   return (
     <View style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#f1f5f9", gap: 2 }} testID="payment-row">
       <View style={styles.row}>
-        <Text style={styles.strong}>{format.number(payment.amount, { style: "currency", currency: "INR", maximumFractionDigits: 2 })}</Text>
+        <Text style={styles.strong}>{format.money(payment.amount)}</Text>
         <Text style={payment.status === "CONFIRMED" ? styles.label : payment.status === "PENDING" ? styles.warn : styles.error}>{t(`status.${payment.status}`)}</Text>
       </View>
       <Text style={styles.detail}>{facts.filter(Boolean).join(" · ")}</Text>

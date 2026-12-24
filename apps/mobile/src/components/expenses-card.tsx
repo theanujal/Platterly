@@ -13,7 +13,7 @@ import type { OrderExpenses } from "@/lib/types";
 export function ExpensesCard({ orderId }: { orderId: string }) {
   const { state, api } = useAuth();
   const t = useTranslations("mobile.finance");
-  const { inr, percent } = useMoney();
+  const { money, percent } = useMoney();
   const allowed = state.status === "signedIn" && state.me.can.finance;
   const query = useQuery({ queryKey: ["order-expenses", orderId], queryFn: () => api.get<OrderExpenses>(`/orders/${encodeURIComponent(orderId)}/expenses`), enabled: allowed });
   if (!allowed || !query.data) return null;
@@ -22,14 +22,14 @@ export function ExpensesCard({ orderId }: { orderId: string }) {
     <Card title={t("cardTitle")}>
       {p ? (
         <>
-          <Figure label={t("revenue")} value={inr(p.revenue)} />
-          <Figure label={t("costTotal")} value={inr(p.totalCost)} />
+          <Figure label={t("revenue")} value={money(p.revenue)} />
+          <Figure label={t("costTotal")} value={money(p.totalCost)} />
           <Text style={[styles.strong, { color: p.profit < 0 ? RED : GREEN }]}>
-            {p.profit < 0 ? t("loss") : t("profit")}: {inr(p.profit)}
+            {p.profit < 0 ? t("loss") : t("profit")}: {money(p.profit)}
           </Text>
           <Figure label={t("margin")} value={percent(p.marginPercent)} />
           <Figure label={t("foodCost")} value={percent(p.foodCostPercent)} />
-          {p.inventoryFoodCost > 0 ? <Text style={styles.label}>{t("inventoryFood", { amount: inr(p.inventoryFoodCost) })}</Text> : null}
+          {p.inventoryFoodCost > 0 ? <Text style={styles.label}>{t("inventoryFood", { amount: money(p.inventoryFoodCost) })}</Text> : null}
         </>
       ) : null}
       {expenses.length === 0 ? <Text style={styles.detail}>{t("noOrderExpenses")}</Text> : expenses.map((e) => <ExpenseCard key={e.id} row={e} />)}

@@ -34,7 +34,7 @@ function Money({ money }: { money: SupplierMoney }) {
   const method = useTranslations("paymentMethod");
   const common = useTranslations("mobile.common");
   const format = useFormatter();
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+  const cash = (n: number) => format.money(n);
   const { api } = useAuth();
   const client = useQueryClient();
   const [amount, setAmount] = useState("");
@@ -67,13 +67,13 @@ function Money({ money }: { money: SupplierMoney }) {
   return (
     <>
       <Card>
-        <Text style={styles.title}>{t("outstanding", { amount: inr(money.balance.outstanding) })}</Text>
-        <Text style={styles.detail}>{t("receivedPaid", { received: inr(money.balance.received), paid: inr(money.balance.paid) })}</Text>
+        <Text style={styles.title}>{t("outstanding", { amount: cash(money.balance.outstanding) })}</Text>
+        <Text style={styles.detail}>{t("receivedPaid", { received: cash(money.balance.received), paid: cash(money.balance.paid) })}</Text>
       </Card>
       {money.can.record ? (
         <Card title={t("recordTitle")}>
-          <Text style={styles.label}>{t("amount")}</Text>
-          <TextInput aria-label={t("amount")} style={styles.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputMode="decimal" />
+          <Text style={styles.label}>{t("amount", { symbol: format.symbol })}</Text>
+          <TextInput aria-label={t("amount", { symbol: format.symbol })} style={styles.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputMode="decimal" />
           <Text style={styles.label}>{t("paidOn")}</Text>
           <TextInput aria-label={t("paidOn")} style={styles.input} value={paidAt} onChangeText={setPaidAt} inputMode="numeric" maxLength={10} />
           <Choices label={t("method")} value={how} onChange={setHow} options={METHODS.map((m) => ({ value: m, label: method(m) }))} />
@@ -88,14 +88,14 @@ function Money({ money }: { money: SupplierMoney }) {
         {money.payments.map((p) => (
           <View key={p.id} testID="supplier-payment" style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#f1f5f9", gap: 2 }}>
             <View style={styles.row}>
-              <Text style={styles.strong}>{inr(p.amount)}</Text>
+              <Text style={styles.strong}>{cash(p.amount)}</Text>
               <Text style={styles.label}>{format.dateTime(new Date(p.paidAt), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</Text>
             </View>
             <Text style={styles.detail}>{[p.method ? method(p.method) : null, p.note].filter(Boolean).join(" · ")}</Text>
             {money.can.delete && asking !== p.id ? <Button label={t("deletePayment")} onPress={() => setAsking(p.id)} secondary /> : null}
             {asking === p.id ? (
               <View style={styles.banner} accessibilityRole="alert">
-                <Text style={styles.bannerText}>{t("deletePaymentQuestion", { amount: inr(p.amount) })}</Text>
+                <Text style={styles.bannerText}>{t("deletePaymentQuestion", { amount: cash(p.amount) })}</Text>
                 <Button label={remove.isPending ? t("working") : t("deletePayment")} onPress={() => remove.mutate(p.id)} disabled={remove.isPending} />
                 <Button label={t("goBack")} onPress={() => setAsking(null)} disabled={remove.isPending} secondary />
                 {remove.isError ? failed(remove.error) : null}

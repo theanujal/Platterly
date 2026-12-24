@@ -39,7 +39,7 @@ function Order({ order }: { order: OrderDetail }) {
   const format = useFormatter();
   // Event and meal dates are calendar days stored as UTC midnight.
   const day = (iso: string) => calendarDay(format, iso);
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+  const money = (n: number) => format.money(n, 0);
   const dates = order.eventStartDate === order.eventEndDate ? day(order.eventStartDate) : `${day(order.eventStartDate)} – ${day(order.eventEndDate)}`;
   return (
     <>
@@ -79,9 +79,9 @@ function Order({ order }: { order: OrderDetail }) {
       </Card>
       {order.money ? (
         <Card title={t("money")}>
-          {order.money.total !== undefined ? <Field label={t("total")} value={inr(order.money.total)} /> : null}
-          {order.money.advance !== undefined ? <Field label={t("advance")} value={inr(order.money.advance)} /> : null}
-          {order.money.balance !== undefined ? <Field label={t("balance")} value={inr(order.money.balance)} /> : null}
+          {order.money.total !== undefined ? <Field label={t("total")} value={money(order.money.total)} /> : null}
+          {order.money.advance !== undefined ? <Field label={t("advance")} value={money(order.money.advance)} /> : null}
+          {order.money.balance !== undefined ? <Field label={t("balance")} value={money(order.money.balance)} /> : null}
           {order.money.paymentStatus ? <Field label={t("paymentStatus")} value={paid(order.money.paymentStatus as never)} /> : null}
           {order.invoice ? <PdfButton path={`/invoices/${encodeURIComponent(order.invoice.id)}/pdf`} filename={order.invoice.number} label={documents("invoice", { number: order.invoice.number })} /> : null}
         </Card>

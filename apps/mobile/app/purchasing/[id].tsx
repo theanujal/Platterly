@@ -33,7 +33,7 @@ function Order({ po }: { po: PurchaseOrder }) {
   const poStatus = useTranslations("poStatus");
   const common = useTranslations("mobile.common");
   const format = useFormatter();
-  const inr = (n: number) => format.number(n, { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+  const money = (n: number) => format.money(n);
   const day = (iso: string) => format.dateTime(new Date(iso), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const { api } = useAuth();
   const client = useQueryClient();
@@ -115,11 +115,11 @@ function Order({ po }: { po: PurchaseOrder }) {
           <View key={l.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#f1f5f9", gap: 2 }}>
             <Text style={styles.strong}>{l.name}</Text>
             <Text style={styles.detail}>{[t("ordered", { quantity: l.quantity, unit: l.unit }), t("received", { quantity: l.receivedQuantity, unit: l.unit })].join(" · ")}</Text>
-            {l.unitCost !== undefined ? <Text style={styles.detail}>{t("lineCost", { cost: inr(l.unitCost), amount: inr(l.unitCost * l.quantity) })}</Text> : null}
+            {l.unitCost !== undefined ? <Text style={styles.detail}>{t("lineCost", { cost: money(l.unitCost), amount: money(l.unitCost * l.quantity), symbol: format.symbol })}</Text> : null}
           </View>
         ))}
-        {po.total !== undefined ? <Text style={styles.title}>{t("total", { amount: inr(po.total) })}</Text> : <Text style={styles.label}>{po.can.costs ? t("notPriced") : t("noCosts")}</Text>}
-        {po.receivedValue ? <Text style={styles.detail}>{t("receivedValue", { amount: inr(po.receivedValue) })}</Text> : null}
+        {po.total !== undefined ? <Text style={styles.title}>{t("total", { amount: money(po.total) })}</Text> : <Text style={styles.label}>{po.can.costs ? t("notPriced") : t("noCosts")}</Text>}
+        {po.receivedValue ? <Text style={styles.detail}>{t("receivedValue", { amount: money(po.receivedValue) })}</Text> : null}
       </Card>
 
       {po.receipts.length > 0 || po.legacyQuantity > 0 ? (
@@ -131,7 +131,7 @@ function Order({ po }: { po: PurchaseOrder }) {
                 <Text key={l.id} style={styles.detail}>
                   {[
                     t("receiptLine", { name: l.name, quantity: l.quantity, unit: l.unit }),
-                    l.unitCost !== undefined ? inr(l.unitCost) : null,
+                    l.unitCost !== undefined ? money(l.unitCost) : null,
                     l.expiryDate ? t("expiry", { date: day(l.expiryDate) }) : null,
                     l.lotNumber ? t("lot", { lot: l.lotNumber }) : null,
                     l.costNote ? t("free", { note: l.costNote }) : null,
