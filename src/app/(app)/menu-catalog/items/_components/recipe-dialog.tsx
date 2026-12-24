@@ -105,7 +105,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
 
   /** For the cost preview: the same sum the server does. */
   const stockQuantity = (quantity: number, unit: string, option: IngredientOption) =>
-    abroad ? recipeStockQuantity({ quantity, enteredQuantity: quantity, enteredUnit: unit, stockUnit: option.unit, cup: option.cup }, kitchenUnits) : toStockUnit(quantity, unit, option.unit);
+    abroad ? recipeStockQuantity({ quantity, enteredQuantity: quantity, enteredUnit: unit, stockUnit: option.unit, cup: option.cup }, kitchenUnits) : toStockUnit(quantity, unit, option.unit, kitchenUnits);
 
   const yieldNumber = Number.parseFloat(values.yieldServings);
   // The same FIFO rule as real consumption, run on the stock as it is now: nothing is deducted by looking at the cost.
@@ -162,7 +162,7 @@ function RecipeForm({ onOpenChange, itemId, initialValues, options, copySources,
           const stock = optionById.get(r.inventoryId)?.unit ?? r.unit ?? "";
           // Abroad the server works out the stock quantity from what was typed.
           if (abroad) return { inventoryId: r.inventoryId, quantity: Number.parseFloat(r.quantity), entered: { quantity: Number.parseFloat(r.quantity), unit: r.unit ?? stock } };
-          return { inventoryId: r.inventoryId, quantity: toStockUnit(Number.parseFloat(r.quantity), r.unit ?? stock, stock) };
+          return { inventoryId: r.inventoryId, quantity: toStockUnit(Number.parseFloat(r.quantity), r.unit ?? stock, stock, kitchenUnits) };
         }),
     });
     if (result.ok && (active || initialValues?.status === "ACTIVE")) {
