@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { aboutSheet, auditSheets, channelsSheet, expensesSheets, financeSheets, profitabilitySheets, salesSheets, storefrontSheets } from "../export-sheets";
+import { aboutSheet, auditSheets, channelsSheet, expensesSheets, financeSheets, inventorySheets, profitabilitySheets, salesSheets, storefrontSheets } from "../export-sheets";
 import type { SalesReport } from "../report-math";
 import type { FinanceReport, PayablesReport, ReceivablesReport } from "../finance-math";
+import { computeStock, type MovementReport, type PurchaseReport } from "../inventory-math";
 import type { StorefrontReport } from "../storefront-math";
 
 const sales: SalesReport = { revenue: 75000, orders: 2, averageOrderValue: 37500, confirmedOrders: 1, confirmedOrderValue: 45000, enquiries: 4, converted: 2, conversionRate: 50, quotationsSent: 3, quotationValue: 90000, acceptedQuotationValue: 40000, revenueByMonth: [{ month: "2026-10", label: "Oct 2026", count: 2, guests: 150, revenue: 75000 }] };
@@ -38,6 +39,16 @@ describe("report export sheets (Chunk 24)", () => {
     const located = storefrontSheets({} as StorefrontReport, channels, true);
     expect(located).toHaveLength(1);
     expect(located[0]).toEqual(channelsSheet(channels));
+  });
+
+  it("writes the units used abroad in the Unit column (W5)", () => {
+    const row = { id: "i", name: "Flour", category: "Flours", unit: "lb", stock: 2.5, knownValue: 5, unknownQuantity: 0, lowStockThreshold: 10, expiryDate: null };
+    const movements: MovementReport = { movements: 1, stockInValue: 0, stockOutValue: 0, adjustmentValue: 0, unknownCostMovements: 0, estimatedUnknownValue: 0, takenForOrders: 0, busiest: [{ name: "Vanilla", unit: "fl oz", inQty: 2.5, outQty: 0, moves: 1 }] };
+    const purchases: PurchaseReport = { orderedValue: 0, receivedValue: 0, stillToReceive: 0, orders: 0, unpricedOrders: 0, bySupplier: [] };
+    const sheets = inventorySheets(computeStock([row]), movements, purchases, "USD");
+    const sheet = (title: string) => sheets.find((s) => s.title === title)!;
+    expect([col(sheet("Low stock"), "Unit"), col(sheet("Low stock"), "Stock")]).toEqual([["lb"], [2.5]]);
+    expect(col(sheet("Busiest items"), "Unit")).toEqual(["fl oz"]);
   });
 
   it("describes the export on its first sheet: report, kitchen, location, period and when", () => {

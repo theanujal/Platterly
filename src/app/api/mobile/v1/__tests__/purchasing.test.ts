@@ -138,6 +138,24 @@ describe("purchase orders in the app", () => {
     expect((await (await call(supplierRoute, owner, supplierPath, k.supplier.id)).json()).balance.outstanding).toBe(490);
   });
 
+  it("sends the units used abroad, and books 2.5 of 40 lb (W5)", async () => {
+    const k = await kitchen();
+    const owner = await person(k.org.id, "owner");
+    await prisma.inventory.update({ where: { id: k.rice.id }, data: { unit: "lb" } });
+    await prisma.inventory.update({ where: { id: k.milk.id }, data: { unit: "fl oz", tracksExpiry: false } });
+    const { id } = await (await post(createRoute, owner, "purchasing", "", { supplierId: k.supplier.id, notes: "", items: [{ inventoryId: k.rice.id, quantity: 40 }, { inventoryId: k.milk.id, quantity: 2.5 }] })).json();
+    const draft = await (await call(orderRoute, owner, `purchasing/${id}`, id)).json();
+    expect(draft.lines.map((l: { quantity: number; unit: string }) => `${l.quantity} ${l.unit}`).sort()).toEqual(["2.5 fl oz", "40 lb"]);
+    expect(draft.whatsapp.message).toContain("40 lb");
+    await post(orderedRoute, owner, `purchasing/${id}/ordered`, id);
+    const itemId = draft.lines.find((l: { unit: string }) => l.unit === "lb").id;
+    expect((await post(receiveRoute, owner, `purchasing/${id}/receipts`, id, { idempotencyKey: "w5", receivedDate: today(), invoiceNumber: "", notes: "", lines: [{ itemId, quantity: 2.5, unitCost: 1 }] })).status).toBe(200);
+    const page = await (await call(orderRoute, owner, `purchasing/${id}`, id)).json();
+    expect(page.lines.find((l: { unit: string }) => l.unit === "lb")).toMatchObject({ receivedQuantity: 2.5, remaining: 37.5 });
+    const alerts = JSON.stringify(await (await call(alertsRoute, owner, "stock-alerts")).json());
+    expect(alerts).toContain('"unit":"lb"');
+  });
+
   it("cancel and delete follow the web's status rules", async () => {
     const k = await kitchen();
     const owner = await person(k.org.id, "owner");

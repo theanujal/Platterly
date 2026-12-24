@@ -34,6 +34,12 @@ describe("purchase order WhatsApp message", () => {
     expect(message).toContain("• Oil — 2.5 ltr");
     expect(message).toContain("• Salt — 0.3 kg");
   });
+
+  it("writes the units used abroad (W5)", () => {
+    const message = buildPoWhatsappMessage({ supplierName: "S", number: "PO-1", lines: [{ name: "Vanilla", quantity: 2.5, unit: "fl oz" }, { name: "Flour", quantity: 40, unit: "lb" }] });
+    expect(message).toContain("• Vanilla — 2.5 fl oz");
+    expect(message).toContain("• Flour — 40 lb");
+  });
 });
 
 describe("WhatsApp click-to-chat link", () => {

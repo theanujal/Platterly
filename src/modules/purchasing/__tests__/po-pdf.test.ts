@@ -35,6 +35,11 @@ describe("purchase order PDF", () => {
     expect(pdf).not.toContain("Rs.");
   });
 
+  it("prints the units used abroad (W5)", () => {
+    const pdf = text(base({ status: "PARTIALLY_RECEIVED", currency: "USD", lines: [{ name: "Vanilla", unit: "fl oz", quantity: 2.5, receivedQuantity: 0, unitCost: 4 }, { name: "Flour", unit: "lb", quantity: 40, receivedQuantity: 2.5, unitCost: 1 }] }));
+    for (const needle of ["2.5 fl oz", "40 lb", "2.5 lb"]) expect(pdf, needle).toContain(needle);
+  });
+
   it("is a PDF with the branding, number, date, status, supplier, items, quantities, units and notes", () => {
     const pdf = text(base());
     expect(pdf.startsWith("%PDF")).toBe(true);
