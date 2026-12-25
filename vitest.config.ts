@@ -23,6 +23,7 @@ export default defineConfig({
       "@platterly/contract/units": path.resolve(__dirname, "./packages/contract/src/units.ts"),
       // Client-safe tax sums (W6), same reason.
       "@platterly/contract/tax": path.resolve(__dirname, "./packages/contract/src/tax.ts"),
+      "@platterly/contract/country": path.resolve(__dirname, "./packages/contract/src/country.ts"),
       // Client-safe allergens (W6b), same reason.
       "@platterly/contract/allergens": path.resolve(__dirname, "./packages/contract/src/allergens.ts"),
       "@platterly/contract": path.resolve(__dirname, "./packages/contract/index.ts"),

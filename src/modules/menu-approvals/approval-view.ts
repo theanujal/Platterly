@@ -1,5 +1,5 @@
 import { money as formatMoney, type KitchenMoney } from "@platterly/contract/money";
-import { countryOf, type Country } from "@platterly/contract";
+import { countryOf, type Country } from "@platterly/contract/country";
 import { taxLabel, type ChargedTaxLine } from "@platterly/contract/tax";
 import type { MealType } from "@/generated/prisma/enums";
 import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "./approval-snapshot";
