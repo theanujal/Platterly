@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { initials } from "@/lib/account/catalogue";
+import { dayAndTime } from "@/lib/time";
 import { ProductCards } from "./cards";
 import { BusinessGate, DataGate } from "./data";
 import { Icon, type IconName } from "./icons";
@@ -175,7 +176,7 @@ type Device = { id: string; label: string; lastActive: string; current: boolean 
 type DevicesState = { phase: "loading" } | { phase: "error" } | { phase: "ready"; devices: Device[] };
 
 /** Signed-in devices (F4.3.1): the person's own live sessions from the server, with sign out for one device and for all of them. */
-function Devices() {
+function Devices({ timeZone }: { timeZone: string }) {
   const [state, setState] = useState<DevicesState>({ phase: "loading" });
   const [busy, setBusy] = useState(false);
 
@@ -247,7 +248,7 @@ function Devices() {
               </span>
               <span className="pa-device-active">
                 <span className="pa-hint">Last active</span>
-                <span>{new Date(d.lastActive).toLocaleString()}</span>
+                <span>{dayAndTime(d.lastActive, timeZone)}</span>
               </span>
               {d.current ? (
                 <span className="pa-device-more" aria-hidden="true" />
@@ -268,7 +269,7 @@ type TrustedDevice = { id: string; label: string; lastUsed: string };
 type TrustedState = { phase: "loading" } | { phase: "error" } | { phase: "ready"; devices: TrustedDevice[] };
 
 /** Trusted devices (AJ, 2026-11-10): browsers that skip the two-step code until the person removes them or changes their password. */
-function TrustedDevices() {
+function TrustedDevices({ timeZone }: { timeZone: string }) {
   const [state, setState] = useState<TrustedState>({ phase: "loading" });
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
@@ -331,7 +332,7 @@ function TrustedDevices() {
             <li className="pa-session" key={d.id}>
               <span className="pa-session-text">
                 <span className="pa-row-label">{d.label}</span>
-                <span className="pa-hint">Last used {new Date(d.lastUsed).toLocaleString()}</span>
+                <span className="pa-hint">Last used {dayAndTime(d.lastUsed, timeZone)}</span>
               </span>
               <button type="button" className="pa-btn pa-btn-outline" disabled={busy} onClick={() => remove({ id: d.id })}>
                 Remove
@@ -460,7 +461,7 @@ export function NotificationsView() {
   );
 }
 
-export function DevicesView() {
+export function DevicesView({ timeZone }: { timeZone: string }) {
   return (
     <AccountShell>
       <PageHeader title="Devices" lede="Manage the devices where you're signed in to your Platterly account." />
@@ -468,7 +469,7 @@ export function DevicesView() {
         {() => (
           <>
             <div className="pa-detail-grid">
-              <Devices />
+              <Devices timeZone={timeZone} />
               <div className="pa-stack pa-detail-side">
                 <section className="pa-card pa-bd-secure" aria-label="About device access">
                   <span className="pa-detail-tile pa-bd-secure-tile"><Icon name="laptop" size={28} /></span>
@@ -477,8 +478,8 @@ export function DevicesView() {
                 </section>
               </div>
             </div>
-            <TrustedDevices />
-            <SignInHistory />
+            <TrustedDevices timeZone={timeZone} />
+            <SignInHistory timeZone={timeZone} />
           </>
         )}
       </DataGate>

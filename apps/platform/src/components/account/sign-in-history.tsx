@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { dayAndTime } from "@/lib/time";
 import { Icon } from "./icons";
 import { Badge } from "./ui";
 
@@ -8,7 +9,7 @@ type Entry = { id: string; outcome: "signed_in" | "wrong_password"; device: stri
 type State = { phase: "loading" } | { phase: "error" } | { phase: "ready"; entries: Entry[] };
 
 /** The person's own sign-ins and refused attempts of the last 90 days: when, on what kind of device, and whether it worked. */
-export function SignInHistory() {
+export function SignInHistory({ timeZone }: { timeZone: string }) {
   const [state, setState] = useState<State>({ phase: "loading" });
   useEffect(() => {
     let alive = true;
@@ -53,7 +54,7 @@ export function SignInHistory() {
             <li className="pa-session" key={e.id}>
               <span className="pa-session-text">
                 <span className="pa-row-label">{e.device}</span>
-                <span className="pa-hint">{new Date(e.at).toLocaleString()}</span>
+                <span className="pa-hint">{dayAndTime(e.at, timeZone)}</span>
               </span>
               {e.outcome === "signed_in" ? <Badge tone="success">Signed in</Badge> : <Badge tone="warning">Wrong password</Badge>}
             </li>

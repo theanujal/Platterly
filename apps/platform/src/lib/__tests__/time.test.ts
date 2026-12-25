@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, longDay, zoneName } from "../time";
+import { dayAndTime, dayKey, longDay, zoneName } from "../time";
 
 describe("Account and Store dates in the person's own zone (W3 Task 5)", () => {
   const lateEvening = "2027-01-08T20:00:00.000Z"; // 9 Jan, 1:30 am in India; 8 Jan, 3 pm in New York
@@ -9,6 +9,11 @@ describe("Account and Store dates in the person's own zone (W3 Task 5)", () => {
     expect(dayKey(lateEvening, "America/New_York")).toBe("2027-01-08");
     expect(longDay(lateEvening, "Asia/Kolkata")).toBe("9 January 2027");
     expect(longDay(lateEvening, "America/New_York")).toBe("8 January 2027");
+  });
+
+  it("prints a moment as the day and the time, without seconds (#195)", () => {
+    expect(dayAndTime(lateEvening, "Asia/Kolkata")).toBe("9 Jan 2027, 1:30 am");
+    expect(dayAndTime(lateEvening, "America/New_York")).toBe("8 Jan 2027, 3:00 pm");
   });
 
   it("names the zone the way people there do, in winter and summer", () => {
