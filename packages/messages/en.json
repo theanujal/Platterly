@@ -2585,14 +2585,18 @@
       "alreadyInvoiced": "This order already has invoice {number}.",
       "nothingToInvoice": "This order has no amount yet, so there is nothing to invoice.",
       "gstRate": "GST rate must be between 0 and 28.",
-      "hasPayments": "An invoice with payments on it cannot be cancelled."
+      "hasPayments": "An invoice with payments on it cannot be cancelled.",
+      "taxSent": "Cancel this invoice and make a new one to change its tax.",
+      "paidOverNet": "The customer has already paid more than the total without tax.",
+      "paidOverTotal": "The customer has already paid more than the new total."
     },
     "paper": {
       "cateringServices": "Catering Services",
       "gstin": "GSTIN {number}",
       "title": {
         "INVOICE": "INVOICE",
-        "RECEIPT": "RECEIPT"
+        "RECEIPT": "RECEIPT",
+        "TAX_INVOICE": "TAX INVOICE"
       },
       "number": {
         "INVOICE": "Invoice #:",
@@ -2635,7 +2639,9 @@
         "hsnSac": "HSN/SAC",
         "qty": "Qty",
         "rate": "Rate",
-        "amount": "Amount"
+        "amount": "Amount",
+        "vatRate": "VAT rate",
+        "amountExclVat": "Amount excl. VAT"
       },
       "summary": "Payment Summary",
       "rows": {
@@ -2646,7 +2652,9 @@
         "original": "Original Amount",
         "discount": "Discount",
         "afterDiscount": "Total After Discount",
-        "amountPaid": "Amount Paid"
+        "amountPaid": "Amount Paid",
+        "subtotal": "Subtotal",
+        "total": "Total"
       },
       "taxableValue": "Taxable value",
       "igst": "IGST {rate}%",
@@ -2750,7 +2758,8 @@
       },
       "gstRate": "GST rate (%)",
       "gstNote": "Your prices include GST, so it is shown inside the total, not added on top.",
-      "creating": "Creating…"
+      "creating": "Creating…",
+      "gstOnTop": "GST is added on top of your prices."
     },
     "open": {
       "download": "Download invoice",
@@ -2785,6 +2794,17 @@
       "linkReadyFallback": "Payment link ready.",
       "linkSent": "Payment link sent.",
       "linkQueued": "Payment link queued. Email is not connected yet, so copy the link to share it now."
+    },
+    "tax": {
+      "chargeGst": "Charge GST",
+      "chargeTax": "Charge tax",
+      "none": "No tax on this invoice.",
+      "inside": "The total stays the same. The invoice shows no GST.",
+      "invoiceTotal": "Invoice total",
+      "changes": "The order total changes from {from} to {to}.",
+      "offTitle": "Leave the tax out?",
+      "onTitle": "Charge the tax?",
+      "confirm": "Change"
     }
   },
   "staff": {

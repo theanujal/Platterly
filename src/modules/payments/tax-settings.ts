@@ -34,6 +34,12 @@ export async function saveTaxSettings(organizationId: string, input: TaxSettings
   await setSetting(organizationId, TAX_KEY, { number, lines } satisfies TaxSettings);
 }
 
+/** The tax number an invoice or receipt prints, saved with it. Nothing in India, whose GSTIN has its own column. */
+export async function businessTaxColumns(organizationId: string) {
+  const [country, tax] = await Promise.all([countryOfKitchen(organizationId), getTaxSettings(organizationId)]);
+  return tax ? { businessTaxNumber: tax.number || null, businessTaxLabel: country.tax.idLabel } : {};
+}
+
 /** The tax a new order or quotation starts with: the kitchen's saved lines, or in India its GST when it is shown on invoices. */
 export async function defaultOrderTax(organizationId: string): Promise<TaxLine[]> {
   const abroad = await getTaxSettings(organizationId);

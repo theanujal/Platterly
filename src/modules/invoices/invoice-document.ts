@@ -2,6 +2,7 @@ import { getGuestCount } from "@/modules/orders/order-card";
 import { invoiceDisplayStatus } from "./invoice-status";
 import { round2 } from "@/modules/payments/payment-math";
 import { currencyOf, type Currency } from "@platterly/contract/money";
+import { parseTaxLines, taxLabel, type ChargedTaxLine } from "@platterly/contract/tax";
 
 /**
  * Everything the invoice or receipt shows, worked out once and shared by the invoice page, the customer's link and the PDF,
@@ -22,6 +23,12 @@ export interface DocumentSource {
   businessName: string;
   businessAddress: string | null;
   businessGstNumber: string | null;
+  /** Outside India (W6): the kitchen's tax number and its country's name for it. */
+  businessTaxNumber?: string | null;
+  businessTaxLabel?: string | null;
+  /** Tax on top (W6); false or missing on an invoice from before it. */
+  taxExtra?: boolean;
+  taxLines?: unknown;
   gstEnabled: boolean;
   gstType: "CGST_SGST" | "IGST";
   gstRate: unknown;
@@ -55,11 +62,12 @@ export type StatusTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 export interface InvoiceDocument {
   type: "INVOICE" | "RECEIPT";
-  title: "INVOICE" | "RECEIPT";
+  title: "INVOICE" | "TAX INVOICE" | "RECEIPT";
   number: string;
   issueDate: Date;
   dueDate: Date | null;
-  business: { name: string; address: string | null; gstNumber: string | null };
+  /** `taxIds` (W6): the registration numbers outside India, the kitchen's first, then a second tax's own (QST). Left out when there are none. */
+  business: { name: string; address: string | null; gstNumber: string | null; taxIds?: { label: string; number: string }[] };
   orderNumber: string | null;
   status: { label: string; tone: StatusTone };
   customer: { name: string; phone: string | null; address: string | null };
@@ -67,6 +75,8 @@ export interface InvoiceDocument {
   menu: { name: string | null; groups: { name: string; items: string[] }[] } | null;
   charges: { id: string; description: string; detail: string | null; hsnSac: string | null; quantity: number; rate: number; amount: number }[];
   gst: { enabled: boolean; type: "CGST_SGST" | "IGST"; rate: number; taxableValue: number; cgst: number; sgst: number; igst: number };
+  /** The tax on top of `net` (W6). Left out on an invoice with no tax, and on one from before W6, which has only `gst`. */
+  tax?: { net: number; lines: ChargedTaxLine[]; /** A UK VAT invoice shows, for each line, its rate and the amount without VAT. */ vatRate: number | null };
   summary: { label: string; value: number; kind?: "discount" | "balance" }[];
   total: number;
   /** The invoice's own currency (W4): every amount above is in it. */
@@ -91,6 +101,8 @@ export const SUMMARY_LABEL = {
   original: "Original Amount",
   discount: "Discount",
   afterDiscount: "Total After Discount",
+  subtotal: "Subtotal",
+  total: "Total",
   amountPaid: "Amount Paid",
 } as const;
 export type SummaryKey = keyof typeof SUMMARY_LABEL;
@@ -127,6 +139,21 @@ export function buildInvoiceDocument(source: DocumentSource, paid: number, now: 
   const orderTotal = num(source.order.total);
   const discount = num(source.order.discount);
 
+  // Tax on top: the invoice's own copy of the order's lines. The rows read price, tax, total.
+  const taxLines = !isReceipt && source.taxExtra ? parseTaxLines(source.taxLines) : [];
+  const net = num(source.taxableValue);
+  const taxIds = [
+    ...(source.businessTaxNumber && source.businessTaxLabel ? [{ label: source.businessTaxLabel, number: source.businessTaxNumber }] : []),
+    ...taxLines.flatMap((line) => (line.number ? [{ label: `${line.name} number`, number: line.number }] : [])),
+  ];
+  const priceRows: InvoiceDocument["summary"] = [
+    ...(discount > 0 || taxLines.length === 0 ? [{ label: SUMMARY_LABEL.original, value: round2((taxLines.length > 0 ? net : total) + discount) }] : []),
+    ...(discount > 0 ? [{ label: SUMMARY_LABEL.discount, value: discount, kind: "discount" as const }] : []),
+    ...(taxLines.length > 0
+      ? [{ label: SUMMARY_LABEL.subtotal, value: net }, ...taxLines.map((line) => ({ label: taxLabel(line), value: line.amount })), { label: SUMMARY_LABEL.total, value: total }]
+      : [{ label: SUMMARY_LABEL.afterDiscount, value: total }]),
+  ];
+
   // An invoice sums up its own total against what has been paid; a receipt shows the payment it acknowledges against the order.
   const summary: InvoiceDocument["summary"] = isReceipt
     ? [
@@ -136,20 +163,19 @@ export function buildInvoiceDocument(source: DocumentSource, paid: number, now: 
         { label: SUMMARY_LABEL.balanceDue, value: Math.max(round2(orderTotal - paid), 0), kind: "balance" },
       ]
     : [
-        { label: SUMMARY_LABEL.original, value: round2(total + discount) },
-        ...(discount > 0 ? [{ label: SUMMARY_LABEL.discount, value: discount, kind: "discount" as const }] : []),
-        { label: SUMMARY_LABEL.afterDiscount, value: total },
+        ...priceRows,
         { label: SUMMARY_LABEL.amountPaid, value: paid },
         { label: SUMMARY_LABEL.balanceDue, value: Math.max(round2(total - paid), 0), kind: "balance" },
       ];
 
   return {
     type: source.type,
-    title: isReceipt ? "RECEIPT" : "INVOICE",
+    // Australia asks for the words "tax invoice" when GST is charged; its tax number is the only one called ABN.
+    title: isReceipt ? "RECEIPT" : source.businessTaxLabel === "ABN" && taxLines.length > 0 ? "TAX INVOICE" : "INVOICE",
     number: source.number,
     issueDate: source.issueDate,
     dueDate: isReceipt ? null : source.dueDate,
-    business: { name: source.businessName, address: source.businessAddress, gstNumber: source.businessGstNumber },
+    business: { name: source.businessName, address: source.businessAddress, gstNumber: source.businessGstNumber, ...(taxIds.length > 0 ? { taxIds } : {}) },
     orderNumber: source.order.orderNumber,
     status,
     customer: { name: source.customerName, phone: source.customerPhone, address: source.customerAddress },
@@ -157,6 +183,7 @@ export function buildInvoiceDocument(source: DocumentSource, paid: number, now: 
     menu: menuForDocument(source.order.mealPlanEntries),
     charges: source.items.map((i, index) => ({ id: i.id ?? String(index), description: i.description, detail: i.detail, hsnSac: i.hsnSac, quantity: num(i.quantity), rate: num(i.rate), amount: num(i.amount) })),
     gst: { enabled: source.gstEnabled, type: source.gstType, rate: num(source.gstRate), taxableValue: num(source.taxableValue), cgst: num(source.cgst), sgst: num(source.sgst), igst: num(source.igst) },
+    ...(taxLines.length > 0 ? { tax: { net, lines: taxLines, vatRate: taxLines.find((line) => line.name === "VAT")?.rate ?? null } } : {}),
     summary,
     total,
     currency: currencyOf(source.currency),

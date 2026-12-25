@@ -5,6 +5,7 @@ import { confirmedPaidForOrder, nextInvoiceNumber, syncInvoiceStatuses } from "@
 import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, round2 } from "./payment-math";
 import { longDay } from "@/modules/invoices/invoice-format";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { businessTaxColumns } from "./tax-settings";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { docMoney } from "@/lib/money/format";
 import type { PaymentMethod, PaymentSource, PaymentType } from "@/generated/prisma/enums";
@@ -315,7 +316,7 @@ export async function issueReceipt(organizationId: string, paymentId: string) {
     where: { id: paymentId, organizationId, status: "CONFIRMED" },
     include: { order: { include: { customer: true } } },
   });
-  const [organization, timeZone] = await Promise.all([prisma.organization.findUniqueOrThrow({ where: { id: organizationId } }), getTenantTimeZone(organizationId)]);
+  const [organization, timeZone, businessTax] = await Promise.all([prisma.organization.findUniqueOrThrow({ where: { id: organizationId } }), getTenantTimeZone(organizationId), businessTaxColumns(organizationId)]);
   const amount = Number(payment.amount);
   const addressParts = [organization.addressLine1, organization.addressLine2, organization.city, organization.state, organization.postalCode].filter(Boolean);
   // The number and the receipt share one transaction: a second caller that loses the race on receiptForPaymentId rolls back its number too, so no gap.
@@ -333,6 +334,7 @@ export async function issueReceipt(organizationId: string, paymentId: string) {
       businessName: organization.name,
       businessAddress: addressParts.join(", ") || null,
       businessGstNumber: organization.gstNumber,
+      ...businessTax,
       taxableValue: amount,
       total: amount,
       receiptForPaymentId: paymentId,

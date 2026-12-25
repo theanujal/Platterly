@@ -23,7 +23,7 @@ import { listKitchens } from "@/modules/events/event";
 import { listInventoryItems } from "@/modules/inventory/inventory";
 import { prisma } from "@/lib/db";
 import { listOrderPayments } from "@/modules/payments/payment";
-import { confirmedPaidForOrder } from "@/modules/invoices/invoice";
+import { confirmedPaidForOrder, orderInvoiceTaxChoice } from "@/modules/invoices/invoice";
 import { PaymentsPanel, type PaymentRowData } from "../../invoices/_components/payments-panel";
 import { CreateInvoiceButton, OpenInvoiceLink } from "../../invoices/_components/invoice-actions";
 import { CalendarDays, Layers, Receipt, Tag, Users, UtensilsCrossed } from "lucide-react";
@@ -39,7 +39,6 @@ import { listOrderExpenses } from "@/modules/expenses/expense";
 import { listSupplierOptions } from "@/modules/suppliers/supplier";
 import { getOrderInventory } from "@/modules/production/production";
 import { orderStockCostTotals } from "@/modules/inventory/batches";
-import { getGstSettings } from "@/modules/payments/payment-settings";
 import { EventOps } from "../../staff/_components/event-ops";
 import { OrderInventoryPanel } from "./_components/order-inventory-panel";
 import { computeProfitability } from "@/modules/expenses/profitability";
@@ -123,15 +122,14 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const approvalSelection = menuApproval ? await getMenuSelection(organizationId, menuApproval.menuSelectionId) : null;
   const reviewData = approvalSelection ? await loadMenuApprovalReviewData(organizationId, approvalSelection, { viewVersion, showPrices: prices.orderPrices, customerPhone: true }) : null;
 
-  const [orderPayments, confirmedPaid, activeInvoice, billingOrg, canCreateInvoice, canRecordPayment, canManagePayment, gstDefaults] = await Promise.all([
+  const [orderPayments, confirmedPaid, activeInvoice, canCreateInvoice, canRecordPayment, canManagePayment, invoiceTax] = await Promise.all([
     listOrderPayments(organizationId, id),
     confirmedPaidForOrder(id),
     prisma.invoice.findFirst({ where: { organizationId, orderId: id, type: "INVOICE", status: { not: "CANCELLED" } }, select: { id: true, number: true } }),
-    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { gstShowOnInvoices: true } }),
     hasPermission({ invoices: ["create"] }, organizationId),
     hasPermission({ payments: ["create"] }, organizationId),
     hasPermission({ payments: ["manage"] }, organizationId),
-    getGstSettings(organizationId),
+    orderInvoiceTaxChoice(organizationId, order),
   ]);
   const [canViewExpenses, canCreateExpense, canEditExpense, canDeleteExpense] = await Promise.all([
     hasPermission({ expenses: ["view"] }, organizationId),
@@ -372,7 +370,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               {activeInvoice ? (
                 <OpenInvoiceLink invoiceId={activeInvoice.id} number={activeInvoice.number} />
               ) : (
-                <CreateInvoiceButton orderId={order.id} gstEnabled={billingOrg.gstShowOnInvoices === true} defaultDueDate={toDateInputValue(order.eventStartDate)} defaultGstType={gstDefaults.type} defaultGstRate={gstDefaults.rate} />
+                <CreateInvoiceButton orderId={order.id} tax={invoiceTax} defaultDueDate={toDateInputValue(order.eventStartDate)} />
               )}
             </div>
           ) : undefined

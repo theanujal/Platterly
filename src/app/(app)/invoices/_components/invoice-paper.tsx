@@ -68,6 +68,9 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
   // Every amount in the invoice's own currency (W4).
   const { money: amount, number } = formatFor(moneyFor(doc.currency));
   const half = doc.gst.rate / 2;
+  // One extra column at most: HSN/SAC in India, the VAT rate in the UK (W6).
+  const vatRate = doc.tax?.vatRate ?? null;
+  const extraLabel = doc.gst.enabled ? t("columns.hsnSac") : vatRate !== null ? t("columns.vatRate") : null;
   const date = (d: Date) => longDate(d, locale);
   const eventDate = sameDateOnly(doc.event.start, doc.event.end) ? date(doc.event.start) : t("eventRange", { start: date(doc.event.start), end: date(doc.event.end) });
   const statusCode = paperStatusCode(doc.status.label);
@@ -86,9 +89,14 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
           <p className={english ? "mt-1 text-xs tracking-[0.25em] text-muted-foreground uppercase" : "mt-1 text-xs text-muted-foreground"}>{t("cateringServices")}</p>
           {doc.business.address && <p className="mt-2 text-sm text-muted-foreground">{doc.business.address}</p>}
           {doc.business.gstNumber && <p className="text-sm text-muted-foreground">{t("gstin", { number: doc.business.gstNumber })}</p>}
+          {doc.business.taxIds?.map(({ label, number: taxNumber }) => (
+            <p key={label} className="text-sm text-muted-foreground">
+              {label} {taxNumber}
+            </p>
+          ))}
         </div>
         <div className="border-l border-border pl-5">
-          <p className="text-3xl font-bold tracking-tight">{t(`title.${doc.type}`)}</p>
+          <p className="text-3xl font-bold tracking-tight">{t(doc.title === "TAX INVOICE" ? "title.TAX_INVOICE" : `title.${doc.type}`)}</p>
           <dl className="mt-1 flex flex-col gap-0.5 text-sm">
             <div className="flex gap-3">
               <dt className="text-muted-foreground">{t(`number.${doc.type}`)}</dt>
@@ -181,10 +189,10 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
             <thead className="max-sm:hidden">
               <tr className="text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
                 <th className="px-4 py-2.5">{t("columns.item")}</th>
-                {doc.gst.enabled && <th className="px-3 py-2.5">{t("columns.hsnSac")}</th>}
+                {extraLabel && <th className="px-3 py-2.5">{extraLabel}</th>}
                 <th className="px-3 py-2.5 text-right">{t("columns.qty")}</th>
                 <th className="px-3 py-2.5 text-right">{t("columns.rate")}</th>
-                <th className="px-4 py-2.5 text-right">{t("columns.amount")}</th>
+                <th className="px-4 py-2.5 text-right">{vatRate !== null ? t("columns.amountExclVat") : t("columns.amount")}</th>
               </tr>
             </thead>
             <tbody className="tabular-nums max-sm:block">
@@ -194,9 +202,9 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
                     <span className="block font-medium">{item.description}</span>
                     {item.detail && <span className="block text-xs text-muted-foreground">{item.detail}</span>}
                   </td>
-                  {doc.gst.enabled && (
-                    <td data-label={t("columns.hsnSac")} className="px-3 py-2.5 text-muted-foreground max-sm:p-0 max-sm:text-xs max-sm:before:mr-1 max-sm:before:content-[attr(data-label)] max-sm:after:mx-1.5 max-sm:after:content-['·']">
-                      {item.hsnSac}
+                  {extraLabel && (
+                    <td data-label={extraLabel} className="px-3 py-2.5 text-muted-foreground max-sm:p-0 max-sm:text-xs max-sm:before:mr-1 max-sm:before:content-[attr(data-label)] max-sm:after:mx-1.5 max-sm:after:content-['·']">
+                      {doc.gst.enabled ? item.hsnSac : `${vatRate}%`}
                     </td>
                   )}
                   <td className="px-3 py-2.5 text-right max-sm:p-0 max-sm:text-muted-foreground max-sm:after:whitespace-pre max-sm:after:content-['_×_']">{number(item.quantity)}</td>
@@ -224,7 +232,7 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
               </div>
             ),
           )}
-          {doc.gst.enabled && (
+          {doc.gst.enabled && !doc.tax && (
             <div className="mt-2 flex flex-col gap-1.5 border-t border-dashed border-border pt-3 text-xs text-muted-foreground">
               <div className="flex justify-between gap-3">
                 <span>{t("taxableValue")}</span>

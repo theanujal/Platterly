@@ -6,7 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { userMessage, type Translate } from "@/lib/errors";
-import { cancelInvoice, generateInvoiceFromOrder } from "@/modules/invoices/invoice";
+import { cancelInvoice, generateInvoiceFromOrder, setInvoiceTax } from "@/modules/invoices/invoice";
 import { sendInvoiceDocument, sendReceiptForPayment } from "@/modules/invoices/invoice-send";
 import type { PaymentLinkKind } from "@/modules/payments/payment-links";
 import { confirmOrderPayment, createOrderPaymentLink, emailNote, recordOrderPayment, rejectOrderPayment, type RecordPaymentInput } from "@/modules/payments/team-payments";
@@ -39,14 +39,15 @@ async function guarded<T extends object = object>(task: (t: Translate) => Promis
   }
 }
 
-export async function createInvoiceAction(orderId: string, input: { gstType: GstType; gstRate: number; dueDate: string }): Promise<ActionResult<{ invoiceId: string }>> {
+export async function createInvoiceAction(orderId: string, input: { gstType?: GstType; gstRate?: number; chargeTax?: boolean; dueDate: string }): Promise<ActionResult<{ invoiceId: string }>> {
   const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ invoices: ["create"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, orderId);
   return guarded(async () => {
     const invoice = await generateInvoiceFromOrder(organizationId, orderId, {
-      gstType: input.gstType === "IGST" ? "IGST" : "CGST_SGST",
+      gstType: input.gstType === undefined ? undefined : input.gstType === "IGST" ? "IGST" : "CGST_SGST",
       gstRate: Number.isFinite(input.gstRate) ? input.gstRate : undefined,
+      chargeTax: typeof input.chargeTax === "boolean" ? input.chargeTax : undefined,
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
       actorUserId: session.user.id,
     });
@@ -63,6 +64,18 @@ export async function sendInvoiceAction(invoiceId: string): Promise<ActionResult
     const sent = await sendInvoiceDocument(organizationId, invoiceId, session.user.id);
     refresh(undefined, invoiceId);
     return { ok: true, message: emailNote(sent.emailActive, sent.hasEmail, t) };
+  });
+}
+
+/** "Charge tax" on a draft (W6): changes the invoice and its order together. */
+export async function setInvoiceTaxAction(invoiceId: string, chargeTax: boolean): Promise<ActionResult> {
+  const { organizationId, session } = await requireActiveOrganization();
+  await requirePermission({ invoices: ["edit"] }, organizationId);
+  await assertInvoiceAtMyLocation(organizationId, session.user.id, invoiceId);
+  return guarded(async () => {
+    const { orderId } = await setInvoiceTax(organizationId, invoiceId, chargeTax === true, session.user.id);
+    refresh(orderId, invoiceId);
+    return { ok: true };
   });
 }
 

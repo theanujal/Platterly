@@ -10,7 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cancelInvoiceAction, createInvoiceAction, sendInvoiceAction } from "../actions";
+import { Switch } from "@/components/ui/switch";
+import { useMoney } from "@/lib/money/use-money";
+import { taxLabel, taxOn, type TaxLine } from "@platterly/contract/tax";
+import { gstLines } from "@/modules/orders/order-tax";
+import type { InvoiceTaxChoice } from "@/modules/invoices/invoice";
+import { cancelInvoiceAction, createInvoiceAction, sendInvoiceAction, setInvoiceTaxAction } from "../actions";
 
 export function InvoiceHeaderActions({ invoiceId, type, canSend, canCancel, cancellable }: { invoiceId: string; type: "INVOICE" | "RECEIPT"; canSend: boolean; canCancel: boolean; cancellable: boolean }) {
   const t = useTranslations("invoices.actions");
@@ -54,22 +59,109 @@ export function InvoiceHeaderActions({ invoiceId, type, canSend, canCancel, canc
   );
 }
 
-/** "Create Invoice" on the Order page. GST fields only appear when the kitchen has GST on its invoices. */
-export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defaultGstType = "CGST_SGST", defaultGstRate = 5 }: { orderId: string; gstEnabled: boolean; defaultDueDate: string; defaultGstType?: string; defaultGstRate?: number }) {
-  const t = useTranslations("payments.create");
+/** The total the invoice will have, with each tax, and what that does to the order's total. Shown before the change is made (W6). */
+function TaxPreview({ tax, lines }: { tax: InvoiceTaxChoice; lines: TaxLine[] }) {
+  const t = useTranslations("payments.tax");
+  const { money } = useMoney();
+  const { gross, lines: charged } = taxOn(tax.net, lines);
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg border border-border p-3 text-sm tabular-nums" data-testid="invoice-tax-preview">
+      {charged.map((line) => (
+        <div key={line.name} className="flex justify-between gap-3">
+          <span className="text-muted-foreground">{taxLabel(line)}</span>
+          <span>{money(line.amount)}</span>
+        </div>
+      ))}
+      <div className="flex justify-between gap-3 font-semibold">
+        <span>{t("invoiceTotal")}</span>
+        <span>{money(gross)}</span>
+      </div>
+      {Math.abs(gross - tax.total) >= 0.005 && <p className="text-xs text-muted-foreground">{t("changes", { from: money(tax.total), to: money(gross) })}</p>}
+    </div>
+  );
+}
+
+/** "Charge tax" on an invoice that has not been sent. The new total is shown first; saving changes the order too. */
+export function InvoiceTaxSwitch({ invoiceId, tax }: { invoiceId: string; tax: InvoiceTaxChoice }) {
+  const t = useTranslations("payments.tax");
   const tc = useTranslations("common");
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [gstType, setGstType] = useState(defaultGstType);
-  const [gstRate, setGstRate] = useState(String(defaultGstRate));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const next = !tax.on;
+
+  async function save() {
+    setPending(true);
+    const result = await setInvoiceTaxAction(invoiceId, next);
+    setPending(false);
+    if (!result.ok) return setError(result.error);
+    setOpen(false);
+    router.refresh();
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-2.5" data-testid="invoice-tax">
+        <Label htmlFor="invoice-tax-switch">{tax.india ? t("chargeGst") : t("chargeTax")}</Label>
+        <Switch
+          id="invoice-tax-switch"
+          checked={tax.on}
+          onCheckedChange={() => {
+            setError(null);
+            setOpen(true);
+          }}
+        />
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">{next ? t("onTitle") : t("offTitle")}</DialogTitle>
+            {!next && <DialogDescription>{tax.extra ? t("none") : t("inside")}</DialogDescription>}
+          </DialogHeader>
+          {tax.extra && <TaxPreview tax={tax} lines={next ? tax.lines : []} />}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button type="button" disabled={pending} onClick={save}>
+              {t("confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** "Create Invoice" on the Order page. `tax` is null when there is no tax to charge; the GST rate and type only appear in India. */
+export function CreateInvoiceButton({ orderId, tax, defaultDueDate }: { orderId: string; tax: InvoiceTaxChoice | null; defaultDueDate: string }) {
+  const t = useTranslations("payments.create");
+  const tTax = useTranslations("payments.tax");
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [charge, setCharge] = useState(tax?.on ?? false);
+  const [gstType, setGstType] = useState<string>(tax?.gst?.type ?? "CGST_SGST");
+  const [gstRate, setGstRate] = useState(String(tax?.gst?.rate ?? 5));
   const [dueDate, setDueDate] = useState(defaultDueDate);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const type = gstType === "IGST" ? "IGST" : "CGST_SGST";
+  const gst = tax?.gst && charge ? { gstType: type, gstRate: Number(gstRate) } as const : {};
+  // An untouched GST keeps the order's own lines, so the preview and the saved invoice are the same to the paisa.
+  const typed = tax?.gst && (type !== tax.gst.type || Number(gstRate) !== tax.gst.rate) ? gstLines(Number(gstRate), type) : (tax?.lines ?? []);
+
   async function submit() {
     setError(null);
     setPending(true);
-    const result = await createInvoiceAction(orderId, { gstType: gstType === "IGST" ? "IGST" : "CGST_SGST", gstRate: Number(gstRate), dueDate });
+    const result = await createInvoiceAction(orderId, { ...gst, ...(tax && charge !== tax.on ? { chargeTax: charge } : {}), dueDate });
     setPending(false);
     if (!result.ok) return setError(result.error);
     setOpen(false);
@@ -93,7 +185,13 @@ export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defau
               <Label htmlFor="inv-due">{t("due")}</Label>
               <IconInput icon={Check} id="inv-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
-            {gstEnabled && (
+            {tax && (
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="inv-tax">{tax.india ? tTax("chargeGst") : tTax("chargeTax")}</Label>
+                <Switch id="inv-tax" checked={charge} onCheckedChange={setCharge} />
+              </div>
+            )}
+            {tax?.gst && charge && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="inv-gst-type">{t("gstType")}</Label>
@@ -111,9 +209,11 @@ export function CreateInvoiceButton({ orderId, gstEnabled, defaultDueDate, defau
                   <Label htmlFor="inv-gst-rate">{t("gstRate")}</Label>
                   <IconInput icon={Check} id="inv-gst-rate" type="number" min={0} max={28} step="0.5" value={gstRate} onChange={(e) => setGstRate(e.target.value)} />
                 </div>
-                <p className="text-xs text-muted-foreground sm:col-span-2">{t("gstNote")}</p>
+                <p className="text-xs text-muted-foreground sm:col-span-2">{tax.extra ? t("gstOnTop") : t("gstNote")}</p>
               </div>
             )}
+            {tax && !tax.extra && !charge && <p className="text-xs text-muted-foreground">{tTax("inside")}</p>}
+            {tax?.extra && <TaxPreview tax={tax} lines={charge ? typed : []} />}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}

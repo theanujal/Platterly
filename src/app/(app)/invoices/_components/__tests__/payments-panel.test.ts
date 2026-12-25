@@ -15,7 +15,8 @@ import { OrderPriceLinesProvider, type OrderPriceLine } from "@/modules/orders/l
 import { INVOICES_NAMESPACES } from "../../invoices-namespaces";
 import { ORDERS_NAMESPACES } from "../../../orders/orders-namespaces";
 import { PaymentsPanel, RecordPaymentDialog, type PaymentRowData } from "../payments-panel";
-import { CreateInvoiceButton, OpenInvoiceLink } from "../invoice-actions";
+import { CreateInvoiceButton, InvoiceTaxSwitch, OpenInvoiceLink } from "../invoice-actions";
+import type { InvoiceTaxChoice } from "@/modules/invoices/invoice";
 import { DraftPaymentsPanel } from "../../../orders/_components/draft-payments-panel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/orders/x", useSearchParams: () => new URLSearchParams() }));
@@ -86,7 +87,10 @@ const draft = () =>
     ],
     onChange: () => {},
   });
-const orderPieces = () => h("div", null, h(CreateInvoiceButton, { orderId: "o1", gstEnabled: true, defaultDueDate: "2027-01-15" }), h(OpenInvoiceLink, { invoiceId: "i1", number: "L2I-INV-03" }));
+const OLD_GST: InvoiceTaxChoice = { india: true, extra: false, on: true, net: 40000, total: 40000, lines: [], gst: { type: "CGST_SGST", rate: 5 } };
+const NEW_GST: InvoiceTaxChoice = { ...OLD_GST, extra: true, total: 42000, lines: [{ name: "CGST", rate: 2.5 }, { name: "SGST", rate: 2.5 }] };
+const SALES_TAX: InvoiceTaxChoice = { india: false, extra: true, on: true, net: 1000, total: 1082.5, lines: [{ name: "Sales tax", rate: 8.25 }], gst: null };
+const orderPieces = (tax: InvoiceTaxChoice | null = OLD_GST) => h("div", null, h(CreateInvoiceButton, { orderId: "o1", tax, defaultDueDate: "2027-01-15" }), h(OpenInvoiceLink, { invoiceId: "i1", number: "L2I-INV-03" }));
 
 describe("payment pieces text (L2 area 8, Task 2)", () => {
   describe("English stays as it is today", () => {
@@ -147,3 +151,33 @@ describe("payment pieces text (L2 area 8, Task 2)", () => {
 });
 
 const longDateOf = (d: Date, locale?: Locale) => (longDate as (d: Date, locale?: Locale) => string)(d, locale);
+
+describe("tax on Create Invoice and on a draft (W6 Task 5)", () => {
+  const create = (tax: InvoiceTaxChoice | null, messages = EN) => text(render(orderPieces(tax), messages, ORDERS_NAMESPACES));
+  const draftTax = (tax: InvoiceTaxChoice, messages = EN) => text(render(h(InvoiceTaxSwitch, { invoiceId: "i1", tax }), messages, INVOICES_NAMESPACES));
+
+  it("abroad there are no GST fields, only the switch and the invoice total", () => {
+    const shown = create(SALES_TAX);
+    expect(shown).toMatch(/Charge tax .*Sales tax 8\.25% \S*82\.50 Invoice total \S*1,082\.50/);
+    expect(shown).not.toMatch(/GST|HSN|order total changes/);
+  });
+  it("a kitchen that charges no tax sees neither", () => {
+    expect(create(null)).not.toMatch(/Charge|GST|Invoice total/);
+  });
+  it("a new India order says GST is on top and shows the total; one from before W6 keeps today's note", () => {
+    expect(create(NEW_GST)).toMatch(/GST is added on top of your prices\. CGST 2\.5% ₹1,000\.00 SGST 2\.5% ₹1,000\.00 Invoice total ₹42,000\.00/);
+    expect(create(OLD_GST)).toContain("Your prices include GST, so it is shown inside the total, not added on top.");
+    expect(create(OLD_GST)).not.toContain("Invoice total");
+  });
+  it("the draft's dialog shows the new total before anything changes", () => {
+    expect(draftTax(SALES_TAX)).toMatch(/Leave the tax out\? No tax on this invoice\. Invoice total \S*1,000\.00 The order total changes from \S*1,082\.50 to \S*1,000\.00\./);
+    expect(draftTax({ ...SALES_TAX, on: false, total: 1000 })).toMatch(/Charge the tax\? Sales tax 8\.25% \S*82\.50 Invoice total \S*1,082\.50 The order total changes from \S*1,000\.00 to \S*1,082\.50\./);
+    expect(draftTax(OLD_GST)).toContain("The total stays the same. The invoice shows no GST.");
+  });
+  it("Hindi leaves no English behind", () => {
+    for (const tax of [OLD_GST, NEW_GST, SALES_TAX]) {
+      expect(englishLeft(render(orderPieces(tax), HI, ORDERS_NAMESPACES))).toEqual([]);
+      expect(englishLeft(render(h(InvoiceTaxSwitch, { invoiceId: "i1", tax }), HI, INVOICES_NAMESPACES))).toEqual([]);
+    }
+  });
+});

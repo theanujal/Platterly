@@ -6,16 +6,16 @@
  */
 import { countryOf, type CountryCode } from "./country";
 
-// Rules checked 2026-12-24. "Search extract" = the page refused an automated read, so only the search engine's text of it was seen.
+// Rules checked 2026-12-24, the pages themselves opened 2026-12-25. "Search extract" = the page refused to open, so only the search engine's text of it was seen.
 // UK, what a VAT invoice shows (4.1): https://www.gov.uk/guidance/record-keeping-for-vat-notice-70021
-// Australia, "tax invoice", ABN, GST amount; half a cent rounds up (search extract):
+// Australia, "tax invoice", ABN, GST amount, the buyer's name from $1,000:
 //   https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices/what-your-invoice-needs-to-include
-// Canada, GST/HST number and amount from $100 (search extract):
+// Canada, GST/HST number and amount from $100, the buyer's name and payment terms from $500:
 //   https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/calculate-prepare-report/input-tax-credit.html
-// Quebec, QST 9.975% on the price without GST (search extract):
+// Quebec, QST 9.975% on the price without GST, half a cent rounds up; 9.97%, 14.97% and 14.975% must never be printed:
 //   https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/collecting-gst-and-qst/calculating-the-taxes/
 //   both registration numbers from $100 (search extract): https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/collecting-gst-and-qst/preparing-invoices/
-// US: no federal rule. Texas, half a cent rounds up (search extract): https://comptroller.texas.gov/taxes/sales/faq/collection.php
+// US: no federal rule. Texas, the tax is stated separately, half a cent rounds up: https://comptroller.texas.gov/taxes/sales/faq/collection.php
 
 /** `number` is the line's own registration number, where a second tax has one (QST). */
 export type TaxLine = { name: string; rate: number; number?: string };

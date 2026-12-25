@@ -7,8 +7,10 @@ import { notFound } from "next/navigation";
 const lang = vi.hoisted(() => ({ locale: "en" as "en" | "hi" }));
 const stubs = vi.hoisted(() => ({
   assertOrder: vi.fn(async () => undefined),
+  permission: vi.fn<(wanted: unknown, organizationId: string) => Promise<void>>(async () => undefined),
   generate: vi.fn(),
   cancel: vi.fn(),
+  setTax: vi.fn(),
   sendInvoice: vi.fn(),
   sendReceipt: vi.fn(),
   approved: vi.fn(async () => undefined),
@@ -21,13 +23,13 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth/require-session", () => ({
   requireActiveOrganization: async () => ({ session: { user: { id: "u1", name: "Owner" } }, organizationId: "org1" }),
-  requirePermission: async () => undefined,
+  requirePermission: stubs.permission,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/modules/locations/active-location", () => ({ assertOrderAtMyLocation: stubs.assertOrder, assertInvoiceAtMyLocation: async () => undefined, assertPaymentAtMyLocation: async () => undefined }));
 vi.mock("@/modules/invoices/invoice", async () => {
   const { KeyedError } = await import("@/lib/errors");
-  return { InvoiceError: class InvoiceError extends KeyedError {}, generateInvoiceFromOrder: stubs.generate, cancelInvoice: stubs.cancel };
+  return { InvoiceError: class InvoiceError extends KeyedError {}, generateInvoiceFromOrder: stubs.generate, cancelInvoice: stubs.cancel, setInvoiceTax: stubs.setTax };
 });
 vi.mock("@/modules/invoices/invoice-send", () => ({ sendInvoiceDocument: stubs.sendInvoice, sendReceiptForPayment: stubs.sendReceipt }));
 vi.mock("@/modules/payments/payment", async () => {
@@ -79,7 +81,7 @@ vi.mock("next-intl/server", async () => {
 import hiJson from "../../../../../packages/messages/hi.json";
 import { InvoiceError } from "@/modules/invoices/invoice";
 import { PaymentError } from "@/modules/payments/payment";
-import { cancelInvoiceAction, confirmPaymentAction, createInvoiceAction, createPaymentLinkAction, recordPaymentAction, rejectPaymentAction, sendInvoiceAction, sendReceiptAction } from "../actions";
+import { cancelInvoiceAction, confirmPaymentAction, createInvoiceAction, createPaymentLinkAction, recordPaymentAction, rejectPaymentAction, sendInvoiceAction, sendReceiptAction, setInvoiceTaxAction } from "../actions";
 
 const both = async <T>(run: () => Promise<T>) => {
   lang.locale = "en";
@@ -158,6 +160,27 @@ describe("invoice refusals in the person's language", () => {
     const cancel = await both(() => cancelInvoiceAction("i1"));
     expect(cancel.en).toEqual({ ok: false, error: "An invoice with payments on it cannot be cancelled." });
     expect(cancel.hi).toEqual({ ok: false, error: "भुगतान वाला इनवॉइस रद्द नहीं हो सकता।" });
+  });
+});
+
+describe("Charge tax (W6 Task 5)", () => {
+  it("a refusal is worded for the person", async () => {
+    for (const [message, key] of [["Cancel this invoice and make a new one to change its tax.", "taxSent"], ["The customer has already paid more than the total without tax.", "paidOverNet"], ["The customer has already paid more than the new total.", "paidOverTotal"]]) {
+      stubs.setTax.mockRejectedValue(refusal(InvoiceError, "not the catalog's words", `invoices.errors.${key}`));
+      expect((await both(() => setInvoiceTaxAction("i1", false))).en).toEqual({ ok: false, error: message });
+    }
+  });
+  it("Create Invoice needs the create right and the draft's switch the edit right; the switch is passed on only when it is sent", async () => {
+    stubs.permission.mockClear();
+    stubs.generate.mockResolvedValue({ id: "i1" });
+    stubs.setTax.mockResolvedValue({ orderId: "o1" });
+    await createInvoiceAction("o1", { dueDate: "" });
+    expect(stubs.generate).toHaveBeenLastCalledWith("org1", "o1", { gstType: undefined, gstRate: undefined, chargeTax: undefined, dueDate: null, actorUserId: "u1" });
+    await createInvoiceAction("o1", { chargeTax: false, dueDate: "" });
+    expect(stubs.generate.mock.lastCall?.[2]).toMatchObject({ chargeTax: false });
+    expect(await setInvoiceTaxAction("i1", true)).toEqual({ ok: true });
+    expect(stubs.setTax).toHaveBeenLastCalledWith("org1", "i1", true, "u1");
+    expect(stubs.permission.mock.calls.map((call) => call[0])).toEqual([{ invoices: ["create"] }, { invoices: ["create"] }, { invoices: ["edit"] }]);
   });
 });
 

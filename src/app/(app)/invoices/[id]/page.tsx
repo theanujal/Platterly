@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireActiveOrganization, requirePermission, hasPermission, requireSensitive } from "@/lib/auth/require-session";
 import { assertOrderAtMyLocation } from "@/modules/locations/active-location";
-import { getInvoice, confirmedPaidForOrder } from "@/modules/invoices/invoice";
+import { getInvoice, confirmedPaidForOrder, invoiceTaxChoice } from "@/modules/invoices/invoice";
 import { invoiceDisplayStatus } from "@/modules/invoices/invoice-status";
 import { buildInvoiceDocument } from "@/modules/invoices/invoice-document";
 import { listOrderPayments } from "@/modules/payments/payment";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { InvoiceStatusBadge, InvoiceTypeBadge } from "../_components/invoice-badges";
-import { InvoiceHeaderActions } from "../_components/invoice-actions";
+import { InvoiceHeaderActions, InvoiceTaxSwitch } from "../_components/invoice-actions";
 import { InvoicePaper } from "../_components/invoice-paper";
 import { customerHasApproved } from "@/modules/payments/payment-math";
 import { PaymentsPanel, type PaymentRowData } from "../_components/payments-panel";
@@ -40,6 +40,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     hasPermission({ payments: ["create"] }, organizationId),
     hasPermission({ payments: ["manage"] }, organizationId),
   ]);
+  const tax = canEditInvoice ? await invoiceTaxChoice(organizationId, invoice.id) : null;
   const t = await getTranslations();
   const orderTotal = Number(invoice.order.total);
   const status = invoiceDisplayStatus(invoice.status, invoice.dueDate);
@@ -69,6 +70,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </div>
         <InvoiceHeaderActions invoiceId={invoice.id} type={invoice.type} canSend={canEditInvoice} canCancel={canDelete} cancellable={invoice.status !== "CANCELLED" && invoice.status !== "PAID" && invoice.status !== "PARTIALLY_PAID"} />
       </div>
+      {tax && <InvoiceTaxSwitch invoiceId={invoice.id} tax={tax} />}
       <Separator />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <InvoicePaper doc={buildInvoiceDocument(invoice, paid)} t={(await getTranslations("invoices.paper")) as unknown as Translate} locale={(await getLocale()) as Locale} timeZone={await getTimeZone()} />

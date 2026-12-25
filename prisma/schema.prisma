@@ -2716,8 +2716,16 @@ model Invoice {
   businessName      String
   businessAddress   String?
   businessGstNumber String?
+  // Outside India (W6): the kitchen's tax number and what its country calls it ("VAT number"). The location is filled in W6 Task 7.
+  businessTaxNumber String?
+  businessTaxLabel  String?
+  locationName      String?
 
-  // Prices on an order include GST, so GST is carved out of the total (the invoice total always equals the order total).
+  // Tax on top (W6): the order's lines with their amounts. taxExtra is false on every invoice from before W6.
+  taxLines Json    @default("[]")
+  taxExtra Boolean @default(false)
+
+  // India. With taxExtra false the GST is carved out of the total; with it true it is the same tax as taxLines. The invoice total always equals the order total.
   gstEnabled   Boolean @default(false)
   gstType      GstType @default(CGST_SGST)
   gstRate      Decimal @default(0) @db.Decimal(5, 2)

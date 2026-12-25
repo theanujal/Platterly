@@ -9,9 +9,14 @@ import { menuGuestCount, itemMovesPrice, mealBaseAmount } from "@/modules/orders
 import { parseCustomCharges, type CustomCharge } from "@/modules/orders/custom-charges";
 import { sendInvoiceAutomatically } from "./invoice-send";
 import { computeInvoiceStatus, splitInclusiveGst } from "./invoice-status";
-import { round2 } from "@/modules/payments/payment-math";
+import { derivePaymentState, round2 } from "@/modules/payments/payment-math";
+import { businessTaxColumns, defaultOrderTax, getTaxSettings } from "@/modules/payments/tax-settings";
+import { gstLines, netTotal, orderTaxOf, sameTax } from "@/modules/orders/order-tax";
+import type { Order } from "@/generated/prisma/client";
+import type { GstType } from "@/generated/prisma/enums";
 import { KeyedError } from "@/lib/errors";
 import { currencyOf } from "@platterly/contract/money";
+import { parseTaxLines, taxOn, type ChargedTaxLine, type TaxLine } from "@platterly/contract/tax";
 
 const INVOICE_TERMS_KEY = "communication.invoiceTerms";
 export { DEFAULT_GST_RATE };
@@ -44,7 +49,7 @@ interface DraftLine {
   rate: number;
 }
 
-/** The order's own price rules turned into invoice lines. A final adjustment line guarantees the lines add up to the order total. */
+/** The order's own price rules turned into invoice lines. A final adjustment line guarantees the lines add up to `total`, the order total without its tax on top. */
 export function buildInvoiceLines(order: {
   adultCount: number | null;
   totalParticipants: number | null;
@@ -86,10 +91,45 @@ export function buildInvoiceLines(order: {
   return lines;
 }
 
+const linesOf = (value: unknown): TaxLine[] => parseTaxLines(value).map(({ name, rate, number }) => ({ name, rate, ...(number ? { number } : {}) }));
+const gstOf = (lines: TaxLine[]): { type: GstType; rate: number } => ({ type: lines.some((line) => line.name === "IGST") ? "IGST" : "CGST_SGST", rate: round2(lines.reduce((sum, line) => sum + line.rate, 0)) });
+
+/**
+ * Switches an order's tax on or off, or gives it other lines, under the caller's lock on the order (W6). Only the tax moves: the price
+ * is taken from the stored total, never worked out again, because it may be frozen. An order from before W6 keeps its total.
+ */
+async function changeOrderTax(db: Prisma.TransactionClient, order: Order, taxOff: boolean, lines: TaxLine[]) {
+  if (!order.taxExtra) return db.order.update({ where: { id: order.id }, data: { taxOff } });
+  const charged = taxOn(netTotal(order), lines);
+  const [taxTotal, total] = taxOff ? [0, charged.net] : [charged.tax, charged.gross];
+  const confirmed = await confirmedPaidForOrder(order.id, db);
+  const paid = confirmed > 0 ? confirmed : Number(order.advance);
+  if (total < Number(order.total) && paid > total + 0.005) {
+    throw taxOff
+      ? new InvoiceError("The customer has already paid more than the total without tax.", { key: "invoices.errors.paidOverNet" })
+      : new InvoiceError("The customer has already paid more than the new total.", { key: "invoices.errors.paidOverTotal" });
+  }
+  return db.order.update({
+    where: { id: order.id },
+    data: { taxOff, taxLines: charged.lines, taxTotal, total, balance: round2(total - paid), ...(confirmed > 0 ? { advance: confirmed, paymentStatus: derivePaymentState(total, confirmed) } : {}) },
+  });
+}
+
+/** The tax columns of an invoice. On top (W6): the order's own lines. From before W6: India's GST carved out of the total. */
+function invoiceTaxColumns(tax: { extra: boolean; net: number; total: number; lines: ChargedTaxLine[] }, india: boolean, gst: { enabled: boolean; rate: number; type: GstType }) {
+  if (!tax.extra) return { taxExtra: false, taxLines: [], gstEnabled: gst.enabled, gstType: gst.type, gstRate: gst.rate, ...splitInclusiveGst(tax.total, gst.enabled ? gst.rate : 0, gst.type), total: tax.total };
+  const charged = taxOn(tax.net, tax.lines);
+  const own = gstOf(tax.lines);
+  const amount = (name: string) => (india ? (charged.lines.find((line) => line.name === name)?.amount ?? 0) : 0);
+  return { taxExtra: true, taxLines: charged.lines, gstEnabled: india && tax.lines.length > 0, gstType: own.type, gstRate: india ? own.rate : 0, taxableValue: charged.net, cgst: amount("CGST"), sgst: amount("SGST"), igst: amount("IGST"), total: charged.gross };
+}
+
 export interface GenerateInvoiceOptions {
   dueDate?: Date | null;
   gstType?: "CGST_SGST" | "IGST";
   gstRate?: number;
+  /** Switches the tax of the order, and so of this invoice, on or off; left out, the invoice follows the order (W6). */
+  chargeTax?: boolean;
   actorUserId?: string;
 }
 
@@ -106,27 +146,44 @@ export function generateInvoiceFromOrder(organizationId: string, orderId: string
 
 async function generateInvoiceInTransaction(organizationId: string, orderId: string, options: GenerateInvoiceOptions, db: Prisma.TransactionClient) {
   await db.$queryRaw`SELECT "id" FROM "order" WHERE "id" = ${orderId} AND "organizationId" = ${organizationId} FOR UPDATE`;
-  const [order, organization, terms] = await Promise.all([
+  const [found, organization, terms, businessTax, abroad] = await Promise.all([
     db.order.findFirstOrThrow({
       where: { id: orderId, organizationId },
       include: { customer: true, mealPlanEntries: { orderBy: [{ date: "asc" }, { mealType: "asc" }], include: { items: { include: { addOn: { select: { type: true } } } }, menu: true } } },
     }),
     db.organization.findUniqueOrThrow({ where: { id: organizationId } }),
     getSetting<string>(organizationId, INVOICE_TERMS_KEY),
+    businessTaxColumns(organizationId),
+    getTaxSettings(organizationId),
   ]);
   const existing = await db.invoice.findFirst({ where: { organizationId, orderId, type: "INVOICE", status: { not: "CANCELLED" } } });
   if (existing) throw new InvoiceError(`This order already has invoice ${existing.number}.`, { key: "invoices.errors.alreadyInvoiced", params: { number: existing.number } });
 
-  const total = Number(order.total);
-  if (total <= 0) throw new InvoiceError("This order has no amount yet, so there is nothing to invoice.", { key: "invoices.errors.nothingToInvoice" });
+  if (Number(found.total) <= 0) throw new InvoiceError("This order has no amount yet, so there is nothing to invoice.", { key: "invoices.errors.nothingToInvoice" });
 
-  const gstEnabled = organization.gstShowOnInvoices === true;
+  const showGst = organization.gstShowOnInvoices === true;
   // The kitchen's saved rate and type (Settings -> Payments) are the defaults; a manual Create Invoice can override them.
   const gstDefaults = await getGstSettings(organizationId);
-  const gstRate = gstEnabled ? (options.gstRate ?? gstDefaults.rate) : 0;
+  const gstRate = showGst ? (options.gstRate ?? gstDefaults.rate) : 0;
   if (gstRate < 0 || gstRate > 28) throw new InvoiceError("GST rate must be between 0 and 28.", { key: "invoices.errors.gstRate" });
-  const gstType = options.gstType ?? gstDefaults.type;
-  const split = splitInclusiveGst(total, gstRate, gstType);
+
+  // Tax on or off, and in India another GST rate or type, belong to the order: it changes with its invoice, or neither does.
+  const taxOff = options.chargeTax === undefined ? found.taxOff : !options.chargeTax;
+  const stored = linesOf(found.taxLines);
+  let taxLines = stored;
+  if (found.taxExtra && !taxOff) {
+    if (options.chargeTax && stored.length === 0) taxLines = await defaultOrderTax(organizationId);
+    if (!abroad && (showGst || stored.length > 0) && (options.gstRate !== undefined || options.gstType !== undefined)) {
+      const own = gstOf(taxLines);
+      taxLines = gstLines(options.gstRate ?? own.rate, options.gstType ?? own.type);
+    }
+  }
+  const taxChanged = taxOff !== found.taxOff || !sameTax(stored, taxLines);
+  const order = taxChanged ? { ...found, ...(await changeOrderTax(db, found, taxOff, taxLines)) } : found;
+  const total = Number(order.total);
+  // A registration number typed in Settings after the order was made still belongs on its invoice.
+  const chargedLines = orderTaxOf(order).map((line) => ({ ...line, number: line.number ?? abroad?.lines.find((own) => own.name === line.name)?.number }));
+  const tax = invoiceTaxColumns({ extra: order.taxExtra, net: netTotal(order), total, lines: chargedLines }, !abroad, { enabled: showGst && !taxOff, rate: gstRate, type: options.gstType ?? gstDefaults.type });
 
   const lines = buildInvoiceLines({
     adultCount: order.adultCount,
@@ -137,7 +194,7 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
     otherCharges: Number(order.otherCharges),
     customCharges: parseCustomCharges(order.customCharges),
     discount: Number(order.discount),
-    total,
+    total: netTotal(order),
     mealPlanEntries: order.mealPlanEntries.map((e) => ({
       date: e.date,
       mealType: e.mealType,
@@ -165,21 +222,15 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
       businessName: organization.name,
       businessAddress: addressParts.join(", ") || null,
       businessGstNumber: organization.gstNumber,
-      gstEnabled,
-      gstType,
-      gstRate,
-      taxableValue: split.taxableValue,
-      cgst: split.cgst,
-      sgst: split.sgst,
-      igst: split.igst,
-      total,
+      ...businessTax,
+      ...tax,
       terms: terms?.trim() ? terms : null,
       currency: currencyOf(organization.currency),
       items: {
         create: lines.map((line, index) => ({
           description: line.description,
           detail: line.detail ?? null,
-          hsnSac: gstEnabled ? DEFAULT_SAC : null,
+          hsnSac: tax.gstEnabled ? DEFAULT_SAC : null,
           quantity: line.quantity,
           rate: line.rate,
           amount: round2(line.quantity * line.rate),
@@ -191,7 +242,71 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
   });
   await syncInvoiceStatuses(orderId, db);
   await audit({ organizationId, actorUserId: options.actorUserId, action: "invoice.create", recordType: "Invoice", recordId: invoice.id, after: { number, orderId, total } }, db);
+  if (taxChanged) await auditTaxChange(organizationId, options.actorUserId, invoice.id, found, order, db);
   return invoice;
+}
+
+const auditTaxChange = (organizationId: string, actorUserId: string | undefined, invoiceId: string, before: Order, after: Order, db: Prisma.TransactionClient) => {
+  const row = (order: Order) => ({ orderId: order.id, taxOff: order.taxOff, tax: orderTaxOf(order), total: Number(order.total) });
+  return audit({ organizationId, actorUserId, action: "invoice.tax_changed", recordType: "Invoice", recordId: invoiceId, before: row(before), after: row(after) }, db);
+};
+
+/** "Charge tax" on an invoice that has not been sent (W6): the order and the invoice change together. Back on, the order's own rates apply. */
+export async function setInvoiceTax(organizationId: string, invoiceId: string, chargeTax: boolean, actorUserId: string): Promise<{ orderId: string }> {
+  return prisma.$transaction(async (db) => {
+    const where = { id: invoiceId, organizationId, type: "INVOICE" as const };
+    const { orderId } = await db.invoice.findFirstOrThrow({ where, select: { orderId: true } });
+    await db.$queryRaw`SELECT "id" FROM "order" WHERE "id" = ${orderId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+    const [invoice, before, organization, gst] = await Promise.all([
+      db.invoice.findFirstOrThrow({ where }),
+      db.order.findFirstOrThrow({ where: { id: orderId, organizationId } }),
+      db.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true, gstShowOnInvoices: true } }),
+      getGstSettings(organizationId),
+    ]);
+    if (invoice.sentAt || invoice.status === "CANCELLED") throw new InvoiceError("Cancel this invoice and make a new one to change its tax.", { key: "invoices.errors.taxSent" });
+    const stored = linesOf(before.taxLines);
+    const after = await changeOrderTax(db, before, !chargeTax, chargeTax && stored.length === 0 ? await defaultOrderTax(organizationId) : stored);
+    const columns = invoiceTaxColumns(
+      { extra: invoice.taxExtra, net: Number(invoice.taxableValue), total: Number(invoice.total), lines: orderTaxOf(after) },
+      organization.countryCode === "IN",
+      { enabled: organization.gstShowOnInvoices === true && chargeTax, rate: Number(invoice.gstRate) || gst.rate, type: invoice.gstType },
+    );
+    await db.invoice.update({ where: { id: invoiceId }, data: columns });
+    await db.invoiceItem.updateMany({ where: { invoiceId }, data: { hsnSac: columns.gstEnabled ? DEFAULT_SAC : null } });
+    await syncInvoiceStatuses(orderId, db);
+    await auditTaxChange(organizationId, actorUserId, invoiceId, before, after, db);
+    return { orderId };
+  });
+}
+
+/** What "Charge tax" on Create Invoice and on a draft shows. `lines` and `gst` are what it charges when it is on. */
+export interface InvoiceTaxChoice {
+  india: boolean;
+  /** False on an order from before W6: its GST is inside the total, so the total stays. */
+  extra: boolean;
+  on: boolean;
+  /** The order's total without tax, and as it is now. */
+  net: number;
+  total: number;
+  lines: TaxLine[];
+  gst: { type: GstType; rate: number } | null;
+}
+
+/** `null` when there is no tax to switch: the kitchen charges none and the order has none. */
+export async function orderInvoiceTaxChoice(organizationId: string, order: Pick<Order, "taxExtra" | "taxOff" | "taxLines" | "total" | "taxTotal">): Promise<InvoiceTaxChoice | null> {
+  const [abroad, gst, defaults] = await Promise.all([getTaxSettings(organizationId), getGstSettings(organizationId), defaultOrderTax(organizationId)]);
+  const india = abroad === null;
+  const base = { india, extra: order.taxExtra, net: netTotal(order), total: Number(order.total) };
+  if (!order.taxExtra) return india && gst.showOnInvoices ? { ...base, on: !order.taxOff, lines: [], gst: { type: gst.type, rate: gst.rate } } : null;
+  const stored = linesOf(order.taxLines);
+  const lines = stored.length > 0 ? stored : defaults;
+  return lines.length > 0 ? { ...base, on: !order.taxOff && stored.length > 0, lines, gst: india ? gstOf(lines) : null } : null;
+}
+
+/** The same for an invoice; `null` once it is sent or cancelled, and for a receipt. */
+export async function invoiceTaxChoice(organizationId: string, invoiceId: string): Promise<InvoiceTaxChoice | null> {
+  const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, organizationId, type: "INVOICE", sentAt: null, status: { not: "CANCELLED" } }, select: { order: true } });
+  return invoice && orderInvoiceTaxChoice(organizationId, invoice.order);
 }
 
 export async function confirmedPaidForOrder(orderId: string, db: Db = prisma): Promise<number> {

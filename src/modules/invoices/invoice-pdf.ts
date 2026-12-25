@@ -92,6 +92,10 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
     doc.text(`GSTIN ${invoice.business.gstNumber}`, LEFT, leftY);
     leftY += 11;
   }
+  for (const { label, number: taxNumber } of invoice.business.taxIds ?? []) {
+    doc.text(`${label} ${taxNumber}`, LEFT, leftY);
+    leftY += 11;
+  }
   doc.setFont("helvetica", "bold").setFontSize(22);
   color(TEXT);
   doc.text(invoice.title, RIGHT, y + 10, { align: "right" });
@@ -259,14 +263,18 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
   color(MUTED);
   const cols = { item: LEFT + 12, hsn: 262, qty: 372, rate: 456, amt: RIGHT - 12 };
   doc.text("ITEM", cols.item, y + 14);
+  // One extra column at most: HSN/SAC in India, the VAT rate in the UK.
+  const vatRate = invoice.tax?.vatRate ?? null;
+  const extraColumn = invoice.gst.enabled || vatRate !== null;
   if (invoice.gst.enabled) doc.text("HSN/SAC", cols.hsn, y + 14);
+  else if (vatRate !== null) doc.text("VAT RATE", cols.hsn, y + 14);
   doc.text("QTY", cols.qty, y + 14, { align: "right" });
   doc.text("RATE", cols.rate, y + 14, { align: "right" });
-  doc.text("AMOUNT", cols.amt, y + 14, { align: "right" });
+  doc.text(vatRate !== null ? "AMOUNT EXCL. VAT" : "AMOUNT", cols.amt, y + 14, { align: "right" });
   y += 22;
   doc.setFont("helvetica", "normal").setFontSize(10);
   for (const item of invoice.charges) {
-    const title = doc.splitTextToSize(item.description, invoice.gst.enabled ? 200 : 300) as string[];
+    const title = doc.splitTextToSize(item.description, extraColumn ? 200 : 300) as string[];
     const rowHeight = title.length * 12 + (item.detail ? 12 : 0) + 12;
     ensure(rowHeight);
     stroke(BORDER);
@@ -279,6 +287,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
     }
     color(TEXT);
     if (invoice.gst.enabled && item.hsnSac) doc.text(item.hsnSac, cols.hsn, y + 14);
+    else if (vatRate !== null) doc.text(`${vatRate}%`, cols.hsn, y + 14);
     doc.text(number(item.quantity, moneyFor(invoice.currency).locale), cols.qty, y + 14, { align: "right" });
     doc.text(pdfAmount(item.rate), cols.rate, y + 14, { align: "right" });
     doc.text(pdfAmount(item.amount), cols.amt, y + 14, { align: "right" });
@@ -289,7 +298,9 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
   y += 16;
 
   // --- Payment summary ---
-  const gstRows = invoice.gst.enabled ? (invoice.gst.type === "IGST" ? 3 : 4) : 0;
+  // GST inside the price (before W6) is shown under the summary; tax on top is already in its rows.
+  const gstInside = invoice.gst.enabled && !invoice.tax;
+  const gstRows = gstInside ? (invoice.gst.type === "IGST" ? 3 : 4) : 0;
   const summaryHeight = invoice.summary.length * 20 + 22 + gstRows * 13 + (gstRows ? 12 : 0);
   ensure(24 + summaryHeight);
   y += card(LEFT, WIDTH, "Payment Summary", summaryHeight, (top) => {
@@ -314,7 +325,7 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
         ry += 20;
       }
     }
-    if (invoice.gst.enabled) {
+    if (gstInside) {
       ry += 4;
       doc.setFont("helvetica", "normal").setFontSize(8.5);
       color(MUTED);
