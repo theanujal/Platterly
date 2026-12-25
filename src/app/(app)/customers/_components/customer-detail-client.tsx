@@ -42,7 +42,8 @@ export function DetailTabs({ tabs }: { tabs: DetailTab[] }) {
           );
         })}
       </div>
-      <div role="tabpanel">{current.content}</div>
+      {/* The key gives each tab its own search and filter: several tabs hold the same component. */}
+      <div key={current.key} role="tabpanel">{current.content}</div>
     </div>
   );
 }
