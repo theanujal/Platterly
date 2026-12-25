@@ -331,11 +331,13 @@ describe("units abroad (W5 Task 4)", () => {
     expect(await unitLocked(other.id, a.id)).toBe(false);
   });
 
-  it("lets India change the unit of an item with stock, as before (decision 4)", async () => {
+  it("locks the unit of an item with stock in India too (#200)", async () => {
     const [india, actor] = [await makeOrg(), await makeActor()];
     const item = await createInventoryItem(india.id, { ...rice, unit: "kg" }, actor.id, 100);
-    expect(await unitLocked(india.id, item.id)).toBe(false);
-    expect((await updateInventoryItem(india.id, item.id, { ...rice, unit: "g" }, actor.id)).unit).toBe("g");
+    expect(await unitLocked(india.id, item.id)).toBe(true);
+    await expect(updateInventoryItem(india.id, item.id, { ...rice, unit: "g" }, actor.id)).rejects.toThrow("its unit can't change");
+    const unused = await createInventoryItem(india.id, { ...rice, name: "Unused", unit: "kg" }, actor.id);
+    expect((await updateInventoryItem(india.id, unused.id, { ...rice, name: "Unused", unit: "g" }, actor.id)).unit).toBe("g");
   });
 
   it("saves the cup weight abroad, refuses a bad one, and ignores it in India", async () => {

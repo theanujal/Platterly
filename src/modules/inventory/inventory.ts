@@ -102,10 +102,9 @@ async function allergenData(organizationId: string, input: InventoryItemInput, s
 
 /**
  * The items whose unit can no longer change: one with a stock movement, a recipe line, a purchase order line or an order that
- * needs it, because those quantities were written in that unit. Always empty for India (W5 decision 4).
+ * needs it, because those quantities were written in that unit. India too since #200.
  */
 export async function lockedUnitIds(organizationId: string, id?: string): Promise<Set<string>> {
-  if ((await getKitchenUnits(organizationId)).countryCode === "IN") return new Set();
   const used = await prisma.inventory.findMany({
     where: { id, organizationId, OR: [{ transactions: { some: {} } }, { recipeIngredients: { some: {} } }, { purchaseOrderItems: { some: {} } }, { requiredByEvents: { some: {} } }] },
     select: { id: true },
