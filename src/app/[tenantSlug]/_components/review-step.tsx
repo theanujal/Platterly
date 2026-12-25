@@ -55,6 +55,14 @@ interface ReviewStepProps {
   editDetails: EditDetails;
 }
 
+/** A shadow at the top or bottom edge while more rows are hidden there: the first two layers move with the rows and cover it at each end. */
+const SCROLL_SHADOWS = [
+  "linear-gradient(var(--card) 30%, transparent) top / 100% 36px no-repeat local",
+  "linear-gradient(transparent, var(--card) 70%) bottom / 100% 36px no-repeat local",
+  "linear-gradient(rgb(0 0 0 / 0.14), transparent) top / 100% 12px no-repeat scroll",
+  "linear-gradient(transparent, rgb(0 0 0 / 0.14)) bottom / 100% 12px no-repeat scroll",
+].join(", ");
+
 /**
  * Step 3: what the customer chose, laid out like a receipt (AJ, 2026-10-01): the selection on the left, the order
  * summary with the running total on the right. Extras and add-ons can be removed here; the dishes inside the menu
@@ -219,9 +227,9 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
           </FormCard>
         </div>
 
-        <FormCard className="gap-5 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
-          {/* The summary scrolls inside the card on a short window, so Submit and Back below stay in reach. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+        <FormCard className="gap-5 lg:sticky lg:top-6 lg:max-h-[max(24rem,calc(100dvh-20.5rem))]">
+          {/* The rows scroll inside the card, so the total, Submit and Back fit in the window as the page opens (20.5rem = what sits above the card, plus a margin). */}
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto" style={{ background: SCROLL_SHADOWS }}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <h3 className="text-xl font-semibold">Order Summary</h3>
@@ -293,13 +301,14 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                 <PriceBlock key={line.name} title={taxLabel(line)} amount={line.amount} />
               ))}
             </div>
+          </div>
 
-            <div className="flex items-center justify-between gap-3 border-t-2 border-border pt-4">
-              <span className="text-lg font-semibold">{quote.isCustomMenu ? "Total so far (excl. menu price)" : "Grand Total"}</span>
-              <span data-testid="review-total" className="text-3xl font-bold text-primary">
-                {money(quote.total)}
-              </span>
-            </div>
+          {/* Outside the scrolling part, so the total is always in sight (#203). */}
+          <div className="flex items-center justify-between gap-3 border-t-2 border-border pt-4">
+            <span className="text-lg font-semibold">{quote.isCustomMenu ? "Total so far (excl. menu price)" : "Grand Total"}</span>
+            <span data-testid="review-total" className="text-3xl font-bold text-primary">
+              {money(quote.total)}
+            </span>
           </div>
 
           {/* A big screen has no bottom bar (AJ, 2026-10-14), like Build Your Menu: Submit and Back end the summary. */}
