@@ -2,6 +2,8 @@ import { RULES, validateInput } from "@/lib/validation";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
+import { allergenColumns, auditConfirmation, copiedAllergens } from "@/modules/allergens/dish-allergens";
+import type { DishAllergensInput } from "@/modules/allergens/dish-state";
 import type { AddOnType, AddOnPriceType } from "@/generated/prisma/enums";
 
 export interface AddOnInput {
@@ -17,6 +19,8 @@ export interface AddOnInput {
   /** The Menus that offer it when `appliesToAllMenus` is false. Ignored otherwise. */
   menuIds?: string[];
   isActive?: boolean;
+  /** W6b. Left out = keep what is saved. Ignored while the kitchen has allergens off. */
+  allergens?: DishAllergensInput;
 }
 
 /** Full replacement of the add-on's Menus. Only this business's own Menus are kept; none are stored for an all-menus add-on. */
@@ -43,9 +47,10 @@ export function addOnOfferedOnMenu(addOn: AddOnMenuScope, menuId: string | null)
   return addOn.appliesToAllMenus || (menuId !== null && addOn.menus.some((m) => m.menuId === menuId));
 }
 
-export async function createAddOn(organizationId: string, input: AddOnInput, actorUserId: string) {
+export async function createAddOn(organizationId: string, input: AddOnInput, actorUserId: string, copied?: ReturnType<typeof copiedAllergens>) {
   validateInput(input, RULES.addOn);
   assertMenusChosen(input);
+  const allergens = await allergenColumns(organizationId, input.allergens, actorUserId, null);
   const addOn = await prisma.addOn.create({
     data: {
       organizationId,
@@ -58,6 +63,8 @@ export async function createAddOn(organizationId: string, input: AddOnInput, act
       includedInPackage: input.includedInPackage ?? false,
       appliesToAllMenus: input.appliesToAllMenus ?? true,
       isActive: input.isActive ?? true,
+      ...allergens,
+      ...copied,
     },
   });
   await replaceAddOnMenus(organizationId, addOn.id, input);
@@ -70,6 +77,7 @@ export async function createAddOn(organizationId: string, input: AddOnInput, act
     recordId: addOn.id,
     after: { ...JSON.parse(JSON.stringify(addOn)), menuIds: addOn.appliesToAllMenus ? [] : (input.menuIds ?? []) },
   });
+  await auditConfirmation(organizationId, actorUserId, "AddOn", allergens, addOn);
 
   return addOn;
 }
@@ -78,6 +86,7 @@ export async function updateAddOn(organizationId: string, id: string, input: Add
   validateInput(input, RULES.addOn);
   assertMenusChosen(input);
   const before = await prisma.addOn.findFirstOrThrow({ where: { id, organizationId }, include: { menus: { select: { menuId: true } } } });
+  const allergens = await allergenColumns(organizationId, input.allergens, actorUserId, before);
 
   const after = await prisma.addOn.update({
     where: { id },
@@ -91,6 +100,7 @@ export async function updateAddOn(organizationId: string, id: string, input: Add
       includedInPackage: input.includedInPackage ?? before.includedInPackage,
       appliesToAllMenus: input.appliesToAllMenus ?? before.appliesToAllMenus,
       isActive: input.isActive ?? before.isActive,
+      ...allergens,
     },
   });
   await replaceAddOnMenus(organizationId, id, input);
@@ -104,6 +114,7 @@ export async function updateAddOn(organizationId: string, id: string, input: Add
     before: { ...JSON.parse(JSON.stringify(before)), menuIds: before.appliesToAllMenus ? [] : before.menus.map((m) => m.menuId) },
     after: { ...JSON.parse(JSON.stringify(after)), menuIds: after.appliesToAllMenus ? [] : (input.menuIds ?? before.menus.map((m) => m.menuId)) },
   });
+  await auditConfirmation(organizationId, actorUserId, "AddOn", allergens, after);
 
   return after;
 }
@@ -150,6 +161,7 @@ export async function duplicateAddOn(organizationId: string, id: string, actorUs
       isActive: source.isActive,
     },
     actorUserId,
+    copiedAllergens(source),
   );
 }
 

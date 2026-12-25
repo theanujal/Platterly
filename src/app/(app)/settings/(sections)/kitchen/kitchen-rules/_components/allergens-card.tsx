@@ -32,7 +32,7 @@ export function AllergensCard({ enabled, canEdit }: { enabled: boolean; canEdit:
         <Switch id="track-allergens" checked={enabled} disabled={!canEdit || pending} onCheckedChange={(checked) => change(checked === true)} />
         <span className="flex flex-col gap-0.5">
           <span className="text-sm font-medium">Track allergens and diets</span>
-          <span className="text-xs text-muted-foreground">Adds allergens to your inventory items. Switching it off hides them and deletes nothing.</span>
+          <span className="text-xs text-muted-foreground">Adds allergens to your inventory items, dishes and add-ons. Switching it off hides them and deletes nothing.</span>
         </span>
       </label>
     </SettingsPanel>

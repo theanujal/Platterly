@@ -7,6 +7,7 @@ import { duplicateAddOn, setAddOnActive, createAddOn, updateAddOn, deleteAddOn, 
 import { catalogImageFromForm } from "@/lib/storage/catalog-image";
 import type { AddOnType, AddOnPriceType } from "@/generated/prisma/enums";
 import { stringField, toErrorResult } from "@/lib/form-data";
+import { parseDishAllergens } from "@/modules/allergens/dish-state";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -59,6 +60,8 @@ async function buildInput(organizationId: string, formData: FormData, existingId
     appliesToAllMenus,
     menuIds,
     isActive: formData.get("isActive") === "true",
+    // Only sent by a kitchen that works with allergens; left out = kept as saved.
+    allergens: formData.has("allergens") ? parseDishAllergens(String(formData.get("allergens"))) : undefined,
   };
 }
 

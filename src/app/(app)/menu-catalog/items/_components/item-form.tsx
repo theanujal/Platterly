@@ -11,6 +11,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DrawerForm, useIsDirty } from "@/components/catalog/form-drawer";
 import { ImageDropzone } from "@/components/ui/image-dropzone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DishAllergensFields } from "@/components/allergens/dish-allergens-fields";
+import { useAllergens } from "@/lib/allergens/use-allergens";
+import { dishAllergensField, EMPTY_DISH_ALLERGENS, type DishAllergensValue, type RecipeAllergens } from "@/modules/allergens/dish-state";
+import type { DishFacts } from "@platterly/contract/allergens";
 import type { ActionResult } from "../actions";
 
 const FOOD_TYPE_OPTIONS = [
@@ -120,6 +124,10 @@ export interface ItemFormValues {
   texture: string;
   tasteProfile: string;
   keyIngredients: string;
+  /** W6b, shown only while the kitchen works with allergens. */
+  allergens: DishAllergensValue;
+  /** What the saved recipe brings. Read only here. */
+  recipeAllergens: RecipeAllergens[];
 }
 
 export const EMPTY_ITEM_VALUES: ItemFormValues = {
@@ -144,6 +152,8 @@ export const EMPTY_ITEM_VALUES: ItemFormValues = {
   texture: "",
   tasteProfile: "",
   keyIngredients: "",
+  allergens: EMPTY_DISH_ALLERGENS,
+  recipeAllergens: [],
 };
 
 interface ItemFormProps {
@@ -158,6 +168,7 @@ interface ItemFormProps {
 
 export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess, submitLabel, onCancel }: ItemFormProps) {
   const showPrice = useMenuPricesVisible();
+  const countryAllergens = useAllergens();
   const [values, setValues] = useState<ItemFormValues>({ ...EMPTY_ITEM_VALUES, ...initialValues });
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -167,6 +178,8 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
   function setField<K extends keyof ItemFormValues>(key: K, value: ItemFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
   }
+
+  const facts: DishFacts = { foodType: values.foodType as DishFacts["foodType"], onionGarlic: (values.onionGarlic || null) as DishFacts["onionGarlic"] };
 
   function toggle(key: "categoryIds" | "menuIds", id: string, checked: boolean) {
     setField(key, checked ? [...values[key], id] : values[key].filter((v) => v !== id));
@@ -198,6 +211,7 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
     formData.set("texture", values.texture);
     formData.set("tasteProfile", values.tasteProfile);
     formData.set("keyIngredients", values.keyIngredients);
+    if (countryAllergens) formData.set("allergens", dishAllergensField(values.allergens, values.recipeAllergens, facts));
     if (image) formData.set("image", image);
     else if (!values.imageUrl) formData.set("removeImage", "true");
 
@@ -494,6 +508,12 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
           </label>
         </div>
       </div>
+
+      {countryAllergens && (
+        <div className="lg:col-span-2">
+          <DishAllergensFields offered={countryAllergens} value={values.allergens} onChange={(next) => setField("allergens", next)} ingredients={values.recipeAllergens} facts={facts} />
+        </div>
+      )}
     </DrawerForm>
   );
 }

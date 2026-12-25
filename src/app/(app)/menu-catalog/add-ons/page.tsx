@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Sparkles } from "lucide-react";
 import { requireActiveOrganization, requirePermission, canSee } from "@/lib/auth/require-session";
 import { listAddOns } from "@/modules/addons/addon";
 import { listMenus } from "@/modules/menus/menu";
+import { allergensOn } from "@/modules/allergens/settings";
+import { addOnAllergens } from "@/modules/allergens/dish-allergens";
+import { EMPTY_DISH_ALLERGENS } from "@/modules/allergens/dish-state";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
@@ -49,10 +53,14 @@ export default async function AddOnsPage() {
   await requirePermission({ menus: ["view"] }, organizationId);
   const [addOns, menus, showPrices] = await Promise.all([listAddOns(organizationId), listMenus(organizationId), canSee("menuPrices", organizationId)]);
   const { money } = formatFor(await getKitchenMoney(organizationId));
+  const allergens = (await allergensOn(organizationId)) ? await addOnAllergens(organizationId) : null;
+  const t = await getTranslations("allergens");
   const availableMenus = menus.map((m) => ({ id: m.id, name: m.name }));
   const menuNames = new Map(availableMenus.map((m) => [m.id, m.name]));
 
   const entries: CatalogEntry[] = addOns.map((addOn) => {
+    const allergen = allergens?.get(addOn.id);
+    const toConfirm = allergen && !allergen.confirmed ? <Badge variant="warning">{t("toConfirm")}</Badge> : null;
     const initialValues: AddOnFormValues = {
       name: addOn.name,
       description: addOn.description ?? "",
@@ -64,6 +72,7 @@ export default async function AddOnsPage() {
       menuIds: addOn.menus.map((m) => m.menuId),
       imageUrl: addOn.image,
       isActive: addOn.isActive,
+      allergens: allergen ? { manual: allergen.manual, labels: allergen.labels, confirmed: allergen.confirmed } : EMPTY_DISH_ALLERGENS,
     };
 
     return {
@@ -86,6 +95,7 @@ export default async function AddOnsPage() {
           <CatalogCardBody
             title={addOn.name}
             description={addOn.description}
+            tags={toConfirm}
             footer={
               !showPrices ? (
                 <span className="truncate text-xs text-muted-foreground" title={menusLabel(addOn, menuNames)}>
@@ -117,7 +127,10 @@ export default async function AddOnsPage() {
             <CatalogNameCell name={addOn.name} description={addOn.description} src={addOn.image} icon={Sparkles} />
           </TableCell>
           <TableCell className="px-3 py-3">
-            <AddOnTypeBadge type={addOn.type} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <AddOnTypeBadge type={addOn.type} />
+              {toConfirm}
+            </div>
           </TableCell>
           {showPrices && <TableCell className="px-3 py-3 text-sm font-semibold">{formatPrice(money, Number(addOn.price), addOn.priceType, addOn.includedInPackage)}</TableCell>}
           <TableCell className="max-w-64 px-3 py-3 text-sm text-muted-foreground">{menusLabel(addOn, menuNames)}</TableCell>

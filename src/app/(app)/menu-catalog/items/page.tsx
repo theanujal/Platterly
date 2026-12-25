@@ -1,5 +1,6 @@
 import { ItemHighlightBadges } from "@/components/catalog/item-highlights";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { UtensilsCrossed } from "lucide-react";
 import { requireActiveOrganization, requirePermission, sensitiveAccess } from "@/lib/auth/require-session";
 import { listMenuItems } from "@/modules/menus/item";
@@ -10,6 +11,9 @@ import { listInventoryItems } from "@/modules/inventory/inventory";
 import { listRecipes } from "@/modules/recipes/recipe";
 import { cupWeightOf, formLine } from "@/modules/recipes/recipe-math";
 import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { allergensOn } from "@/modules/allergens/settings";
+import { dishAllergens } from "@/modules/allergens/dish-allergens";
+import { EMPTY_DISH_ALLERGENS } from "@/modules/allergens/dish-state";
 import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
@@ -45,6 +49,8 @@ export default async function ItemsPage() {
     listCatalog(organizationId),
     getKitchenUnits(organizationId),
   ]);
+  const allergens = (await allergensOn(organizationId)) ? await dishAllergens(organizationId) : null;
+  const t = await getTranslations("allergens");
   const queues = prices.recipeCosts ? await usableQueues(organizationId, inventory.map((i) => i.id)) : new Map<string, never[]>();
   const ingredientOptions = inventory.map((i) => ({ id: i.id, name: i.name, unit: i.unit, cup: cupWeightOf(i), itemCost: prices.recipeCosts && i.costPerUnit !== null ? Number(i.costPerUnit) : null, queue: queues.get(i.id) ?? [] }));
   const recipeByItem = new Map(
@@ -58,6 +64,8 @@ export default async function ItemsPage() {
   const menuOptions = menus.map((m) => ({ id: m.id, name: m.name }));
 
   const entries: CatalogEntry[] = items.map((item) => {
+    const allergen = allergens?.get(item.id);
+    const toConfirm = allergen && !allergen.confirmed ? <Badge variant="warning">{t("toConfirm")}</Badge> : null;
     const initialValues: ItemFormValues = {
       name: item.name,
       description: item.description ?? "",
@@ -80,6 +88,8 @@ export default async function ItemsPage() {
       texture: item.texture ?? "",
       tasteProfile: item.tasteProfile ?? "",
       keyIngredients: item.keyIngredients ?? "",
+      allergens: allergen ? { manual: allergen.manual, labels: allergen.labels, confirmed: allergen.confirmed } : EMPTY_DISH_ALLERGENS,
+      recipeAllergens: allergen?.ingredients ?? [],
     };
 
     return {
@@ -88,6 +98,7 @@ export default async function ItemsPage() {
       filterValues: {
         menuId: item.menus.map((m) => m.menuId),
         categoryId: item.categories.map((c) => c.categoryId),
+        ...(allergen ? { allergens: allergen.confirmed ? "confirmed" : "toConfirm" } : {}),
       },
       sortValues: { name: item.name, ...(prices.menuPrices ? { price: Number(item.price) } : {}), newest: item.createdAt.getTime() },
       card: (
@@ -115,6 +126,7 @@ export default async function ItemsPage() {
                   Categories: {item.categories.length}
                 </Badge>
                 {recipeByItem.has(item.id) && <Badge variant={recipeByItem.get(item.id)?.status === "DRAFT" ? "warning" : "info"}>{recipeByItem.get(item.id)?.status === "DRAFT" ? "Draft recipe" : "Recipe"}</Badge>}
+                {toConfirm}
               </>
             }
             footer={prices.menuPrices ? <span className="text-base font-semibold">{money(Number(item.price), "exact")}</span> : undefined}
@@ -133,6 +145,7 @@ export default async function ItemsPage() {
               <FoodTypeTag nonVeg={item.foodType === "NON_VEGETARIAN"} />
               <ItemHighlightBadges highlights={{ popular: item.isPopular, chefsSpecial: item.isChefsSpecial, liveCounter: item.isLiveCounter }} className="contents" />
               {recipeByItem.has(item.id) && <Badge variant={recipeByItem.get(item.id)?.status === "DRAFT" ? "warning" : "info"}>{recipeByItem.get(item.id)?.status === "DRAFT" ? "Draft recipe" : "Recipe"}</Badge>}
+              {toConfirm}
             </div>
           </TableCell>
           {prices.menuPrices && <TableCell className="px-3 py-3 text-sm font-semibold">{money(Number(item.price), "exact")}</TableCell>}
@@ -152,6 +165,7 @@ export default async function ItemsPage() {
   const filterOptions: CatalogFilterOption[] = [
     { key: "menuId", allLabel: "Menu Type", options: menuOptions.map((m) => ({ value: m.id, label: m.name })) },
     { key: "categoryId", allLabel: "Category", options: categoryOptions.map((c) => ({ value: c.id, label: c.name })) },
+    ...(allergens ? [{ key: "allergens", allLabel: t("filter"), options: [{ value: "toConfirm", label: t("toConfirm") }, { value: "confirmed", label: t("confirmed") }] }] : []),
   ];
 
   const sortOptions: CatalogSortOption[] = [

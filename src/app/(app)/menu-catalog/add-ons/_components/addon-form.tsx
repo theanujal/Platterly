@@ -10,6 +10,9 @@ import { DescriptionField, DESCRIPTION_MAX } from "@/components/catalog/descript
 import { DrawerForm, useIsDirty } from "@/components/catalog/form-drawer";
 import { ImageDropzone } from "@/components/ui/image-dropzone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DishAllergensFields } from "@/components/allergens/dish-allergens-fields";
+import { useAllergens } from "@/lib/allergens/use-allergens";
+import { dishAllergensField, EMPTY_DISH_ALLERGENS, NO_FACTS, type DishAllergensValue } from "@/modules/allergens/dish-state";
 import type { ActionResult } from "../actions";
 import { useMenuPricesVisible } from "../../_components/menu-prices-context";
 
@@ -36,6 +39,8 @@ export interface AddOnFormValues {
   menuIds: string[];
   imageUrl: string | null;
   isActive: boolean;
+  /** W6b, shown only while the kitchen works with allergens, and never for a Setup Style. */
+  allergens: DishAllergensValue;
 }
 
 export const EMPTY_ADDON_VALUES: AddOnFormValues = {
@@ -49,6 +54,7 @@ export const EMPTY_ADDON_VALUES: AddOnFormValues = {
   menuIds: [],
   imageUrl: null,
   isActive: true,
+  allergens: EMPTY_DISH_ALLERGENS,
 };
 
 interface AddOnFormProps {
@@ -67,6 +73,9 @@ export function AddOnForm({ initialValues, availableMenus, onSubmit, onSuccess, 
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const dirty = useIsDirty({ values, image: image?.name ?? null });
+  // A Setup Style is not food.
+  const countryAllergens = useAllergens();
+  const offered = values.type === "SETUP_STYLE" ? null : countryAllergens;
 
   function setField<K extends keyof AddOnFormValues>(key: K, value: AddOnFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -91,6 +100,7 @@ export function AddOnForm({ initialValues, availableMenus, onSubmit, onSuccess, 
     formData.set("appliesToAllMenus", String(values.appliesToAllMenus));
     if (!values.appliesToAllMenus) for (const id of values.menuIds) formData.append("menuIds", id);
     formData.set("isActive", String(values.isActive));
+    if (offered) formData.set("allergens", dishAllergensField(values.allergens, [], NO_FACTS));
     if (image) formData.set("image", image);
     else if (!values.imageUrl) formData.set("removeImage", "true");
 
@@ -210,6 +220,7 @@ export function AddOnForm({ initialValues, availableMenus, onSubmit, onSuccess, 
             emptyLabel={availableMenus.length === 0 ? "No menus yet — add some first." : "No menus match."}
           />
         </div>
+        {offered && <DishAllergensFields offered={offered} value={values.allergens} onChange={(next) => setField("allergens", next)} />}
       </div>
 
     </DrawerForm>

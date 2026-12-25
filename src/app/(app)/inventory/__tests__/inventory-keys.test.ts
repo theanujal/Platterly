@@ -6,7 +6,7 @@ import { ALLERGENS } from "@platterly/contract/allergens";
 import { areaMessages } from "@/i18n/client-messages";
 import { ALL_UNIT_OPTIONS, CATEGORY_OPTIONS } from "@/modules/inventory/options";
 import { PO_STATUS_LABEL } from "@/modules/purchasing/po-math";
-import { INVENTORY_NAMESPACES, PURCHASING_NAMESPACES, RECIPES_NAMESPACES } from "../inventory-namespaces";
+import { INVENTORY_NAMESPACES, MENU_CATALOG_NAMESPACES, PURCHASING_NAMESPACES, RECIPES_NAMESPACES } from "../inventory-namespaces";
 import { CATEGORY_KEY, categoryLabel } from "../inventory-labels";
 
 const messages = en as unknown as Record<string, Record<string, unknown>>;
@@ -46,6 +46,7 @@ describe("inventory group text (L2 area 7)", () => {
     expect(INVENTORY_NAMESPACES).toEqual(["inventory", "inventoryCategory", "stockUnit", "allergens"]);
     expect(PURCHASING_NAMESPACES).toEqual(["purchasing", "poStatus"]);
     expect(RECIPES_NAMESPACES).toEqual(["recipes"]);
+    expect(MENU_CATALOG_NAMESPACES).toEqual(["recipes", "allergens"]);
     for (const list of [INVENTORY_NAMESPACES, PURCHASING_NAMESPACES, RECIPES_NAMESPACES]) {
       const picked = areaMessages(messages, list);
       for (const ns of list) expect(picked[ns], ns).toBe(messages[ns]);
@@ -53,7 +54,7 @@ describe("inventory group text (L2 area 7)", () => {
     expect(areaMessages(messages, PURCHASING_NAMESPACES)).not.toHaveProperty("inventory");
     expect(areaMessages(messages, RECIPES_NAMESPACES)).not.toHaveProperty("purchasing");
     const layout = readFileSync(join(__dirname, "../../menu-catalog/layout.tsx"), "utf8");
-    expect(layout).toMatch(/AreaIntl namespaces=\{RECIPES_NAMESPACES\}/);
+    expect(layout).toMatch(/AreaIntl namespaces=\{MENU_CATALOG_NAMESPACES\}/);
     // The supplier form opens the New Inventory Item form.
     expect(readFileSync(join(__dirname, "../../suppliers/layout.tsx"), "utf8")).toMatch(/AreaIntl namespaces=\{INVENTORY_NAMESPACES\}/);
   });

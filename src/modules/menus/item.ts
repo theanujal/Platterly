@@ -3,6 +3,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { copyRecipe } from "@/modules/recipes/recipe";
+import { allergenColumns, auditConfirmation, copiedAllergens } from "@/modules/allergens/dish-allergens";
+import type { DishAllergensInput } from "@/modules/allergens/dish-state";
 import type {
   FoodType,
   MenuItemOrigin,
@@ -42,6 +44,8 @@ export interface MenuItemInput {
   texture?: MenuItemTexture | null;
   tasteProfile?: MenuItemTasteProfile | null;
   keyIngredients?: string | null;
+  /** W6b. Left out = keep what is saved. Ignored while the kitchen has allergens off. */
+  allergens?: DishAllergensInput;
 }
 
 export class MenuItemNameTakenError extends Error {}
@@ -73,9 +77,10 @@ async function replaceItemMenus(menuItemId: string, menuIds: string[] | undefine
   });
 }
 
-export async function createMenuItem(organizationId: string, input: MenuItemInput, actorUserId: string) {
+export async function createMenuItem(organizationId: string, input: MenuItemInput, actorUserId: string, copied?: ReturnType<typeof copiedAllergens>) {
   validateInput(input, RULES.menuItem);
   await assertNameFree(organizationId, input.name);
+  const allergens = await allergenColumns(organizationId, input.allergens, actorUserId, null, { foodType: input.foodType, onionGarlic: input.onionGarlic ?? null });
   const item = await prisma.menuItem.create({
     data: {
       organizationId,
@@ -99,6 +104,8 @@ export async function createMenuItem(organizationId: string, input: MenuItemInpu
       texture: input.texture,
       tasteProfile: input.tasteProfile,
       keyIngredients: input.keyIngredients,
+      ...allergens,
+      ...copied,
     },
   });
   await replaceItemCategories(item.id, input.categoryIds);
@@ -112,6 +119,7 @@ export async function createMenuItem(organizationId: string, input: MenuItemInpu
     recordId: item.id,
     after: JSON.parse(JSON.stringify(item)),
   });
+  await auditConfirmation(organizationId, actorUserId, "MenuItem", allergens, item);
 
   return item;
 }
@@ -125,6 +133,7 @@ export async function updateMenuItem(
   validateInput(input, RULES.menuItem);
   const before = await prisma.menuItem.findFirstOrThrow({ where: { id, organizationId } });
   await assertNameFree(organizationId, input.name, id);
+  const allergens = await allergenColumns(organizationId, input.allergens, actorUserId, before, { foodType: input.foodType, onionGarlic: input.onionGarlic !== undefined ? input.onionGarlic : before.onionGarlic });
 
   const after = await prisma.menuItem.update({
     where: { id },
@@ -151,6 +160,7 @@ export async function updateMenuItem(
       texture: input.texture !== undefined ? input.texture : before.texture,
       tasteProfile: input.tasteProfile !== undefined ? input.tasteProfile : before.tasteProfile,
       keyIngredients: input.keyIngredients !== undefined ? input.keyIngredients : before.keyIngredients,
+      ...allergens,
     },
   });
   await replaceItemCategories(id, input.categoryIds);
@@ -165,6 +175,7 @@ export async function updateMenuItem(
     before: JSON.parse(JSON.stringify(before)),
     after: JSON.parse(JSON.stringify(after)),
   });
+  await auditConfirmation(organizationId, actorUserId, "MenuItem", allergens, after);
 
   return after;
 }
@@ -251,6 +262,7 @@ export async function duplicateMenuItem(organizationId: string, id: string, acto
       keyIngredients: source.keyIngredients,
     },
     actorUserId,
+    copiedAllergens(source),
   );
   if (await prisma.recipe.count({ where: { menuItemId: id } })) await copyRecipe(organizationId, id, copy.id, actorUserId);
   return copy;
