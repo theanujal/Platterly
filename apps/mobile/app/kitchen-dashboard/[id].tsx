@@ -33,6 +33,7 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
   const t = useTranslations("mobile.kitchen");
   const stage = useTranslations("kitchenStage");
   const meal = useTranslations("mealType");
+  const allergens = useTranslations("allergens");
   const documents = useTranslations("mobile.documents");
   const format = useFormatter();
   const day = (iso: string) => format.dateTime(new Date(iso), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -49,6 +50,7 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
         {sheet.can.pdf ? <PdfButton path={`/kitchen/${encodeURIComponent(sheet.id)}/pdf`} filename={`kitchen-${sheet.orderNumber ?? sheet.id}`} label={documents("kitchenSheet")} /> : null}
         <StaffButton eventId={sheet.eventId} />
       </Card>
+      {sheet.needs ? <Needs needs={sheet.needs} /> : null}
       <Card title={t("notes")}>
         {sheet.notes.length === 0 ? <Text style={styles.label}>{t("noNotes")}</Text> : sheet.notes.map((n, i) => <Text key={i} style={styles.detail}>{n}</Text>)}
       </Card>
@@ -66,7 +68,14 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
               </View>
               {c.items.map((item, j) => (
                 <View key={`${item.name}-${j}`} style={[styles.row, { alignItems: "flex-start" }]}>
-                  <Text style={[styles.detail, { flexShrink: 1, color: "#0f172a" }]}>{item.name}</Text>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={[styles.detail, { color: "#0f172a" }]}>{item.name}</Text>
+                    {item.marks?.map((mark, k) => (
+                      <Text key={k} style={mark.clash === "CONTAINS" ? styles.error : styles.label}>
+                        {allergens(`needs.marks.${mark.clash}` as never, { name: allergens(`names.${mark.code}` as never) } as never)}
+                      </Text>
+                    ))}
+                  </View>
                   <Text style={styles.strong}>
                     {showCook ? `${item.guestQuantity} / ${item.cookQuantity}` : item.guestQuantity}
                   </Text>
@@ -77,6 +86,32 @@ function Sheet({ sheet }: { sheet: PrepSheet }) {
         </Card>
       ))}
     </>
+  );
+}
+
+/** The web's clash summary (`need-state.ts` needText), in the app's own words catalog. */
+function Needs({ needs }: { needs: NonNullable<PrepSheet["needs"]> }) {
+  const t = useTranslations("allergens") as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const format = useFormatter();
+  const list = (key: string, names: string[]) => (names.length > 0 ? [t(`needs.${key}`, { names: names.join(", ") })] : []);
+  return (
+    <Card title={t("needs.title")}>
+      {needs.updatedAt ? <Text style={styles.label}>{t("needs.changed", { when: format.dateTime(new Date(needs.updatedAt), { day: "numeric", month: "short", year: "numeric" }) })}</Text> : null}
+      {needs.summaries.map(({ need, contains, mayContain, notConfirmed, suits }, i) => {
+        const name = need.kind === "OTHER" ? (need.text ?? "") : need.kind === "DIET" ? t(`diets.${need.code}`) : t("needs.allergy", { name: t(`names.${need.code}`) });
+        const clashes = [...list("containsList", contains), ...list("mayContainList", mayContain), ...list("notConfirmedList", notConfirmed)];
+        const diet = suits.length > 0 ? t("needs.suits", { diet: name, names: suits.join(", ") }) : t("needs.noneSuit", { diet: name });
+        const lines = need.kind === "OTHER" ? [t("needs.notCompared")] : need.kind === "DIET" ? [diet] : clashes.length > 0 ? clashes : [t("needs.noneListed")];
+        return (
+          <View key={i} style={{ gap: 2, marginTop: 6 }}>
+            <Text style={styles.strong}>{t("needs.line", { need: name, count: need.guests }) + (need.note ? ` (${need.note})` : "")}</Text>
+            {lines.map((line) => (
+              <Text key={line} style={styles.detail}>{line}</Text>
+            ))}
+          </View>
+        );
+      })}
+    </Card>
   );
 }
 

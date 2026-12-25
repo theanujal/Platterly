@@ -51,6 +51,16 @@ describe("kitchen sheet PDF", () => {
     expect(pdfTextLines(doc.output("arraybuffer"))).toMatchSnapshot();
   });
 
+  it("prints the guests' needs above the dishes, and nothing without them (W6b)", () => {
+    const needs = [{ title: "Peanut allergy, 3 guests - Severe", lines: ["Contains: Chicken Satay", "Not confirmed: Dessert Platter"] }];
+    const words = text(buildKitchenSheetPdf(input([meal("Lunch")], { needs })));
+    const at = ["Guests' Needs", "Peanut allergy, 3 guests", "Contains: Chicken Satay", "Not confirmed: Dessert Platter", "Jaljeera"].map((part) => words.indexOf(part));
+    expect(at).not.toContain(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const lines = (none?: KitchenSheetInput["needs"]) => pdfTextLines(buildKitchenSheetPdf(input([meal("Lunch")], { needs: none })).output("arraybuffer"));
+    expect(lines([])).toEqual(lines());
+  });
+
   it("leaves out Cook for when the kitchen wants 0% extra (#132)", () => {
     expect(text(buildKitchenSheetPdf(input([meal("Lunch", { cookFor: 60, extraPercent: 0 })])))).not.toContain("Cook for");
     const withExtra = text(buildKitchenSheetPdf(input([meal("Lunch", { cookFor: 66, extraPercent: 10 })])));

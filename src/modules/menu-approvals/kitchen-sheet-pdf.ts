@@ -35,6 +35,8 @@ export interface KitchenSheetInput {
   eventType: string | null;
   notes: string | null;
   meals: KitchenSheetMeal[];
+  /** What the guests need and which dishes clash (W6b), over the whole order. Left out = the sheet as it was. */
+  needs?: { title: string; lines: string[] }[];
   /** One point per entry, from Settings -> Kitchen Rules. Empty = that column is left out. */
   serviceIncludes: string[];
   pleaseNote: string[];
@@ -217,6 +219,15 @@ export function buildKitchenSheetPdf(input: KitchenSheetInput): jsPDF {
       { label: "Selected Menu", value: meal.menuName ?? "-" },
       ...staffRows,
     ]);
+
+    // Above the dishes, so nobody starts cooking before reading it (W6b).
+    if (input.needs?.length) {
+      const wrap = (text: string, style: Omit<Line, "text">): Line[] => {
+        doc.setFont("helvetica", style.bold ? "bold" : "normal").setFontSize(10);
+        return (doc.splitTextToSize(text, CONTENT_W - PAD * 2 - 12) as string[]).map((part) => ({ ...style, text: part }));
+      };
+      columns([{ text: "Guests' Needs", bold: true, color: DANGER, size: 10.5 }, ...input.needs.flatMap((need) => [...wrap(need.title, { bold: true }), ...need.lines.flatMap((line) => wrap(line, { indent: 8 }))])], [], 13);
+    }
 
     // The selected categories over two columns, each with its dishes underneath; both columns about as long.
     const blocks = meal.categories.map((category) => {

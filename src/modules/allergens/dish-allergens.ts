@@ -13,6 +13,7 @@ const SAVED = { id: true, allergens: true, dietaryLabels: true, allergensConfirm
 const RECIPE = { select: { ingredients: { select: { inventory: { select: { name: true, allergens: true } } }, orderBy: { inventory: { name: "asc" } } } } } as const;
 
 export interface AllergenState {
+  facts: DishFacts;
   /** Everything known now: by hand and from the recipe. Show it to a customer only when `confirmed`. */
   current: AllergenSet;
   manual: AllergenSet;
@@ -35,6 +36,7 @@ function stateOf(saved: Saved, ingredients: RecipeAllergens[], facts: DishFacts)
   const unchecked = uncheckedIngredients(ingredients);
   const agreed = parseAllergenSet(saved.allergensConfirmed);
   return {
+    facts: { foodType: facts.foodType, onionGarlic: facts.onionGarlic },
     current,
     manual: manual ?? NO_ALLERGENS,
     ingredients,

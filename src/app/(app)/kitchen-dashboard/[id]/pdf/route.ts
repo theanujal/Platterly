@@ -1,3 +1,5 @@
+import { translatorFor } from "@/i18n/translator";
+import { needText, type DishMark } from "@/modules/allergens/need-state";
 import { listEventAssignments } from "@/modules/employees/assignment";
 import { getStaffCounts } from "@/modules/employees/staff-counts";
 import { STAFF_DUTIES, STAFF_DUTY_LABEL } from "@/modules/employees/duty";
@@ -58,6 +60,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const days = [...new Set(meals.map((meal) => meal.date.getTime()))].sort();
   const notes = [kitchenNotes, event.notes].filter((note) => note?.trim()).join("\n");
 
+  // The sheet is in English, so its allergen words are too.
+  const t = translatorFor("en");
+  const tAllergens = (key: string, values?: Record<string, string | number>) => t(`allergens.${key}`, values);
+  const marked = (item: { name: string; marks?: DishMark[] }) => (item.marks ? `${item.name} [${item.marks.map((m) => tAllergens(`needs.marks.${m.clash}`, { name: tAllergens(`names.${m.code}`) })).join("; ")}]` : item.name);
+
   const doc = buildKitchenSheetPdf({
     kitchen: {
       name: organization.name,
@@ -70,6 +77,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     customerName: event.customer.name,
     eventType: event.eventType.name,
     notes: notes || null,
+    needs: sheet.needs?.summaries.map((summary) => needText(summary, tAllergens)),
     serviceIncludes: textToPoints(sheetText.serviceIncludes),
     pleaseNote: textToPoints(sheetText.pleaseNote),
     staffing: {
@@ -89,8 +97,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       extraPercent,
       menuName: meal.menuName,
       // Dishes by category; add-ons and live counters go under "Service Also Include" instead.
-      categories: meal.categories.filter((category) => category.name !== "Add-ons").map((category) => ({ name: category.name, items: category.items.map((item) => item.name) })),
-      extras: (meal.categories.find((category) => category.name === "Add-ons")?.items ?? []).map((item) => (item.guestQuantity > 1 ? `${item.name} (x${item.guestQuantity})` : item.name)),
+      categories: meal.categories.filter((category) => category.name !== "Add-ons").map((category) => ({ name: category.name, items: category.items.map(marked) })),
+      extras: (meal.categories.find((category) => category.name === "Add-ons")?.items ?? []).map((item) => (item.guestQuantity > 1 ? `${marked(item)} (x${item.guestQuantity})` : marked(item))),
     })),
   });
 

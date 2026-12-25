@@ -18,6 +18,8 @@ import {
   type OrderItemCatalogInput,
   type MealPlanEntryInput,
 } from "@/modules/orders/order";
+import { setGuestNeeds } from "@/modules/allergens/guest-needs";
+import { needsFromField } from "@/modules/allergens/need-state";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
 import { taxFromForm } from "@/modules/orders/order-tax";
 import type { EventVenueInput } from "@/modules/orders/event-venues";
@@ -158,6 +160,7 @@ function buildInput(formData: FormData): OrderInput {
     notes: stringField(formData, "notes"),
     kitchenNotes: stringField(formData, "kitchenNotes"),
     staffingNotes: stringField(formData, "staffingNotes"),
+    guestNeeds: formData.has("guestNeeds") ? needsFromField(String(formData.get("guestNeeds"))) : undefined,
     // The order page shows the meal plan read-only (Menu Approvals edits it), so it sends no meals; leave them as they are.
     mealPlanEntries: formData.get("mealPlanLocked") === "true" ? undefined : buildMealPlanEntries(formData),
   };
@@ -288,6 +291,21 @@ export async function updateOrderAndNotifyAction(id: string, formData: FormData)
     return failure(error, t);
   }
   revalidatePath("/orders");
+  revalidatePath(`/orders/${id}`);
+  return { ok: true };
+}
+
+/** The guests' needs of an existing order, on their own: a locked order takes them too. */
+export async function setGuestNeedsAction(id: string, needs: string): Promise<ActionResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ orders: ["edit"] }, organizationId);
+  await assertOrderAtMyLocation(organizationId, session.user.id, id);
+  const t = await translator();
+  try {
+    await setGuestNeeds(organizationId, id, needsFromField(needs), session.user.id);
+  } catch (error) {
+    return failure(error, t);
+  }
   revalidatePath(`/orders/${id}`);
   return { ok: true };
 }

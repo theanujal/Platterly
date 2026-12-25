@@ -108,7 +108,12 @@ export type PrepSheet = {
   isMultiOrder: boolean;
   location?: string | null;
   notes: string[];
-  meals: { date: string; mealType: string; menuName: string | null; categories: { name: string; items: { name: string; guestQuantity: number; cookQuantity: number }[] }[] }[];
+  meals: { date: string; mealType: string; menuName: string | null; categories: { name: string; items: { name: string; guestQuantity: number; cookQuantity: number; marks?: { code: string; clash: string }[] }[] }[] }[];
+  /** The guests' needs and the dishes that clash (W6b). Left out when there are none. */
+  needs?: {
+    updatedAt: string | null;
+    summaries: { need: { kind: string; code?: string; text?: string; guests: number; note?: string }; contains: string[]; mayContain: string[]; notConfirmed: string[]; suits: string[] }[];
+  };
   can: { updateStage: boolean; pdf: boolean };
 };
 

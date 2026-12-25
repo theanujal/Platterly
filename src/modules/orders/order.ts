@@ -7,6 +7,7 @@ import { orderTaxOf, sameTax } from "./order-tax";
 import { changedOrderTax, newOrderTax, taxLinesOf } from "@/modules/payments/tax-settings";
 import type { TaxLine } from "@platterly/contract/tax";
 import { isPriceFrozenStatus } from "@/modules/menu-approvals/approval-stages";
+import { guestNeedsColumn } from "@/modules/allergens/guest-needs";
 import { runAfterCommit, type AfterCommit } from "@/lib/after-commit";
 import { validateOrderLike } from "@/lib/validation";
 import { assertOwnedRefs } from "@/lib/tenant-refs";
@@ -128,6 +129,8 @@ export interface OrderInput {
   /** The venue differs by event: one venue per event (meal slot). Left out, the order's venue is not touched. */
   venuePerEvent?: boolean;
   eventVenues?: EventVenueInput[];
+  /** What the guests need (W6b). A new order only: an existing one saves them through setGuestNeeds, also while it is locked. */
+  guestNeeds?: unknown;
   /** A converted quotation tells the customer in its own email, so the generic "order received" one is skipped. Not stored. */
   skipCustomerNotice?: boolean;
   /** Set only by convertQuotationToOrder: stored on insert, so the unique link stops a second order before anything is written (issue 85). */
@@ -346,6 +349,7 @@ export async function createOrder(organizationId: string, input: OrderInput, act
   const pricingMethod = input.pricingMethod ?? "STANDARD";
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
   const tax = await newOrderTax(organizationId, input);
+  const needs = await guestNeedsColumn(organizationId, input.guestNeeds, input);
   const orderNumber = await nextOrderNumber(organizationId);
   const order = await prisma.order.create({
     data: {
@@ -402,6 +406,7 @@ export async function createOrder(organizationId: string, input: OrderInput, act
       kitchenNotes: input.kitchenNotes,
       kitchenNotesUpdatedAt: input.kitchenNotes?.trim() ? new Date() : null,
       staffingNotes: input.staffingNotes,
+      ...needs,
     },
   });
   await replaceMealPlanEntries(organizationId, order.id, input.mealPlanEntries);

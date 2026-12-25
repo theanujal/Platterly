@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireActiveOrganization, requirePermission, hasPermission } from "@/lib/auth/require-session";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { getProductionPlan } from "@/modules/production/production";
+import { ClashSummary } from "@/components/allergens/clash-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -121,7 +122,8 @@ export default async function ProductionPlanningPage() {
                   {o.taken ? <Badge variant="success">{t("production.stockTaken")}</Badge> : <Badge variant="warning">{t("production.stockNotTaken")}</Badge>}
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className={o.needs && "flex flex-col gap-3"}>
+                {o.needs && <ClashSummary summaries={o.needs} />}
                 {o.lines.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{o.guests === 0 ? t("production.noNeedsAddGuests") : t("production.noNeeds")}</p>
                 ) : (

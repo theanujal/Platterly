@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/input";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { GuestNeedsFields } from "@/components/allergens/guest-needs-fields";
+import { useAllergens } from "@/lib/allergens/use-allergens";
+import { needsField, type NeedRow } from "@/modules/allergens/need-state";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -299,6 +302,9 @@ export function OrderForm({
   submitLabel,
   onSubmitAndNotify,
 }: OrderFormProps) {
+  const offeredAllergens = useAllergens();
+  const tNeeds = useTranslations("allergens.needs");
+  const [guestNeeds, setGuestNeeds] = useState<NeedRow[]>([]);
   // The old Guests & Event Info tab (`?tab=menu`) is part of Order Details now.
   const tabFor = (tab: string | undefined) => (tab === "menu" ? "details" : tab);
   const [activeTab, setActiveTab] = useState<string>(tabFor(initialTab) ?? "details");
@@ -650,6 +656,7 @@ export function OrderForm({
     formData.set("notes", values.notes);
     formData.set("kitchenNotes", values.kitchenNotes);
     formData.set("staffingNotes", values.staffingNotes);
+    if (offeredAllergens && !initialValues) formData.set("guestNeeds", needsField(guestNeeds));
     const mealPlanChanged = JSON.stringify(values.mealPlanEntries) !== JSON.stringify(initialValues?.mealPlanEntries ?? []);
     // The meals belong to the Menu Approval tab once an approval exists, but the per-plate prices are edited here (Individual / Custom Pricing),
     // so a changed price sends the plan along (saved the same way, and refused once the price is frozen).
@@ -1304,6 +1311,13 @@ export function OrderForm({
         <Textarea id="order-staffing-notes" value={values.staffingNotes} onChange={(e) => setField("staffingNotes", e.target.value)} />
         <p className="text-xs text-muted-foreground">{t("staffingNotesHelp")}</p>
       </div>
+      {/* An existing order has its own card for them, which also works while the order is locked. */}
+      {offeredAllergens && !initialValues && (
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <span className="text-sm font-medium">{tNeeds("title")}</span>
+          <GuestNeedsFields offered={offeredAllergens} rows={guestNeeds} onChange={setGuestNeeds} />
+        </div>
+      )}
     </div>
   </FormSection>
   );

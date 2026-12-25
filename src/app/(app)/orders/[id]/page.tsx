@@ -15,7 +15,9 @@ import { getOrderStatusHintKey, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE 
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
-import { dateOnly } from "@/lib/time/timezone";
+import { dateOnly, instant } from "@/lib/time/timezone";
+import { storedGuestNeeds } from "@/modules/allergens/guest-needs";
+import { needRows } from "@/modules/allergens/need-state";
 import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
@@ -32,6 +34,7 @@ import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { EditOrderClient } from "./_components/edit-order-client";
 import { DeleteOrderButton } from "./_components/delete-order-button";
 import { EventOperationsCard } from "./_components/event-operations-card";
+import { GuestNeedsCard } from "./_components/guest-needs-card";
 import { RequiredInventoryCard } from "./_components/required-inventory-card";
 import { OrderSummaryCard } from "./_components/order-summary-card";
 import { ExpensesCard } from "./_components/expenses-card";
@@ -339,6 +342,12 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               />
               </fieldset>
             )}
+            <GuestNeedsCard
+              orderId={order.id}
+              initial={needRows(storedGuestNeeds(order.guestNeeds))}
+              changed={order.guestNeedsUpdatedAt && instant(order.guestNeedsUpdatedAt, await getTenantTimeZone(organizationId), intlLocale(locale), { day: "numeric", month: "short", year: "numeric" })}
+              readOnly={order.status === "COMPLETED" || order.status === "CANCELLED"}
+            />
           </Fragment>
         }
         sidebarTop={

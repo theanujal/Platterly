@@ -2,6 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit/audit";
+import { orderNeeds } from "@/modules/allergens/guest-needs";
+import type { DishMark } from "@/modules/allergens/need-state";
 import { findCustomerByPhone, createCustomer } from "@/modules/customers/customer";
 import {
   createOrder,
@@ -667,19 +669,22 @@ export async function getKitchenPrepSheet(organizationId: string, id: string) {
   const order = selection.event.order;
   const guests = selection.event.guestCount ?? order?.totalParticipants ?? 0;
   const { extraPercent } = await getKitchenRules(organizationId);
+  const needs = order && (await orderNeeds(organizationId, order));
 
   const meals = (order?.mealPlanEntries ?? []).map((entry) => {
-    const groups = new Map<string, { name: string; image: string | null; guestQuantity: number; cookQuantity: number }[]>();
+    const groups = new Map<string, { name: string; image: string | null; guestQuantity: number; cookQuantity: number; marks?: DishMark[] }[]>();
     for (const item of entry.items) {
       const isAddOn = item.itemType === "ADD_ON";
       const category = isAddOn ? "Add-ons" : ([...(item.menuItem?.categories ?? [])].map((c) => c.category.name).sort()[0] ?? "Uncategorised");
       // A dish is cooked for every guest; an add-on for the quantity ordered (1 = one for the whole event, not buffered).
       const guestQuantity = isAddOn ? item.quantity : guests;
+      const marks = needs?.marks.get(item.id) ?? [];
       const row = {
         name: item.isExtra ? `${item.name} (Extra)` : item.name,
         image: (isAddOn ? item.addOn?.image : item.menuItem?.image) ?? null,
         guestQuantity,
         cookQuantity: isAddOn && item.quantity <= 1 ? guestQuantity : cookQuantity(guestQuantity, extraPercent),
+        ...(marks.length > 0 ? { marks } : {}),
       };
       groups.set(category, [...(groups.get(category) ?? []), row]);
     }
@@ -694,7 +699,7 @@ export async function getKitchenPrepSheet(organizationId: string, id: string) {
     };
   });
 
-  return { selection, meals, guests, extraPercent, isMultiOrder: order?.orderKind === "MULTI", kitchenNotes: order?.kitchenNotes ?? null, kitchenNotesUpdatedAt: order?.kitchenNotesUpdatedAt ?? null };
+  return { selection, meals, guests, extraPercent, isMultiOrder: order?.orderKind === "MULTI", kitchenNotes: order?.kitchenNotes ?? null, kitchenNotesUpdatedAt: order?.kitchenNotesUpdatedAt ?? null, ...(needs ? { needs: { summaries: needs.summaries, updatedAt: order.guestNeedsUpdatedAt } } : {}) };
 }
 
 /**

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
+import { storedGuestNeeds } from "@/modules/allergens/guest-needs";
+import { needRows } from "@/modules/allergens/need-state";
 import { parseTaxLines } from "@platterly/contract/tax";
 import { taxRows } from "@/modules/orders/order-tax";
 import { orderTaxSetup } from "@/modules/payments/tax-settings";
@@ -88,6 +90,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
     validUntil: toDateInputValue(quotation.validUntil),
     terms: quotation.terms ?? "",
     notes: quotation.notes ?? "",
+    guestNeeds: needRows(storedGuestNeeds(quotation.guestNeeds)),
     discount: !showPrices ? "0" : quotation.discountMode === "PERCENTAGE" ? quotation.discountRate.toString() : quotation.discount.toString(),
     discountMode: quotation.discountMode,
     transportationCost: !showPrices ? "0" : quotation.transportationMode === "PERCENTAGE" ? quotation.transportationRate.toString() : quotation.transportationCost.toString(),

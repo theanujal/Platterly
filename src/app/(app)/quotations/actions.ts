@@ -21,6 +21,7 @@ import { quotationMissingField, quotationMissingMessage, type QuotationRequiredI
 import { getTranslations } from "next-intl/server";
 import { userMessage, ValidationError, type Translate } from "@/lib/errors";
 import { requiredFieldKey } from "../orders/_components/required-text";
+import { needsFromField } from "@/modules/allergens/need-state";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
 import { taxFromForm } from "@/modules/orders/order-tax";
 import { syncOrderEvent, type OrderItemCatalogInput, type MealPlanEntryInput } from "@/modules/orders/order";
@@ -100,6 +101,7 @@ function buildInput(formData: FormData): QuotationInput {
     validUntil: dateField(formData, "validUntil") ?? null,
     terms: stringField(formData, "terms"),
     notes: stringField(formData, "notes"),
+    guestNeeds: formData.has("guestNeeds") ? needsFromField(String(formData.get("guestNeeds"))) : undefined,
     discount: numberField(formData, "discount") ?? 0,
     discountMode: stringField(formData, "discountMode") === "PERCENTAGE" ? "PERCENTAGE" : "FIXED",
     discountRate: numberField(formData, "discountRate") ?? 0,

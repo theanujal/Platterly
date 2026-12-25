@@ -11,6 +11,9 @@ import { IconInput } from "@/components/ui/icon-input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { GuestNeedsFields } from "@/components/allergens/guest-needs-fields";
+import { useAllergens } from "@/lib/allergens/use-allergens";
+import { needsField, type NeedRow } from "@/modules/allergens/need-state";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -125,6 +128,8 @@ export interface QuotationFormValues {
   validUntil: string;
   terms: string;
   notes: string;
+  /** Allergies and diets, as numbers of guests (W6b). */
+  guestNeeds: NeedRow[];
   /** Discount, Transportation and Extra / Service Cost: a rupee amount, or (mode PERCENTAGE) a percentage of the subtotal. Either way the typed number lives in the field. */
   discount: string;
   discountMode: "FIXED" | "PERCENTAGE";
@@ -162,6 +167,7 @@ export const EMPTY_QUOTATION_VALUES: QuotationFormValues = {
   validUntil: "",
   terms: "",
   notes: "",
+  guestNeeds: [],
   discount: "0",
   discountMode: "FIXED",
   transportationCost: "0",
@@ -220,6 +226,7 @@ export function QuotationForm({
   onSuccess,
   submitLabel,
 }: QuotationFormProps) {
+  const offeredAllergens = useAllergens();
   const [values, setValues] = useState<QuotationFormValues>({
     ...EMPTY_QUOTATION_VALUES,
     tax: tax?.defaults ?? [],
@@ -395,6 +402,7 @@ export function QuotationForm({
     formData.set("validUntil", values.validUntil);
     formData.set("terms", values.terms);
     formData.set("notes", values.notes);
+    if (offeredAllergens) formData.set("guestNeeds", needsField(values.guestNeeds));
     formData.set("discount", String(discountNum));
     formData.set("discountMode", values.discountMode);
     formData.set("discountRate", values.discountMode === "PERCENTAGE" ? values.discount || "0" : "0");
@@ -762,6 +770,12 @@ export function QuotationForm({
           <Label htmlFor="quote-notes">{tAll("orders.expenses.columns.notes")}</Label>
           <Textarea id="quote-notes" value={values.notes} onChange={(e) => setField("notes", e.target.value)} />
         </div>
+        {offeredAllergens && (
+          <div className="col-span-full flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{tAll("allergens.needs.title")}</span>
+            <GuestNeedsFields offered={offeredAllergens} rows={values.guestNeeds} onChange={(rows) => setField("guestNeeds", rows)} />
+          </div>
+        )}
       </div>
     </FormSection>
   );

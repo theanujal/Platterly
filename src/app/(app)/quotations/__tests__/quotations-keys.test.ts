@@ -27,7 +27,8 @@ describe("quotations text (L2 area 7)", () => {
 
   // Decision 1 (Sharath 2026-12-15): the quotation form reads the order form's words, so the whole `orders` catalog rides along.
   it("gives the quotation pages their namespaces whole, and nothing from other areas", () => {
-    expect(QUOTATIONS_NAMESPACES).toEqual(["quotations", "quotationStatus", "orders", "orderKind", "menuPlanner", "mealType"]);
+    // `allergens` for the guests' needs (W6b).
+    expect(QUOTATIONS_NAMESPACES).toEqual(["quotations", "quotationStatus", "orders", "orderKind", "menuPlanner", "mealType", "allergens"]);
     const picked = areaMessages(messages, QUOTATIONS_NAMESPACES);
     for (const ns of QUOTATIONS_NAMESPACES) expect(picked[ns], ns).toBe(messages[ns]);
     expect(picked).not.toHaveProperty("customers");

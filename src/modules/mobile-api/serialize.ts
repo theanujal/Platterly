@@ -165,8 +165,9 @@ export function prepSheetForApp(sheet: PrepSheet, can: { updateStage: boolean; p
       date: m.date.toISOString(),
       mealType: m.mealType,
       menuName: m.menuName,
-      categories: m.categories.map((c) => ({ name: c.name, items: c.items.map((i) => ({ name: i.name, guestQuantity: i.guestQuantity, cookQuantity: i.cookQuantity })) })),
+      categories: m.categories.map((c) => ({ name: c.name, items: c.items.map((i) => ({ name: i.name, guestQuantity: i.guestQuantity, cookQuantity: i.cookQuantity, ...(i.marks ? { marks: i.marks } : {}) })) })),
     })),
+    ...(sheet.needs ? { needs: { summaries: sheet.needs.summaries, updatedAt: sheet.needs.updatedAt?.toISOString() ?? null } } : {}),
     can: { updateStage: can.updateStage, pdf: can.pdf },
   };
 }

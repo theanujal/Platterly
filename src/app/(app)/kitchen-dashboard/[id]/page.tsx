@@ -7,6 +7,9 @@ import { getKitchenPrepSheet } from "@/modules/menu-approvals/menu-approval";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { instant } from "@/lib/time/timezone";
+import { ClashSummary } from "@/components/allergens/clash-summary";
 import { Badge } from "@/components/ui/badge";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { PrepSheetActions } from "../_components/prep-sheet-actions";
@@ -91,6 +94,13 @@ export default async function KitchenPrepSheetPage({ params }: { params: Promise
           {event.assignedKitchen?.name ?? t("prep.notAssigned")}
         </span>
       </div>
+
+      {sheet.needs && (
+        <ClashSummary
+          summaries={sheet.needs.summaries}
+          changed={sheet.needs.updatedAt && instant(sheet.needs.updatedAt, await getTenantTimeZone(organizationId), intlLocale(locale), { day: "numeric", month: "short", year: "numeric" })}
+        />
+      )}
 
       {meals.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted-foreground">{t("prep.noDishesPlanned")}</p>

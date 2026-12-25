@@ -11,6 +11,7 @@ import { issueToken, resolveToken } from "@/lib/secure-access/token";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { reviewTotals } from "@/modules/menu-approvals/review-totals";
+import { guestNeedsColumn } from "@/modules/allergens/guest-needs";
 import { isQuotationRecallable } from "./quotation-lock";
 import { orderTaxOf } from "@/modules/orders/order-tax";
 import { changedOrderTax, newOrderTax } from "@/modules/payments/tax-settings";
@@ -82,6 +83,8 @@ export interface QuotationInput {
   tax?: TaxLine[];
   /** No tax on this one; its rates are kept. */
   taxOff?: boolean;
+  /** What the guests need (W6b). Left out, a save keeps what is stored. */
+  guestNeeds?: unknown;
   /** Sync (not blind replace — see replaceQuotationMealPlanEntries) of this Quotation's Meal Planning selections. */
   mealPlanEntries?: MealPlanEntryInput[];
 }
@@ -197,6 +200,7 @@ export async function createQuotation(organizationId: string, input: QuotationIn
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
   const { currency } = await getKitchenMoney(organizationId);
   const tax = await newOrderTax(organizationId, { tax: input.tax, taxOff: input.taxOff });
+  const needs = await guestNeedsColumn(organizationId, input.guestNeeds, input);
 
   const quotation = await prisma.quotation.create({
     data: {
@@ -235,6 +239,7 @@ export async function createQuotation(organizationId: string, input: QuotationIn
       otherChargesRate: input.otherChargesRate ?? 0,
       customCharges: parseCustomCharges(input.customCharges),
       ...tax,
+      ...needs,
     },
   });
   await replaceQuotationMealPlanEntries(organizationId, quotation.id, input.mealPlanEntries);
@@ -261,6 +266,7 @@ export async function updateQuotation(organizationId: string, id: string, input:
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
 
   const taxChange = await changedOrderTax(organizationId, before, input);
+  const needs = await guestNeedsColumn(organizationId, input.guestNeeds, input);
 
   await prisma.quotation.update({
     where: { id },
@@ -298,6 +304,7 @@ export async function updateQuotation(organizationId: string, id: string, input:
       otherChargesRate: input.otherChargesRate ?? before.otherChargesRate,
       ...(input.customCharges ? { customCharges: parseCustomCharges(input.customCharges) } : {}),
       ...taxChange,
+      ...needs,
     },
   });
   await replaceQuotationMealPlanEntries(organizationId, id, input.mealPlanEntries);
@@ -637,6 +644,7 @@ export async function convertQuotationToOrder(organizationId: string, quotationI
       taxOff: quotation.taxOff,
       taxExtra: quotation.taxExtra,
       skipCustomerNotice: true,
+      guestNeeds: quotation.guestNeeds ?? undefined,
       notes: quotation.notes ?? undefined,
       // mealPlanEntries deliberately omitted — createOrder's own
       // replaceMealPlanEntries no-ops on undefined, so this just creates the

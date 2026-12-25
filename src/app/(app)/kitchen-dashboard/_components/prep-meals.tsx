@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, ImageOff, Users, UtensilsCrossed } from "lucide-react";
+import { DishMarks } from "@/components/allergens/clash-summary";
+import type { DishMark } from "@/modules/allergens/need-state";
 import { Button } from "@/components/ui/button";
 import { cookQuantity } from "@/modules/menu-approvals/kitchen-production-status";
 import { cn } from "cn";
@@ -13,7 +15,7 @@ export interface PrepMeal {
   mealType: MealType;
   dateLabel: string;
   menuName: string | null;
-  categories: { name: string; items: { name: string; image: string | null; guestQuantity: number; cookQuantity: number }[] }[];
+  categories: { name: string; items: { name: string; image: string | null; guestQuantity: number; cookQuantity: number; marks?: DishMark[] }[] }[];
 }
 
 // Section header tints, cycled per category (AJ's design: orange, green, blue…).
@@ -124,7 +126,14 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
                         <ImageOff className="size-4" />
                       </span>
                     )}
-                    <span className="truncate">{item.name}</span>
+                    {item.marks ? (
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span className="break-words">{item.name}</span>
+                        <DishMarks marks={item.marks} />
+                      </span>
+                    ) : (
+                      <span className="truncate">{item.name}</span>
+                    )}
                   </span>
                   <span className="text-right">{item.guestQuantity}</span>
                   {showCook && <span className="text-right font-medium">{item.cookQuantity}</span>}

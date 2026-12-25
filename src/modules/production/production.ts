@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import type { KitchenProductionStatus, MenuSelectionStatus, OrderStatus } from "@/generated/prisma/enums";
 import { audit } from "@/lib/audit/audit";
+import { orderNeeds } from "@/modules/allergens/guest-needs";
 import { lockAndReadOrder } from "@/modules/orders/kitchen-lock";
 import { getKitchenRules } from "@/modules/kitchen/kitchen-rules";
 import { cookQuantity } from "@/modules/menu-approvals/kitchen-production-status";
@@ -359,11 +360,12 @@ export async function getProductionPlan(organizationId: string, locationId?: str
     include: { customer: { select: { name: true } }, ...ORDER_PLAN_INCLUDE },
   });
 
-  const perOrder = orders.map((order) => {
+  const needs = await Promise.all(orders.map((order) => orderNeeds(organizationId, order)));
+  const perOrder = orders.map((order, index) => {
     const guests = guestsFor(order);
     const servings = guests > 0 ? cookQuantity(guests, extraPercent) : 0;
     const { lines, withoutRecipe, draftRecipe } = aggregateNeeds(dishesOf(order, servings, units));
-    return { id: order.id, orderNumber: order.orderNumber, customer: order.customer.name, eventStartDate: order.eventStartDate, guests, servings, lines, withoutRecipe, draftRecipe, taken: order.stockDeductedAt !== null };
+    return { id: order.id, orderNumber: order.orderNumber, customer: order.customer.name, eventStartDate: order.eventStartDate, guests, servings, lines, withoutRecipe, draftRecipe, taken: order.stockDeductedAt !== null, ...(needs[index] ? { needs: needs[index].summaries } : {}) };
   });
 
   // Combined demand from orders that have not taken their stock yet — what the shelf still has to cover.
