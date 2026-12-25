@@ -867,6 +867,14 @@ model MenuItem {
   // (older rows). Only "upload" pictures can ever be offered to the library review.
   imageSource     String?
 
+  // Worldwide W6b. `allergens` = what the kitchen adds by hand; the recipe's ingredients are added to it when it is read.
+  // `allergensConfirmed` = the whole list as the kitchen confirmed it: once the current list differs, the dish counts as not confirmed.
+  allergens                  Json?
+  dietaryLabels              String[]  @default([])
+  allergensConfirmed         Json?
+  allergensConfirmedAt       DateTime?
+  allergensConfirmedByUserId String?
+
   // Chunk 18.1 — optional recipe (ingredient list) for this dish.
   recipe Recipe?
 
@@ -918,6 +926,8 @@ model SystemIngredient {
   aliases      String[] @default([])
   categoryName String
   unit         String
+  /// Suggested allergens (worldwide W6b), as on Inventory. Null = no suggestion.
+  allergens    Json?
   sortOrder    Int      @default(0)
   isActive     Boolean  @default(true)
   /// Set when a person changed this entry in Ops; the catalog seed then leaves it alone.
@@ -1215,6 +1225,13 @@ model AddOn {
   appliesToAllMenus Boolean        @default(true)
   isActive          Boolean        @default(true)
 
+  // Worldwide W6b, as on MenuItem (an add-on has no recipe, so its list is only what the kitchen adds).
+  allergens                  Json?
+  dietaryLabels              String[]  @default([])
+  allergensConfirmed         Json?
+  allergensConfirmedAt       DateTime?
+  allergensConfirmedByUserId String?
+
   menus              AddOnMenu[]
   orderItems         OrderItem[]
   quotationItems     QuotationItem[]
@@ -1281,6 +1298,9 @@ model Inventory {
   // Worldwide W5: what 1 cup or 1 tbsp weighs ("cup" or "tbsp"), so a recipe in cups can use an item kept by weight. Null in India.
   cupWeightGrams    Decimal?     @db.Decimal(10, 3)
   cupWeightPer      String?
+  // Worldwide W6b: { "contains": [], "mayContain": [] }, read through `parseAllergenSet`. Null = nobody checked it, which is not the same as empty.
+  allergens          Json?
+  allergensCheckedAt DateTime?
   // Chunk 23: which location holds this item. Null = shared by every location.
   kitchenId         String?
   kitchen           Kitchen?     @relation(fields: [kitchenId], references: [id], onDelete: SetNull)
@@ -2083,6 +2103,9 @@ model Order {
   kitchenNotes          String?
   // Set whenever the kitchen notes change; the prep sheet shows it (AJ, 2026-09-30: a timestamp, no author).
   kitchenNotesUpdatedAt DateTime?
+  // Guests' allergies and diets as counts, never names (worldwide W6b): GuestNeed[] of @platterly/contract/allergens. Null = none given.
+  guestNeeds            Json?
+  guestNeedsUpdatedAt   DateTime?
   // Staffing and logistics notes (AJ, 2026-10-04): free text under Additional Details; replaces per-person and per-task notes.
   staffingNotes         String?
 
@@ -2283,6 +2306,8 @@ model Quotation {
   // Set by the customer's own Request Changes / Reject action on the
   // public token page — distinct from `notes`, which is the caterer's own.
   customerMessage String?
+  // As on Order (worldwide W6b); copied to the order when the quotation is accepted.
+  guestNeeds      Json?
 
   // Pricing (PRD §20 — Quotation's own field list is a superset of Order's:
   // additionalCharges/deliveryCharges have no Order equivalent, matching

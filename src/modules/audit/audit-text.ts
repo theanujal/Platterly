@@ -50,6 +50,7 @@ const ACTIONS: Record<string, string> = {
   "menu_selection.status_changed_manually": "Menu approval status set by hand",
   "menu_selection.kitchen_production_status_change": "Kitchen status changed",
   "menu_selection.kitchen_production_status_advance": "Kitchen status moved on",
+  "allergens.toggle": "Allergens and diets switched on or off",
   "payments.method_toggled": "Payment method switched on or off",
   "payment.razorpay_confirmed": "Razorpay payment confirmed",
   "expense.create": "Expense recorded",

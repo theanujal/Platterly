@@ -10,6 +10,9 @@ import type { InventoryTransactionType } from "@/generated/prisma/enums";
 import { unitsOffered, type CupWeight, type KitchenUnits } from "@platterly/contract/units";
 import { getKitchenUnits } from "@/lib/units/kitchen-units";
 import { COUNTED_UNITS } from "./options";
+import { Prisma } from "@/generated/prisma/client";
+import { mergeAllergens, parseAllergenSet, type AllergenSet } from "@platterly/contract/allergens";
+import { allergensOn } from "@/modules/allergens/settings";
 
 export interface InventoryItemInput {
   name: string;
@@ -29,6 +32,8 @@ export interface InventoryItemInput {
   tracksExpiry?: boolean;
   /** Kitchens abroad only (W5): what 1 cup or 1 tbsp of this weighs. Null = none; undefined = leave as it is. Ignored in India. */
   cupWeight?: CupWeight | null;
+  /** What it contains and may contain (W6b). Null = not checked; undefined = leave as it is. Ignored while the kitchen has allergens off. */
+  allergens?: AllergenSet | null;
 }
 
 export interface StockTransactionInput {
@@ -86,6 +91,15 @@ function cupWeightData(input: InventoryItemInput, k: KitchenUnits) {
   return { cupWeightGrams: grams, cupWeightPer: per };
 }
 
+/** The two allergen columns to write. The date moves only when the list itself changes, so saving another field never looks like a new check. */
+async function allergenData(organizationId: string, input: InventoryItemInput, saved: unknown) {
+  if (input.allergens === undefined || !(await allergensOn(organizationId))) return {};
+  if (input.allergens === null) return { allergens: Prisma.DbNull, allergensCheckedAt: null };
+  const next = mergeAllergens(input.allergens);
+  const current = parseAllergenSet(saved);
+  return current && JSON.stringify(current) === JSON.stringify(next) ? {} : { allergens: next, allergensCheckedAt: new Date() };
+}
+
 /**
  * The items whose unit can no longer change: one with a stock movement, a recipe line, a purchase order line or an order that
  * needs it, because those quantities were written in that unit. Always empty for India (W5 decision 4).
@@ -118,6 +132,7 @@ export async function createInventoryItem(
   const units = await getKitchenUnits(organizationId);
   assertUnitOffered(input.unit, units);
   const cupWeight = cupWeightData(input, units);
+  const allergens = await allergenData(organizationId, input, null);
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.inventory.create({
       data: {
@@ -135,6 +150,7 @@ export async function createInventoryItem(
         expiryDate: input.expiryDate,
         tracksExpiry: input.tracksExpiry ?? defaultTracksExpiry(input.category),
         ...cupWeight,
+        ...allergens,
       },
     });
 
@@ -185,6 +201,7 @@ export async function updateInventoryItem(
     if (await unitLocked(organizationId, id)) throw new Error("This item already has stock or recipes, so its unit can't change. Add a new item instead.");
   }
   const cupWeight = cupWeightData(input, units);
+  const allergens = await allergenData(organizationId, input, before.allergens);
 
   const after = await prisma.inventory.update({
     where: { id },
@@ -202,6 +219,7 @@ export async function updateInventoryItem(
       expiryDate: input.expiryDate,
       ...(input.tracksExpiry !== undefined ? { tracksExpiry: input.tracksExpiry } : {}),
       ...cupWeight,
+      ...allergens,
     },
   });
 

@@ -18,6 +18,9 @@ import { MoneyProvider } from "@/lib/money/use-money";
 import { kitchenMoney } from "@platterly/contract/money";
 import { UnitsProvider } from "@/lib/units/use-units";
 import { kitchenUnits } from "@platterly/contract/units";
+import { AllergensProvider } from "@/lib/allergens/use-allergens";
+import { allergensOn } from "@/modules/allergens/settings";
+import { countryOf } from "@platterly/contract";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { getLocale, getTranslations } from "next-intl/server";
 import { intlLocale } from "@/lib/format/locale";
@@ -62,6 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getPushState(session.user.id),
   ]);
 
+  const allergens = (await allergensOn(organizationId)) ? countryOf(organization.countryCode).allergens : null;
   const activeLocation = await getActiveLocation(organizationId, session.user.id);
   const switcherLocations = activeLocation.canSwitch ? await listLocations(organizationId) : [];
 
@@ -123,6 +127,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <SensitiveAccessProvider flags={sensitive}>
     <MoneyProvider value={kitchenMoney(organization)}>
     <UnitsProvider value={kitchenUnits(organization)}>
+    <AllergensProvider value={allergens}>
     <SidebarProvider defaultOpen={defaultOpen}>
       <Suspense><NavigationProgress /></Suspense>
       <AppSidebar organizationName={organization.name} trial={noPlanCards ? null : trial} notice={notice} grace={noPlanCards ? null : grace} renewal={noPlanCards ? null : renewal} allowedHrefs={allowedHrefs} logoSrc={`${platformAuthOrigin()}/api/product-logo/caterly`} />
@@ -148,6 +153,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         />
       </SidebarInset>
     </SidebarProvider>
+    </AllergensProvider>
     </UnitsProvider>
     </MoneyProvider>
     </SensitiveAccessProvider>

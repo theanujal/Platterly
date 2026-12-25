@@ -61,6 +61,9 @@ import { IngredientPickerDrawer } from "../_components/ingredient-picker-drawer"
 import { BulkResult } from "../_components/bulk-result";
 import { UnitsProvider } from "@/lib/units/use-units";
 import { kitchenUnits } from "@platterly/contract/units";
+import { AllergensProvider } from "@/lib/allergens/use-allergens";
+import { COUNTRIES_BY_CODE } from "@platterly/contract";
+import type { AllergenSet } from "@platterly/contract/allergens";
 
 /** Stand-in Hindi: every leaf becomes "हि·<key>" plus its ICU arguments and tags; a plural keeps its shape so the count still picks a branch. */
 function fakeHindi(node: unknown, path: string): unknown {
@@ -177,6 +180,20 @@ describe("Stock page and item drawers (L2 area 7, Task 2)", () => {
     expect(locked).toMatch(/id="inv-cup-weight"[^>]*value="120"|value="120"[^>]*id="inv-cup-weight"/);
     expect(us({ initialValues: { unit: "box" } })).not.toContain("inv-cup-weight");
     expect(form(false)).not.toContain("inv-cup-weight");
+  });
+
+  it("the item form with allergens on: every pick shown, not checked and checked with none told apart (W6b)", () => {
+    const uk = (allergens: AllergenSet | null, locale: Locale = "en") => {
+      const el = h(InventoryForm, { suppliers: [], locations: null, submitLabel: "Save", onSubmit: async () => ({ ok: true as const }), onSuccess: () => {}, onCancel: () => {}, initialValues: { allergens } });
+      return wrap(h(AllergensProvider, { value: COUNTRIES_BY_CODE.GB.allergens, children: el }), locale);
+    };
+    const picked = text(uk({ contains: ["MILK", "EGG", "SOY", "WHEAT", "PINE_NUT"], mayContain: ["PEANUT"] }));
+    for (const s of ["Milk", "Egg", "Soy", "Wheat", "Pine nut", "Peanut"]) expect(picked).toContain(s);
+    expect(picked).not.toContain("Not checked yet");
+    expect(text(uk(null))).toContain("Not checked yet");
+    const ticked = (html: string) => html.replace(/ class="[^"]*"/g, "").match(/<[^>]*role="checkbox"[^>]*>/)![0].includes('aria-checked="true"');
+    expect([uk(null), uk({ contains: [], mayContain: [] })].map(ticked)).toEqual([false, true]);
+    expect(form(false)).not.toContain("allergens");
   });
 
   // Review Focus 1: the status filter's value is a code, so it filters the same rows in every language.

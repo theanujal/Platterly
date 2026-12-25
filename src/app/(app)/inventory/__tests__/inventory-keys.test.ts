@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import en from "../../../../../packages/messages/en.json";
+import { ALLERGENS } from "@platterly/contract/allergens";
 import { areaMessages } from "@/i18n/client-messages";
 import { ALL_UNIT_OPTIONS, CATEGORY_OPTIONS } from "@/modules/inventory/options";
 import { PO_STATUS_LABEL } from "@/modules/purchasing/po-math";
@@ -31,9 +32,18 @@ describe("inventory group text (L2 area 7)", () => {
     }
   });
 
+  // W6b: an allergen shown under a missing or shared name could hurt someone.
+  it("names every allergen in every language, each with its own name", () => {
+    for (const lang of ["en", ...LANGS]) {
+      const names = (draft(lang).allergens as { names: Record<string, string> }).names;
+      expect(Object.keys(names), lang).toEqual([...ALLERGENS]);
+      expect(new Set(Object.values(names)).size, lang).toBe(ALLERGENS.length);
+    }
+  });
+
   // Decision 1 (Sharath 2026-12-23): the recipe dialog also opens from the Menu Catalog, so `recipes` rides there too.
   it("gives each route its namespaces whole, and the Menu Catalog the recipe ones", () => {
-    expect(INVENTORY_NAMESPACES).toEqual(["inventory", "inventoryCategory", "stockUnit"]);
+    expect(INVENTORY_NAMESPACES).toEqual(["inventory", "inventoryCategory", "stockUnit", "allergens"]);
     expect(PURCHASING_NAMESPACES).toEqual(["purchasing", "poStatus"]);
     expect(RECIPES_NAMESPACES).toEqual(["recipes"]);
     for (const list of [INVENTORY_NAMESPACES, PURCHASING_NAMESPACES, RECIPES_NAMESPACES]) {
@@ -44,6 +54,8 @@ describe("inventory group text (L2 area 7)", () => {
     expect(areaMessages(messages, RECIPES_NAMESPACES)).not.toHaveProperty("purchasing");
     const layout = readFileSync(join(__dirname, "../../menu-catalog/layout.tsx"), "utf8");
     expect(layout).toMatch(/AreaIntl namespaces=\{RECIPES_NAMESPACES\}/);
+    // The supplier form opens the New Inventory Item form.
+    expect(readFileSync(join(__dirname, "../../suppliers/layout.tsx"), "utf8")).toMatch(/AreaIntl namespaces=\{INVENTORY_NAMESPACES\}/);
   });
 
   it("matches the module data exactly", () => {

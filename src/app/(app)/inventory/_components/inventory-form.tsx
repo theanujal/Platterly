@@ -16,6 +16,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CATEGORY_OPTIONS, COUNTED_UNITS, lowStockError, lowStockStep } from "@/modules/inventory/options";
 import { unitsOffered } from "@platterly/contract/units";
 import { useUnits } from "@/lib/units/use-units";
+import { useAllergens } from "@/lib/allergens/use-allergens";
+import { AllergenPicker } from "@/components/allergens/allergen-picker";
+import { Checkbox } from "@/components/ui/checkbox";
+import type { AllergenSet } from "@platterly/contract/allergens";
 import type { ActionResult } from "../actions";
 import { categoryLabel, unitLabel } from "../inventory-labels";
 
@@ -38,6 +42,8 @@ export interface InventoryFormValues {
   /** Kitchens abroad only (W5): what 1 cup or 1 tbsp of this weighs in grams; empty = not known. */
   cupWeightGrams: string;
   cupWeightPer: string;
+  /** Null = nobody checked this item yet (W6b). */
+  allergens: AllergenSet | null;
 }
 
 export const EMPTY_INVENTORY_VALUES: InventoryFormValues = {
@@ -55,6 +61,7 @@ export const EMPTY_INVENTORY_VALUES: InventoryFormValues = {
   imageUrl: null,
   cupWeightGrams: "",
   cupWeightPer: "cup",
+  allergens: null,
 };
 
 interface InventoryFormProps {
@@ -86,6 +93,9 @@ export function InventoryForm({ initialValues, creating, unitLocked, suppliers, 
   const tUnit = useTranslations("stockUnit");
   const tCategory = useTranslations("inventoryCategory");
   const kitchenUnits = useUnits();
+  const countryAllergens = useAllergens();
+  const tAllergens = useTranslations("allergens");
+  const checkedNone = values.allergens !== null && values.allergens.contains.length + values.allergens.mayContain.length === 0;
   // An item saved before the unit was a dropdown may hold a unit that is not on the list: keep it selectable, as the category does.
   const offered = unitsOffered(kitchenUnits);
   const units = initialValues?.unit && !offered.includes(initialValues.unit) ? [initialValues.unit, ...offered] : offered;
@@ -127,6 +137,7 @@ export function InventoryForm({ initialValues, creating, unitLocked, suppliers, 
       formData.set("cupWeightGrams", showCupWeight ? values.cupWeightGrams : "");
       formData.set("cupWeightPer", values.cupWeightPer);
     }
+    if (countryAllergens) formData.set("allergens", values.allergens ? JSON.stringify(values.allergens) : "");
     if (locations) formData.set("kitchenId", values.kitchenId);
     if (image) formData.set("image", image);
     else if (!values.imageUrl) formData.set("removeImage", "true");
@@ -340,6 +351,23 @@ export function InventoryForm({ initialValues, creating, unitLocked, suppliers, 
             </SelectContent>
           </Select>
         </div>
+        )}
+
+        {countryAllergens && (
+          <fieldset className="col-span-2 flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
+            <legend className="px-1 text-sm font-medium">{tAllergens("title")}</legend>
+            {/* Taking the last one away means "not checked" again: only the tick below says it contains none. */}
+            <AllergenPicker
+              offered={countryAllergens}
+              value={values.allergens ?? { contains: [], mayContain: [] }}
+              onChange={(next) => setField("allergens", next.contains.length + next.mayContain.length === 0 ? null : next)}
+            />
+            <label htmlFor="inv-allergens-none" className="flex items-start gap-2 text-sm">
+              <Checkbox id="inv-allergens-none" className="mt-0.5" checked={checkedNone} onCheckedChange={(checked) => setField("allergens", checked === true ? { contains: [], mayContain: [] } : null)} />
+              <span>{tAllergens("checkedNone")}</span>
+            </label>
+            {values.allergens === null && <p className="text-xs text-muted-foreground">{tAllergens("notChecked")}</p>}
+          </fieldset>
         )}
       </div>
 

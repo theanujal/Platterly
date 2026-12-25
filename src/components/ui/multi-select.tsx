@@ -8,6 +8,8 @@ import { cn } from "cn"
 export interface MultiSelectOption {
   value: string
   label: string
+  /** A heading shown above the first unpicked option of each group. */
+  group?: string
 }
 
 const MAX_CHIPS = 3
@@ -25,6 +27,7 @@ export function MultiSelect({
   searchPlaceholder = "Search…",
   emptyLabel = "No matches.",
   disabled = false,
+  maxChips = MAX_CHIPS,
   "aria-label": ariaLabel,
   className,
 }: {
@@ -35,6 +38,8 @@ export function MultiSelect({
   searchPlaceholder?: string
   emptyLabel?: string
   disabled?: boolean
+  /** Picks shown before "…"; pass Infinity where hiding one would mislead. */
+  maxChips?: number
   "aria-label": string
   className?: string
 }) {
@@ -93,7 +98,7 @@ export function MultiSelect({
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {picked.length === 0 && <span className="pl-1 text-muted-foreground">{placeholder}</span>}
-          {picked.slice(0, MAX_CHIPS).map((option) => (
+          {picked.slice(0, maxChips).map((option) => (
             <span key={option.value} className="flex max-w-full items-center gap-1 rounded-md bg-muted py-0.5 pr-1 pl-2 text-sm">
               <span className="truncate">{option.label}</span>
               <button
@@ -109,7 +114,7 @@ export function MultiSelect({
               </button>
             </span>
           ))}
-          {picked.length > MAX_CHIPS && <span className="text-muted-foreground">…</span>}
+          {picked.length > maxChips && <span className="text-muted-foreground">…</span>}
         </span>
         {picked.length > 0 && (
           <>
@@ -153,7 +158,16 @@ export function MultiSelect({
         <div id={listId} role="listbox" aria-multiselectable aria-label={ariaLabel} className="max-h-60 overflow-y-auto">
           {visiblePicked.map(row)}
           {visiblePicked.length > 0 && visibleRest.length > 0 && <div className="mx-2 my-1 border-t border-border" />}
-          {visibleRest.map(row)}
+          {visibleRest.map((option, i) =>
+            option.group && option.group !== visibleRest[i - 1]?.group ? (
+              <React.Fragment key={option.value}>
+                <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{option.group}</p>
+                {row(option)}
+              </React.Fragment>
+            ) : (
+              row(option)
+            )
+          )}
           {visiblePicked.length === 0 && visibleRest.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{emptyLabel}</p>}
         </div>
       </PopoverContent>

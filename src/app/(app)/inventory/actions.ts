@@ -19,6 +19,7 @@ import { addIngredientsFromCatalog } from "@/modules/inventory/catalog/catalog";
 import { catalogImageFromForm } from "@/lib/storage/catalog-image";
 import type { InventoryTransactionType } from "@/generated/prisma/enums";
 import type { CupWeight } from "@platterly/contract/units";
+import { parseAllergenSet, type AllergenSet } from "@platterly/contract/allergens";
 import { numberField, stringField, toErrorResult } from "@/lib/form-data";
 
 /** `id` is set by the create action, so a caller that opened the form from elsewhere (the supplier drawer) can pick the new item. */
@@ -31,6 +32,22 @@ function dateField(formData: FormData, name: string): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+/** Not sent = leave as it is; blank = not checked; anything unreadable is refused, never saved as "contains nothing". */
+function allergensField(formData: FormData): AllergenSet | null | undefined {
+  if (!formData.has("allergens")) return undefined;
+  const raw = stringField(formData, "allergens");
+  if (raw === undefined) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    value = null;
+  }
+  const set = parseAllergenSet(value);
+  if (!set) throw new Error("Choose the allergens from the list.");
+  return set;
+}
+
 async function buildInput(organizationId: string, formData: FormData): Promise<InventoryItemInput> {
   const name = stringField(formData, "name");
   if (!name) throw new Error("Item name is required.");
@@ -40,6 +57,7 @@ async function buildInput(organizationId: string, formData: FormData): Promise<I
   if (!unit) throw new Error("Unit is required.");
 
   const cupWeightGrams = numberField(formData, "cupWeightGrams");
+  const allergens = allergensField(formData);
 
   const image = await catalogImageFromForm(organizationId, "inventory", formData);
 
@@ -60,6 +78,7 @@ async function buildInput(organizationId: string, formData: FormData): Promise<I
     tracksExpiry: formData.has("tracksExpiry") ? formData.get("tracksExpiry") === "true" : undefined,
     // Only sent by a kitchen abroad; blank clears it. createInventoryItem and updateInventoryItem check both values.
     cupWeight: !formData.has("cupWeightGrams") ? undefined : cupWeightGrams === undefined ? null : { grams: cupWeightGrams, per: stringField(formData, "cupWeightPer") as CupWeight["per"] },
+    allergens,
   };
 }
 

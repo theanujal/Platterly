@@ -7,6 +7,8 @@ import { getKitchenRules, getKitchenSheetText } from "@/modules/kitchen/kitchen-
 import { EditablePanel } from "../../../_components/editable-panel";
 import { Detail, DetailGrid, SettingsCard } from "../../../_components/settings-ui";
 import { getLocationSettings, listLocations } from "@/modules/locations/locations";
+import { allergensOn } from "@/modules/allergens/settings";
+import { AllergensCard } from "./_components/allergens-card";
 import { LocationsCard } from "./_components/locations-card";
 import { KitchenRulesForm } from "./_components/kitchen-rules-form";
 import { KitchenSheetTextForm } from "./_components/kitchen-sheet-text-form";
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
 export default async function KitchenRulesPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ settings: ["view"] }, organizationId);
-  const [rules, sheetText] = await Promise.all([getKitchenRules(organizationId), getKitchenSheetText(organizationId)]);
+  const [rules, sheetText, allergens] = await Promise.all([getKitchenRules(organizationId), getKitchenSheetText(organizationId), allergensOn(organizationId)]);
   const [locationSettings, locations, canEdit, org] = await Promise.all([
     getLocationSettings(organizationId),
     listLocations(organizationId),
@@ -61,6 +63,7 @@ export default async function KitchenRulesPage() {
         }
         edit={<KitchenSheetTextForm initialValues={sheetText} />}
       />
+      {country.code === "IN" && <AllergensCard enabled={allergens} canEdit={canEdit} />}
       <LocationsCard
         planAllows={locationSettings.planAllows}
         enabled={locationSettings.enabled}

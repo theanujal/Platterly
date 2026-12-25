@@ -26,6 +26,7 @@ import type { Locale } from "@platterly/messages";
 import { categoryLabel } from "./inventory-labels";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { formatFor } from "@/lib/money/format";
+import { parseAllergenSet } from "@platterly/contract/allergens";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("inventory.meta");
@@ -90,6 +91,7 @@ export default async function InventoryPage() {
       imageUrl: item.image,
       cupWeightGrams: item.cupWeightGrams?.toString() ?? "",
       cupWeightPer: item.cupWeightPer ?? "cup",
+      allergens: parseAllergenSet(item.allergens),
     };
 
     return {

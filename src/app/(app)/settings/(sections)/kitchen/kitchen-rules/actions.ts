@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { userMessage } from "@/lib/errors";
 import { InvalidKitchenRulesError, setKitchenRules, setKitchenSheetText } from "@/modules/kitchen/kitchen-rules";
+import { setAllergensOn } from "@/modules/allergens/settings";
 import { parseTaxLines } from "@platterly/contract/tax";
 import { addLocation, deleteLocation, makeDefaultLocation, renameLocation, setMultiLocationEnabled, updateLocationDetails, type LocationDetails } from "@/modules/locations/locations";
 
@@ -49,6 +50,13 @@ async function attempt(change: () => Promise<unknown>): Promise<ActionResult> {
   }
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/** India's "Track allergens and diets" switch (W6b); abroad `setAllergensOn` refuses. */
+export async function setAllergensAction(enabled: boolean): Promise<ActionResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ settings: ["edit"] }, organizationId);
+  return attempt(() => setAllergensOn(organizationId, enabled === true, session.user.id));
 }
 
 export async function setMultiLocationAction(enabled: boolean): Promise<ActionResult> {
