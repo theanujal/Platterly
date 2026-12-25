@@ -1,4 +1,6 @@
 import "server-only";
+import { Prisma } from "@/generated/prisma/client";
+import { parseAllergenSet } from "@platterly/contract/allergens";
 import type { LibraryEntryDoc, LibraryEntryUpdate } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import { ALL_UNITS } from "@platterly/contract/units";
@@ -18,7 +20,7 @@ export async function listEntries(kind: "FOOD_ITEM" | "INGREDIENT" | "CATEGORY")
     return rows.map((r) => ({ id: r.id, kind, name: r.name, description: r.description, categoryName: r.categoryName, foodType: r.foodType, unit: null, aliases: r.aliases, isActive: r.isActive }));
   }
   const rows = await prisma.systemIngredient.findMany({ orderBy: [{ categoryName: "asc" }, { name: "asc" }] });
-  return rows.map((r) => ({ id: r.id, kind, name: r.name, description: r.description, categoryName: r.categoryName, foodType: null, unit: r.unit, aliases: r.aliases, isActive: r.isActive }));
+  return rows.map((r) => ({ id: r.id, kind, name: r.name, description: r.description, categoryName: r.categoryName, foodType: null, unit: r.unit, aliases: r.aliases, isActive: r.isActive, allergens: parseAllergenSet(r.allergens) }));
 }
 
 /** Every name and alias in the kind except one entry's own, normalized: what a new name or alias must not collide with. */
@@ -75,7 +77,7 @@ export async function updateEntry(update: LibraryEntryUpdate): Promise<"applied"
   }
   await prisma.systemIngredient.update({
     where: { id: update.id },
-    data: { ...(renamed ? { name } : {}), aliases, ...(update.description !== undefined ? { description: update.description } : {}), ...(categoryName ? { categoryName } : {}), ...(unit ? { unit } : {}), ...(update.isActive !== undefined ? { isActive: update.isActive } : {}), editedInOps: true },
+    data: { ...(renamed ? { name } : {}), aliases, ...(update.description !== undefined ? { description: update.description } : {}), ...(categoryName ? { categoryName } : {}), ...(unit ? { unit } : {}), ...(update.isActive !== undefined ? { isActive: update.isActive } : {}), ...(update.allergens !== undefined ? { allergens: update.allergens ?? Prisma.DbNull } : {}), editedInOps: true },
   });
   return "applied";
 }

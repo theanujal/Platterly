@@ -66,6 +66,19 @@ describe("library entries (Ops editor)", () => {
     expect((await prisma.systemIngredient.findUniqueOrThrow({ where: { id: i.id } })).unit).toBe("lb");
   });
 
+  it("lists and changes an ingredient's suggested allergens, and leaves them alone when they are not sent (W6b)", async () => {
+    const i = await ingredient();
+    const read = async () => (await listEntries("INGREDIENT")).find((e) => e.id === i.id)!.allergens;
+    expect(await read()).toBeNull();
+    const set = { contains: ["MUSTARD" as const], mayContain: ["CELERY" as const] };
+    await updateEntry({ id: i.id, kind: "INGREDIENT", allergens: set });
+    await updateEntry({ id: i.id, kind: "INGREDIENT", unit: "g" });
+    expect(await read()).toEqual(set);
+    await updateEntry({ id: i.id, kind: "INGREDIENT", allergens: null });
+    expect(await read()).toBeNull();
+    expect((await listEntries("FOOD_ITEM")).some((e) => "allergens" in e)).toBe(false);
+  });
+
   it("never touches a kitchen's own copy of the dish", async () => {
     const d = await dish();
     const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), name: "Entries Org", slug: `ent-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() } });

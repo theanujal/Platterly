@@ -8,7 +8,40 @@ export interface IngredientSeed {
   name: string;
   categoryName: string;
   unit: string;
+  /** Suggested allergens (worldwide W6b), as codes of packages/contract/src/allergens.ts. Null = no suggestion, never "contains nothing". */
+  allergens: { contains: string[]; mayContain: string[] } | null;
 }
+
+/**
+ * First suggestions (2026-12-25), to be reviewed by a person in Ops. Only where the food is the allergen itself or is made from it by
+ * definition. Anything that depends on the brand (masalas, sauces, hing, mayonnaise, chocolate, margarine) is left out on purpose.
+ */
+const CONTAINS: Record<string, string[]> = {
+  WHEAT: [
+    "Rava (Semolina)", "Bombay Rava", "Vermicelli (Semiya)", "Daliya (Broken Wheat)", "Wheat Flour (Atta)", "Multigrain Atta", "Maida (Refined Flour)",
+    "Bread Crumbs", "Panko Crumbs", "Hakka Noodles", "Penne Pasta", "Spaghetti", "Macaroni", "Sandwich Bread", "Pav", "Burger Buns", "Pizza Base",
+  ],
+  BARLEY: ["Barley"],
+  OATS: ["Oats"],
+  MILK: [
+    "Milk (Full Cream)", "Milk (Toned)", "Curd (Dahi)", "Paneer", "Butter", "Fresh Cream", "Whipping Cream", "Processed Cheese", "Mozzarella Cheese",
+    "Cheddar Cheese", "Cheese Slices", "Khoya (Mawa)", "Condensed Milk", "Milk Powder", "Buttermilk", "Hung Curd", "Desi Ghee",
+  ],
+  EGG: ["Eggs"],
+  FISH: ["Seer Fish (Surmai)", "Rohu", "Pomfret", "Basa Fillet", "Tuna", "Mackerel (Bangda)", "Sardine"],
+  CRUSTACEAN: ["Prawns", "Crab"],
+  MOLLUSC: ["Squid"],
+  SOY: ["Soya Chunks", "Soya Granules", "Soy Sauce", "Tofu"],
+  PEANUT: ["Peanuts (Groundnut)", "Roasted Peanuts", "Groundnut Oil"],
+  SESAME: ["Sesame Seeds (Til)", "Sesame Oil (Gingelly)"],
+  MUSTARD: ["Mustard Seeds", "Mustard Oil", "Mustard Sauce"],
+  CELERY: ["Celery"],
+  CASHEW: ["Cashew (Kaju)"],
+  ALMOND: ["Almonds (Badam)", "Badam Milk Mix"],
+  PISTACHIO: ["Pistachio (Pista)"],
+  WALNUT: ["Walnuts"],
+};
+export const SUGGESTED_NAMES = Object.values(CONTAINS).flat();
 
 const SECTIONS: [category: string, defaultUnit: string, lines: string[]][] = [
   ["Grains & Cereals", "kg", [
@@ -101,6 +134,7 @@ const SECTIONS: [category: string, defaultUnit: string, lines: string[]][] = [
 export const INGREDIENT_SEED: IngredientSeed[] = SECTIONS.flatMap(([categoryName, defaultUnit, lines]) =>
   lines.map((line) => {
     const [name, unit] = line.split(" | ");
-    return { name: name.trim(), categoryName, unit: (unit ?? defaultUnit).trim() };
+    const contains = Object.keys(CONTAINS).filter((code) => CONTAINS[code].includes(name.trim()));
+    return { name: name.trim(), categoryName, unit: (unit ?? defaultUnit).trim(), allergens: contains.length > 0 ? { contains, mayContain: [] } : null };
   }),
 );

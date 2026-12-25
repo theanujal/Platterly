@@ -3470,6 +3470,8 @@
     "other": "Other allergens",
     "checkedNone": "Checked: none of these",
     "notChecked": "Not checked yet. Check your supplier's label.",
+    "suggestion": "Suggestion: check your supplier's label",
+    "accept": "Accept",
     "dishTitle": "Allergens and Diets",
     "fromRecipe": "From the recipe",
     "byHand": "Added by you",

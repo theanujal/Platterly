@@ -43,13 +43,13 @@ try {
   const ingredientsBefore = await pool.query("select count(*)::int as n from system_ingredient");
   for (const [index, item] of INGREDIENT_SEED.entries()) {
     await pool.query(
-      `insert into system_ingredient (id, name, "categoryName", unit, "sortOrder", "updatedAt")
-       select gen_random_uuid()::text, $1, $2, $3, $4, now()
+      `insert into system_ingredient (id, name, "categoryName", unit, "sortOrder", allergens, "updatedAt")
+       select gen_random_uuid()::text, $1, $2, $3, $4, $5::jsonb, now()
        where not exists (select 1 from system_ingredient where $1 = any(aliases))
        on conflict (name) do update set "categoryName" = excluded."categoryName", unit = excluded.unit,
-         "sortOrder" = excluded."sortOrder", "updatedAt" = now()
+         allergens = excluded.allergens, "sortOrder" = excluded."sortOrder", "updatedAt" = now()
        where not system_ingredient."editedInOps"`,
-      [item.name, item.categoryName, item.unit, index],
+      [item.name, item.categoryName, item.unit, index, item.allergens && JSON.stringify(item.allergens)],
     );
   }
   const ingredientsAfter = await pool.query("select count(*)::int as n from system_ingredient");

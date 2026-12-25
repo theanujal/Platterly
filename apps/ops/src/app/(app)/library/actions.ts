@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { ALLERGENS } from "@platterly/contract";
 import { requireStaff } from "@/lib/session";
 import { LibraryReviewError, decideCandidate, findEntryByName, updateLibraryEntry } from "@/modules/library/library";
 
@@ -75,6 +76,8 @@ export async function undoAction(formData: FormData): Promise<void> {
   if (error) redirect(`${to}&undoError=${encodeURIComponent(error)}`);
 }
 
+const picked = (form: FormData, answer: "contains" | "mayContain") => ALLERGENS.filter((code) => form.get(`allergen-${code}`) === answer);
+
 /** One change to a library entry (edit its fields, or hide / show it). Kitchens' own copies never change. */
 export async function entryAction(_prev: ReviewState, formData: FormData): Promise<ReviewState> {
   const staff = await requireStaff();
@@ -102,6 +105,8 @@ export async function entryAction(_prev: ReviewState, formData: FormData): Promi
               aliases,
               ...(kind === "FOOD_ITEM" && (foodType === "VEGETARIAN" || foodType === "NON_VEGETARIAN") ? { foodType } : {}),
               ...(kind === "INGREDIENT" && text(formData, "unit") ? { unit: text(formData, "unit") } : {}),
+              // Only an entry that came with allergens has these fields. All on "No" = no suggestion.
+              ...(kind === "INGREDIENT" && formData.has("allergen-MILK") ? { allergens: { contains: picked(formData, "contains"), mayContain: picked(formData, "mayContain") } } : {}),
             },
         staff.id,
         text(formData, "label"),

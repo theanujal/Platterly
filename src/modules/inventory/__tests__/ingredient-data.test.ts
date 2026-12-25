@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { INGREDIENT_SEED } from "../catalog/ingredient-data";
+import { parseAllergenSet } from "@platterly/contract/allergens";
+import { INGREDIENT_SEED, SUGGESTED_NAMES } from "../catalog/ingredient-data";
 import { CATEGORY_OPTIONS, UNIT_OPTIONS, ingredientImage } from "../options";
 
 describe("Platterly ingredient catalog data", () => {
@@ -24,6 +25,16 @@ describe("Platterly ingredient catalog data", () => {
     for (const wanted of ["Basmati Rice", "Paneer", "Wheat Flour (Atta)", "Sunflower Oil", "Turmeric Powder", "Onion", "Milk (Full Cream)"]) {
       expect(names).toContain(wanted);
     }
+  });
+
+  // W6b: a misspelled name or code would silently lose a suggestion.
+  it("suggests allergens only with known codes and for ingredients in the list", () => {
+    const names = new Set(INGREDIENT_SEED.map((i) => i.name));
+    expect(SUGGESTED_NAMES.filter((n) => !names.has(n))).toEqual([]);
+    const suggested = INGREDIENT_SEED.filter((i) => i.allergens);
+    for (const item of suggested) expect(parseAllergenSet(item.allergens)?.contains.length, item.name).toBeGreaterThan(0);
+    console.log(`Allergen suggestions: ${suggested.length} of ${INGREDIENT_SEED.length} ingredients.`);
+    expect(suggested).toHaveLength(new Set(SUGGESTED_NAMES).size);
   });
 
   it("has an illustration file for every category", () => {

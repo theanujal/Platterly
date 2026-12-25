@@ -37,6 +37,7 @@ vi.mock("@/modules/inventory/inventory", () => ({ listInventoryItems: async () =
 vi.mock("@/modules/inventory/batches", () => ({ expiryByItem: async () => data.expiry }));
 vi.mock("@/modules/inventory/valuation", () => ({ valueStock: async () => data.valuation }));
 vi.mock("@/modules/suppliers/supplier", () => ({ listSupplierOptions: async () => [{ id: "s1", name: "Fresh Farms Traders" }] }));
+vi.mock("@/modules/library/suggest-allergens", () => ({ suggestAllergens: async () => new Map() }));
 vi.mock("@/modules/inventory/catalog/catalog", () => ({ listIngredientCatalog: async () => [] }));
 vi.mock("../actions", () => ({ createInventoryItemAction: async () => ({ ok: true }), updateInventoryItemAction: async () => ({ ok: true }), deleteInventoryItemAction: async () => ({ ok: true }), importInventoryItemsAction: async () => ({ ok: true }), addIngredientsAction: async () => ({ ok: true }) }));
 // Drawers and menus open in portals that a static render leaves out: show their title, description and content inline instead.
@@ -183,8 +184,8 @@ describe("Stock page and item drawers (L2 area 7, Task 2)", () => {
   });
 
   it("the item form with allergens on: every pick shown, not checked and checked with none told apart (W6b)", () => {
-    const uk = (allergens: AllergenSet | null, locale: Locale = "en") => {
-      const el = h(InventoryForm, { suppliers: [], locations: null, submitLabel: "Save", onSubmit: async () => ({ ok: true as const }), onSuccess: () => {}, onCancel: () => {}, initialValues: { allergens } });
+    const uk = (allergens: AllergenSet | null, locale: Locale = "en", suggestedAllergens?: AllergenSet) => {
+      const el = h(InventoryForm, { suppliers: [], locations: null, submitLabel: "Save", onSubmit: async () => ({ ok: true as const }), onSuccess: () => {}, onCancel: () => {}, initialValues: { name: "Paneer", allergens, suggestedAllergens } });
       return wrap(h(AllergensProvider, { value: COUNTRIES_BY_CODE.GB.allergens, children: el }), locale);
     };
     const picked = text(uk({ contains: ["MILK", "EGG", "SOY", "WHEAT", "PINE_NUT"], mayContain: ["PEANUT"] }));
@@ -194,6 +195,11 @@ describe("Stock page and item drawers (L2 area 7, Task 2)", () => {
     const ticked = (html: string) => html.replace(/ class="[^"]*"/g, "").match(/<[^>]*role="checkbox"[^>]*>/)![0].includes('aria-checked="true"');
     expect([uk(null), uk({ contains: [], mayContain: [] })].map(ticked)).toEqual([false, true]);
     expect(form(false)).not.toContain("allergens");
+    // The library's suggestion shows only while nobody checked the item, and ticks nothing by itself.
+    const milk: AllergenSet = { contains: ["MILK"], mayContain: ["SOY"] };
+    const suggested = text(uk(null, "en", milk));
+    for (const s of ["Suggestion: check your supplier's label", "Contains: Milk", "May contain: Soy", "Accept", "Not checked yet"]) expect(suggested.replaceAll("&#x27;", "'")).toContain(s);
+    expect(text(uk({ contains: [], mayContain: [] }, "en", milk))).not.toContain("Suggestion");
   });
 
   // Review Focus 1: the status filter's value is a code, so it filters the same rows in every language.

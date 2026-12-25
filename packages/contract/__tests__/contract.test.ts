@@ -587,6 +587,29 @@ describe("library entry editing", () => {
     expect(parseLibraryEntryUpdate({ id: "e1", kind: "FOOD_ITEM", aliases: ["ok", ""] }).ok).toBe(false);
     expect(parseLibraryEntryUpdate({ id: "e1", kind: "FOOD_ITEM", isActive: "no" }).ok).toBe(false);
   });
+
+  // W6b: an ingredient may carry suggested allergens.
+  it("reads an ingredient with and without allergens, and refuses them on a dish or a category", () => {
+    const jeera = { ...entry, kind: "INGREDIENT", foodType: null, unit: "kg" };
+    const read = (extra: Record<string, unknown>) => {
+      const parsed = parseLibraryEntries({ entries: [{ ...jeera, ...extra }] });
+      return parsed.ok ? parsed.value.entries[0] : null;
+    };
+    expect(read({})).not.toHaveProperty("allergens"); // an older product
+    expect(read({ allergens: null })!.allergens).toBeNull();
+    expect(read({ allergens: { contains: ["MILK"], mayContain: ["SOY"] } })!.allergens).toEqual({ contains: ["MILK"], mayContain: ["SOY"] });
+    expect(read({ allergens: { contains: [], mayContain: [] } })!.allergens).toBeNull(); // never "contains nothing"
+    expect(read({ allergens: { contains: ["KIWI"], mayContain: [] } })).not.toHaveProperty("allergens"); // left alone, not cleared
+    for (const kind of ["FOOD_ITEM", "CATEGORY"]) expect(parseLibraryEntries({ entries: [{ ...entry, kind, allergens: null }] }).ok).toBe(false);
+  });
+
+  it("takes allergens in an ingredient's update only, and refuses an unknown code", () => {
+    const update = (kind: string, allergens: unknown) => parseLibraryEntryUpdate({ id: "e1", kind, allergens });
+    expect(update("INGREDIENT", { contains: ["MILK"], mayContain: [] })).toEqual({ ok: true, value: { id: "e1", kind: "INGREDIENT", allergens: { contains: ["MILK"], mayContain: [] } } });
+    expect(update("INGREDIENT", null)).toEqual({ ok: true, value: { id: "e1", kind: "INGREDIENT", allergens: null } });
+    expect(update("INGREDIENT", { contains: ["KIWI"], mayContain: [] }).ok).toBe(false);
+    for (const kind of ["FOOD_ITEM", "CATEGORY"]) expect(update(kind, { contains: ["MILK"], mayContain: [] }).ok).toBe(false);
+  });
 });
 
 describe("library photo candidates", () => {

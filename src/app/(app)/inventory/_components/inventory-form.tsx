@@ -18,6 +18,7 @@ import { unitsOffered } from "@platterly/contract/units";
 import { useUnits } from "@/lib/units/use-units";
 import { useAllergens } from "@/lib/allergens/use-allergens";
 import { AllergenPicker } from "@/components/allergens/allergen-picker";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AllergenSet } from "@platterly/contract/allergens";
 import type { ActionResult } from "../actions";
@@ -44,6 +45,8 @@ export interface InventoryFormValues {
   cupWeightPer: string;
   /** Null = nobody checked this item yet (W6b). */
   allergens: AllergenSet | null;
+  /** What Platterly's library suggests for an item with this name. Only shown while nobody checked it, and never saved by itself. */
+  suggestedAllergens?: AllergenSet;
 }
 
 export const EMPTY_INVENTORY_VALUES: InventoryFormValues = {
@@ -96,6 +99,8 @@ export function InventoryForm({ initialValues, creating, unitLocked, suppliers, 
   const countryAllergens = useAllergens();
   const tAllergens = useTranslations("allergens");
   const checkedNone = values.allergens !== null && values.allergens.contains.length + values.allergens.mayContain.length === 0;
+  // The suggestion was looked up for the saved name.
+  const suggestion = values.allergens === null && values.name === initialValues?.name ? values.suggestedAllergens : undefined;
   // An item saved before the unit was a dropdown may hold a unit that is not on the list: keep it selectable, as the category does.
   const offered = unitsOffered(kitchenUnits);
   const units = initialValues?.unit && !offered.includes(initialValues.unit) ? [initialValues.unit, ...offered] : offered;
@@ -356,6 +361,15 @@ export function InventoryForm({ initialValues, creating, unitLocked, suppliers, 
         {countryAllergens && (
           <fieldset className="col-span-2 flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
             <legend className="px-1 text-sm font-medium">{tAllergens("title")}</legend>
+            {suggestion && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-info/10 p-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">{tAllergens("suggestion")}</p>
+                  {(["contains", "mayContain"] as const).map((key) => suggestion[key].length > 0 && <p key={key}>{tAllergens(key)}: {suggestion[key].map((code) => tAllergens(`names.${code}`)).join(", ")}</p>)}
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setField("allergens", suggestion)}>{tAllergens("accept")}</Button>
+              </div>
+            )}
             {/* Taking the last one away means "not checked" again: only the tick below says it contains none. */}
             <AllergenPicker
               offered={countryAllergens}

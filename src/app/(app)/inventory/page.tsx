@@ -27,6 +27,7 @@ import { categoryLabel } from "./inventory-labels";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { formatFor } from "@/lib/money/format";
 import { parseAllergenSet } from "@platterly/contract/allergens";
+import { suggestAllergens } from "@/modules/library/suggest-allergens";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("inventory.meta");
@@ -63,7 +64,8 @@ export default async function InventoryPage() {
     lockedUnitIds(organizationId),
   ]);
   const [expiry, valuation] = await Promise.all([expiryByItem(organizationId, items.map((i) => i.id)), valueStock(organizationId, sharedOrAt(active.locationId))]);
-  const canEditStock = await hasPermission({ inventory: ["edit"] }, organizationId);
+  const suggestions = await suggestAllergens(organizationId, items.filter((i) => i.allergens === null).map((i) => i.name));
+  const canEditStock =await hasPermission({ inventory: ["edit"] }, organizationId);
   const locations = active.enabled ? allLocations.map((l) => ({ id: l.id, name: l.name })) : null;
   const locationName = new Map(allLocations.map((l) => [l.id, l.name]));
   const [t, tCategory, tNav, locale] = await Promise.all([getTranslations("inventory"), getTranslations("inventoryCategory"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
@@ -92,6 +94,7 @@ export default async function InventoryPage() {
       cupWeightGrams: item.cupWeightGrams?.toString() ?? "",
       cupWeightPer: item.cupWeightPer ?? "cup",
       allergens: parseAllergenSet(item.allergens),
+      suggestedAllergens: item.allergens === null ? suggestions.get(item.name) : undefined,
     };
 
     return {

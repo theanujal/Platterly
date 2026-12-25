@@ -1,5 +1,6 @@
 import { isRecord, fail, ok, type ParseResult } from "./result";
 import { ALL_UNITS } from "./units";
+import { parseAllergenSet, type AllergenSet } from "./allergens";
 
 /**
  * The library review (docs/ops-contract.md section 30): what kitchens add that Platterly's library lacks, and a reviewer's
@@ -121,6 +122,15 @@ export interface LibraryEntryDoc {
   aliases: string[];
   /** false = hidden from kitchens (still in the library, can be shown again). */
   isActive: boolean;
+  /** INGREDIENT only (W6b): suggested allergens, null = no suggestion. Missing = the product is older or sent something unreadable: do not show or change it. */
+  allergens?: AllergenSet | null;
+}
+
+/** An empty list is stored as "no suggestion": the library never tells a kitchen that something contains nothing. */
+function readSuggestion(value: unknown): AllergenSet | null | undefined {
+  if (value === null) return null;
+  const set = parseAllergenSet(value);
+  return set ? (set.contains.length + set.mayContain.length > 0 ? set : null) : undefined;
 }
 
 export const LIBRARY_ENTRY_LIMITS = { entries: 1500, aliases: 30 } as const;
@@ -138,8 +148,10 @@ export function parseLibraryEntries(input: unknown): ParseResult<{ entries: Libr
     const unit = optText(raw.unit, 40);
     const foodType = raw.foodType === null || raw.foodType === undefined ? null : FOOD_TYPES.includes(raw.foodType as LibraryFoodType) ? (raw.foodType as LibraryFoodType) : undefined;
     if (!id || !name || !categoryName || (raw.kind !== "FOOD_ITEM" && raw.kind !== "INGREDIENT" && raw.kind !== "CATEGORY") || description === undefined || unit === undefined || foodType === undefined || typeof raw.isActive !== "boolean") return fail(`entry ${i} is invalid`);
+    if (raw.allergens !== undefined && raw.kind !== "INGREDIENT") return fail(`entry ${i} cannot have allergens`);
     const aliases = Array.isArray(raw.aliases) ? raw.aliases.filter((a): a is string => typeof a === "string" && a.length <= LIBRARY_LIMITS.name) : [];
-    out.push({ id, kind: raw.kind, name, description, categoryName, foodType, unit, aliases: aliases.slice(0, LIBRARY_ENTRY_LIMITS.aliases), isActive: raw.isActive });
+    const allergens = readSuggestion(raw.allergens);
+    out.push({ id, kind: raw.kind, name, description, categoryName, foodType, unit, aliases: aliases.slice(0, LIBRARY_ENTRY_LIMITS.aliases), isActive: raw.isActive, ...(allergens !== undefined ? { allergens } : {}) });
   }
   return ok({ entries: out });
 }
@@ -156,6 +168,8 @@ export interface LibraryEntryUpdate {
   /** The whole alias list (other names kitchens use for it). */
   aliases?: string[];
   isActive?: boolean;
+  /** INGREDIENT only (W6b). Null = no suggestion. */
+  allergens?: AllergenSet | null;
 }
 
 export function parseLibraryEntryUpdate(input: unknown): ParseResult<LibraryEntryUpdate> {
@@ -194,6 +208,11 @@ export function parseLibraryEntryUpdate(input: unknown): ParseResult<LibraryEntr
   if (input.isActive !== undefined) {
     if (typeof input.isActive !== "boolean") return fail("isActive must be true or false");
     update.isActive = input.isActive;
+  }
+  if (input.allergens !== undefined) {
+    const allergens = input.kind === "INGREDIENT" ? readSuggestion(input.allergens) : undefined;
+    if (allergens === undefined) return fail("allergens are invalid");
+    update.allergens = allergens;
   }
   return ok(update);
 }
