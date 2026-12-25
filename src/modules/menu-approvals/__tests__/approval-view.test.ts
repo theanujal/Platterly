@@ -1,3 +1,4 @@
+import { approvalPlate } from "@/lib/money/plate-price";
 import { describe, it, expect } from "vitest";
 import { buildApprovalView } from "@/modules/menu-approvals/approval-view";
 import type { ApprovalSnapshot } from "@/modules/menu-approvals/approval-snapshot";
@@ -234,5 +235,13 @@ describe("tax on top of the price (worldwide W6)", () => {
 
   it("shows today's rows for a version saved before W6", () => {
     expect(buildApprovalView({ ...base, total: 900, breakdown: bill }, INDIA).priceRows.map((row) => row.label)).toEqual(["Menu", "Discount"]);
+  });
+
+  it("prints the plate price with the tax it was made with, and an approval from before the tax as it was (#205)", () => {
+    const plate = (tax: { name: string; rate: number; amount: number }[] | undefined, money: { currency: "GBP" | "USD" | "INR"; locale: string }, country: string) =>
+      approvalPlate(10, buildApprovalView({ ...rich, breakdown: { ...rich.breakdown!, tax } }, money, country));
+    expect(plate([{ name: "VAT", rate: 20, amount: 2 }], { currency: "GBP", locale: "en-GB" }, "GB")).toBe("£12.00 with VAT / plate");
+    expect(plate([{ name: "Sales tax", rate: 8.25, amount: 1 }], { currency: "USD", locale: "en-US" }, "US")).toBe("$10.00 + tax / plate");
+    expect(plate(undefined, INDIA, "IN")).toBe("₹10.00 / plate");
   });
 });

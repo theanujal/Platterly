@@ -9,7 +9,7 @@ import { FormCard } from "@/components/public/form-section";
 import type { ApprovalAddOnView, ApprovalMealView, ApprovalView } from "@/modules/menu-approvals/approval-view";
 import { formatApprovalDay } from "@/modules/menu-approvals/approval-view";
 import { cn } from "cn";
-import { formatFor } from "@/lib/money/format";
+import { approvalPlate } from "@/lib/money/plate-price";
 
 const MEAL_ICON = { BREAKFAST: Sunrise, LUNCH: Sun, HITEA: Coffee, DINNER: Moon, OTHER: UtensilsCrossed } as const;
 
@@ -58,7 +58,6 @@ export function ReviewMenuColumn({
   eventExtra?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  const { money } = formatFor(view.money);
   // The dishes popup: every meal ("all") or one meal (its key).
   const [dishesFor, setDishesFor] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(view.meals.map((meal) => meal.key)));
@@ -102,7 +101,7 @@ export function ReviewMenuColumn({
                 icon={<ConciergeBell className="size-5" />}
                 label={view.menus.length > 1 ? "Selected Menus" : "Selected Menu"}
                 value={view.menus.length > 1 ? undefined : view.isCustomMenu ? "Custom Menu" : (view.menu?.name ?? "Your menu")}
-                sub={view.menus.length > 1 ? undefined : view.menu?.pricePerPlate != null && !view.isCustomMenu ? `${money(view.menu.pricePerPlate)} / plate` : view.isCustomMenu ? "Priced by our team" : undefined}
+                sub={view.menus.length > 1 ? undefined : view.menu?.pricePerPlate != null && !view.isCustomMenu ? approvalPlate(view.menu.pricePerPlate, view) : view.isCustomMenu ? "Priced by our team" : undefined}
                 action={
                   <>
                     {view.menus.length > 1 && (
@@ -110,7 +109,7 @@ export function ReviewMenuColumn({
                         {view.menus.map((menu) => (
                           <li key={menu.name} className="font-semibold">
                             {menu.name}
-                            {menu.pricePerPlate != null && <span className="font-normal text-muted-foreground"> ({money(menu.pricePerPlate)} / plate)</span>}
+                            {menu.pricePerPlate != null && <span className="font-normal text-muted-foreground"> ({approvalPlate(menu.pricePerPlate, view)})</span>}
                           </li>
                         ))}
                       </ul>

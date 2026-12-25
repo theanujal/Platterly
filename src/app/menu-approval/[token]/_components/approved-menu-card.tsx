@@ -2,7 +2,7 @@ import { CalendarDays, UtensilsCrossed, Users } from "lucide-react";
 import { FormCard } from "@/components/public/form-section";
 import type { ApprovalView } from "@/modules/menu-approvals/approval-view";
 import { OrderNumberRow } from "./order-number-row";
-import { formatFor } from "@/lib/money/format";
+import { approvalPlate } from "@/lib/money/plate-price";
 
 /** "65 adults · 5 under 5 · 20 aged 5–10": the breakdown of the guest count, empty when there are no children to spell out. */
 export function guestDetail(view: ApprovalView) {
@@ -21,7 +21,6 @@ export function guestDetail(view: ApprovalView) {
  * event type, date and guests, each with its details underneath (AJ, 2026-10-17).
  */
 export function ApprovedMenuCard({ view, orderNumber = null, title = "Approved Menu" }: { view: ApprovalView; orderNumber?: string | null; title?: string }) {
-  const { money } = formatFor(view.money);
   const menus = view.menus.length > 0 ? view.menus : [{ name: view.isCustomMenu ? "Custom Menu" : "Your menu", pricePerPlate: null, image: null }];
   return (
     <FormCard className="gap-4 md:p-5">
@@ -45,7 +44,7 @@ export function ApprovedMenuCard({ view, orderNumber = null, title = "Approved M
             )}
             <div className="min-w-0 text-sm">
               <p className="font-semibold">{menu.name}</p>
-              {menu.pricePerPlate != null && !view.isCustomMenu && <p className="text-muted-foreground">{money(menu.pricePerPlate)} / plate</p>}
+              {menu.pricePerPlate != null && !view.isCustomMenu && <p className="text-muted-foreground">{approvalPlate(menu.pricePerPlate, view)}</p>}
             </div>
           </li>
         ))}

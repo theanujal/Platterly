@@ -95,7 +95,7 @@ export default async function PublicQuotationPage({ params }: { params: Promise<
 
   const isExpiredByDate = isQuotationPastValidity(quotation.validUntil);
   // A saved document prints in its own currency.
-  const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation), moneyFor(currencyOf(quotation.currency)));
+  const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation), moneyFor(currencyOf(quotation.currency)), organization.countryCode);
   const validUntil = quotation.validUntil ? dateOnly(quotation.validUntil, "en-IN") : null;
   const statusMessage =
     quotation.status === "ACCEPTED"

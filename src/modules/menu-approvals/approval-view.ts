@@ -1,5 +1,6 @@
 import { money as formatMoney, type KitchenMoney } from "@platterly/contract/money";
-import { taxLabel } from "@platterly/contract/tax";
+import { countryOf, type Country } from "@platterly/contract";
+import { taxLabel, type ChargedTaxLine } from "@platterly/contract/tax";
 import type { MealType } from "@/generated/prisma/enums";
 import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "./approval-snapshot";
 
@@ -40,6 +41,8 @@ export interface ApprovalPriceRow {
 export interface ApprovalView {
   /** The currency and number locale every amount on the page is printed in (W4). */
   money: KitchenMoney;
+  /** The tax this price was made with and the country's way of showing it; no lines on an approval from before the tax (W6). */
+  plateTax: { lines: ChargedTaxLine[]; country: Pick<Country, "tax"> };
   eventType: string | null;
   dateText: string;
   guests: number | null;
@@ -71,7 +74,7 @@ export function formatApprovalDay(iso: string): string {
   return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMoney): ApprovalView {
+export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMoney, countryCode?: string | null): ApprovalView {
   const price = (amount: number) => formatMoney(amount, money.currency, money.locale);
   const sameDay = snapshot.eventStartDate === snapshot.eventEndDate;
   // A quotation can be sent before the date is fixed.
@@ -217,6 +220,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMone
 
   return {
     money,
+    plateTax: { lines: breakdown?.tax ?? [], country: { tax: countryOf(countryCode).tax } },
     eventType: snapshot.eventTypeName,
     dateText,
     guests: snapshot.guests,

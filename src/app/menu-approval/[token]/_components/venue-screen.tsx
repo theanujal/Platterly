@@ -24,6 +24,7 @@ import { PaymentDialog } from "./payment-dialog";
 import { OrderNumberRow } from "./order-number-row";
 import { PriceSummary } from "./price-summary";
 import { formatFor } from "@/lib/money/format";
+import { approvalPlate } from "@/lib/money/plate-price";
 import type { KitchenMoney } from "@platterly/contract/money";
 
 const venueTypeItems = Object.fromEntries(VENUE_TYPE_OPTIONS.map((o) => [o.value, o.label]));
@@ -452,7 +453,7 @@ export function VenueScreen({
                 {activeDay.menus.map((menu) => (
                   <div key={menu.name}>
                     <p className="font-semibold">{menu.name}</p>
-                    {menu.pricePerPlate != null && <p className="text-muted-foreground">{money(menu.pricePerPlate)} / plate</p>}
+                    {menu.pricePerPlate != null && <p className="text-muted-foreground">{approvalPlate(menu.pricePerPlate, view)}</p>}
                   </div>
                 ))}
               </div>

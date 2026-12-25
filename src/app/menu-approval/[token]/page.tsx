@@ -58,12 +58,13 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
 
   // What is owed and how the customer can pay: the pop-up after the venue details, and the Payment card once confirmed.
   const km = await getKitchenMoney(link.organizationId);
-  const [paymentSettings, money, paymentView, tokenRow, timeZone] = await Promise.all([
+  const [paymentSettings, money, paymentView, tokenRow, timeZone, kitchen] = await Promise.all([
     getPaymentSettingsView(link.organizationId),
     link.orderId ? orderBalance(link.organizationId, link.orderId) : Promise.resolve(null),
     link.orderId ? getCustomerPaymentView(link.organizationId, link.orderId) : Promise.resolve(null),
     prisma.secureAccessToken.findUnique({ where: { token }, select: { expiresAt: true } }),
     getTenantTimeZone(link.organizationId),
+    prisma.organization.findUnique({ where: { id: link.organizationId }, select: { countryCode: true } }),
   ]);
   // The last day this link works, shown on the Confirmation (it is pushed out when the customer confirms, see extendApprovedLink).
   const availableUntil = tokenRow?.expiresAt ? instant(tokenRow.expiresAt, timeZone, "en-IN", { day: "numeric", month: "long", year: "numeric" }) : null;
@@ -73,7 +74,7 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   const venuePayment: VenuePayment | null = canPay && money ? { advance, balance: money.balance, advancePercent: paymentSettings.advancePercent, orderNumber: money.orderNumber, money: km } : null;
 
   const orderNumber = money?.orderNumber ?? null;
-  const view = buildApprovalView(link.snapshot, km);
+  const view = buildApprovalView(link.snapshot, km, kitchen?.countryCode);
   const brand = { name: link.organizationName, logo: link.organizationLogo };
 
   if (link.stage === "REVIEW") {
