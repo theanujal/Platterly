@@ -206,8 +206,9 @@ export async function createOrderAction(formData: FormData): Promise<ActionResul
     assertRequiredFields(t, input);
     await assertEventDateAllowed(organizationId, input.eventStartDate);
     // Payments are recorded below as real payments, not stored as a bare number.
-    const order = await createOrder(organizationId, { ...input, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
-    await syncOrderEvent(organizationId, order.id, session.user.id, await myHeldLocation(organizationId, session.user.id));
+    const locationId = await myHeldLocation(organizationId, session.user.id);
+    const order = await createOrder(organizationId, { ...input, locationId, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
+    await syncOrderEvent(organizationId, order.id, session.user.id, locationId);
     await ensureOrderMenuSelection(organizationId, order.id, session.user.id);
     const paymentError = await recordPaymentsFromForm(t, organizationId, order.id, formData, session.user.id);
     if (paymentError) {
@@ -229,8 +230,9 @@ export async function createOrderAndNotifyAction(formData: FormData): Promise<Ac
     const input = await withAuthorizedPricing(organizationId, buildInput(formData));
     assertRequiredFields(t, input);
     await assertEventDateAllowed(organizationId, input.eventStartDate);
-    const order = await createOrder(organizationId, { ...input, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
-    await syncOrderEvent(organizationId, order.id, session.user.id, await myHeldLocation(organizationId, session.user.id));
+    const locationId = await myHeldLocation(organizationId, session.user.id);
+    const order = await createOrder(organizationId, { ...input, locationId, advance: 0, paymentStatus: "UNPAID" }, session.user.id);
+    await syncOrderEvent(organizationId, order.id, session.user.id, locationId);
     await ensureOrderMenuSelection(organizationId, order.id, session.user.id);
     const paymentError = await recordPaymentsFromForm(t, organizationId, order.id, formData, session.user.id);
     if (paymentError) {
@@ -313,7 +315,7 @@ export async function updateEventOperationsAction(
   orderId: string,
   eventId: string,
   patch: { assignedKitchenId?: string | null; requiredInventory?: RequiredInventoryInput[] },
-): Promise<ActionResult> {
+): Promise<{ ok: true; tax: { changed: boolean; location: string } | null } | { ok: false; error: string }> {
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ orders: ["edit"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, orderId);
@@ -323,12 +325,12 @@ export async function updateEventOperationsAction(
   try {
     const event = await getEvent(organizationId, eventId);
     if (!event || event.orderId !== orderId) throw new ValidationError("Event not found.", { key: "orders.errors.eventNotFound" });
-    await updateEventOperations(organizationId, eventId, patch, session.user.id);
+    const { tax } = await updateEventOperations(organizationId, eventId, patch, session.user.id);
+    revalidatePath(`/orders/${orderId}`);
+    return { ok: true, tax };
   } catch (error) {
     return failure(error, t);
   }
-  revalidatePath(`/orders/${orderId}`);
-  return { ok: true };
 }
 
 export interface CustomerSearchResult {

@@ -354,6 +354,16 @@ export function OrderForm({
   const [draftPayments, setDraftPayments] = useState<StagedPaymentDraft[]>([]);
   // What the form held when it was opened or last saved: anything different is an unsaved change.
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(values));
+  // The order's saved tax can change while the page is open (moving it to another location, W6): the form follows, or its next save would
+  // put the old rate back. Other unsaved edits stay.
+  const savedTaxKey = JSON.stringify([initialValues?.tax, initialValues?.taxOff]);
+  const [seenTaxKey, setSeenTaxKey] = useState(savedTaxKey);
+  if (initialValues?.tax && savedTaxKey !== seenTaxKey) {
+    const saved = { tax: initialValues.tax, taxOff: initialValues.taxOff ?? false };
+    setSeenTaxKey(savedTaxKey);
+    setValues((prev) => ({ ...prev, ...saved }));
+    setSavedSnapshot((prev) => JSON.stringify({ ...(JSON.parse(prev) as OrderFormValues), ...saved }));
+  }
   const dirty = JSON.stringify(values) !== savedSnapshot || draftPayments.length > 0;
   const guard = useUnsavedChangesGuard(dirty, "order");
   // The planner is read-only when the Menu Approval tab owns the meals (or the menu is out): show the saved plan from the server, so a save

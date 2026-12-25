@@ -6,6 +6,7 @@ import { ChefHat } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "@/components/ui/toaster";
 import { updateEventOperationsAction } from "../../actions";
 
 const NO_KITCHEN = "NONE";
@@ -41,6 +42,7 @@ export function EventOperationsCard({
       return;
     }
     setState("saved");
+    if (result.tax) toast.success(result.tax.changed ? t("taxChanged", { location: result.tax.location }) : t("taxKept"));
   }
 
   return (

@@ -157,7 +157,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const stockCost = (await orderStockCostTotals([id])).get(id) ?? { cost: 0, unknownQuantity: 0 };
 
   const showPrices = prices.orderPrices;
-  const tax = showPrices ? await orderTaxSetup(organizationId, order, activeInvoice !== null) : undefined;
+  const tax = showPrices ? await orderTaxSetup(organizationId, order, activeInvoice !== null, order.events[0]?.assignedKitchenId) : undefined;
   const initialValues: OrderFormValues = {
     customerId: order.customerId,
     eventTypeId: order.eventTypeId ?? "",

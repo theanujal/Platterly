@@ -3,8 +3,8 @@ import { reportOrderCounter } from "@/modules/ops-link/billing-profile";
 import { lockAndReadOrder } from "./kitchen-lock";
 import { approvalWhere, outstandingApprovalWhere, type ApprovalFilter } from "./approval-list";
 import { DetailsFrozenError, PriceFrozenError, detailFieldChanges, priceFieldChanges } from "./price-freeze";
-import { orderTaxOf } from "./order-tax";
-import { changedOrderTax, newOrderTax } from "@/modules/payments/tax-settings";
+import { orderTaxOf, sameTax } from "./order-tax";
+import { changedOrderTax, newOrderTax, taxLinesOf } from "@/modules/payments/tax-settings";
 import type { TaxLine } from "@platterly/contract/tax";
 import { isPriceFrozenStatus } from "@/modules/menu-approvals/approval-stages";
 import { runAfterCommit, type AfterCommit } from "@/lib/after-commit";
@@ -61,6 +61,8 @@ export interface MealPlanEntryInput {
 
 export interface OrderInput {
   customerId: string;
+  /** A new order only: the location whose tax it starts with (W6). Left out, the default one. The event carries the location itself. */
+  locationId?: string | null;
   /** Vegetarian / Non-Vegetarian, as on the public form (AJ, 2026-09-27). Filters which Menus and dishes are offered. */
   menuPreference?: FoodType | null;
   eventTypeId?: string | null;
@@ -339,7 +341,7 @@ export async function recalculateOrderTotals(orderId: string, db: Db = prisma) {
 export async function createOrder(organizationId: string, input: OrderInput, actorUserId?: string) {
   await assertWithinPlanLimit(organizationId, "maxOrders");
   validateOrderLike(input);
-  await assertOwnedRefs(organizationId, { customerId: input.customerId, eventTypeId: input.eventTypeId });
+  await assertOwnedRefs(organizationId, { customerId: input.customerId, eventTypeId: input.eventTypeId, kitchenId: input.locationId });
   const orderKind = input.orderKind ?? "SINGLE";
   const pricingMethod = input.pricingMethod ?? "STANDARD";
   const childPricingMenuId = deriveStandardChildPricingMenuId(input.mealPlanEntries);
@@ -554,6 +556,27 @@ export async function updateOrderInTransaction(tx: Prisma.TransactionClient, aft
   }, tx);
 
   return withTotals;
+}
+
+/**
+ * An order that moves to another location (W6 Task 7) takes that location's tax, but only while its lines are still the old location's:
+ * a rate typed by hand stays, and so does the tax once the price is frozen or there is an invoice. In the caller's transaction, under the
+ * same locks as a save. Returns whether the tax changed, or null when there is nothing to tell (same tax, tax off, an order from before W6).
+ */
+export async function moveOrderTax(tx: Prisma.TransactionClient, organizationId: string, orderId: string, from: TaxLine[], to: TaxLine[], actorUserId: string): Promise<boolean | null> {
+  const selections = await lockOrderSelections(tx, organizationId, orderId);
+  await lockOrderRow(tx, organizationId, orderId);
+  const order = await tx.order.findFirstOrThrow({ where: { id: orderId, organizationId } });
+  if (!order.taxExtra) return null;
+  const lines = taxLinesOf(order.taxLines);
+  const tell = !order.taxOff && !sameTax(lines, to);
+  const invoiced = await tx.invoice.findFirst({ where: { organizationId, orderId, type: "INVOICE", status: { not: "CANCELLED" } }, select: { id: true } });
+  if (invoiced || selections.some((s) => isPriceFrozenStatus(s.status)) || !sameTax(lines, from)) return tell ? false : null;
+  await tx.order.update({ where: { id: orderId }, data: { taxLines: to } });
+  const after = await recalculateOrderTotals(orderId, tx);
+  const row = (o: typeof order) => ({ tax: taxLinesOf(o.taxLines), total: Number(o.total) });
+  await audit({ organizationId, actorUserId, action: "order.tax_moved", recordType: "Order", recordId: orderId, before: row(order), after: row(after) }, tx);
+  return tell ? true : null;
 }
 
 export async function updateOrder(organizationId: string, id: string, input: OrderInput, actorUserId?: string) {

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { userMessage } from "@/lib/errors";
 import { InvalidKitchenRulesError, setKitchenRules, setKitchenSheetText } from "@/modules/kitchen/kitchen-rules";
-import { addLocation, deleteLocation, makeDefaultLocation, renameLocation, setMultiLocationEnabled } from "@/modules/locations/locations";
+import { parseTaxLines } from "@platterly/contract/tax";
+import { addLocation, deleteLocation, makeDefaultLocation, renameLocation, setMultiLocationEnabled, updateLocationDetails, type LocationDetails } from "@/modules/locations/locations";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -66,6 +67,15 @@ export async function renameLocationAction(id: string, name: string): Promise<Ac
   const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ settings: ["edit"] }, organizationId);
   return attempt(() => renameLocation(organizationId, id, name, session.user.id));
+}
+
+export async function updateLocationDetailsAction(id: string, input: LocationDetails): Promise<ActionResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ settings: ["edit"] }, organizationId);
+  // A hand-made request can send anything: only text and well-formed tax lines go on.
+  const text = (key: Exclude<keyof LocationDetails, "taxLines">) => (typeof input[key] === "string" ? input[key] : "");
+  const details = { addressLine1: text("addressLine1"), city: text("city"), region: text("region"), postalCode: text("postalCode"), taxNumber: text("taxNumber"), taxLines: Array.isArray(input.taxLines) ? parseTaxLines(input.taxLines) : null };
+  return attempt(() => updateLocationDetails(organizationId, id, details, session.user.id));
 }
 
 export async function makeDefaultLocationAction(id: string): Promise<ActionResult> {

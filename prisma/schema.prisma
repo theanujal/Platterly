@@ -381,6 +381,13 @@ model Kitchen {
   branch         Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
   name           String
   isDefault      Boolean      @default(false)
+  // W6 Task 7: the location's own address and tax, printed on its invoices. Empty means the kitchen's own.
+  addressLine1   String?
+  city           String?
+  region         String?
+  postalCode     String?
+  taxNumber      String?
+  taxLines       Json? // null = the kitchen's rates, [] = no tax here
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

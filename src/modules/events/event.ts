@@ -1,5 +1,8 @@
 import { assertEventOrderNotCompleted } from "@/modules/orders/order-guard";
 import { assertOrderNotKitchenLocked } from "@/modules/orders/kitchen-lock";
+import { moveOrderTax } from "@/modules/orders/order";
+import { locationInUse } from "@/modules/locations/locations";
+import { defaultOrderTax } from "@/modules/payments/tax-settings";
 import "server-only";
 import { assertOwnedRefs } from "@/lib/tenant-refs";
 import { assertWithinPlanLimit } from "@/modules/subscriptions/limits";
@@ -52,6 +55,9 @@ export interface EventOperationsPatch {
  * assigned kitchen, the event status and the required inventory. Everything
  * else on an Event (type, dates, venue, guests) follows its Order, so this is
  * deliberately not the full `updateEvent`.
+ *
+ * Moving it to another location can change its order's tax (W6). `tax` says whether it did, for the person who moved it; null when
+ * there is nothing to say.
  */
 export async function updateEventOperations(organizationId: string, id: string, patch: EventOperationsPatch, actorUserId: string) {
   await assertEventOrderNotCompleted(organizationId, id);
@@ -60,22 +66,42 @@ export async function updateEventOperations(organizationId: string, id: string, 
     const kitchen = await prisma.kitchen.findFirst({ where: { id: patch.assignedKitchenId, organizationId }, select: { id: true } });
     if (!kitchen) throw new Error("That kitchen doesn't exist.");
   }
-  const after = await prisma.event.update({
-    where: { id },
-    data: { assignedKitchenId: patch.assignedKitchenId, status: patch.status },
-  });
-  await replaceRequiredInventory(id, patch.requiredInventory);
+  const move = await locationMove(organizationId, before, patch.assignedKitchenId);
+  return prisma.$transaction(
+    async (tx) => {
+      // First, so the order's locks are taken before anything is written.
+      const changed = move && (await moveOrderTax(tx, organizationId, move.orderId, move.from, move.to, actorUserId));
+      const after = await tx.event.update({
+        where: { id },
+        data: { assignedKitchenId: patch.assignedKitchenId, status: patch.status },
+      });
+      await replaceRequiredInventory(id, patch.requiredInventory, tx);
 
-  await audit({
-    organizationId,
-    actorUserId,
-    action: "event.update_operations",
-    recordType: "Event",
-    recordId: id,
-    before: JSON.parse(JSON.stringify(before)),
-    after: JSON.parse(JSON.stringify(after)),
-  });
-  return after;
+      await audit(
+        {
+          organizationId,
+          actorUserId,
+          action: "event.update_operations",
+          recordType: "Event",
+          recordId: id,
+          before: JSON.parse(JSON.stringify(before)),
+          after: JSON.parse(JSON.stringify(after)),
+        },
+        tx,
+      );
+      return { event: after, tax: move && changed !== null ? { changed: changed === true, location: move.location } : null };
+    },
+    { timeout: 20_000 },
+  );
+}
+
+/** The tax of the two locations when an order's event moves between them; null when it does not move, or multiple locations are off. */
+async function locationMove(organizationId: string, event: { orderId: string | null; assignedKitchenId: string | null }, target: string | null | undefined) {
+  if (!event.orderId || target === undefined || target === event.assignedKitchenId) return null;
+  const location = await locationInUse(organizationId, target);
+  if (!location) return null;
+  const [from, to] = await Promise.all([defaultOrderTax(organizationId, event.assignedKitchenId), defaultOrderTax(organizationId, target)]);
+  return { orderId: event.orderId, location: location.name, from, to };
 }
 
 /** Pass a transaction client as `db` to make the event part of a larger all-or-nothing change (the checks above it are read-only). */

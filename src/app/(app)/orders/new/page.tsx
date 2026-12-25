@@ -6,6 +6,7 @@ import { listCustomers } from "@/modules/customers/customer";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listMenus } from "@/modules/menus/menu";
 import { orderTaxSetup } from "@/modules/payments/tax-settings";
+import { myHeldLocation } from "@/modules/locations/active-location";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { NewOrderClient } from "./_components/new-order-client";
 
@@ -16,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 
 export default async function NewOrderPage() {
-  const { organizationId } = await requireActiveOrganization();
+  const { organizationId, session } = await requireActiveOrganization();
   await requirePermission({ orders: ["create"] }, organizationId);
   const [t, tNav] = await Promise.all([getTranslations("orders.new"), getTranslations("shell.nav")]);
   const [customers, eventTypes, menus, showPrices, tax] = await Promise.all([
@@ -24,7 +25,7 @@ export default async function NewOrderPage() {
     listEventTypes(organizationId),
     listMenus(organizationId),
     canSee("orderPrices", organizationId),
-    orderTaxSetup(organizationId),
+    myHeldLocation(organizationId, session.user.id).then((held) => orderTaxSetup(organizationId, undefined, false, held)),
   ]);
 
   return (

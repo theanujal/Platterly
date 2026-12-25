@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { hasPermission, requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
+import { countryOf } from "@platterly/contract";
+import { prisma } from "@/lib/db";
+import { taxLinesOf } from "@/modules/payments/tax-settings";
 import { getKitchenRules, getKitchenSheetText } from "@/modules/kitchen/kitchen-rules";
 import { EditablePanel } from "../../../_components/editable-panel";
 import { Detail, DetailGrid, SettingsCard } from "../../../_components/settings-ui";
@@ -18,11 +21,13 @@ export default async function KitchenRulesPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ settings: ["view"] }, organizationId);
   const [rules, sheetText] = await Promise.all([getKitchenRules(organizationId), getKitchenSheetText(organizationId)]);
-  const [locationSettings, locations, canEdit] = await Promise.all([
+  const [locationSettings, locations, canEdit, org] = await Promise.all([
     getLocationSettings(organizationId),
     listLocations(organizationId),
     hasPermission({ settings: ["edit"] }, organizationId),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } }),
   ]);
+  const country = countryOf(org.countryCode);
 
   return (
     <SettingsCard title="Kitchen Rules" description="How orders reach your kitchen and how much it cooks.">
@@ -60,7 +65,13 @@ export default async function KitchenRulesPage() {
         planAllows={locationSettings.planAllows}
         enabled={locationSettings.enabled}
         canEdit={canEdit}
-        locations={locations.map((l) => ({ id: l.id, name: l.name, isDefault: l.isDefault }))}
+        country={{ code: country.code, regionLabel: country.regions.label, regions: country.regions.list.map((r) => r.name), postcodeLabel: country.postcodeLabel, idLabel: country.tax.idLabel, maxLines: country.tax.maxLines }}
+        locations={locations.map((l) => ({
+          id: l.id,
+          name: l.name,
+          isDefault: l.isDefault,
+          details: { addressLine1: l.addressLine1 ?? "", city: l.city ?? "", region: l.region ?? "", postalCode: l.postalCode ?? "", taxNumber: l.taxNumber ?? "", taxLines: l.taxLines ? taxLinesOf(l.taxLines) : null },
+        }))}
       />
     </SettingsCard>
   );

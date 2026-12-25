@@ -10,13 +10,14 @@ import { parseCustomCharges, type CustomCharge } from "@/modules/orders/custom-c
 import { sendInvoiceAutomatically } from "./invoice-send";
 import { computeInvoiceStatus, splitInclusiveGst } from "./invoice-status";
 import { derivePaymentState, round2 } from "@/modules/payments/payment-math";
-import { businessTaxColumns, defaultOrderTax, getTaxSettings } from "@/modules/payments/tax-settings";
+import { businessOnInvoice, defaultOrderTax, getTaxSettings, taxLinesOf } from "@/modules/payments/tax-settings";
+import { orderLocationId } from "@/modules/locations/locations";
 import { gstLines, netTotal, orderTaxOf, sameTax } from "@/modules/orders/order-tax";
 import type { Order } from "@/generated/prisma/client";
 import type { GstType } from "@/generated/prisma/enums";
 import { KeyedError } from "@/lib/errors";
 import { currencyOf } from "@platterly/contract/money";
-import { parseTaxLines, taxOn, type ChargedTaxLine, type TaxLine } from "@platterly/contract/tax";
+import { taxOn, type ChargedTaxLine, type TaxLine } from "@platterly/contract/tax";
 
 const INVOICE_TERMS_KEY = "communication.invoiceTerms";
 export { DEFAULT_GST_RATE };
@@ -91,7 +92,6 @@ export function buildInvoiceLines(order: {
   return lines;
 }
 
-const linesOf = (value: unknown): TaxLine[] => parseTaxLines(value).map(({ name, rate, number }) => ({ name, rate, ...(number ? { number } : {}) }));
 const gstOf = (lines: TaxLine[]): { type: GstType; rate: number } => ({ type: lines.some((line) => line.name === "IGST") ? "IGST" : "CGST_SGST", rate: round2(lines.reduce((sum, line) => sum + line.rate, 0)) });
 
 /**
@@ -146,14 +146,15 @@ export function generateInvoiceFromOrder(organizationId: string, orderId: string
 
 async function generateInvoiceInTransaction(organizationId: string, orderId: string, options: GenerateInvoiceOptions, db: Prisma.TransactionClient) {
   await db.$queryRaw`SELECT "id" FROM "order" WHERE "id" = ${orderId} AND "organizationId" = ${organizationId} FOR UPDATE`;
-  const [found, organization, terms, businessTax, abroad] = await Promise.all([
+  const locationId = await orderLocationId(orderId, db);
+  const [found, organization, terms, business, abroad] = await Promise.all([
     db.order.findFirstOrThrow({
       where: { id: orderId, organizationId },
       include: { customer: true, mealPlanEntries: { orderBy: [{ date: "asc" }, { mealType: "asc" }], include: { items: { include: { addOn: { select: { type: true } } } }, menu: true } } },
     }),
     db.organization.findUniqueOrThrow({ where: { id: organizationId } }),
     getSetting<string>(organizationId, INVOICE_TERMS_KEY),
-    businessTaxColumns(organizationId),
+    businessOnInvoice(organizationId, locationId),
     getTaxSettings(organizationId),
   ]);
   const existing = await db.invoice.findFirst({ where: { organizationId, orderId, type: "INVOICE", status: { not: "CANCELLED" } } });
@@ -169,10 +170,10 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
 
   // Tax on or off, and in India another GST rate or type, belong to the order: it changes with its invoice, or neither does.
   const taxOff = options.chargeTax === undefined ? found.taxOff : !options.chargeTax;
-  const stored = linesOf(found.taxLines);
+  const stored = taxLinesOf(found.taxLines);
   let taxLines = stored;
   if (found.taxExtra && !taxOff) {
-    if (options.chargeTax && stored.length === 0) taxLines = await defaultOrderTax(organizationId);
+    if (options.chargeTax && stored.length === 0) taxLines = await defaultOrderTax(organizationId, locationId);
     if (!abroad && (showGst || stored.length > 0) && (options.gstRate !== undefined || options.gstType !== undefined)) {
       const own = gstOf(taxLines);
       taxLines = gstLines(options.gstRate ?? own.rate, options.gstType ?? own.type);
@@ -182,7 +183,8 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
   const order = taxChanged ? { ...found, ...(await changeOrderTax(db, found, taxOff, taxLines)) } : found;
   const total = Number(order.total);
   // A registration number typed in Settings after the order was made still belongs on its invoice.
-  const chargedLines = orderTaxOf(order).map((line) => ({ ...line, number: line.number ?? abroad?.lines.find((own) => own.name === line.name)?.number }));
+  const settingsLines = abroad ? [...(await defaultOrderTax(organizationId, locationId)), ...abroad.lines] : [];
+  const chargedLines = orderTaxOf(order).map((line) => ({ ...line, number: line.number ?? settingsLines.find((own) => own.name === line.name && own.number)?.number }));
   const tax = invoiceTaxColumns({ extra: order.taxExtra, net: netTotal(order), total, lines: chargedLines }, !abroad, { enabled: showGst && !taxOff, rate: gstRate, type: options.gstType ?? gstDefaults.type });
 
   const lines = buildInvoiceLines({
@@ -206,7 +208,6 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
   });
 
   const number = await nextInvoiceNumber(organizationId, "INVOICE", db);
-  const addressParts = [organization.addressLine1, organization.addressLine2, organization.city, organization.state, organization.postalCode].filter(Boolean);
   const invoice = await db.invoice.create({
     data: {
       organizationId,
@@ -220,9 +221,7 @@ async function generateInvoiceInTransaction(organizationId: string, orderId: str
       customerEmail: order.customer.email,
       customerAddress: order.eventAddress,
       businessName: organization.name,
-      businessAddress: addressParts.join(", ") || null,
-      businessGstNumber: organization.gstNumber,
-      ...businessTax,
+      ...business,
       ...tax,
       terms: terms?.trim() ? terms : null,
       currency: currencyOf(organization.currency),
@@ -264,8 +263,8 @@ export async function setInvoiceTax(organizationId: string, invoiceId: string, c
       getGstSettings(organizationId),
     ]);
     if (invoice.sentAt || invoice.status === "CANCELLED") throw new InvoiceError("Cancel this invoice and make a new one to change its tax.", { key: "invoices.errors.taxSent" });
-    const stored = linesOf(before.taxLines);
-    const after = await changeOrderTax(db, before, !chargeTax, chargeTax && stored.length === 0 ? await defaultOrderTax(organizationId) : stored);
+    const stored = taxLinesOf(before.taxLines);
+    const after = await changeOrderTax(db, before, !chargeTax, chargeTax && stored.length === 0 ? await defaultOrderTax(organizationId, await orderLocationId(orderId, db)) : stored);
     const columns = invoiceTaxColumns(
       { extra: invoice.taxExtra, net: Number(invoice.taxableValue), total: Number(invoice.total), lines: orderTaxOf(after) },
       organization.countryCode === "IN",
@@ -293,12 +292,12 @@ export interface InvoiceTaxChoice {
 }
 
 /** `null` when there is no tax to switch: the kitchen charges none and the order has none. */
-export async function orderInvoiceTaxChoice(organizationId: string, order: Pick<Order, "taxExtra" | "taxOff" | "taxLines" | "total" | "taxTotal">): Promise<InvoiceTaxChoice | null> {
-  const [abroad, gst, defaults] = await Promise.all([getTaxSettings(organizationId), getGstSettings(organizationId), defaultOrderTax(organizationId)]);
+export async function orderInvoiceTaxChoice(organizationId: string, order: Pick<Order, "id" | "taxExtra" | "taxOff" | "taxLines" | "total" | "taxTotal">): Promise<InvoiceTaxChoice | null> {
+  const [abroad, gst, defaults] = await Promise.all([getTaxSettings(organizationId), getGstSettings(organizationId), orderLocationId(order.id).then((at) => defaultOrderTax(organizationId, at))]);
   const india = abroad === null;
   const base = { india, extra: order.taxExtra, net: netTotal(order), total: Number(order.total) };
   if (!order.taxExtra) return india && gst.showOnInvoices ? { ...base, on: !order.taxOff, lines: [], gst: { type: gst.type, rate: gst.rate } } : null;
-  const stored = linesOf(order.taxLines);
+  const stored = taxLinesOf(order.taxLines);
   const lines = stored.length > 0 ? stored : defaults;
   return lines.length > 0 ? { ...base, on: !order.taxOff && stored.length > 0, lines, gst: india ? gstOf(lines) : null } : null;
 }

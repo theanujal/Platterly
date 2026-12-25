@@ -11,21 +11,25 @@ import { Switch } from "@/components/ui/switch";
 import { InfoBox, PanelHeader, SettingsPanel } from "../../../../_components/settings-ui";
 import { addLocationAction, deleteLocationAction, makeDefaultLocationAction, renameLocationAction, setMultiLocationAction, type ActionResult } from "../actions";
 import { toast } from "@/components/ui/toaster";
+import type { LocationDetails } from "@/modules/locations/locations";
+import { LocationDetailsDialog, type LocationCountry } from "./location-details-dialog";
 
 interface LocationRow {
   id: string;
   name: string;
   isDefault: boolean;
+  details: LocationDetails;
 }
 
 /** Chunk 23 — the opt-in switch and the list of locations. Only the owner can change either. */
-export function LocationsCard({ planAllows, enabled, canEdit, locations }: { planAllows: boolean; enabled: boolean; canEdit: boolean; locations: LocationRow[] }) {
+export function LocationsCard({ planAllows, enabled, canEdit, country, locations }: { planAllows: boolean; enabled: boolean; canEdit: boolean; country: LocationCountry; locations: LocationRow[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [detailsOf, setDetailsOf] = useState<LocationRow | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
 
   function run(action: () => Promise<ActionResult>, success: string, onDone?: () => void) {
@@ -79,6 +83,9 @@ export function LocationsCard({ planAllows, enabled, canEdit, locations }: { pla
                     {location.isDefault && <Badge variant="info">Default</Badge>}
                     {canEdit && (
                       <span className="ml-auto flex flex-wrap gap-1">
+                        <Button size="md" variant="outline" onClick={() => setDetailsOf(location)}>
+                          {country.code === "IN" ? "Address & GSTIN" : "Address & tax"}
+                        </Button>
                         {!location.isDefault && (
                           <Button size="md" variant="outline" disabled={pending} onClick={() => run(() => makeDefaultLocationAction(location.id), "Default location changed.")}>
                             Make default
@@ -120,6 +127,7 @@ export function LocationsCard({ planAllows, enabled, canEdit, locations }: { pla
           {error}
         </p>
       )}
+      {detailsOf && <LocationDetailsDialog key={detailsOf.id} location={detailsOf} country={country} onClose={() => setDetailsOf(null)} />}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}

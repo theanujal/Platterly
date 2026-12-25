@@ -1543,7 +1543,9 @@
       "saved": "Saved",
       "autoSave": "Changes save automatically.",
       "needsEventType": "Set an Event Type on this order and save it. The event is created for you, and its kitchen shows up here.",
-      "notAssigned": "Not assigned"
+      "notAssigned": "Not assigned",
+      "taxChanged": "Tax changed to {location}'s rate",
+      "taxKept": "The tax on this order was not changed"
     },
     "extraItems": {
       "title": "Extra items",
