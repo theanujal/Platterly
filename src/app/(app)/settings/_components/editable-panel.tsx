@@ -27,7 +27,7 @@ export function EditablePanel({ heading, view, edit, editLabel, badge }: { headi
         <StopEditing.Provider value={() => setEditing(false)}>{edit}</StopEditing.Provider>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">{heading}</div>
             <div className="flex shrink-0 items-center gap-2">
               {badge}

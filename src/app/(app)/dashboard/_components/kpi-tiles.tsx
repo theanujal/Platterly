@@ -97,15 +97,15 @@ export async function KpiTiles(props: KpiTilesProps) {
         <Link
           key={tile.key}
           href={tile.href}
-          className="group flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3"
+          className="group flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3 xl:flex-col xl:items-stretch"
         >
           <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", tile.chip)}>
             <tile.icon className="size-5" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold tracking-tight">{tile.value}</span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 text-lg font-semibold tracking-tight break-words sm:text-xl">{tile.value}</span>
+              <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground sm:block" />
             </div>
             <span className={cn("text-sm text-muted-foreground", locale === "en" && "whitespace-nowrap")}>{tile.label}</span>
             <Badge variant={tile.noteVariant} className="self-start px-2 py-0.5 text-[11px]">

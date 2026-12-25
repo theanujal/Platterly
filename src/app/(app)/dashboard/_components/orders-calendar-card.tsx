@@ -43,7 +43,7 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
   return (
     <Card>
       <CardHeader>
-        <div className="flex w-full items-center justify-between">
+        <div className="flex w-full flex-wrap items-center justify-between gap-y-1">
           <div className="flex items-center gap-2.5">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
               <CalendarDays className="size-4" />

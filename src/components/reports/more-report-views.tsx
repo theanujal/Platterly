@@ -62,7 +62,7 @@ export function MenuView({ menu, km }: { menu: MenuReport; km: KitchenMoney }) {
         <ReportTile label="Different dishes picked" value={whole(menu.distinctDishes)} testId="menu-dishes" />
         <ReportTile label="Dishes never picked" value={whole(menu.neverPicked.total)} hint="Active dishes with no order in the period" testId="menu-never" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ReportSection title="Most selected dishes" description="In how many orders each dish was chosen.">
           <BarList rows={menu.mostSelected.map((d) => ({ label: d.name, value: d.orders, text: `${whole(d.orders)} ${d.orders === 1 ? "order" : "orders"}`, sub: d.asExtra ? `${whole(d.asExtra)} as an Extra` : undefined }))} />
         </ReportSection>
@@ -106,7 +106,7 @@ export function InventoryView({ stock, movements, purchases, km }: { stock: Stoc
         <ReportTile label="Purchases ordered" value={money(purchases.orderedValue)} hint={`${whole(purchases.orders)} purchase ${purchases.orders === 1 ? "order" : "orders"}`} testId="inv-ordered" />
         <ReportTile label="Received so far" value={money(purchases.receivedValue)} hint={`${money(purchases.stillToReceive)} still to arrive`} testId="inv-received" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ReportSection title="Stock value by category" description="As of today, not limited to the date range.">
           <BarList rows={stock.byCategory.map((c) => ({ label: c.category, value: c.value, text: money(c.value), sub: `${whole(c.items)} ${c.items === 1 ? "item" : "items"}` }))} emptyText="No inventory items yet." />
         </ReportSection>
@@ -188,7 +188,7 @@ export function FinanceView({ finance, receivables, payables, tax = null, km, sh
           />
         )}
       </ReportSection>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ReportSection title="Revenue and expenses side by side" description="Per month: revenue first, then expenses.">
           <BarList
             rows={finance.months.flatMap((m) => [
@@ -278,7 +278,7 @@ export function StorefrontView({ storefront, channels, km, recent, byLocation = 
         <ReportTile label="Started the form" value={whole(s.started)} testId="sf-started" />
         <ReportTile label="Orders placed" value={whole(s.submitted)} hint={s.conversionPercent === null ? undefined : `${percent(s.conversionPercent)} of visits`} testId="sf-submitted" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ReportSection title="Where visitors came from" description="Google, other websites and frames are detected. For WhatsApp, Instagram, email and QR, use the tagged links (Settings, Platterly Link).">
           <BarList rows={s.bySource.map((r) => ({ label: r.label, value: r.visits, text: `${whole(r.visits)} (${r.sharePercent}%)`, sub: `${whole(r.visitors)} ${r.visitors === 1 ? "visitor" : "visitors"}` }))} emptyText="No visits recorded in this period." />
         </ReportSection>

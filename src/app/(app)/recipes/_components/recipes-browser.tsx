@@ -136,7 +136,7 @@ export function RecipesBrowser({ rows, ingredientOptions, canEdit, showCost = tr
           <TableCell className="px-3 py-3">
             <CatalogNameCell name={row.name} src={row.image} icon={UtensilsCrossed} />
           </TableCell>
-          <TableCell className="px-3 py-3">{row.category ? <Badge variant="outline">{row.category}</Badge> : "—"}</TableCell>
+          <TableCell className="max-w-48 px-3 py-3 whitespace-normal">{row.category ? <Badge variant="outline" className="h-auto whitespace-normal">{row.category}</Badge> : "—"}</TableCell>
           <TableCell className="px-3 py-3">{status}</TableCell>
           <TableCell className="px-3 py-3 text-sm">{row.hasRecipe ? `${row.ingredientCount} ${row.ingredientCount === 1 ? "item" : "items"}` : "—"}</TableCell>
           <TableCell className="px-3 py-3 text-sm">{row.yieldServings !== null ? `${row.yieldServings} servings` : "—"}</TableCell>

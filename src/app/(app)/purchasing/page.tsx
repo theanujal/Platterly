@@ -98,13 +98,13 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
       <PageBreadcrumb items={[{ label: tNav("dashboard"), href: "/dashboard" }, { label: tNav("groups.stock") }]} />
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">{tNav("groups.stock")}</h1>
           <p className="text-sm text-muted-foreground">{t("description")}</p>
         </div>
         {canCreate && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" render={<Link href="/purchasing/new?from=low-stock" />} nativeButton={false}>
               {t("reorder")}
             </Button>

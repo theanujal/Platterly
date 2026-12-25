@@ -2093,6 +2093,12 @@ button.pa-acct-chip {
   grid-column: 2;
   grid-row: 2;
 }
+@media (max-width: 900px) {
+  .pa-sub-bottom > .pa-sub-help {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
 .pa-sub-help {
   flex-wrap: wrap;
   align-items: center;
