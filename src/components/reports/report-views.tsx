@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { KitchenMoney } from "@platterly/contract/money";
 import { formatFor } from "@/lib/money/format";
 import { longDate, percent } from "@/modules/invoices/invoice-format";
-import { monthLabel, type EventsReport, type SalesReport } from "@/modules/reports/report-math";
+import { monthLabel, revenueLabel, type EventsReport, type SalesReport } from "@/modules/reports/report-math";
 import { BarList, ReportSection, ReportTile } from "./report-ui";
 
 /** The Sales and Events views, shared by the kitchen's Reports page and the Super Admin platform report. */
@@ -13,7 +13,7 @@ export function SalesView({ sales, km, byLocation = false }: { sales: SalesRepor
   return (
     <div className="flex flex-col gap-4" data-testid="sales-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        <ReportTile label="Revenue (order totals)" value={money(sales.revenue)} testId="sales-revenue" />
+        <ReportTile label={revenueLabel(km.currency)} value={money(sales.revenue)} testId="sales-revenue" />
         <ReportTile label="Orders" value={whole(sales.orders)} hint="Cancelled orders are left out" testId="sales-orders" />
         <ReportTile label="Average order value" value={sales.averageOrderValue === null ? "—" : money(sales.averageOrderValue)} testId="sales-aov" />
         <ReportTile label="Confirmed order value" value={money(sales.confirmedOrderValue)} hint={`${whole(sales.confirmedOrders)} approved, in the kitchen or completed`} testId="sales-confirmed" />
@@ -41,7 +41,7 @@ export function EventsView({ events, km, orderLinks, showKitchen = false }: { ev
         <ReportTile label="Events" value={whole(events.events)} hint="Cancelled orders are left out" testId="events-count" />
         <ReportTile label="Total guests" value={whole(events.guests)} testId="events-guests" />
         <ReportTile label="Average guests per event" value={events.averageGuests === null ? "—" : whole(events.averageGuests)} testId="events-average" />
-        <ReportTile label="Revenue (order totals)" value={money(events.revenue)} testId="events-revenue" />
+        <ReportTile label={revenueLabel(km.currency)} value={money(events.revenue)} testId="events-revenue" />
       </div>
       <ReportSection title="Events by month" description="By the date of the event.">
         <BarList rows={events.byMonth.map((m) => ({ label: m.label, value: m.count, text: `${whole(m.count)} ${m.count === 1 ? "event" : "events"}`, sub: `${whole(m.guests)} guests · ${money(m.revenue)}` }))} />

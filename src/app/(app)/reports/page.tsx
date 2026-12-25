@@ -110,7 +110,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {events && <EventsView events={events} km={km} orderLinks={canOpenOrders} />}
       {menu && <MenuView menu={menu} km={km} />}
       {inventory && <InventoryView stock={inventory.stock} movements={inventory.movements} purchases={inventory.purchases} km={km} />}
-      {finance && <FinanceView finance={finance.finance} receivables={finance.receivables} payables={finance.payables} km={km} orderLinks={canOpenOrders} byLocation={Boolean(locationId)} />}
+      {finance && <FinanceView finance={finance.finance} receivables={finance.receivables} payables={finance.payables} tax={finance.tax} km={km} orderLinks={canOpenOrders} byLocation={Boolean(locationId)} />}
       {storefront && <StorefrontView storefront={storefront.storefront} channels={storefront.channels} km={km} recent={canSeeVisitors ? storefront.recent : null} byLocation={Boolean(locationId)} timeZone={await getTimeZone()} />}
     </div>
   );

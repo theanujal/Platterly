@@ -1,13 +1,19 @@
 import "server-only";
+import { countryOf } from "@platterly/contract";
+import { parseTaxLines } from "@platterly/contract/tax";
 import { prisma } from "@/lib/db";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { addDaysIso, zonedStartOfDay } from "@/lib/time/date-range";
 import type { ExpenseCategoryValue } from "@/modules/expenses/profitability";
 import { VISIT_SOURCE_LABEL, type VisitDeviceValue, type VisitSourceValue } from "@/modules/storefront-visits/visit-math";
 import { byLocation, dateFilter, orderScope, scopeWhere, type ReportRange, type ReportScope } from "./reports";
-import { sharedOrAt } from "@/modules/locations/scope";
+import { orderAt, sharedOrAt } from "@/modules/locations/scope";
+import { netTotal } from "@/modules/orders/order-tax";
 import { summariseValuation } from "@/modules/inventory/valuation-math";
 import { computeMenuReport } from "./menu-math";
 import { computeMovements, computePurchases, computeStock } from "./inventory-math";
 import { computeFinance, computePayables, computeReceivables } from "./finance-math";
+import { computeTaxSummary, type TaxSummary } from "./tax-math";
 import { computeChannels, computeStorefront, type DraftRow, type VisitRow } from "./storefront-math";
 
 /**
@@ -24,6 +30,7 @@ export async function loadMenuReport(scope: ReportScope, range: ReportRange) {
       select: {
         id: true,
         total: true,
+        taxTotal: true,
         mealPlanEntries: { select: { menuId: true, menu: { select: { name: true } }, items: { where: { itemType: "MENU_ITEM" }, select: { menuItemId: true, name: true, isExtra: true } } } },
       },
     }),
@@ -32,7 +39,7 @@ export async function loadMenuReport(scope: ReportScope, range: ReportRange) {
   return computeMenuReport(
     orders.map((o) => ({
       id: o.id,
-      total: Number(o.total),
+      total: netTotal(o),
       meals: o.mealPlanEntries.map((m) => ({ menuId: m.menuId, menuName: m.menu?.name ?? null, dishes: m.items.map((i) => ({ id: i.menuItemId, name: i.name, isExtra: i.isExtra })) })),
     })),
     catalog,
@@ -118,12 +125,33 @@ export async function loadInventoryReport(scope: ReportScope, range: ReportRange
   };
 }
 
+/** Sent, part-paid and paid invoices by issue date, in the kitchen's own days (W6). `null` for India, whose GST is not summarised here, and for all kitchens together. */
+async function loadTaxSummary(scope: ReportScope, range: ReportRange): Promise<TaxSummary | null> {
+  if (!("organizationId" in scope)) return null;
+  const { organizationId, locationId } = scope;
+  const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { countryCode: true } });
+  if (countryOf(org?.countryCode).code === "IN") return null;
+  const timeZone = await getTenantTimeZone(organizationId);
+  const startOf = (date: Date, plusDays = 0) => zonedStartOfDay(addDaysIso(date.toISOString().slice(0, 10), plusDays), timeZone);
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      organizationId,
+      type: "INVOICE",
+      status: { in: ["SENT", "PARTIALLY_PAID", "PAID"] },
+      order: orderAt(locationId),
+      issueDate: { ...(range.from ? { gte: startOf(range.from) } : {}), ...(range.to ? { lt: startOf(range.to, 1) } : {}) },
+    },
+    select: { taxLines: true, taxableValue: true, locationName: true },
+  });
+  return computeTaxSummary(invoices.map((i) => ({ taxLines: parseTaxLines(i.taxLines), taxableValue: Number(i.taxableValue), locationName: i.locationName })));
+}
+
 export async function loadFinanceReport(scope: ReportScope, range: ReportRange, now: Date = new Date()) {
   const created = dateFilter(range, "ist");
   const spent = dateFilter(range, "utc");
   const located = "organizationId" in scope && Boolean(scope.locationId);
-  const [orders, expenses, owing, receipts, payments] = await Promise.all([
-    prisma.order.findMany({ where: { ...orderScope(scope), ...(created ? { createdAt: created } : {}) }, select: { total: true, createdAt: true, status: true } }),
+  const [orders, expenses, owing, receipts, payments, tax] = await Promise.all([
+    prisma.order.findMany({ where: { ...orderScope(scope), ...(created ? { createdAt: created } : {}) }, select: { total: true, taxTotal: true, createdAt: true, status: true } }),
     // A company expense belongs to no location, so a location only counts the expenses of its own orders.
     prisma.expense.findMany({ where: { ...scopeWhere(scope), ...(located ? { order: orderScope(scope) } : {}), ...(spent ? { spentAt: spent } : {}) }, select: { amount: true, spentAt: true, category: true } }),
     prisma.order.findMany({
@@ -135,6 +163,7 @@ export async function loadFinanceReport(scope: ReportScope, range: ReportRange, 
       select: { receivedAt: true, orderedAt: true, createdAt: true, supplier: { select: { id: true, name: true } }, items: { select: { receivedQuantity: true, unitCost: true, receiptLines: { select: { quantity: true, unitCost: true } } } } },
     }),
     prisma.supplierPayment.groupBy({ by: ["supplierId"], where: scopeWhere(scope), _sum: { amount: true } }),
+    loadTaxSummary(scope, range),
   ]);
 
   const suppliers = new Map<string, { supplierName: string; received: { date: Date; value: number }[]; paid: number }>();
@@ -157,7 +186,7 @@ export async function loadFinanceReport(scope: ReportScope, range: ReportRange, 
 
   return {
     finance: computeFinance(
-      orders.map((o) => ({ total: Number(o.total), createdAt: o.createdAt, status: o.status })),
+      orders.map((o) => ({ total: netTotal(o), createdAt: o.createdAt, status: o.status })),
       expenses.map((e) => ({ amount: Number(e.amount), spentAt: e.spentAt, category: e.category as ExpenseCategoryValue })),
     ),
     receivables: computeReceivables(
@@ -168,6 +197,7 @@ export async function loadFinanceReport(scope: ReportScope, range: ReportRange, 
       [...suppliers.entries()].map(([supplierId, s]) => ({ supplierId, supplierName: s.supplierName, received: s.received, paid: s.paid })),
       now,
     ),
+    tax,
   };
 }
 
@@ -196,7 +226,7 @@ export async function loadStorefrontReport(scope: ReportScope, range: ReportRang
       select: { id: true, visitedAt: true, source: true, sourceDetail: true, device: true, browser: true, country: true, city: true, visitorKey: true },
     }),
     byLocation(scope) ? Promise.resolve([]) : prisma.storefrontDraft.findMany({ where: { ...scopeWhere(scope), ...(when ? { createdAt: when } : {}) }, select: { visitId: true, status: true, currentStep: true } }),
-    prisma.order.findMany({ where: { ...orderScope(scope), ...(when ? { createdAt: when } : {}) }, select: { id: true, total: true, status: true, quotationId: true } }),
+    prisma.order.findMany({ where: { ...orderScope(scope), ...(when ? { createdAt: when } : {}) }, select: { id: true, total: true, taxTotal: true, status: true, quotationId: true } }),
     prisma.storefrontDraft.findMany({ where: { ...scopeWhere(scope), status: "COMPLETED", orderId: { not: null } }, select: { orderId: true } }),
     options.recent && "organizationId" in scope && !byLocation(scope)
       ? prisma.storefrontVisit.findMany({ where: { organizationId: scope.organizationId, ...(when ? { visitedAt: when } : {}) }, orderBy: { visitedAt: "desc" }, take: 25 })
@@ -206,7 +236,7 @@ export async function loadStorefrontReport(scope: ReportScope, range: ReportRang
   const storefrontOrderIds = new Set(completedDrafts.map((d) => d.orderId));
   return {
     storefront: computeStorefront(visits as VisitRow[], drafts as DraftRow[], rangeDays),
-    channels: computeChannels(orders.map((o) => ({ fromStorefront: storefrontOrderIds.has(o.id), fromQuotation: o.quotationId !== null, total: Number(o.total), status: o.status }))),
+    channels: computeChannels(orders.map((o) => ({ fromStorefront: storefrontOrderIds.has(o.id), fromQuotation: o.quotationId !== null, total: netTotal(o), status: o.status }))),
     recent: recent.map<RecentVisitor>((v) => ({
       visitedAt: v.visitedAt,
       source: v.source,

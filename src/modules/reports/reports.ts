@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { orderAt } from "@/modules/locations/scope";
+import { netTotal } from "@/modules/orders/order-tax";
 import { computeEvents, computeKitchens, computeSales, monthKey, monthLabel, type ReportOrder, type ReportOrderStatus } from "./report-math";
 
 /**
@@ -37,6 +38,7 @@ const orderSelect = {
   orderNumber: true,
   status: true,
   total: true,
+  taxTotal: true,
   createdAt: true,
   eventStartDate: true,
   totalParticipants: true,
@@ -53,7 +55,8 @@ const toReportOrder = (o: OrderRowFromDb): ReportOrder => ({
   orderNumber: o.orderNumber,
   customerName: o.customer.name,
   status: o.status as ReportOrderStatus,
-  total: Number(o.total),
+  // Revenue: the total without the tax on top (W6), which is not the kitchen's money.
+  total: netTotal(o),
   createdAt: o.createdAt,
   eventStartDate: o.eventStartDate,
   guests: o.totalParticipants,
@@ -67,14 +70,14 @@ export async function loadSalesReport(scope: ReportScope, range: ReportRange) {
   const [orders, customers, quotations] = await Promise.all([
     prisma.order.findMany({ where: { ...orderScope(scope), ...(created ? { createdAt: created } : {}) }, select: orderSelect }),
     byLocation(scope) ? Promise.resolve([]) : prisma.customer.findMany({ where: { ...scopeWhere(scope), ...(created ? { createdAt: created } : {}) }, select: { createdAt: true, orders: { select: { id: true }, take: 1 } } }),
-    byLocation(scope) ? Promise.resolve([]) : prisma.quotation.findMany({ where: { ...scopeWhere(scope), ...(created ? { createdAt: created } : {}) }, select: { total: true, status: true } }),
+    byLocation(scope) ? Promise.resolve([]) : prisma.quotation.findMany({ where: { ...scopeWhere(scope), ...(created ? { createdAt: created } : {}) }, select: { total: true, taxTotal: true, status: true } }),
   ]);
   const reportOrders = orders.map(toReportOrder);
   return {
     ...computeSales(
       reportOrders,
       customers.map((c) => ({ createdAt: c.createdAt, hasOrder: c.orders.length > 0 })),
-      quotations.map((q) => ({ total: Number(q.total), status: q.status })),
+      quotations.map((q) => ({ total: netTotal(q), status: q.status })),
     ),
     kitchens: "all" in scope ? computeKitchens(reportOrders) : [],
   };

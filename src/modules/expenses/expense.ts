@@ -8,6 +8,7 @@ import { nextOccurrence } from "./recurrence";
 import { orderStockCostTotals } from "@/modules/inventory/batches";
 import { COMPANY_EXPENSE_CATEGORIES, computeProfitability, EXPENSE_CATEGORIES, type ExpenseCategoryValue } from "./profitability";
 import type { PaymentMethod } from "@/generated/prisma/enums";
+import { netTotal } from "@/modules/orders/order-tax";
 
 export class ExpenseError extends Error {}
 
@@ -79,12 +80,12 @@ export function listOrderExpenses(organizationId: string, orderId: string) {
 
 export async function getOrderProfitability(organizationId: string, orderId: string) {
   const [order, expenses, stock] = await Promise.all([
-    prisma.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { total: true } }),
+    prisma.order.findFirstOrThrow({ where: { id: orderId, organizationId }, select: { total: true, taxTotal: true } }),
     listOrderExpenses(organizationId, orderId),
     orderStockCostTotals([orderId]),
   ]);
   return computeProfitability(
-    Number(order.total),
+    netTotal(order),
     expenses.map((e) => ({ category: e.category, amount: Number(e.amount) })),
     stock.get(orderId)?.cost ?? 0,
   );
@@ -101,6 +102,7 @@ export async function listProfitability(organizationId: string, range: { from?: 
       id: true,
       orderNumber: true,
       total: true,
+      taxTotal: true,
       eventStartDate: true,
       venue: true,
       customer: { select: { name: true } },
@@ -118,7 +120,7 @@ export async function listProfitability(organizationId: string, range: { from?: 
     venue: o.venue,
     expenseCount: o.expenses.length,
     ...computeProfitability(
-      Number(o.total),
+      netTotal(o),
       o.expenses.map((e) => ({ category: e.category, amount: Number(e.amount) })),
       stock.get(o.id)?.cost ?? 0,
     ),

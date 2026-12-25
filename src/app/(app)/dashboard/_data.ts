@@ -7,6 +7,7 @@ import { getInventoryOverviewStats, listLowStockItems } from "@/modules/inventor
 import { getGuestCount } from "@/modules/orders/order-card";
 import { getOrderCountsByDay } from "@/modules/orders/calendar";
 import type { MealType, OrderStatus } from "@/generated/prisma/enums";
+import { netTotal } from "@/modules/orders/order-tax";
 
 const DAY_MS = 86_400_000;
 /** Closed orders: neither of these is "active" any more. */
@@ -158,7 +159,7 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
     }),
     prisma.order.findMany({
       where: { ...notCancelled, createdAt: createdInRange },
-      select: { createdAt: true, total: true, totalParticipants: true, adultCount: true, childBelow5Count: true, child5To10Count: true },
+      select: { createdAt: true, total: true, taxTotal: true, totalParticipants: true, adultCount: true, childBelow5Count: true, child5To10Count: true },
     }),
     prisma.event.groupBy({ by: ["eventTypeId"], where: { organizationId, ...eventAt(locationId), status: { not: "CANCELLED" }, startDate: eventInRange }, _count: { _all: true } }),
     prisma.order.findMany({ where: { ...notCancelled, eventStartDate: { gte: todayUtc, lt: tomorrowUtc } }, orderBy: { createdAt: "desc" }, take: 7, select: ORDER_ROW_SELECT }),
@@ -183,7 +184,7 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
     const key = dayKeyInZone(order.createdAt, timeZone);
     const row = byDay.get(key) ?? { orders: 0, revenue: 0, guests: 0 };
     row.orders += 1;
-    row.revenue += Number(order.total);
+    row.revenue += netTotal(order);
     row.guests += getGuestCount(order) ?? 0;
     byDay.set(key, row);
   }

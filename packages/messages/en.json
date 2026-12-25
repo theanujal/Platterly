@@ -247,6 +247,7 @@
       "allOrders": "All orders: {count, plural, one {# order} other {# orders}}.",
       "rangeOrders": "Orders whose event is from {from} to {to}: {count, plural, one {# order} other {# orders}}.",
       "revenueTotal": "Revenue (order totals)",
+      "revenueBeforeTax": "Revenue (before tax)",
       "costTotal": "Total cost",
       "profit": "Profit",
       "loss": "Loss",
@@ -325,6 +326,7 @@
       "visitors": "{count, plural, one {# visitor} other {# visitors}}",
       "days": "{count, plural, one {# day} other {# days}}",
       "revenue": "Revenue (order totals)",
+      "revenueBeforeTax": "Revenue (before tax)",
       "revenueShort": "Revenue",
       "cancelledOut": "Cancelled orders are left out",
       "sales": {
@@ -437,7 +439,13 @@
         "payables": "Payables: what you owe suppliers",
         "payablesNote": "Stock received minus payments made, as of today. Payments are applied to the oldest receipts first.",
         "oldest": "Oldest unpaid",
-        "outstanding": "Outstanding"
+        "outstanding": "Outstanding",
+        "tax": "Tax on invoices",
+        "taxNote": "From sent invoices dated in this period. Check with your accountant before you file.",
+        "taxInvoices": "Invoices",
+        "taxNet": "Before tax",
+        "taxAmount": "Tax amount",
+        "taxTotal": "Total tax"
       },
       "storefront": {
         "visits": "Visits",

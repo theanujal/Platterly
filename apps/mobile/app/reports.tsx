@@ -121,13 +121,13 @@ function useWhole() {
 function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
   const labels = useServerLabels();
-  const { money, percent } = useMoney();
+  const { money, percent, abroad } = useMoney();
   const { whole } = useWhole();
   return (
     <>
       <Tiles
         tiles={[
-          { label: t("revenue"), value: money(data.revenue) },
+          { label: t(abroad ? "revenueBeforeTax" : "revenue"), value: money(data.revenue) },
           { label: t("sales.orders"), value: whole(data.orders), hint: t("cancelledOut") },
           { label: t("sales.aov"), value: data.averageOrderValue === null ? "—" : money(data.averageOrderValue) },
           { label: t("sales.confirmed"), value: money(data.confirmedOrderValue), hint: t("sales.confirmedHint", { count: whole(data.confirmedOrders) }) },
@@ -151,7 +151,7 @@ function Sales({ data, byLocation }: { data: SalesData; byLocation: boolean }) {
 function Events({ data, open }: { data: EventsData; open: boolean }) {
   const t = useTranslations("mobile.reports");
   const labels = useServerLabels();
-  const { money, day } = useMoney();
+  const { money, day, abroad } = useMoney();
   const { whole } = useWhole();
   return (
     <>
@@ -160,7 +160,7 @@ function Events({ data, open }: { data: EventsData; open: boolean }) {
           { label: t("eventsTab.events"), value: whole(data.events), hint: t("cancelledOut") },
           { label: t("eventsTab.guests"), value: whole(data.guests) },
           { label: t("eventsTab.average"), value: data.averageGuests === null ? "—" : whole(data.averageGuests) },
-          { label: t("revenue"), value: money(data.revenue) },
+          { label: t(abroad ? "revenueBeforeTax" : "revenue"), value: money(data.revenue) },
         ]}
       />
       <Section title={t("eventsTab.byMonth")} note={t("eventsTab.byMonthNote")}>
@@ -328,14 +328,15 @@ function Inventory({ data }: { data: InventoryData }) {
 
 function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean; byLocation: boolean }) {
   const t = useTranslations("mobile.reports");
-  const { money, percent, day } = useMoney();
+  const { money, percent, day, abroad } = useMoney();
+  const { whole } = useWhole();
   const labels = useServerLabels();
-  const { finance, receivables, payables } = data;
+  const { finance, receivables, payables, tax } = data;
   return (
     <>
       <Tiles
         tiles={[
-          { label: t("revenue"), value: money(finance.revenue), hint: t("cancelledOut") },
+          { label: t(abroad ? "revenueBeforeTax" : "revenue"), value: money(finance.revenue), hint: t("cancelledOut") },
           { label: t("finance.expenses"), value: money(finance.expenses) },
           { label: t("finance.profit"), value: money(finance.profit), hint: finance.marginPercent === null ? undefined : t("finance.profitHint", { margin: percent(finance.marginPercent) }), color: finance.profit < 0 ? RED : undefined },
           { label: t("finance.owed"), value: money(receivables.total), hint: byLocation ? t("finance.owedHint", { count: receivables.orders }) : t("finance.owedHintPayables", { count: receivables.orders, amount: money(payables.total) }) },
@@ -366,6 +367,22 @@ function Finance({ data, open, byLocation }: { data: FinanceData; open: boolean;
       <Section title={t("finance.byCategory")}>
         <BarRows empty={t("nothing")} rows={finance.expensesByCategory.map((c) => ({ label: labels.expenseCategory(c.category, c.label), value: c.amount, text: money(c.amount) }))} />
       </Section>
+      {tax ? (
+        <Section title={t("finance.tax")} note={t("finance.taxNote")}>
+          <Rows
+            rows={tax.rows.map((r) => ({
+              key: `${r.location}-${r.name}-${r.rate}`,
+              title: [r.location, `${r.name} ${r.rate}%`].filter(Boolean).join(" · "),
+              lines: [
+                [t("finance.taxInvoices"), whole(r.invoices)],
+                [t("finance.taxNet"), money(r.net)],
+                [t("finance.taxAmount"), money(r.tax)],
+              ],
+            }))}
+          />
+          {tax.rows.length > 1 ? <Figure label={t("finance.taxTotal")} value={money(tax.totalTax)} /> : null}
+        </Section>
+      ) : null}
       <Section title={t("finance.receivables")} note={t("finance.receivablesNote")}>
         <BarRows empty={t("nothing")} rows={receivables.buckets.map((b) => ({ label: labels.receivableBucket(b.key ?? "", b.label), value: b.amount, text: money(b.amount), sub: t("orders", { count: b.orders }) }))} />
         {receivables.biggest.length > 0 ? (

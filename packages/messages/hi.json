@@ -247,6 +247,7 @@
       "allOrders": "सभी ऑर्डर: {count, plural, one {# ऑर्डर} other {# ऑर्डर}}।",
       "rangeOrders": "{from} से {to} तक के इवेंट वाले ऑर्डर: {count, plural, one {# ऑर्डर} other {# ऑर्डर}}।",
       "revenueTotal": "आमदनी (ऑर्डर की कुल राशि)",
+      "revenueBeforeTax": "आमदनी (टैक्स से पहले)",
       "costTotal": "कुल लागत",
       "profit": "मुनाफ़ा",
       "loss": "घाटा",
@@ -325,6 +326,7 @@
       "visitors": "{count, plural, one {# विज़िटर} other {# विज़िटर}}",
       "days": "{count, plural, one {# दिन} other {# दिन}}",
       "revenue": "आमदनी (ऑर्डर की कुल राशि)",
+      "revenueBeforeTax": "आमदनी (टैक्स से पहले)",
       "revenueShort": "आमदनी",
       "cancelledOut": "रद्द ऑर्डर शामिल नहीं",
       "sales": {
@@ -437,7 +439,13 @@
         "payables": "देनदारी: सप्लायरों को आपको देना है",
         "payablesNote": "मिला स्टॉक घटा किए गए भुगतान, आज तक। भुगतान पहले सबसे पुरानी रसीदों पर लगाए जाते हैं।",
         "oldest": "सबसे पुराना बकाया",
-        "outstanding": "बकाया"
+        "outstanding": "बकाया",
+        "tax": "इनवॉइस पर टैक्स",
+        "taxNote": "इस अवधि की तारीख वाले भेजे गए इनवॉइस से। फ़ाइल करने से पहले अपने अकाउंटेंट से जाँच लें।",
+        "taxInvoices": "इनवॉइस",
+        "taxNet": "टैक्स से पहले",
+        "taxAmount": "टैक्स की राशि",
+        "taxTotal": "कुल टैक्स"
       },
       "storefront": {
         "visits": "विज़िट",

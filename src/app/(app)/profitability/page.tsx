@@ -9,6 +9,7 @@ import { RangeFilter } from "./_components/range-filter";
 import { longDate, percent } from "@/modules/invoices/invoice-format";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { formatFor } from "@/lib/money/format";
+import { revenueLabel } from "@/modules/reports/report-math";
 import { ExportMenu } from "@/components/reports/export-menu";
 import { SectionTabs } from "@/components/app-shell/section-tabs";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
@@ -25,7 +26,8 @@ const profitTone = (profit: number) => (profit < 0 ? "text-destructive" : "text-
 
 export default async function ProfitabilityPage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
   const { organizationId } = await requireActiveOrganization();
-  const { money } = formatFor(await getKitchenMoney(organizationId));
+  const km = await getKitchenMoney(organizationId);
+  const { money } = formatFor(km);
   await requirePermission({ expenses: ["view"] }, organizationId);
   // profitability is sensitive data, separate from the module (AJ, 2026-10-17).
   await requireSensitive("profitability", organizationId);
@@ -37,7 +39,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   const cost = rows.reduce((s, r) => s + r.totalCost, 0);
   const profit = revenue - cost;
   const tiles = [
-    { label: "Revenue (order totals)", value: money(revenue), testId: "total-revenue" },
+    { label: revenueLabel(km.currency), value: money(revenue), testId: "total-revenue" },
     { label: "Total cost", value: money(cost), testId: "total-cost" },
     { label: profit < 0 ? "Loss" : "Profit", value: money(profit), tone: profitTone(profit), testId: "total-profit" },
     { label: "Profit margin", value: percent(revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : null), testId: "total-margin" },

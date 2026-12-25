@@ -8,6 +8,9 @@ import { movementCostHint, stockValueHint, type MovementReport, type PurchaseRep
 import type { FinanceReport, PayablesReport, ReceivablesReport } from "@/modules/reports/finance-math";
 import type { ChannelRow, StorefrontReport } from "@/modules/reports/storefront-math";
 import type { RecentVisitor } from "@/modules/reports/more-reports";
+import { revenueLabel } from "@/modules/reports/report-math";
+import type { TaxSummary } from "@/modules/reports/tax-math";
+import { taxLabel } from "@platterly/contract/tax";
 import { BarList, ReportSection, ReportTile } from "./report-ui";
 
 /** The Menu, Inventory, Finance and Storefront views (Chunk 22), shared by a kitchen's Reports page and the Super Admin platform report. */
@@ -162,12 +165,13 @@ export function InventoryView({ stock, movements, purchases, km }: { stock: Stoc
 // ------------------------------------------------------------- Finance
 
 /** `byLocation`: one location's orders and their own expenses; supplier payments belong to no location, so payables are left out. */
-export function FinanceView({ finance, receivables, payables, km, showKitchen = false, orderLinks = false, byLocation = false }: { finance: FinanceReport; receivables: ReceivablesReport; payables: PayablesReport; km: KitchenMoney; showKitchen?: boolean; orderLinks?: boolean; byLocation?: boolean }) {
+export function FinanceView({ finance, receivables, payables, tax = null, km, showKitchen = false, orderLinks = false, byLocation = false }: { finance: FinanceReport; receivables: ReceivablesReport; payables: PayablesReport; tax?: TaxSummary | null; km: KitchenMoney; showKitchen?: boolean; orderLinks?: boolean; byLocation?: boolean }) {
   const { money, number: whole } = formatFor(km);
+  const taxByLocation = tax?.rows.some((r) => r.location) ?? false;
   return (
     <div className="flex flex-col gap-4" data-testid="finance-report">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <ReportTile label="Revenue (order totals)" value={money(finance.revenue)} hint="Cancelled orders are left out" testId="fin-revenue" />
+        <ReportTile label={revenueLabel(km.currency)} value={money(finance.revenue)} hint="Cancelled orders are left out" testId="fin-revenue" />
         <ReportTile label="Expenses" value={money(finance.expenses)} testId="fin-expenses" />
         <ReportTile label="Profit" value={money(finance.profit)} hint={finance.marginPercent === null ? undefined : `${percent(finance.marginPercent)} of revenue`} testId="fin-profit" />
         <ReportTile label="Owed to you" value={money(receivables.total)} hint={`${whole(receivables.orders)} ${receivables.orders === 1 ? "order" : "orders"} with a balance.${byLocation ? "" : ` You owe ${money(payables.total)}`}`} testId="fin-owed" />
@@ -197,6 +201,23 @@ export function FinanceView({ finance, receivables, payables, km, showKitchen = 
           <BarList rows={finance.expensesByCategory.map((c) => ({ label: c.label, value: c.amount, text: money(c.amount) }))} />
         </ReportSection>
       </div>
+      {tax && (
+        <ReportSection title="Tax on invoices" description="From sent invoices dated in this period. Check with your accountant before you file.">
+          {tax.rows.length === 0 ? (
+            <Empty />
+          ) : (
+            <Table
+              testId="fin-tax"
+              columns={[...(taxByLocation ? [{ label: "Location" }] : []), { label: "Tax" }, { label: "Tax amount", align: "right" }, { label: "Before tax", align: "right" }, { label: "Invoices", align: "right" }]}
+              rows={[
+                ...tax.rows.map((r) => [...(taxByLocation ? [r.location ?? "—"] : []), taxLabel(r), money(r.tax), money(r.net), whole(r.invoices)]),
+                [...(taxByLocation ? [""] : []), "Total tax", <b key="total">{money(tax.totalTax)}</b>, "", ""],
+              ]}
+              min="26rem"
+            />
+          )}
+        </ReportSection>
+      )}
       <ReportSection title="Receivables: what customers still owe" description="As of today, not limited to the date range. A balance is due on the event date.">
         <BarList rows={receivables.buckets.map((b) => ({ label: b.label, value: b.amount, text: money(b.amount), sub: `${whole(b.orders)} ${b.orders === 1 ? "order" : "orders"}` }))} />
         {receivables.biggest.length > 0 && (

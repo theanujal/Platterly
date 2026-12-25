@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     sheets = inventorySheets(r.stock, r.movements, r.purchases, currency);
   } else if (tab === "finance") {
     const r = await loadFinanceReport(scope, range);
-    sheets = financeSheets(r.finance, r.receivables, r.payables, byLocation, currency);
+    sheets = financeSheets(r.finance, r.receivables, r.payables, byLocation, currency, r.tax);
   } else if (tab === "storefront") {
     const r = await loadStorefrontReport(scope, range);
     sheets = storefrontSheets(r.storefront, r.channels, byLocation, currency);

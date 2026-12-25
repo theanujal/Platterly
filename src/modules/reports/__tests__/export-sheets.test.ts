@@ -86,7 +86,7 @@ describe("report export sheets (Chunk 24)", () => {
 
   it("names a UK kitchen's money columns in pounds (W4)", () => {
     const [summary, byMonth] = salesSheets(sales, false, "GBP");
-    expect(summary.rows[0]).toEqual(["Revenue (order totals, £)", 75000]);
+    expect(summary.rows[0]).toEqual(["Revenue (before tax, £)", 75000]);
     expect(byMonth.columns).toContain("Revenue (£)");
     expect(expensesSheets([], "GBP")[0].columns).toContain("Amount (£)");
     const text = JSON.stringify([financeSheets(finance, receivables, payables, false, "GBP"), profitabilitySheets([], "GBP"), channelsSheet([], "GBP")]);

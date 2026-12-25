@@ -72,7 +72,7 @@ export default function FinanceScreen() {
 
 function Profitability({ data }: { data: ProfitabilityList }) {
   const t = useTranslations("mobile.finance");
-  const { money, percent, day } = useMoney();
+  const { money, percent, day, abroad } = useMoney();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<(typeof SORTS)[number]>("newest");
   const { totals, range } = data;
@@ -88,7 +88,7 @@ function Profitability({ data }: { data: ProfitabilityList }) {
       <Text style={styles.detail}>{ranged && range.from && range.to ? t("rangeOrders", { from: day(range.from), to: day(range.to), count: data.orders.length }) : t("allOrders", { count: data.orders.length })}</Text>
       <Tiles
         tiles={[
-          { label: t("revenueTotal"), value: money(totals.revenue) },
+          { label: t(abroad ? "revenueBeforeTax" : "revenueTotal"), value: money(totals.revenue) },
           { label: t("costTotal"), value: money(totals.cost) },
           { label: totals.profit < 0 ? t("loss") : t("profit"), value: money(totals.profit), color: totals.profit < 0 ? RED : GREEN },
           { label: t("margin"), value: percent(totals.marginPercent) },

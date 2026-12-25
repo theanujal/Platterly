@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { useTranslations } from "use-intl";
 import { useFormatter } from "@/lib/format";
 import { Card, styles } from "@/components/ui";
+import { useKitchenMoney } from "@/lib/auth";
 import type { ExpenseRow } from "@/lib/types";
 import { useServerLabels } from "@/lib/use-server-labels";
 
@@ -11,7 +12,10 @@ export const RED = "#b91c1c";
 /** One place for the app's money and percent formats on the finance screens (the web's money() and percent()). */
 export function useMoney() {
   const format = useFormatter();
+  const { currency } = useKitchenMoney();
   return {
+    /** Outside India the revenue tiles say that the tax on top is left out (W6), as on the web. */
+    abroad: currency !== "INR",
     money: (n: number) => format.money(n),
     percent: (n: number | null) => (n === null ? "—" : `${format.number(n, { maximumFractionDigits: 2 })}%`),
     day: (iso: string) => format.dateTime(new Date(iso), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),

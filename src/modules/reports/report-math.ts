@@ -1,3 +1,4 @@
+import type { Currency } from "@platterly/contract/money";
 import { round2 } from "@/modules/payments/payment-math";
 
 /**
@@ -48,6 +49,9 @@ export function monthLabel(key: string): string {
   const [y, m] = key.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 }
+
+/** What the revenue tiles and exports are called. Outside India the tax on top is named, because an order's total there includes it. */
+export const revenueLabel = (currency: Currency): string => (currency === "INR" ? "Revenue (order totals)" : "Revenue (before tax)");
 
 const counted = (orders: ReportOrder[]) => orders.filter((o) => o.status !== "CANCELLED");
 

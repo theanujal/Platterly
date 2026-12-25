@@ -1,6 +1,7 @@
 import { currencySymbol, type Currency } from "@platterly/contract/money";
 import type { Sheet } from "@/lib/export/tabular";
-import type { EventsReport, SalesReport } from "./report-math";
+import { revenueLabel, type EventsReport, type SalesReport } from "./report-math";
+import type { TaxSummary } from "./tax-math";
 import type { MenuReport } from "./menu-math";
 import type { MovementReport, PurchaseReport, StockReport } from "./inventory-math";
 import type { FinanceReport, PayablesReport, ReceivablesReport } from "./finance-math";
@@ -18,6 +19,8 @@ import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const summary = (title: string, pairs: [string, string | number | null][]): Sheet => ({ title, columns: ["Measure", "Value"], rows: pairs });
 
+const revenueMeasure = (currency: Currency) => revenueLabel(currency).replace(")", ", ₹)");
+
 /** The sheets are written with ₹; this puts the kitchen's symbol into the column names and the summary's measure names (W4), never into data cells. */
 function priced(sheets: Sheet[], currency: Currency): Sheet[] {
   const swap = (text: string) => text.replace("₹", currencySymbol(currency));
@@ -26,7 +29,7 @@ function priced(sheets: Sheet[], currency: Currency): Sheet[] {
 
 export function salesSheets(sales: SalesReport, byLocation = false, currency: Currency = "INR"): Sheet[] {
   const pairs: [string, string | number | null][] = [
-    ["Revenue (order totals, ₹)", sales.revenue],
+    [revenueMeasure(currency), sales.revenue],
     ["Orders (cancelled left out)", sales.orders],
     ["Average order value (₹)", sales.averageOrderValue],
     ["Confirmed orders", sales.confirmedOrders],
@@ -54,7 +57,7 @@ export function eventsSheets(events: EventsReport, currency: Currency = "INR"): 
       ["Events (cancelled left out)", events.events],
       ["Total guests", events.guests],
       ["Average guests per event", events.averageGuests],
-      ["Revenue (order totals, ₹)", events.revenue],
+      [revenueMeasure(currency), events.revenue],
     ]),
     { title: "Events by month", columns: ["Month", "Events", "Guests", "Revenue (₹)"], rows: events.byMonth.map((m) => [m.label, m.count, m.guests, m.revenue]) },
     { title: "Events by type", columns: ["Type", "Events", "Guests", "Revenue (₹)"], rows: events.byType.map((t) => [t.name, t.count, t.guests, t.revenue]) },
@@ -111,10 +114,10 @@ export function inventorySheets(stock: StockReport, movements: MovementReport, p
   ], currency);
 }
 
-export function financeSheets(finance: FinanceReport, receivables: ReceivablesReport, payables: PayablesReport, byLocation = false, currency: Currency = "INR"): Sheet[] {
+export function financeSheets(finance: FinanceReport, receivables: ReceivablesReport, payables: PayablesReport, byLocation = false, currency: Currency = "INR", tax: TaxSummary | null = null): Sheet[] {
   const sheets: Sheet[] = [
     summary("Finance summary", [
-      ["Revenue (order totals, ₹)", finance.revenue],
+      [revenueMeasure(currency), finance.revenue],
       ["Expenses (₹)", finance.expenses],
       ["Profit (₹)", finance.profit],
       ["Profit margin (%)", finance.marginPercent],
@@ -131,6 +134,7 @@ export function financeSheets(finance: FinanceReport, receivables: ReceivablesRe
       rows: receivables.biggest.map((o) => [o.orderNumber, o.customerName, iso(o.eventDate), o.balance, o.kitchenName]),
     },
   ];
+  if (tax) sheets.push({ title: "Tax", columns: ["Location", "Tax", "Rate (%)", "Invoices", "Before tax (₹)", "Tax amount (₹)"], rows: tax.rows.map((r) => [r.location, r.name, r.rate, r.invoices, r.net, r.tax]) });
   if (!byLocation) {
     sheets.push(
       { title: "Payables by age", columns: ["Age", "Amount (₹)"], rows: payables.buckets.map((b) => [b.label, b.amount]) },

@@ -7,6 +7,7 @@ import { listOrderExpenses } from "@/modules/expenses/expense";
 import { computeProfitability, EXPENSE_CATEGORY_LABEL } from "@/modules/expenses/profitability";
 import { toIsoDate } from "@/modules/expenses/date-range";
 import { orderStockCostTotals } from "@/modules/inventory/batches";
+import { netTotal } from "@/modules/orders/order-tax";
 import { mobileRoute } from "@/modules/mobile-api/route";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export const GET = mobileRoute(async (_request: Request, { params }: { params: P
   await requirePermission({ expenses: ["view"] }, organizationId);
   await assertOrderAtMyLocation(organizationId, session.user.id, id);
   const [order, expenses, stock, keys] = await Promise.all([
-    prisma.order.findFirst({ where: { id, organizationId }, select: { total: true } }),
+    prisma.order.findFirst({ where: { id, organizationId }, select: { total: true, taxTotal: true } }),
     listOrderExpenses(organizationId, id),
     orderStockCostTotals([id]),
     sensitiveAccess(organizationId),
@@ -36,7 +37,7 @@ export const GET = mobileRoute(async (_request: Request, { params }: { params: P
   const rows = expenses.map((e) => ({ category: e.category, amount: Number(e.amount) }));
   return Response.json(
     {
-      profitability: keys.profitability ? computeProfitability(Number(order.total), rows, stock.get(id)?.cost ?? 0) : null,
+      profitability: keys.profitability ? computeProfitability(netTotal(order), rows, stock.get(id)?.cost ?? 0) : null,
       expenses: expenses.map((e) => ({
         id: e.id,
         category: e.category,

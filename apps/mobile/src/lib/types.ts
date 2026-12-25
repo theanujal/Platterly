@@ -237,6 +237,8 @@ export type FinanceData = {
   finance: { revenue: number; expenses: number; profit: number; marginPercent: number | null; months: { month: string; label: string; revenue: number; expenses: number; profit: number }[]; expensesByCategory: { category: string; label: string; amount: number }[] };
   receivables: { total: number; orders: number; buckets: { key?: string; label: string; amount: number; orders: number }[]; biggest: { id: string; orderNumber: string | null; customerName: string; eventDate: string; balance: number }[] };
   payables: { total: number; buckets: { key?: string; label: string; amount: number }[]; suppliers: { supplierName: string; oldestDays: number; outstanding: number }[] };
+  /** Null for India; missing from an older server (W6). */
+  tax?: { rows: { location: string | null; name: string; rate: number; net: number; tax: number; invoices: number }[]; totalTax: number } | null;
 };
 export type StorefrontData = {
   storefront: {
