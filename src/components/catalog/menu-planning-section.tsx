@@ -300,69 +300,72 @@ export function MenuPlanningSection({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${idPrefix}-meal-menu-${date}-${mealType}`} required className="text-xs">
-              {t("meal.menu")}
-            </Label>
-            {readOnly ? (
-              <div className="flex h-10 items-center rounded-lg border border-input bg-muted px-3 text-sm">{assignedMenu?.name ?? t("meal.noMenu")}</div>
-            ) : (
-              <Select
-                items={Object.fromEntries(menus.map((m) => [m.id, m.name]))}
-                value={entry.menuId}
-                onValueChange={(v) => setMealMenu(date, mealType, v ?? "")}
-                // A menu is picked from the list for the chosen Menu Preference, so choose Vegetarian or Non-Vegetarian first (a meal that already has a menu stays editable).
-                disabled={!menuPreference && !entry.menuId}
-              >
-                <SelectTrigger id={`${idPrefix}-meal-menu-${date}-${mealType}`} className="w-full">
-                  <SelectValue placeholder={!menuPreference && !entry.menuId ? t("meal.choosePreferenceFirst") : t("meal.selectMenu")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {menus
-                    .filter((m) => !menuPreference || m.menuType === menuPreference || m.id === entry.menuId)
-                    .map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+        {/* The card can be narrow on a wide screen, so its own width decides. */}
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${idPrefix}-meal-menu-${date}-${mealType}`} required className="text-xs">
+                {t("meal.menu")}
+              </Label>
+              {readOnly ? (
+                <div className="flex h-10 items-center rounded-lg border border-input bg-muted px-3 text-sm">{assignedMenu?.name ?? t("meal.noMenu")}</div>
+              ) : (
+                <Select
+                  items={Object.fromEntries(menus.map((m) => [m.id, m.name]))}
+                  value={entry.menuId}
+                  onValueChange={(v) => setMealMenu(date, mealType, v ?? "")}
+                  // A menu is picked from the list for the chosen Menu Preference, so choose Vegetarian or Non-Vegetarian first (a meal that already has a menu stays editable).
+                  disabled={!menuPreference && !entry.menuId}
+                >
+                  <SelectTrigger id={`${idPrefix}-meal-menu-${date}-${mealType}`} className="w-full">
+                    <SelectValue placeholder={!menuPreference && !entry.menuId ? t("meal.choosePreferenceFirst") : t("meal.selectMenu")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {menus
+                      .filter((m) => !menuPreference || m.menuType === menuPreference || m.id === entry.menuId)
+                      .map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            {!hidePrices && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${idPrefix}-meal-price-${date}-${mealType}`} className="text-xs">
+                {t("meal.price")}
+              </Label>
+              {individualPricingEnabled && !readOnly && !priceInPricingTab ? (
+                <div className="flex items-center gap-2">
+                  <Input
+                    id={`${idPrefix}-meal-price-${date}-${mealType}`}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={entry.price}
+                    onChange={(e) => setMealPrice(date, mealType, e.target.value)}
+                  />
+                  <span className="shrink-0 text-xs text-muted-foreground">{t("meal.perPlate")}</span>
+                </div>
+              ) : (
+                <div className="flex h-10 items-center justify-between rounded-lg border border-input bg-muted px-3 text-sm">
+                  <span>
+                    {individualPricingEnabled
+                      ? entry.price
+                        ? money(Number(entry.price))
+                        : "—"
+                      : assignedMenu
+                        ? money(assignedMenu.price)
+                        : "—"}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{t("meal.perPlate")}</span>
+                </div>
+              )}
+            </div>
             )}
           </div>
-          {!hidePrices && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${idPrefix}-meal-price-${date}-${mealType}`} className="text-xs">
-              {t("meal.price")}
-            </Label>
-            {individualPricingEnabled && !readOnly && !priceInPricingTab ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  id={`${idPrefix}-meal-price-${date}-${mealType}`}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={entry.price}
-                  onChange={(e) => setMealPrice(date, mealType, e.target.value)}
-                />
-                <span className="shrink-0 text-xs text-muted-foreground">{t("meal.perPlate")}</span>
-              </div>
-            ) : (
-              <div className="flex h-10 items-center justify-between rounded-lg border border-input bg-muted px-3 text-sm">
-                <span>
-                  {individualPricingEnabled
-                    ? entry.price
-                      ? money(Number(entry.price))
-                      : "—"
-                    : assignedMenu
-                      ? money(assignedMenu.price)
-                      : "—"}
-                </span>
-                <span className="text-xs text-muted-foreground">{t("meal.perPlate")}</span>
-              </div>
-            )}
-          </div>
-          )}
         </div>
 
         {(entry.menuId || (readOnly && entry.items.length > 0)) && (
@@ -431,25 +434,27 @@ export function MenuPlanningSection({
   function mealTypeTabs(date: string) {
     if (readOnly) return dayMeals(date).length === 0 ? <p className="text-sm text-muted-foreground">{t("dates.noMealsPlanned")}</p> : null;
     return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label={t("dates.mealsAria")}>
-        {MEAL_TYPES.map((meal) => {
-          const selected = mealMap.has(`${date}|${meal.value}`);
-          return (
-            <button
-              key={meal.value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => toggleMeal(date, meal.value)}
-              className={cn(
-                "flex h-11 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
-                selected ? "border-primary bg-accent/40 text-primary" : "border-input hover:bg-muted",
-              )}
-            >
-              {createElement(MEAL_ICON[meal.value], { className: cn("size-4", selected ? "text-primary" : "text-muted-foreground") })}
-              {tMeal(meal.value)}
-            </button>
-          );
-        })}
+      <div className="@container">
+        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-5" role="group" aria-label={t("dates.mealsAria")}>
+          {MEAL_TYPES.map((meal) => {
+            const selected = mealMap.has(`${date}|${meal.value}`);
+            return (
+              <button
+                key={meal.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleMeal(date, meal.value)}
+                className={cn(
+                  "flex h-11 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                  selected ? "border-primary bg-accent/40 text-primary" : "border-input hover:bg-muted",
+                )}
+              >
+                {createElement(MEAL_ICON[meal.value], { className: cn("size-4", selected ? "text-primary" : "text-muted-foreground") })}
+                {tMeal(meal.value)}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
@@ -741,7 +746,7 @@ function MealDishes({ items, menuId, loadPickerData }: { items: PickedItem[]; me
   const setAll = (open: boolean) => setToggled(Object.fromEntries(groups.map(([name]) => [name, open])));
 
   return (
-    <div className="flex flex-col gap-2" data-testid="meal-dishes">
+    <div className="@container flex flex-col gap-2" data-testid="meal-dishes">
       {big && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -775,12 +780,12 @@ function MealDishes({ items, menuId, loadPickerData }: { items: PickedItem[]; me
               >
                 <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                 <Icon className="size-5 shrink-0 text-primary" />
-                <span className="w-28 shrink-0 truncate font-semibold sm:w-36">{groupLabel(name)}</span>
-                <span className="hidden h-6 w-px shrink-0 bg-border sm:block" />
-                <span className="hidden shrink-0 text-muted-foreground sm:inline">{t("dishes.selected", { count: String(groupItems.length) })}</span>
-                <span className="hidden h-6 w-px shrink-0 bg-border sm:block" />
+                <span className="min-w-0 flex-1 truncate font-semibold @2xs:w-28 @2xs:flex-none @lg:w-36">{groupLabel(name)}</span>
+                <span className="hidden h-6 w-px shrink-0 bg-border @lg:block" />
+                <span className="hidden shrink-0 text-muted-foreground @lg:inline">{t("dishes.selected", { count: String(groupItems.length) })}</span>
+                <span className="hidden h-6 w-px shrink-0 bg-border @lg:block" />
                 {/* The dishes themselves, in one line, as in the design; the full list opens under the row. */}
-                <span className="min-w-0 flex-1 truncate" title={groupItems.map((item) => item.name).join(", ")}>
+                <span className="hidden min-w-0 flex-1 truncate @2xs:block" title={groupItems.map((item) => item.name).join(", ")}>
                   {groupItems.map((item) => item.name).join(", ")}
                 </span>
                 {extras > 0 && <Badge variant="warning" className="shrink-0">{t("dishes.extra", { count: String(extras) })}</Badge>}
