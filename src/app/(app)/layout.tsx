@@ -135,11 +135,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur-sm">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
-          <div className="flex flex-1 justify-center px-2 sm:justify-start">
+          <div className="flex min-w-0 flex-1 justify-center px-2 sm:justify-start">
             <GlobalSearch />
           </div>
           <div className="ml-auto flex items-center gap-1">
-            {activeLocation.canSwitch && <LocationSwitcher locations={switcherLocations.map((l) => ({ id: l.id, name: l.name }))} activeId={activeLocation.locationId} />}
+            {/* Nothing to choose with one location; it stays while one is picked, so the owner can always go back to all. */}
+            {(switcherLocations.length > 1 || (activeLocation.canSwitch && activeLocation.locationId)) && <LocationSwitcher locations={switcherLocations.map((l) => ({ id: l.id, name: l.name }))} activeId={activeLocation.locationId} />}
             <NotificationBell onRead={markNotificationReadAction} onReadAll={markAllNotificationsReadAction} unread={inbox.unread} items={inbox.items.map(({ textKey, textParams, ...item }) => ({ ...item, ...notificationLine(tAll as unknown as Parameters<typeof notificationLine>[0], locale, { ...item, textKey, textParams }), createdAt: item.createdAt.toISOString() }))} />
             <UserMenu fullName={fullName} email={session.user.email} initials={initials} image={session.user.image ?? null} canOpenSettings={allowedHrefs.includes("/settings")} accountUrl={`${platformAccountOrigin()}/profile`} showBilling={showBilling} storeUrl={isAdmin ? platformStoreOrigin() : null} businessName={organization.name} logo={organization.logo} isAdmin={isAdmin} plan={drawerPlan} usage={usage} locale={locale} locales={allowedLocales(process.env.NODE_ENV === "production")} />
           </div>
