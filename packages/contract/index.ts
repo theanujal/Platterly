@@ -21,3 +21,4 @@ export * from "./src/country";
 export * from "./src/money";
 export * from "./src/units";
 export * from "./src/tax";
+export * from "./src/allergens";

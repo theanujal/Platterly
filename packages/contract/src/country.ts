@@ -4,6 +4,7 @@
  * Values checked 2026-12-22 against the sources named above each block.
  */
 
+import { GLUTEN_CEREALS, TREE_NUTS, type Allergen } from "./allergens";
 import { GSTIN } from "./billing-profile";
 
 export type CountryCode = "IN" | "US" | "GB" | "CA" | "AU";
@@ -40,6 +41,8 @@ export type Country = {
   onlinePayments: readonly ("RAZORPAY" | "UPI")[];
   /** Channels on by default; a kitchen switches each one (W8). */
   chatDefaults: readonly ChatChannel[];
+  /** What the allergen form offers first (W6b); every other code stays available below it. Lists checked 2026-12-25. */
+  allergens: readonly Allergen[];
 };
 
 export const COUNTRY_CODES: readonly CountryCode[] = ["IN", "US", "GB", "CA", "AU"];
@@ -82,6 +85,9 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     tax: { name: "GST", lineNames: ["CGST", "SGST", "IGST"], maxLines: 2, pricesIncludeTax: true, idLabel: "GSTIN" },
     onlinePayments: ["RAZORPAY", "UPI"],
     chatDefaults: ["WHATSAPP"],
+    // FSSAI, Labelling and Display Regulations 2020, 5(14), version IX (04.12.2026): https://www.fssai.gov.in/docs/food-law/regulations/Comp_Labelling_Display_Version_IX_04_12_2026.pdf
+    // It names peanuts and tree nuts together as "Nut". Regulation 9(3) leaves event caterers out of showing allergens on menus.
+    allergens: [...GLUTEN_CEREALS, "CRUSTACEAN", "MILK", "EGG", "FISH", "PEANUT", ...TREE_NUTS, "TREE_NUT", "SOY", "SULPHITE"],
   },
   US: {
     code: "US",
@@ -98,6 +104,9 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     tax: { name: "Sales tax", lineNames: ["Sales tax"], maxLines: 1, pricesIncludeTax: false, idLabel: "Sales tax permit or EIN" },
     onlinePayments: [],
     chatDefaults: ["SMS", "CALL"],
+    // FDA, the 9 major allergens; tree nuts from Table 1 (edition 5; black, California and Japanese walnut count as walnut), molluscs are not one (B.9):
+    // https://www.fda.gov/media/117410/download
+    allergens: ["MILK", "EGG", "FISH", "CRUSTACEAN", ...TREE_NUTS, "TREE_NUT", "PEANUT", "WHEAT", "SOY", "SESAME"],
   },
   GB: {
     code: "GB",
@@ -115,6 +124,8 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     tax: { name: "VAT", lineNames: ["VAT"], maxLines: 1, pricesIncludeTax: true, idLabel: "VAT number" },
     onlinePayments: [],
     chatDefaults: ["WHATSAPP", "SMS"],
+    // The 14 allergens, with the 8 nuts the law names (pine nut is not one): https://www.gov.uk/government/publications/allergen-guidance-for-food-businesses/allergen-guidance-for-food-businesses
+    allergens: ["CELERY", ...GLUTEN_CEREALS, "CRUSTACEAN", "EGG", "FISH", "LUPIN", "MILK", "MOLLUSC", "MUSTARD", "PEANUT", "SESAME", "SOY", "SULPHITE", ...TREE_NUTS.filter((nut) => nut !== "PINE_NUT"), "TREE_NUT"],
   },
   CA: {
     code: "CA",
@@ -147,6 +158,8 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     },
     onlinePayments: [],
     chatDefaults: ["SMS", "CALL"],
+    // CFIA, priority allergens and gluten sources: https://inspection.canada.ca/en/food-labels/labelling/consumers/food-allergies
+    allergens: ["EGG", "MILK", "MUSTARD", "PEANUT", "CRUSTACEAN", "MOLLUSC", "FISH", "SESAME", "SOY", "SULPHITE", ...TREE_NUTS, "TREE_NUT", ...GLUTEN_CEREALS],
   },
   AU: {
     code: "AU",
@@ -164,6 +177,8 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     tax: { name: "GST", lineNames: ["GST"], maxLines: 1, pricesIncludeTax: true, idLabel: "ABN" },
     onlinePayments: [],
     chatDefaults: ["WHATSAPP", "SMS"],
+    // FSANZ, foods to be declared by these names: https://www.foodstandards.gov.au/business/labelling/allergen-labelling
+    allergens: ["WHEAT", "FISH", "CRUSTACEAN", "MOLLUSC", "EGG", "MILK", "LUPIN", "PEANUT", "SOY", "SESAME", ...TREE_NUTS, "TREE_NUT", "BARLEY", "OATS", "RYE", "SULPHITE"],
   },
 };
 

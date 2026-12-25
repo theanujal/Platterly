@@ -26,7 +26,8 @@
       "@platterly/contract/plan-invoice-pdf": ["./packages/contract/src/plan-invoice-pdf.ts"],
       "@platterly/contract/money": ["./packages/contract/src/money.ts"],
       "@platterly/contract/units": ["./packages/contract/src/units.ts"],
-      "@platterly/contract/tax": ["./packages/contract/src/tax.ts"]
+      "@platterly/contract/tax": ["./packages/contract/src/tax.ts"],
+      "@platterly/contract/allergens": ["./packages/contract/src/allergens.ts"]
     }
   },
   "include": [
