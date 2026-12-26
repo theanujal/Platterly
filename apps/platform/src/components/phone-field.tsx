@@ -12,6 +12,8 @@ export function PhoneField({ id, value, onChange, disabled, describedBy, invalid
     <PhoneInput
       id={id}
       international
+      // Our own copies (public/flags, from country-flag-icons): the library's default sends every visitor's browser to a third-party site (#149).
+      flagUrl="/flags/{XX}.svg"
       defaultCountry="IN"
       countryCallingCodeEditable={false}
       limitMaxLength

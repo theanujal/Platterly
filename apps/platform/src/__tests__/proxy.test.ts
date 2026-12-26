@@ -35,7 +35,7 @@ describe("proxy Content-Security-Policy (security F11)", () => {
 
   it("allows pictures from Platterly's own hosts (a product's logo on sign-in), the Platform hosts and Razorpay Checkout, nothing else from outside", () => {
     const d = directives(visit("account.localhost:3300", "/").headers.get("content-security-policy"));
-    expect(d["img-src"]).toBe("'self' data: blob: http://*.localhost:* https://purecatamphetamine.github.io");
+    expect(d["img-src"]).toBe("'self' data: blob: http://*.localhost:*");
     expect(d["connect-src"]).toBe("'self' http://auth.localhost:3300 http://account.localhost:3300 http://store.localhost:3300 https://*.razorpay.com");
     expect(d["frame-src"]).toBe("https://api.razorpay.com https://checkout.razorpay.com");
     expect(d["script-src"]).not.toContain("unsafe-inline");

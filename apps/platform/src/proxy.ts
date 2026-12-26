@@ -16,8 +16,7 @@ function contentSecurityPolicy(nonce: string): string {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    // The phone field's country flags are linked from react-phone-number-input's default flag host (bundling them all costs 44 kB gzip).
-    `img-src 'self' data: blob: ${siblings} https://purecatamphetamine.github.io`,
+    `img-src 'self' data: blob: ${siblings}`,
     "font-src 'self'",
     `connect-src 'self' ${platform} https://*.razorpay.com`,
     "frame-src https://api.razorpay.com https://checkout.razorpay.com",

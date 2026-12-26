@@ -38,6 +38,8 @@ export function PhoneInput({ id, value: rawValue, onChange, required, disabled, 
     <PhoneInputWithCountrySelect
       id={id}
       international
+      // Our own copies (public/flags, from country-flag-icons): the library's default sends every visitor's browser to a third-party site (#149).
+      flagUrl="/flags/{XX}.svg"
       defaultCountry={country}
       // Any country can be picked (AJ, 2026-09-25), but the calling code
       // itself is frozen — the visitor only types the national number, and
