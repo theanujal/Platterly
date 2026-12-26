@@ -1,7 +1,10 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { AuthProvider, useAuth } from "../auth";
 import { queryClient } from "../query";
+
+// The app does not install react-dom's types, so a plain import fails the typecheck in CI.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { createRoot } = require("react-dom/client");
 
 const mockStored: { token: string | null } = { token: "owner-token" };
 jest.mock("../tokens", () => ({
