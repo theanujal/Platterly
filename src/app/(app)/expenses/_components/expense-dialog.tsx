@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, FileText, IndianRupee, Pause, Play, Receipt, Repeat, Store, X } from "lucide-react";
+import { CalendarDays, FileText, Pause, Play, Receipt, Repeat, Store, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useDiscardGuard } from "@/components/ui/confirm-dialog";
 import { useIsDirty } from "@/components/catalog/form-drawer";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
+import { MoneyIcon } from "@/components/ui/money-icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -273,7 +274,7 @@ export function ExpenseDialog({
             <SelectField id="exp-category" label="Category" value={category} onChange={setCategory} options={categoryOptions(forOrder)} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="exp-amount">Amount</Label>
-              <IconInput icon={IndianRupee} id="exp-amount" type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <IconInput icon={MoneyIcon} id="exp-amount" type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

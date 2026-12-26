@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, IndianRupee } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
+import { MoneyIcon } from "@/components/ui/money-icon";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DescriptionField, DESCRIPTION_MAX } from "@/components/catalog/description-field";
@@ -181,7 +182,7 @@ export function AddOnForm({ initialValues, availableMenus, onSubmit, onSuccess, 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="addon-price">Price</Label>
             <IconInput
-              icon={IndianRupee}
+              icon={MoneyIcon}
               id="addon-price"
               type="number"
               step="0.01"

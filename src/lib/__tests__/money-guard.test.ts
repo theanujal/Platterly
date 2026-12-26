@@ -24,7 +24,8 @@ const ALLOWED = new Set([
   "src/modules/invoices/invoice-format.ts",
 ]);
 
-const FORBIDDEN = /₹|Rs\. |currency: ?"INR"|toLocaleString\("en-IN"/;
+// The rupee icon too (#201): a price field takes MoneyIcon.
+const FORBIDDEN = /₹|Rs\. |currency: ?"INR"|toLocaleString\("en-IN"|[{<]IndianRupee/;
 
 // Comments may mention rupees, and a [₹$£…] class is a parser reading any currency.
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, "").replace(/\[\^?₹\$£[^\]]*\]/g, "");

@@ -71,6 +71,12 @@ describe("prep sheet text (L2 area 3, Task 3)", () => {
     expect(t).toContain("Gold");
   });
 
+  it("on a phone the dish name has its own line above the two quantities (#163)", () => {
+    const html = render(h(PrepMeals, { meals: [meal("a", "LUNCH", 1)], guests: 100, extraPercent: 10, isMultiOrder: false }));
+    expect(html.match(/col-span-2 sm:col-span-1/g)).toHaveLength(2); // the category header and the dish
+    expect(html).not.toMatch(/class="truncate">Dish 1/);
+  });
+
   it("PrepSheetActions keeps Print and Download PDF", () => {
     const t = text(render(h(PrepSheetActions, { pdfUrl: "/kitchen-dashboard/x/pdf" })));
     expect(t).toContain("Print");

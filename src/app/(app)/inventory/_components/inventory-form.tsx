@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSensitive } from "@/components/sensitive-access";
-import { Boxes, IndianRupee, BellRing, CalendarDays, MapPin } from "lucide-react";
+import { Boxes, BellRing, CalendarDays, MapPin } from "lucide-react";
 import { DrawerForm, useIsDirty } from "@/components/catalog/form-drawer";
 import { IconInput } from "@/components/ui/icon-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MoneyIcon } from "@/components/ui/money-icon";
 import { Switch } from "@/components/ui/switch";
 import { defaultTracksExpiry } from "@/modules/purchasing/receipt-rules";
 import { Textarea } from "@/components/ui/textarea";
@@ -295,7 +296,7 @@ export function InventoryForm({ initialValues, creating, unitLocked, suppliers, 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="inv-cost">{t("cost")}</Label>
             <IconInput
-              icon={IndianRupee}
+              icon={MoneyIcon}
               id="inv-cost"
               type="number"
               step="0.01"

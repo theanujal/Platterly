@@ -42,7 +42,9 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
   const showArrows = meals.length >= 3;
   // At 0% extra the cook quantity is the guest quantity: show only that (#132).
   const showCook = extraPercent > 0;
-  const columns = showCook ? "grid-cols-[1fr_5rem_7rem] sm:grid-cols-[1fr_8rem_10rem]" : "grid-cols-[1fr_5rem] sm:grid-cols-[1fr_8rem]";
+  const columns = showCook ? "grid-cols-2 sm:grid-cols-[1fr_8rem_10rem]" : "grid-cols-[1fr_5rem] sm:grid-cols-[1fr_8rem]";
+  // On a phone two number columns leave no room for the name, so it takes its own line above them (#163).
+  const nameCell = showCook && "col-span-2 sm:col-span-1";
 
   return (
     <div className="flex flex-col gap-4">
@@ -108,7 +110,7 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
         {selected.categories.map((category, index) => (
           <div key={category.name} className="overflow-hidden rounded-lg border border-border">
             <div className={cn("grid items-center gap-2 px-4 py-2.5 text-sm", columns, CATEGORY_TINTS[index % CATEGORY_TINTS.length])}>
-              <span className="font-semibold">
+              <span className={cn("font-semibold", nameCell)}>
                 {category.name} <span className="font-normal text-muted-foreground">({itemsLabel(category.items.length)})</span>
               </span>
               <span className="text-right text-xs text-muted-foreground">{t("prep.guestQty")}</span>
@@ -117,7 +119,7 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
             <ul className="divide-y divide-border">
               {category.items.map((item, i) => (
                 <li key={`${item.name}-${i}`} className={cn("grid items-center gap-2 px-4 py-2 text-sm", columns)}>
-                  <span className="flex min-w-0 items-center gap-3">
+                  <span className={cn("flex min-w-0 items-center gap-3", nameCell)}>
                     {item.image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- catalog uploads are plain /uploads files, same as the rest of the app
                       <img src={item.image} alt="" loading="lazy" className="size-9 shrink-0 rounded-md object-cover" />
@@ -132,7 +134,7 @@ export function PrepMeals({ meals, guests, extraPercent, isMultiOrder }: { meals
                         <DishMarks marks={item.marks} />
                       </span>
                     ) : (
-                      <span className="truncate">{item.name}</span>
+                      <span className="min-w-0 break-words sm:truncate">{item.name}</span>
                     )}
                   </span>
                   <span className="text-right">{item.guestQuantity}</span>

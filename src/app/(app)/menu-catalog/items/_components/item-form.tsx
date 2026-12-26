@@ -2,10 +2,11 @@
 
 import { useMenuPricesVisible } from "../../_components/menu-prices-context";
 import { useState } from "react";
-import { UtensilsCrossed, IndianRupee } from "lucide-react";
+import { UtensilsCrossed } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
+import { MoneyIcon } from "@/components/ui/money-icon";
 import { DescriptionField, DESCRIPTION_MAX } from "@/components/catalog/description-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DrawerForm, useIsDirty } from "@/components/catalog/form-drawer";
@@ -273,7 +274,7 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="item-price">Item Price Per Plate</Label>
             <IconInput
-              icon={IndianRupee}
+              icon={MoneyIcon}
               id="item-price"
               type="number"
               step="0.01"

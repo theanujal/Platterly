@@ -34,7 +34,7 @@ export function BlogList({ posts }: { posts: PostDoc[] }) {
               </div>
               <div className="flex flex-1 flex-col p-7 sm:p-9">
                 <p className="text-sm text-slate-gray">
-                  {post.tags.join(" · ")} · {post.readingMinutes} min read
+                  {[...post.tags, `${post.readingMinutes} min read`].join(" · ")}
                 </p>
                 <h2 className="h-sub mt-3 !text-[1.625rem]">{post.title}</h2>
                 <p className="mt-3 flex-1 leading-relaxed text-slate-gray">{post.excerpt}</p>
