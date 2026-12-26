@@ -78,7 +78,8 @@ test("the tab: opens by address, runs the whole approval from the order, keeps t
 
   // ---- recall, then edit and resend, then the customer approves the latest version ----
   await tabPanel(page).getByRole("button", { name: "Recall to Edit" }).click();
-  await expect(tabPanel(page).getByRole("button", { name: /^Send/ })).toBeVisible(); // recalled: back with the team, no banner on a Draft
+  // The full name: "Send on WhatsApp" is there before the recall too, so /^Send/ would not wait for it.
+  await expect(tabPanel(page).getByRole("button", { name: "Send Updated Menu for Approval" })).toBeVisible(); // recalled: back with the team, no banner on a Draft
   await expect(tabPanel(page).getByText("Check the dishes and the guest count")).toHaveCount(0);
   await tabPanel(page).getByRole("button", { name: "Send Updated Menu for Approval" }).click();
   await expect(tabPanel(page).getByText(/Version 3 is with the customer/)).toBeVisible();
@@ -114,7 +115,8 @@ test("the tab: opens by address, runs the whole approval from the order, keeps t
   // ...and is open again once the menu is recalled
   await page.getByRole("tab", { name: "Menu Approval" }).click();
   await tabPanel(page).getByRole("button", { name: "Recall to Edit" }).click();
-  await expect(tabPanel(page).getByRole("button", { name: /^Send/ })).toBeVisible(); // recalled: back with the team, no banner on a Draft
+  // The full name: "Send on WhatsApp" is there before the recall too, so /^Send/ would not wait for it.
+  await expect(tabPanel(page).getByRole("button", { name: "Send Updated Menu for Approval" })).toBeVisible(); // recalled: back with the team, no banner on a Draft
   await expect(tabPanel(page).getByText("Check the dishes and the guest count")).toHaveCount(0);
   await openOrderTab(page, sent.orderId, "");
   await page.getByRole("tab", { name: "Pricing & Payment" }).click();

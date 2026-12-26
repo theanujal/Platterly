@@ -1,6 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { cleanupOnboardingTestUser } from "./db";
 import { signUpCaterer } from "./auth-helpers";
+import { isoDay } from "./date-helpers";
+
+/** Always ahead of today: the picker greys out past days, so a fixed date stops working once it passes. */
+const EVENT_DAY = isoDay(14);
 
 /**
  * Chunk 10 Group 10.1 — Quotation, rebuilt to full item-picker parity with
@@ -123,7 +127,7 @@ test("create a Quotation with Meal Planning, send, have a customer accept it, th
   await page.getByRole("option", { name: eventTypeName }).click();
   await page.getByRole("button", { name: "Create Quotation" }).click();
   await expect(page.locator("p[role=alert]")).toContainText("Event Date is required.");
-  await pickEventDate(page, "2026-12-15", "2026-12-15");
+  await pickEventDate(page, EVENT_DAY, EVENT_DAY);
   await page.getByRole("button", { name: "Create Quotation" }).click();
   await expect(page.locator("p[role=alert]")).toContainText("Venue Location is required.");
   await page.getByLabel("Venue Location").fill("Grand Ballroom");
@@ -141,7 +145,7 @@ test("create a Quotation with Meal Planning, send, have a customer accept it, th
   // Build Menu — same per-meal drawer flow as Create Order.
   // Meal-type checkboxes became tappable tabs (2026-09-29): clicking Lunch both selects and expands it.
   await page.getByRole("button", { name: "Lunch" }).click();
-  const lunchSlot = page.getByTestId("quote-meal-slot-2026-12-15-LUNCH");
+  const lunchSlot = page.getByTestId(`quote-meal-slot-${EVENT_DAY}-LUNCH`);
   await expect(lunchSlot, "Lunch meal card should appear once selected").toBeVisible();
 
   await lunchSlot.getByLabel("Menu").click();
@@ -159,8 +163,8 @@ test("create a Quotation with Meal Planning, send, have a customer accept it, th
   await page.getByRole("spinbutton", { name: "Extra / Service Cost" }).fill("7");
 
   // subtotal = 6000 (300/plate Menu x 20 adults; the Biryani is included); total = 6000 - 20 + 10 + 7 = 5997
-  await expect(page.getByText("₹6000.00").first()).toBeVisible();
-  await expect(page.getByText("₹5997.00").first()).toBeVisible();
+  await expect(page.getByText("₹6,000.00").first()).toBeVisible();
+  await expect(page.getByText("₹5,997.00").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Create Quotation" }).click();
   await expect(page).toHaveURL(/\/quotations$/);
@@ -257,11 +261,11 @@ test("create a Quotation with Meal Planning, send, have a customer accept it, th
 
   // The converted Order has a real MealPlanEntry for Lunch, not a flattened whole-order item.
   await page.getByRole("tab", { name: "Menu Approval" }).click();
-  await expect(page.locator("#order-panel-approval").getByTestId("meal-slot-2026-12-15-LUNCH").getByTestId("meal-item-counts").getByText("1 Dish", { exact: true })).toBeVisible();
+  await expect(page.locator("#order-panel-approval").getByTestId(`meal-slot-${EVENT_DAY}-LUNCH`).getByTestId("meal-item-counts").getByText("1 Dish", { exact: true })).toBeVisible();
   // subtotal = 6000 (the meal on its Menu); transportation 10 + extra / service 7 carried across; total = 6000-20+17 = 5997
   // The total now sits in the Pricing & Payment tab, not the sidebar (AJ, 2026-10-04).
   await page.getByRole("tab", { name: "Pricing & Payment" }).click();
-  await expect(page.getByText("₹5997.00").first()).toBeVisible();
+  await expect(page.getByText("₹5,997.00").first()).toBeVisible();
 
   // Once converted, the order is the record: the customer's profile lists it under Orders and no longer under Quotations (AJ, 2026-10-17).
   await page.goto("/customers");
@@ -279,7 +283,7 @@ test("the menu preference stays chosen when clicked again, and a Multi Order wit
   await page.goto("/quotations/new");
   await page.waitForLoadState("networkidle");
 
-  await pickEventDate(page, "2026-12-15", "2026-12-15");
+  await pickEventDate(page, EVENT_DAY, EVENT_DAY);
   await page.getByRole("button", { name: /^Multi Order|^Multi/ }).click();
   await page.getByRole("tab", { name: "Build Menu" }).click();
 
@@ -312,7 +316,7 @@ test("the menu preference stays chosen when clicked again, and a Multi Order wit
   // A fresh form: this time accept, and it becomes a Single Order.
   await page.goto("/quotations/new");
   await page.waitForLoadState("networkidle");
-  await pickEventDate(page, "2026-12-15", "2026-12-15");
+  await pickEventDate(page, EVENT_DAY, EVENT_DAY);
   await page.getByRole("button", { name: /^Multi/ }).click();
   await page.getByRole("tab", { name: "Build Menu" }).click();
   await page.getByRole("button", { name: /^Vegetarian/ }).click();
@@ -334,7 +338,7 @@ test("two meal types make it a Multi Order, and removing one says it is a Single
   await expect(page.getByRole("button", { name: /^Single Order/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /^Multi Order/ })).toHaveAttribute("aria-pressed", "false");
 
-  await pickEventDate(page, "2026-12-15", "2026-12-15");
+  await pickEventDate(page, EVENT_DAY, EVENT_DAY);
   await page.getByRole("tab", { name: "Build Menu" }).click();
   await page.getByRole("button", { name: /^Vegetarian/ }).click();
   await page.getByRole("button", { name: "Lunch", exact: true }).click();

@@ -35,11 +35,12 @@ test("locations stay hidden until the plan allows them and the kitchen switches 
   await toggle.click();
   await expect(page.getByText("Main", { exact: true })).toBeVisible();
   await expect(page.getByText("Default", { exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Location" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Location" })).toHaveCount(0); // one location: nothing to switch between (#207)
 
   await page.getByLabel("New location name").fill("North Branch");
   await page.getByRole("button", { name: "Add Location" }).click();
   await expect(page.getByText("North Branch", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Location" })).toBeVisible();
   await page.getByLabel("New location name").fill("north branch");
   await page.getByRole("button", { name: "Add Location" }).click();
   await expect(page.locator("p[role=alert]")).toContainText("already have a location");

@@ -505,7 +505,8 @@ describe("events to ops", () => {
     }
     expect(types()).toEqual(["business.signed_up"]);
     const signedUp = await prisma.opsOutbox.findUniqueOrThrow({ where: { dedupeKey: `signed_up:${org.businessId}` } });
-    await runDueOutbox(new Date(signedUp.nextAttemptAt!.getTime() + 1000));
+    // A large batch: other tests leave pending events in the same database, and the default takes only the 50 oldest.
+    await runDueOutbox(new Date(signedUp.nextAttemptAt!.getTime() + 1000), 1000);
     expect(types()).toEqual(["business.signed_up", "business.signed_up", "message.requested"]);
     expect(await prisma.opsOutbox.count({ where: { businessId: org.businessId, status: "SENT" } })).toBe(2);
   });

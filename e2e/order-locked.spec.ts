@@ -5,12 +5,12 @@ import { openOrderStatusHistory } from "./approval-helpers";
 
 /**
  * A sent order is final, a completed order is closed (AJ, 2026-10-14). Sent to Kitchen: the order's own fields are read-only,
- * payments and the status card still work. Completed: nothing changes, not even the status; payments still work.
+ * payments and the status card still work. Completed: nothing changes, not even the status; payments and expenses (#140) still work.
  */
 const emails: string[] = [];
 test.afterEach(async () => { const e = emails.pop(); if (e) await cleanupOnboardingTestUser(e); });
 
-test("Sent to Kitchen: fields read-only; Completed: closed completely; payments stay open; no Payment Details card on an existing order", async ({ page }) => {
+test("Sent to Kitchen: fields read-only; Completed: closed, but payments and expenses stay open; no Payment Details card on an existing order", async ({ page }) => {
   test.setTimeout(120_000);
   const email = `e2e-orderlock-${Date.now()}@example.test`;
   emails.push(email);
@@ -55,7 +55,7 @@ test("Sent to Kitchen: fields read-only; Completed: closed completely; payments 
   await page.getByRole("tab", { name: "Expenses" }).click(); // the kitchen's own work (expenses, staffing, inventory) stays open until the order is completed
   await expect(page.getByRole("button", { name: /Add Expense/ })).toBeEnabled();
 
-  // Completed: closed completely. No status change, the tabs are read-only, payments still open.
+  // Completed: closed. No status change, the tabs are read-only, only payments and expenses are still open.
   await setOrderStatus(orderId, "COMPLETED");
   await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-locked-banner")).toContainText("Completed");
@@ -64,7 +64,9 @@ test("Sent to Kitchen: fields read-only; Completed: closed completely; payments 
   await expect(page.getByRole("button", { name: "Edit event information" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Change status" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Expenses" }).click();
-  await expect(page.getByTestId("order-locked-fields").getByRole("button", { name: /Add Expense/ })).toBeDisabled();
+  // Late bills come in after the event, so expenses stay open on a completed order (#140).
+  await expect(page.getByText("Event completed. Expenses can still be added.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Add Expense/ })).toBeEnabled();
   await page.getByRole("tab", { name: "Pricing & Payment" }).click();
   await expect(page.getByRole("button", { name: "Record Payment" })).toBeVisible();
 });

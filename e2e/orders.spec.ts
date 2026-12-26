@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { cleanupOnboardingTestUser } from "./db";
 import { signUpCaterer } from "./auth-helpers";
+import { isoDay } from "./date-helpers";
 
 /**
  * Chunk 10 — Sales Pipeline: Order. Create Order redesign (2026-09-20)
@@ -104,7 +105,7 @@ test("create an order with guests/venue/payment (no menu planner), then see its 
   await page.getByRole("tab", { name: "Order Details" }).click();
   await page.getByLabel("Event Type").click();
   await page.getByRole("option", { name: eventTypeName }).click();
-  await pickEventDate(page, "2026-12-01", "2026-12-01");
+  await pickEventDate(page, isoDay(14), isoDay(14)); // ahead of today: the picker greys out past days
 
   // The venue location and the guests can't be skipped (AJ, 2026-10-18): each is asked for in turn.
   await page.getByTestId("order-save-top").click();
@@ -323,7 +324,10 @@ test("Multi Order: created from its dates, a configured Order Number, and the ty
   await page.goto("/orders/new");
   await pickCustomer(page, customerName);
   await page.getByRole("tab", { name: "Order Details" }).click();
-  await pickEventDate(page, "2026-12-05", "2026-12-06");
+  // The 5th and 6th of next month: always ahead of today, and both in one month, so the card's range reads "5–6 Jan 2027".
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth() + 1, 5);
+  await pickEventDate(page, toLocalIso(start), toLocalIso(new Date(today.getFullYear(), today.getMonth() + 1, 6)));
   // Multi-event (the helper turned it on and acknowledged the popup) made it a Multi Order.
   await expect(page.getByRole("button", { name: /^Multi Order/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Event Type").click();
@@ -344,10 +348,10 @@ test("Multi Order: created from its dates, a configured Order Number, and the ty
   await expect(orderCard.getByText("Multi Order", { exact: true })).toBeVisible();
   // Card structure per AJ's reference: captioned stat cells, amount + payment status with the paid/pending split.
   await expect(orderCard.getByText("Event Date", { exact: true })).toBeVisible();
-  await expect(orderCard.getByText("Starts in", { exact: true })).toBeVisible(); // Dec 2026 event is in the future
+  await expect(orderCard.getByText("Starts in", { exact: true })).toBeVisible(); // the event is in the future
   await expect(orderCard.getByText("Order Amount", { exact: true })).toBeVisible();
-  await expect(orderCard.getByText("5–6 Dec 2026", { exact: true })).toBeVisible();
-  await expect(orderCard.getByText(/^\d+ days$/), "a Dec 2026 event is in the future").toBeVisible();
+  await expect(orderCard.getByText(`5–6 ${start.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}`, { exact: true })).toBeVisible();
+  await expect(orderCard.getByText(/^\d+ days$/), "the event is in the future").toBeVisible();
   await expect(orderCard.getByText(eventTypeName)).toBeVisible();
   await expect(orderCard.getByText("Unpaid")).toBeVisible();
 
@@ -572,7 +576,7 @@ test("the food item drawer (on a quotation's Build Menu): category limits are co
   await expect(slot.getByTestId("meal-item-counts").getByText("1 Extra", { exact: true })).toBeVisible();
   await expect(slot.getByTestId("meal-item-counts").getByText("1 Add-on", { exact: true })).toBeVisible();
   // 300 x 10 adults (the Menu) + the two included dishes (0) + 150 x 10 (extra) + 20 x 10 (add-on) = 4,700.
-  await expect(page.getByRole("complementary").getByText("₹4700.00").first()).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("₹4,700.00").first()).toBeVisible();
 
   // Cancel throws away a draft.
   await slot.getByRole("button", { name: "Edit Items" }).click();

@@ -56,6 +56,10 @@ test("Kitchen Team moves the cooking stage and gets the kitchen sheet PDF, but n
   const { orderId } = await seedApprovedOrderForShare(email, { stage: "CONFIRMATION" });
   await seedMealPlan(orderId);
   const selectionId = await lockSeededSelection(orderId);
+  // A formatted amount, or a price field with a figure in the page data (its quotes are escaped there).
+  const PRICE = /₹\s?\d|(?:total|subtotal|balance|pricePerPlate|unitPrice)\\*":\\*"?\d/;
+  const orderHtml = async () => (await page.request.get(`/orders/${orderId}`)).text();
+  expect(await orderHtml(), "the Admin gets the prices, so their absence below means something").toMatch(PRICE);
   await setMemberRole(email, "kitchen");
 
   // Cooking stage: the Kitchen Team moves it with no Orders access, and it persists.
@@ -75,9 +79,11 @@ test("Kitchen Team moves the cooking stage and gets the kitchen sheet PDF, but n
     expect((await page.request.get(path)).status(), path).toBe(403);
   }
 
-  // The order opens read-only with no price text in the page source.
-  const html = await (await page.request.get(`/orders/${orderId}`)).text();
-  expect(html).not.toMatch(/Grand Total|Order Amount|Advance Paid/);
+  // The order opens read-only with no price on screen, and no amount in the page source (which always carries the translated labels themselves).
+  expect(await orderHtml()).not.toMatch(PRICE);
+  await page.goto(`/orders/${orderId}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/Grand Total|Order Amount|Advance Paid|₹\s?\d/, { useInnerText: true });
 });
 
 /**
