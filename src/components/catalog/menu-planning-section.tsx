@@ -308,7 +308,7 @@ export function MenuPlanningSection({
                 {t("meal.menu")}
               </Label>
               {readOnly ? (
-                <div className="flex h-10 items-center rounded-lg border border-input bg-muted px-3 text-sm">{assignedMenu?.name ?? t("meal.noMenu")}</div>
+                <div className="flex min-h-10 items-center rounded-lg border border-input bg-muted px-3 py-2 text-sm">{assignedMenu?.name ?? t("meal.noMenu")}</div>
               ) : (
                 <Select
                   items={Object.fromEntries(menus.map((m) => [m.id, m.name]))}
@@ -504,7 +504,8 @@ export function MenuPlanningSection({
   );
 
   const datesAndMeals = (
-    <>
+    // The dates sit beside the meals only when this block itself is wide enough: the sidebar and the side column can leave little room on a wide screen.
+    <div className="@container">
       {days.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("dates.setEventDate")}</p>
       ) : days.length === 1 && !sectioned ? (
@@ -513,9 +514,9 @@ export function MenuPlanningSection({
           {dayMeals(days[0]).length > 0 && <div className="flex flex-col gap-3">{dayMeals(days[0]).map((m) => mealCard(days[0], m.value))}</div>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-[16rem_minmax(0,1fr)]">
-          <nav className={cn("flex flex-row gap-1.5 overflow-x-auto md:flex-col md:overflow-x-visible", !sectioned && "rounded-xl border border-border p-2")} aria-label={t("dates.eventDates")}>
-            {!sectioned && <span className="hidden px-2 pt-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:block">{t("dates.eventDates")}</span>}
+        <div className="grid grid-cols-1 gap-4 @lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <nav className={cn("flex flex-row gap-1.5 overflow-x-auto @lg:flex-col @lg:overflow-x-visible", !sectioned && "rounded-xl border border-border p-2")} aria-label={t("dates.eventDates")}>
+            {!sectioned && <span className="hidden px-2 pt-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase @lg:block">{t("dates.eventDates")}</span>}
             {days.map((date) => {
               const meals = dayMeals(date);
               const isFocused = date === activeDate;
@@ -525,7 +526,7 @@ export function MenuPlanningSection({
                   type="button"
                   onClick={() => setFocusedDate(date)}
                   className={cn(
-                    "flex min-w-44 shrink-0 flex-col gap-0.5 rounded-lg border-l-2 px-3 py-2 text-left transition-colors md:min-w-0 md:shrink",
+                    "flex min-w-44 shrink-0 flex-col gap-0.5 rounded-lg border-l-2 px-3 py-2 text-left transition-colors @lg:min-w-0 @lg:shrink",
                     isFocused ? "border-primary bg-accent/50" : "border-transparent hover:bg-muted/50",
                   )}
                 >
@@ -594,7 +595,7 @@ export function MenuPlanningSection({
           )}
         </div>
       )}
-    </>
+    </div>
   );
 
   return (
