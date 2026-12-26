@@ -115,7 +115,7 @@ function Order({ po }: { po: PurchaseOrder }) {
           <View key={l.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#f1f5f9", gap: 2 }}>
             <Text style={styles.strong}>{l.name}</Text>
             <Text style={styles.detail}>{[t("ordered", { quantity: l.quantity, unit: l.unit }), t("received", { quantity: l.receivedQuantity, unit: l.unit })].join(" · ")}</Text>
-            {l.unitCost !== undefined ? <Text style={styles.detail}>{t("lineCost", { cost: money(l.unitCost), amount: money(l.unitCost * l.quantity), symbol: format.symbol })}</Text> : null}
+            {l.unitCost !== undefined ? <Text style={styles.detail}>{`${money(l.unitCost)} / ${l.unit} · ${money(l.unitCost * l.quantity)}`}</Text> : null}
           </View>
         ))}
         {po.total !== undefined ? <Text style={styles.title}>{t("total", { amount: money(po.total) })}</Text> : <Text style={styles.label}>{po.can.costs ? t("notPriced") : t("noCosts")}</Text>}
