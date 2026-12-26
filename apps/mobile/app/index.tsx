@@ -8,8 +8,8 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 /** Email, then the 6-digit code Caterly sends by email (and WhatsApp). */
-function SignIn({ notice }: { notice?: string }) {
-  const { requestCode, verifyCode } = useAuth();
+function SignIn({ notice, offline }: { notice?: string; offline: boolean }) {
+  const { requestCode, verifyCode, reload } = useAuth();
   const t = useTranslations("mobile.signIn");
   const common = useTranslations("mobile.common");
   const [email, setEmail] = useState("");
@@ -39,8 +39,15 @@ function SignIn({ notice }: { notice?: string }) {
       await verifyCode(email.trim(), code);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : common("cantReach"));
-      setBusy(false);
     }
+    setBusy(false); // also after an accepted code: this screen stays when the network fails right after it
+  }
+
+  /** The phone may still hold a good session (or have just got one, its code now used up): ask Caterly again instead of asking for a new code. */
+  async function retry() {
+    setBusy(true);
+    await reload();
+    setBusy(false);
   }
 
   return (
@@ -49,6 +56,7 @@ function SignIn({ notice }: { notice?: string }) {
       <View style={styles.card}>
         <Text style={styles.title}>{t("title")}</Text>
         {notice ? <Text style={styles.warn}>{notice}</Text> : null}
+        {offline ? <Button label={common("retry")} onPress={retry} disabled={busy} secondary /> : null}
         {step === "email" ? (
           <>
             <Text style={styles.detail}>{t("emailIntro")}</Text>
@@ -96,7 +104,10 @@ export default function Start() {
 
   if (state.status === "signedIn") return <Redirect href="/dashboard" />;
 
-  if (state.status === "signedOut") return <SignIn notice={state.reason === "signedOut" ? signIn("signedOut") : state.reason === "offline" ? common("cantReach") : undefined} />;
+  if (state.status === "signedOut") {
+    const offline = state.reason === "offline";
+    return <SignIn offline={offline} notice={state.reason === "signedOut" ? signIn("signedOut") : offline ? common("cantReach") : undefined} />;
+  }
 
   // Owners see why; everyone else is told who can fix it (plan, Phase 1 step 3). A locked business's wording comes from Caterly, by role. Plain text, no
   // link to any payment page (plan decision 7).
