@@ -27,6 +27,8 @@ export default function PurchaseOrderFormScreen() {
     enabled: state.status === "signedIn",
     // A form keeps what the person typed: never refetch underneath it.
     staleTime: Infinity,
+    // But ask again each time it opens: a kept copy has the last location's items, or a draft's quantities from before the last save.
+    gcTime: 0,
   });
   if (state.status === "loading") return <Loading />;
   if (state.status !== "signedIn") return <Redirect href="/" />;

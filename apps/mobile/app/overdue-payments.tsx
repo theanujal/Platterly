@@ -11,7 +11,8 @@ import type { OverdueList, OverdueRow } from "@/lib/types";
 export default function OverduePaymentsScreen() {
   const { state, api } = useAuth();
   const t = useTranslations("mobile.payments");
-  const query = useQuery({ queryKey: ["overdue-payments"], queryFn: () => api.get<OverdueList>("/overdue-payments"), enabled: state.status === "signedIn" });
+  const location = state.status === "signedIn" ? state.me.location.locationId : null;
+  const query = useQuery({ queryKey: ["overdue-payments", location], queryFn: () => api.get<OverdueList>("/overdue-payments"), enabled: state.status === "signedIn" });
   if (state.status === "loading") return <Loading />;
   if (state.status !== "signedIn") return <Redirect href="/" />;
   return (
