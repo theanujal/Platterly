@@ -123,7 +123,9 @@ describe.skipIf(!testUrl)("F4.2.3 back-channel logout", () => {
     const to = await person();
     const a = await productSession(to);
     const b = await productSession(to);
-    expect(await endAllSessions(h.pool, a.sub, await ender())).toBe(2);
+    // Three end: verifying the email signed the person in too (#194). That session never reached a product, so only two are told.
+    expect((await h.pool.query('select id from session where "userId" = $1 and id <> all($2)', [a.sub, [a.sid, b.sid]])).rowCount).toBe(1);
+    expect(await endAllSessions(h.pool, a.sub, await ender())).toBe(3);
     await settle();
     const sids = (await Promise.all(received.map((r) => validate(r.body)))).map((r) => (r.ok ? r.sid : "invalid"));
     expect(sids.sort()).toEqual([a.sid, b.sid].sort());

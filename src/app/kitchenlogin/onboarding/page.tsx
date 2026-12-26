@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { headers as nextHeaders } from "next/headers";
 import { auth } from "@/lib/auth/auth";
 import { requireActiveOrganization } from "@/lib/auth/require-session";
+import { CountryProvider } from "@/lib/country/use-country";
 import { prisma } from "@/lib/db";
 import { OnboardingWizard } from "./_components/onboarding-wizard";
 
@@ -43,11 +44,13 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <OnboardingWizard
-      accountHolderFirstName={session.user.firstName ?? ""}
-      accountHolderLastName={session.user.lastName ?? ""}
-      showGst={organization.countryCode === "IN"}
-      signUpPhone={(session.user as { phone?: string | null }).phone ?? ""}
-    />
+    <CountryProvider value={organization.countryCode}>
+      <OnboardingWizard
+        accountHolderFirstName={session.user.firstName ?? ""}
+        accountHolderLastName={session.user.lastName ?? ""}
+        showGst={organization.countryCode === "IN"}
+        signUpPhone={(session.user as { phone?: string | null }).phone ?? ""}
+      />
+    </CountryProvider>
   );
 }

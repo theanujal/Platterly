@@ -31,7 +31,7 @@ export default async function BillingPage() {
         <div className="text-sm text-muted-foreground">
           <p className="mb-2 font-semibold text-foreground">Online payment</p>
           <p>{razorpay ? "Platterly's Razorpay account is connected. Businesses can pay from their own billing screens." : "Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET in the ops environment to switch on online payment. Until then checkout answers \"not switched on yet\"."}</p>
-          <p className="mt-3">Razorpay webhook URL: <span className="break-all font-mono text-xs text-foreground">/api/webhooks/razorpay</span> on the ops host, event <span className="font-mono text-xs">payment.captured</span> and <span className="font-mono text-xs">payment.failed</span>.</p>
+          <p className="mt-3">Razorpay webhook URL: <span className="break-all font-mono text-xs text-foreground">/api/webhooks/razorpay</span> on the ops host. Switch on all 10 events: <span className="font-mono text-xs">payment.captured, payment.failed, invoice.paid, subscription.activated, subscription.charged, subscription.pending, subscription.halted, subscription.cancelled, subscription.paused, subscription.resumed</span>.</p>
           <p className="mt-3">Invoices issued so far: <span className="font-semibold text-foreground">{numbering.reduce((sum, n) => sum + n.issued, 0)}</span> across {numbering.length} product{numbering.length === 1 ? "" : "s"}.</p>
         </div>
       </div>

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { countryOf } from "@platterly/contract/country";
 import { requireActiveOrganization, requirePermission, hasPermission, canSee } from "@/lib/auth/require-session";
+import { prisma } from "@/lib/db";
 import { getSupplierProfile } from "@/modules/suppliers/supplier";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,13 +42,14 @@ export default async function SupplierProfilePage({ params }: { params: Promise<
   ]);
 
   const { money } = formatFor(await getKitchenMoney(organizationId));
+  const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { countryCode: true } });
 
   const details = [
     ["Contact person", supplier.contactPerson],
     ["Phone", supplier.phone],
     ["Email", supplier.email],
     ["Address", supplier.address],
-    ["GSTIN", supplier.gstin],
+    [countryOf(organization?.countryCode).tax.idLabel, supplier.gstin],
   ] as const;
 
   return (

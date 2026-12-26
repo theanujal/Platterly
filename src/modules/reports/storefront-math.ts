@@ -1,4 +1,6 @@
 import { VISIT_SOURCE_LABEL, type VisitDeviceValue, type VisitSourceValue } from "@/modules/storefront-visits/visit-math";
+import { dayKeyInZone } from "@/lib/time/date-range";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import { monthKey, monthLabel } from "./report-math";
 
 /**
@@ -76,7 +78,7 @@ export const DEVICE_LABEL: Record<VisitDeviceValue, string> ={ MOBILE: "Phone", 
 const DEVICE_BY_LABEL = Object.fromEntries(Object.entries(DEVICE_LABEL).map(([code, label]) => [label, code])) as Record<string, VisitDeviceValue>;
 const UNKNOWN_WEBSITE = "Unknown website";
 
-export function computeStorefront(visits: VisitRow[], drafts: DraftRow[], rangeDays: number | null): StorefrontReport {
+export function computeStorefront(visits: VisitRow[], drafts: DraftRow[], rangeDays: number | null, timeZone: string = DEFAULT_TIME_ZONE): StorefrontReport {
   const visitors = new Set(visits.map((v) => v.visitorKey));
   const sourceOf = new Map(visits.map((v) => [v.id, v.source]));
 
@@ -91,8 +93,7 @@ export function computeStorefront(visits: VisitRow[], drafts: DraftRow[], rangeD
   const daily = rangeDays !== null && rangeDays <= 62;
   const seriesMap = new Map<string, number>();
   for (const v of visits) {
-    const ist = new Date(v.visitedAt.getTime() + 5.5 * 60 * 60 * 1000);
-    const key = daily ? ist.toISOString().slice(0, 10) : monthKey(v.visitedAt, "ist");
+    const key = daily ? dayKeyInZone(v.visitedAt, timeZone) : monthKey(v.visitedAt, timeZone);
     seriesMap.set(key, (seriesMap.get(key) ?? 0) + 1);
   }
 

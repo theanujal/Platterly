@@ -1,4 +1,5 @@
 import { EXPENSE_CATEGORY_LABEL, type ExpenseCategoryValue } from "@/modules/expenses/profitability";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import { monthKey, monthLabel } from "./report-math";
 import { round2 } from "@/modules/payments/payment-math";
 
@@ -30,6 +31,7 @@ export interface FinanceReport {
 export function computeFinance(
   orders: { total: number; createdAt: Date; status: string }[],
   expenses: { amount: number; spentAt: Date; category: ExpenseCategoryValue }[],
+  timeZone: string = DEFAULT_TIME_ZONE,
 ): FinanceReport {
   const months = new Map<string, { revenue: number; expenses: number }>();
   const cats = new Map<ExpenseCategoryValue, number>();
@@ -38,14 +40,14 @@ export function computeFinance(
   for (const order of orders) {
     if (order.status === "CANCELLED") continue;
     revenue += order.total;
-    const key = monthKey(order.createdAt, "ist");
+    const key = monthKey(order.createdAt, timeZone);
     const m = months.get(key) ?? { revenue: 0, expenses: 0 };
     m.revenue += order.total;
     months.set(key, m);
   }
   for (const expense of expenses) {
     spent += expense.amount;
-    const key = monthKey(expense.spentAt, "utc");
+    const key = monthKey(expense.spentAt, "UTC");
     const m = months.get(key) ?? { revenue: 0, expenses: 0 };
     m.expenses += expense.amount;
     months.set(key, m);

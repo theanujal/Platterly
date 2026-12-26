@@ -19,6 +19,7 @@ import { getCustomerPaymentView, orderBalance } from "@/modules/payments/payment
 import { advanceAmount } from "@/modules/payments/payment-math";
 import { getPaymentSettingsView } from "@/modules/payments/payment-settings";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { CountryProvider } from "@/lib/country/use-country";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { instant } from "@/lib/time/timezone";
 
@@ -80,7 +81,9 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   if (link.stage === "REVIEW") {
     return (
       <PublicShell brand={brand} width="max-w-7xl">
-        <ReviewFlow token={token} view={view} versionNumber={link.versionNumber} venue={link.venue} venuePerEvent={link.venuePerEvent} eventVenues={link.eventVenues} payment={venuePayment} orderNumber={orderNumber} />
+        <CountryProvider value={kitchen?.countryCode}>
+          <ReviewFlow token={token} view={view} versionNumber={link.versionNumber} venue={link.venue} venuePerEvent={link.venuePerEvent} eventVenues={link.eventVenues} payment={venuePayment} orderNumber={orderNumber} />
+        </CountryProvider>
       </PublicShell>
     );
   }
@@ -89,7 +92,9 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
     return (
       <PublicShell brand={brand} title="Venue & Delivery Details" subtitle="Your menu has been approved! Now tell us where and how we should deliver and set up." orderNumber={orderNumber} width="max-w-7xl">
         <ProgressSteps steps={STEPS} current={1} />
-        <VenueScreen token={token} view={view} initial={link.venue} initialPerEvent={link.venuePerEvent} initialEventVenues={link.eventVenues} payment={venuePayment} orderNumber={orderNumber} />
+        <CountryProvider value={kitchen?.countryCode}>
+          <VenueScreen token={token} view={view} initial={link.venue} initialPerEvent={link.venuePerEvent} initialEventVenues={link.eventVenues} payment={venuePayment} orderNumber={orderNumber} />
+        </CountryProvider>
       </PublicShell>
     );
   }

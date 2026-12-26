@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   // Without the supplier-costs right the PDF is the unpriced order: quantities only (AJ, 2026-10-17).
   const showCosts = await canSee("supplierCosts", organizationId);
   const [organization, supplier] = await Promise.all([
-    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } }),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, countryCode: true } }),
     prisma.supplier.findFirstOrThrow({ where: { id: po.supplierId, organizationId }, select: { name: true, contactPerson: true, phone: true, email: true, address: true, gstin: true } }),
   ]);
   const pdf = renderPurchaseOrderPdf({
@@ -28,6 +28,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     expectedDate: po.expectedDate,
     notes: po.notes,
     currency: po.currency,
+    countryCode: organization.countryCode,
     supplier,
     lines: po.items.map((i) => ({ name: i.inventory.name, unit: i.inventory.unit, quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: showCosts ? Number(i.unitCost) : 0 })),
   }, await getTenantTimeZone(organizationId));

@@ -13,7 +13,7 @@ import { BANNER_CLASS, formatDateTime, stageBanner } from "./approval-format";
 
 type WhatsAppTo = { phone: string | null; customerName: string; kitchenName: string };
 
-/** "Send on WhatsApp" beside Copy link, as on the quotation page (#127); nothing when the customer has no usable number. */
+/** "Send on WhatsApp" beside Copy link, as on the quotation page (#127); nothing when the customer has no usable number, or for a view-only person, whose page is not given the number (#212). */
 function WhatsAppLink({ to, link, purpose }: { to: WhatsAppTo; link: string; purpose: "approval" | "venue" }) {
   const t = useTranslations("menuApprovalReview.link");
   const href = approvalWhatsAppUrl({ ...to, link, purpose });

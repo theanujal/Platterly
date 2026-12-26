@@ -73,7 +73,8 @@ async function twoLocations(k: Awaited<ReturnType<typeof kitchen>>) {
 describe("GET /api/mobile/v1/orders", () => {
   it("lists newest first, 25 to a page, and says when there is another page", async () => {
     const k = await kitchen();
-    for (let i = 1; i <= 27; i++) await k.order(`P-${String(i).padStart(2, "0")}`, "2030-01-01");
+    // Each a second apart: two made in the same millisecond may list either way (#196).
+    for (let i = 1; i <= 27; i++) await k.order(`P-${String(i).padStart(2, "0")}`, "2030-01-01", { createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)) });
     const owner = await person(k.org.id, "owner");
     const first = await (await list(owner)).json();
     expect(first.orders).toHaveLength(25);

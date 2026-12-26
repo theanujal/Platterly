@@ -281,6 +281,22 @@ describe("auto-pay checkout and charges", () => {
     await expect(startAutoPayCheckout({ businessId: biz, productKey: KEY, planId: pro.id, buyer })).rejects.toThrow(/already on/);
   });
 
+  // #170: Razorpay's stop event never reached us, so the row still says auto-pay is on although the kitchen is locked.
+  it("a locked kitchen can buy the same plan again; during the grace days it is still refused", async () => {
+    const { pro, biz } = await setup();
+    const old = await startAutoPayCheckout({ businessId: biz, productKey: KEY, planId: pro.id, buyer });
+    await chargeAutoPay({ razorpaySubscriptionId: old.razorpaySubscriptionId, razorpayPaymentId: "pay_1", ...cycle(old.razorpaySubscriptionId, new Date()) });
+    const endedDaysAgo = (days: number) => prisma.subscription.updateMany({ where: { businessId: biz, endDate: null }, data: { currentPeriodEnd: new Date(Date.now() - days * 86_400_000) } });
+    await endedDaysAgo(6);
+    await expect(startAutoPayCheckout({ businessId: biz, productKey: KEY, planId: pro.id, buyer })).rejects.toThrow(/already on/);
+    await endedDaysAgo(8);
+    const again = await startAutoPayCheckout({ businessId: biz, productKey: KEY, planId: pro.id, buyer });
+    await chargeAutoPay({ razorpaySubscriptionId: again.razorpaySubscriptionId, razorpayPaymentId: "pay_2", ...cycle(again.razorpaySubscriptionId, new Date()) });
+    expect(calls.filter((c) => c.path === `/subscriptions/${old.razorpaySubscriptionId}/cancel`)).toHaveLength(1); // the old one can never charge again
+    const current = await prisma.subscription.findMany({ where: { businessId: biz, endDate: null } });
+    expect(current).toMatchObject([{ planId: pro.id, autoPay: "ACTIVE", razorpaySubscriptionId: again.razorpaySubscriptionId }]);
+  });
+
   it("upgrade: the old auto-pay is cancelled only once the new first charge succeeds", async () => {
     const { pro, lite, biz } = await setup();
     const old = await startAutoPayCheckout({ businessId: biz, productKey: KEY, planId: lite.id, buyer });

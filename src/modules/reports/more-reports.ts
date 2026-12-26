@@ -2,11 +2,9 @@ import "server-only";
 import { countryOf } from "@platterly/contract";
 import { parseTaxLines } from "@platterly/contract/tax";
 import { prisma } from "@/lib/db";
-import { getTenantTimeZone } from "@/lib/settings/timezone";
-import { addDaysIso, zonedStartOfDay } from "@/lib/time/date-range";
 import type { ExpenseCategoryValue } from "@/modules/expenses/profitability";
 import { VISIT_SOURCE_LABEL, type VisitDeviceValue, type VisitSourceValue } from "@/modules/storefront-visits/visit-math";
-import { byLocation, dateFilter, orderScope, scopeWhere, type ReportRange, type ReportScope } from "./reports";
+import { byLocation, dateFilter, orderScope, scopeTimeZone, scopeWhere, type ReportRange, type ReportScope } from "./reports";
 import { orderAt, sharedOrAt } from "@/modules/locations/scope";
 import { netTotal } from "@/modules/orders/order-tax";
 import { summariseValuation } from "@/modules/inventory/valuation-math";
@@ -23,7 +21,7 @@ import { computeChannels, computeStorefront, type DraftRow, type VisitRow } from
  */
 
 export async function loadMenuReport(scope: ReportScope, range: ReportRange) {
-  const created = dateFilter(range, "ist");
+  const created = dateFilter(range, await scopeTimeZone(scope));
   const [orders, catalog] = await Promise.all([
     prisma.order.findMany({
       where: { ...orderScope(scope), status: { not: "CANCELLED" }, ...(created ? { createdAt: created } : {}) },
@@ -47,7 +45,7 @@ export async function loadMenuReport(scope: ReportScope, range: ReportRange) {
 }
 
 export async function loadInventoryReport(scope: ReportScope, range: ReportRange) {
-  const when = dateFilter(range, "ist");
+  const when = dateFilter(range, await scopeTimeZone(scope));
   const locationId = "organizationId" in scope ? scope.locationId : null;
   const itemWhere = { ...scopeWhere(scope), ...sharedOrAt(locationId) };
   const [items, transactions, purchaseOrders] = await Promise.all([
@@ -131,15 +129,14 @@ async function loadTaxSummary(scope: ReportScope, range: ReportRange): Promise<T
   const { organizationId, locationId } = scope;
   const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { countryCode: true } });
   if (countryOf(org?.countryCode).code === "IN") return null;
-  const timeZone = await getTenantTimeZone(organizationId);
-  const startOf = (date: Date, plusDays = 0) => zonedStartOfDay(addDaysIso(date.toISOString().slice(0, 10), plusDays), timeZone);
+  const issued = dateFilter(range, await scopeTimeZone(scope));
   const invoices = await prisma.invoice.findMany({
     where: {
       organizationId,
       type: "INVOICE",
       status: { in: ["SENT", "PARTIALLY_PAID", "PAID"] },
       order: orderAt(locationId),
-      issueDate: { ...(range.from ? { gte: startOf(range.from) } : {}), ...(range.to ? { lt: startOf(range.to, 1) } : {}) },
+      ...(issued ? { issueDate: issued } : {}),
     },
     select: { taxLines: true, taxableValue: true, locationName: true },
   });
@@ -147,8 +144,9 @@ async function loadTaxSummary(scope: ReportScope, range: ReportRange): Promise<T
 }
 
 export async function loadFinanceReport(scope: ReportScope, range: ReportRange, now: Date = new Date()) {
-  const created = dateFilter(range, "ist");
-  const spent = dateFilter(range, "utc");
+  const timeZone = await scopeTimeZone(scope);
+  const created = dateFilter(range, timeZone);
+  const spent = dateFilter(range, "UTC");
   const located = "organizationId" in scope && Boolean(scope.locationId);
   const [orders, expenses, owing, receipts, payments, tax] = await Promise.all([
     prisma.order.findMany({ where: { ...orderScope(scope), ...(created ? { createdAt: created } : {}) }, select: { total: true, taxTotal: true, createdAt: true, status: true } }),
@@ -188,6 +186,7 @@ export async function loadFinanceReport(scope: ReportScope, range: ReportRange, 
     finance: computeFinance(
       orders.map((o) => ({ total: netTotal(o), createdAt: o.createdAt, status: o.status })),
       expenses.map((e) => ({ amount: Number(e.amount), spentAt: e.spentAt, category: e.category as ExpenseCategoryValue })),
+      timeZone,
     ),
     receivables: computeReceivables(
       owing.map((o) => ({ id: o.id, orderNumber: o.orderNumber, customerName: o.customer.name, eventDate: o.eventStartDate, balance: Number(o.balance), kitchenName: o.organization.name })),
@@ -217,7 +216,8 @@ export interface RecentVisitor {
 const DEVICE_NAME = { MOBILE: "Phone", TABLET: "Tablet", DESKTOP: "Computer" } as const;
 
 export async function loadStorefrontReport(scope: ReportScope, range: ReportRange, options: { recent?: boolean } = {}) {
-  const when = dateFilter(range, "ist");
+  const timeZone = await scopeTimeZone(scope);
+  const when = dateFilter(range, timeZone);
   const [visits, drafts, orders, completedDrafts, recent] = await Promise.all([
     // Visits and drafts happen before anyone has chosen a location (there is one public link), so a location-scoped
     // report leaves them out and keeps only the orders.
@@ -235,7 +235,7 @@ export async function loadStorefrontReport(scope: ReportScope, range: ReportRang
   const rangeDays = range.from && range.to ? Math.round((range.to.getTime() - range.from.getTime()) / 86400000) + 1 : null;
   const storefrontOrderIds = new Set(completedDrafts.map((d) => d.orderId));
   return {
-    storefront: computeStorefront(visits as VisitRow[], drafts as DraftRow[], rangeDays),
+    storefront: computeStorefront(visits as VisitRow[], drafts as DraftRow[], rangeDays, timeZone),
     channels: computeChannels(orders.map((o) => ({ fromStorefront: storefrontOrderIds.has(o.id), fromQuotation: o.quotationId !== null, total: netTotal(o), status: o.status }))),
     recent: recent.map<RecentVisitor>((v) => ({
       visitedAt: v.visitedAt,

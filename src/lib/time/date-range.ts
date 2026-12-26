@@ -40,10 +40,18 @@ export function daysInRange(range: DateRange): number {
   return Math.round((utcMidnight(range.to) - utcMidnight(range.from)) / DAY_MS) + 1;
 }
 
+// One per zone: a report asks for the day of every order and visit, and building a formatter is the slow part.
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** The calendar day of an instant in a time zone, as "YYYY-MM-DD". */
 export function dayKeyInZone(date: Date, timeZone: string = DEFAULT_TIME_ZONE): string {
-  const zone = isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
-  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    const zone = isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
+    format = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+    if (zone === timeZone) dayFormats.set(zone, format);
+  }
+  return format.format(date);
 }
 
 function zoneOffsetMs(at: Date, zone: string): number {

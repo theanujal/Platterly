@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Building2, Mail, MapPin, Plus, Trash2, User } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { countryOf } from "@platterly/contract/country";
+import { useCountry } from "@/lib/country/use-country";
 import { DrawerForm, FormDrawer, useIsDirty } from "@/components/catalog/form-drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconInput } from "@/components/ui/icon-input";
@@ -62,6 +64,7 @@ export function SupplierForm({
   onSuccess: () => void;
   onCancel: () => void;
 }) {
+  const taxIdLabel = countryOf(useCountry()).tax.idLabel;
   const [values, setValues] = useState<SupplierFormValues>(initialValues ?? EMPTY_SUPPLIER_VALUES);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -146,7 +149,7 @@ export function SupplierForm({
             <IconInput icon={MapPin} id="sup-address" value={values.address} onChange={(e) => set("address", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sup-gstin">GSTIN</Label>
+            <Label htmlFor="sup-gstin">{taxIdLabel}</Label>
             <IconInput icon={Building2} id="sup-gstin" maxLength={20} value={values.gstin} onChange={(e) => set("gstin", e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">

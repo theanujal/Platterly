@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { markAllRead, markRead } from "@/modules/notifications/inbox";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import { requireActiveOrganization, requirePermission, canSee, requireSession } from "@/lib/auth/require-session";
+import { requireActiveOrganization, hasPermission, canSee, requireSession } from "@/lib/auth/require-session";
 import { allowedLocales, isLocale } from "@platterly/messages";
 import { ACTIVE_LOCATION_COOKIE, getActiveLocation } from "@/modules/locations/active-location";
 import { prisma } from "@/lib/db";
@@ -29,7 +29,8 @@ export async function searchOrdersAction(query: string): Promise<GlobalSearchRes
   if (trimmed.length < 2) return [];
 
   const { session, organizationId } = await requireActiveOrganization();
-  await requirePermission({ orders: ["view"] }, organizationId);
+  // Empty, not refused: a 403 inside a server action replaces whatever page the person is on (#176).
+  if (!(await hasPermission({ orders: ["view"] }, organizationId))) return [];
 
   // Same location as the Orders page: a member held to one location must not see other locations' orders here (#153).
   const { locationId } = await getActiveLocation(organizationId, session.user.id);

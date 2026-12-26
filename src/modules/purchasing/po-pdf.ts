@@ -2,6 +2,7 @@ import "server-only";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { PO_STATUS_LABEL, orderedValue } from "./po-math";
+import { countryOf } from "@platterly/contract/country";
 import { currencyOf, moneyFor, moneyPdf, number } from "@platterly/contract/money";
 import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 
@@ -20,6 +21,8 @@ export interface PoPdfSource {
   notes: string | null;
   /** The currency the order was raised in (W4); missing reads INR. */
   currency?: string;
+  /** The kitchen's country, for the name of the supplier's tax number; missing reads India. */
+  countryCode?: string | null;
   supplier: { name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null; gstin: string | null };
   lines: { name: string; unit: string; quantity: number; receivedQuantity: number; unitCost: number }[];
 }
@@ -95,7 +98,7 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
   doc.text(doc.splitTextToSize(po.supplier.name, RIGHT - LEFT) as string[], LEFT, y);
   y += 16;
   doc.setFont("helvetica", "normal").setFontSize(10);
-  const details = [po.supplier.contactPerson && `Contact: ${po.supplier.contactPerson}`, po.supplier.phone && `Phone: ${po.supplier.phone}`, po.supplier.email && `Email: ${po.supplier.email}`, po.supplier.address && `Address: ${po.supplier.address}`, po.supplier.gstin && `GSTIN: ${po.supplier.gstin}`].filter((l): l is string => Boolean(l));
+  const details = [po.supplier.contactPerson && `Contact: ${po.supplier.contactPerson}`, po.supplier.phone && `Phone: ${po.supplier.phone}`, po.supplier.email && `Email: ${po.supplier.email}`, po.supplier.address && `Address: ${po.supplier.address}`, po.supplier.gstin && `${countryOf(po.countryCode).tax.idLabel}: ${po.supplier.gstin}`].filter((l): l is string => Boolean(l));
   for (const detail of details) {
     const wrapped = doc.splitTextToSize(detail, RIGHT - LEFT) as string[];
     ensure(wrapped.length * 13);

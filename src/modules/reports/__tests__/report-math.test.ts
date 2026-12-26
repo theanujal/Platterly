@@ -122,8 +122,8 @@ describe("computeKitchens (platform view)", () => {
 
 describe("month helpers", () => {
   it("keys and labels months", () => {
-    expect(monthKey(new Date("2026-03-31T20:00:00Z"), "utc")).toBe("2026-03");
-    expect(monthKey(new Date("2026-03-31T20:00:00Z"), "ist")).toBe("2026-04");
+    expect(monthKey(new Date("2026-03-31T20:00:00Z"), "UTC")).toBe("2026-03");
+    expect(monthKey(new Date("2026-03-31T20:00:00Z"), "Asia/Kolkata")).toBe("2026-04");
     expect(monthLabel("2026-10")).toBe("Oct 2026");
   });
 });

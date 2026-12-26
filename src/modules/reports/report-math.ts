@@ -1,4 +1,6 @@
 import type { Currency } from "@platterly/contract/money";
+import { dayKeyInZone } from "@/lib/time/date-range";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import { round2 } from "@/modules/payments/payment-math";
 
 /**
@@ -37,12 +39,9 @@ export interface ReportQuotation {
   status: "DRAFT" | "SENT" | "VIEWED" | "CHANGES_REQUESTED" | "ACCEPTED" | "REJECTED" | "EXPIRED";
 }
 
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-
-/** "2026-10" for the month a moment falls in. `tz` "ist" for when something happened, "utc" for an event's calendar date. */
-export function monthKey(date: Date, tz: "ist" | "utc"): string {
-  const d = tz === "ist" ? new Date(date.getTime() + IST_OFFSET_MS) : date;
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+/** "2026-10" for the month a moment falls in: the kitchen's time zone for when something happened, "UTC" for a calendar date (an event, an expense). */
+export function monthKey(date: Date, timeZone: string): string {
+  return dayKeyInZone(date, timeZone).slice(0, 7);
 }
 
 export function monthLabel(key: string): string {
@@ -63,10 +62,10 @@ export interface MonthRow {
   revenue: number;
 }
 
-function byMonth(orders: ReportOrder[], tz: "ist" | "utc", field: "createdAt" | "eventStartDate"): MonthRow[] {
+function byMonth(orders: ReportOrder[], timeZone: string, field: "createdAt" | "eventStartDate"): MonthRow[] {
   const map = new Map<string, MonthRow>();
   for (const o of counted(orders)) {
-    const key = monthKey(o[field], tz);
+    const key = monthKey(o[field], timeZone);
     const row = map.get(key) ?? { month: key, label: monthLabel(key), count: 0, guests: 0, revenue: 0 };
     row.count += 1;
     row.guests += o.guests ?? 0;
@@ -93,7 +92,7 @@ export interface SalesReport {
   revenueByMonth: MonthRow[];
 }
 
-export function computeSales(orders: ReportOrder[], customers: ReportCustomer[], quotations: ReportQuotation[]): SalesReport {
+export function computeSales(orders: ReportOrder[], customers: ReportCustomer[], quotations: ReportQuotation[], timeZone: string = DEFAULT_TIME_ZONE): SalesReport {
   const live = counted(orders);
   const revenue = round2(live.reduce((s, o) => s + o.total, 0));
   const confirmed = live.filter((o) => CONFIRMED_STATUSES.includes(o.status));
@@ -111,7 +110,7 @@ export function computeSales(orders: ReportOrder[], customers: ReportCustomer[],
     quotationsSent: sent.length,
     quotationValue: round2(sent.reduce((s, q) => s + q.total, 0)),
     acceptedQuotationValue: round2(sent.filter((q) => q.status === "ACCEPTED").reduce((s, q) => s + q.total, 0)),
-    revenueByMonth: byMonth(orders, "ist", "createdAt"),
+    revenueByMonth: byMonth(orders, timeZone, "createdAt"),
   };
 }
 
@@ -151,7 +150,7 @@ export function computeEvents(orders: ReportOrder[], topEvents = 20): EventsRepo
     guests,
     averageGuests: withGuests.length > 0 ? Math.round(withGuests.reduce((s, o) => s + (o.guests ?? 0), 0) / withGuests.length) : null,
     revenue: round2(live.reduce((s, o) => s + o.total, 0)),
-    byMonth: byMonth(orders, "utc", "eventStartDate"),
+    byMonth: byMonth(orders, "UTC", "eventStartDate"),
     byType: [...types.values()].sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name)),
     topEvents: [...live].sort((a, b) => b.total - a.total || a.eventStartDate.getTime() - b.eventStartDate.getTime()).slice(0, topEvents),
   };

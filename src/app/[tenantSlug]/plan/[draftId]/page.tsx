@@ -18,6 +18,7 @@ import { ScrollToTop } from "../../_components/scroll-to-top";
 import { KitchenContactLinks } from "../../_components/kitchen-contact-links";
 import { CopyButton } from "@/components/ui/copy-button";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { CountryProvider } from "@/lib/country/use-country";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { MoneyProvider } from "@/lib/money/use-money";
 import { PlateTaxProvider } from "@/lib/money/use-plate-price";
@@ -303,9 +304,11 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
     >
       <ScrollToTop key={step} />
       <WizardStepper tenantSlug={tenantSlug} draftId={draft.id} current={step} reachedStep={draft.currentStep} />
-      <MoneyProvider value={km}>
-        <PlateTaxProvider value={{ lines: taxLines, country: { tax: countryOf(organization.countryCode).tax } }}>{content}</PlateTaxProvider>
-      </MoneyProvider>
+      <CountryProvider value={organization.countryCode}>
+        <MoneyProvider value={km}>
+          <PlateTaxProvider value={{ lines: taxLines, country: { tax: countryOf(organization.countryCode).tax } }}>{content}</PlateTaxProvider>
+        </MoneyProvider>
+      </CountryProvider>
     </Shell>
   );
 }

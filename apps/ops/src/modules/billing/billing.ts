@@ -1,6 +1,7 @@
 import "server-only";
 import { notifySafely } from "@/modules/notifications/notifications";
 import { randomBytes } from "node:crypto";
+import { PAID_GRACE_DAYS } from "@platterly/contract";
 import type { AutoPayCheckoutAnswer, AutoPayFailure, AutoPayStatus, BillingView, Buyer, OrderCheckoutAnswer, PlanOffer, PriceView } from "@platterly/contract";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
@@ -371,7 +372,10 @@ export async function startAutoPayCheckout(input: { businessId: string; productK
   const plan = (await listSellablePlans(input.productKey)).find((candidate) => candidate.id === input.planId);
   if (!plan) throw new BillingError("That plan is not available.");
   const current = await prisma.subscription.findFirst({ where: { businessId: input.businessId, productKey: input.productKey, endDate: null } });
-  if (current?.planId === plan.id && (current.autoPay === "ACTIVE" || current.autoPay === "PAUSED")) throw new BillingError("Auto-pay is already on for this plan.");
+  // Locked (paid days and grace over) means the auto-pay is dead even if Razorpay's stop event never came (#170); the first new charge cancels it.
+  // Until then it may still renew, so a second one would charge twice.
+  const locked = !!current?.currentPeriodEnd && Date.now() >= current.currentPeriodEnd.getTime() + PAID_GRACE_DAYS * 86_400_000;
+  if (!locked && current?.planId === plan.id && (current.autoPay === "ACTIVE" || current.autoPay === "PAUSED")) throw new BillingError("Auto-pay is already on for this plan.");
   // A coupon is checked (and priced) before anything is made at Razorpay, so a refused code starts nothing.
   const discounted = input.couponCode?.trim() ? await quoteCheckout({ businessId: input.businessId, productKey: input.productKey, planId: input.planId, interval: "MONTHLY", couponCode: input.couponCode }) : null;
   if (discounted && discounted.total < 1) throw new BillingError("The credit or coupon covers this plan. Please contact Platterly to switch.");

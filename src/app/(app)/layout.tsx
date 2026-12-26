@@ -35,6 +35,7 @@ import { markAllNotificationsReadAction, markNotificationReadAction } from "./ac
 import { LocationSwitcher } from "@/components/app-shell/location-switcher";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { listLocations } from "@/modules/locations/locations";
+import { CountryProvider } from "@/lib/country/use-country";
 import { GlobalSearch } from "@/components/app-shell/global-search";
 import { NavigationProgress } from "@/components/app-shell/navigation-progress";
 
@@ -125,6 +126,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SensitiveAccessProvider flags={sensitive}>
+    <CountryProvider value={organization.countryCode}>
     <MoneyProvider value={kitchenMoney(organization)}>
     <UnitsProvider value={kitchenUnits(organization)}>
     <AllergensProvider value={allergens}>
@@ -136,7 +138,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
           <div className="flex min-w-0 flex-1 justify-center px-2 sm:justify-start">
-            <GlobalSearch />
+            {allowedHrefs.includes("/orders") && <GlobalSearch />}
           </div>
           <div className="ml-auto flex items-center gap-1">
             {/* Nothing to choose with one location; it stays while one is picked, so the owner can always go back to all. */}
@@ -157,6 +159,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </AllergensProvider>
     </UnitsProvider>
     </MoneyProvider>
+    </CountryProvider>
     </SensitiveAccessProvider>
   );
 }

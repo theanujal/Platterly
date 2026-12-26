@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The real header search against the real DB, signed in as a throwaway person; sign-in itself is stubbed.
-const who = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+const who = vi.hoisted(() => ({ userId: "", organizationId: "", canViewOrders: true }));
 vi.mock("@/lib/auth/require-session", () => ({
   requireActiveOrganization: async () => ({ session: { user: { id: who.userId } }, organizationId: who.organizationId }),
-  requirePermission: async () => undefined,
+  hasPermission: async () => who.canViewOrders,
   canSee: async () => true,
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
@@ -67,5 +67,16 @@ describe("header order search (#153)", () => {
 
     who.userId = owner.user.id;
     expect((await searchOrdersAction("SRCH")).map((o) => o.orderNumber).sort()).toEqual(["SRCH-N-153", "SRCH-S-153"]);
+  });
+
+  it("a role that cannot open Orders gets nothing back, not a refusal (#176)", async () => {
+    const { owner } = await seed();
+    who.userId = owner.user.id;
+    who.canViewOrders = false;
+    try {
+      expect(await searchOrdersAction("SRCH")).toEqual([]);
+    } finally {
+      who.canViewOrders = true;
+    }
   });
 });
