@@ -7,6 +7,7 @@ import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { PhoneField } from "../phone-field";
 import "../account/account.css";
 import "./auth.css";
+import { resumeQuery } from "@/modules/auth/resume-query";
 import { OAUTH_QUERY_HEADER } from "@/modules/auth/sign-up-gate";
 import { useProductBrand } from "./brand";
 import { ChefHatIcon, EyeIcon, EyeOffIcon, LockIcon, MailIcon, QrCodeIcon, ShieldCheckIcon, TrendingUpIcon, UserIcon, UtensilsCrossedIcon } from "./theme-icons";
@@ -255,7 +256,7 @@ export function SignInForm() {
   function finish() {
     // Came from the Account: hand the signed query back to the provider, which finishes the code flow. Came directly: just say so.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full navigation to the provider's API route, not a Next page
-    if (carry.includes("sig=")) window.location.assign(`/api/auth/oauth2/authorize?${carry}`);
+    if (carry.includes("sig=")) window.location.assign(`/api/auth/oauth2/authorize?${resumeQuery(carry)}`);
     else setDone(true);
   }
 
@@ -495,7 +496,7 @@ export function VerifyForm() {
     const [plan, interval, client] = [chosen.get("plan"), chosen.get("interval"), chosen.get("client_id")];
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full navigation to the Store host
     if (res.status === 200 && carry.includes("sig=") && plan && interval && client) return void window.location.assign(`${window.location.protocol}//${window.location.host.replace(/^auth\./, "store.")}/manage/${encodeURIComponent(client)}?plan=${encodeURIComponent(plan)}&interval=${encodeURIComponent(interval)}`);
-    if (res.status === 200 && carry.includes("sig=")) return void window.location.assign(`/api/auth/oauth2/authorize?${carry}`);
+    if (res.status === 200 && carry.includes("sig=")) return void window.location.assign(`/api/auth/oauth2/authorize?${resumeQuery(carry)}`);
     if (res.status === 200) return void window.location.assign(withCarry("/sign-in", carry, { email, verified: "1" }));
     setError(res.status === 429 ? BUSY : res.status === 400 ? "That code is not right or has expired. Check it, or ask for a new one." : GENERIC);
   }
