@@ -11,7 +11,7 @@ export interface KitchenSheetText {
   pleaseNote: string;
 }
 
-/** Until a kitchen writes its own, the wording of the sheet it used on paper. */
+/** Until a kitchen in India writes its own, the wording of the sheet it used on paper. Kitchens abroad start empty (`getKitchenSheetText`). */
 export const DEFAULT_KITCHEN_SHEET_TEXT: KitchenSheetText = {
   serviceIncludes: [
     "Starters will be moved around for 1 hr",

@@ -1035,6 +1035,7 @@
   "statusHistory": {
     "manual": "கைமுறை",
     "automatic": "தானியங்கி",
+    "kitchen": "சமையலறை",
     "someone": "யாரோ",
     "reasonRequired": "மாற்றத்திற்கான காரணத்தை எழுதுங்கள் (குறைந்தது சில வார்த்தைகள்).",
     "lastUpdated": "கடைசி மாற்றம் {when}",

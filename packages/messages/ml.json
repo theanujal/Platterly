@@ -1035,6 +1035,7 @@
   "statusHistory": {
     "manual": "മാനുവൽ",
     "automatic": "ഓട്ടോമാറ്റിക്",
+    "kitchen": "അടുക്കള",
     "someone": "ആരോ",
     "reasonRequired": "മാറ്റത്തിനുള്ള കാരണം എഴുതുക (കുറഞ്ഞത് കുറച്ച് വാക്കുകൾ).",
     "lastUpdated": "അവസാന മാറ്റം {when}",

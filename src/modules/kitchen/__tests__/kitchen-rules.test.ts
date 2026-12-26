@@ -47,6 +47,14 @@ describe("kitchen rules", () => {
 });
 
 describe("kitchen order sheet texts", () => {
+  it("start empty for a kitchen outside India, which can still write its own (#208)", async () => {
+    const org = await makeOrg();
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "GB" } });
+    expect(await getKitchenSheetText(org.id)).toEqual({ serviceIncludes: "", pleaseNote: "" });
+    await setKitchenSheetText(org.id, { serviceIncludes: "Staff for service", pleaseNote: "" });
+    expect(await getKitchenSheetText(org.id)).toEqual({ serviceIncludes: "Staff for service", pleaseNote: "" });
+  });
+
   it("start as the default wording, are saved per kitchen, and a block saved empty stays empty", async () => {
     const org = await makeOrg();
     const other = await makeOrg();

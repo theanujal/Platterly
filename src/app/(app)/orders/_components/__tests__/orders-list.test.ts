@@ -88,6 +88,16 @@ describe("orders list text (L2 area 2, Part A)", () => {
     expect(unpaid).toContain("Not Started");
   });
 
+  it("the row and the card show the kitchen's stage while the kitchen has the order, and only then (#135)", () => {
+    const menu = { status: "FINAL_LOCKED", currentVersion: 1, kitchenProductionStatus: "IN_PREPARATION" };
+    for (const [status, shown] of [["SENT_TO_KITCHEN", true], ["COMPLETED", false], ["APPROVED", false]] as const) {
+      const o = order({ status, events: [{ menuSelection: menu }] });
+      const messages = areaMessages(EN, ORDERS_NAMESPACES) as Messages;
+      expect(text(render(h(OrderListCells, { order: o, now: NOW, timeZone: "Asia/Kolkata", km: KM }), messages)).includes("In Preparation"), status).toBe(shown);
+      expect(text(render(h(OrderCard, { order: o, now: NOW, timeZone: "Asia/Kolkata", km: KM, canEdit: true, canDelete: true }), messages)).includes("In Preparation"), status).toBe(shown);
+    }
+  });
+
   it("the filter bar's placeholders and labels come from orders.list", () => {
     const html = render(h(OrdersFilterBar, { eventTypes: [{ id: "evt", name: "Wedding" }] }), areaMessages(EN, ORDERS_NAMESPACES) as Messages);
     expect(text(html)).toContain("All Status");

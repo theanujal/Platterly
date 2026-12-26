@@ -10,8 +10,8 @@ import { getOrderMenuApproval } from "@/modules/menu-approvals/approval-link";
 import { getMenuSelection } from "@/modules/menu-approvals/menu-approval";
 import { loadMenuApprovalReviewData } from "@/modules/menu-approvals/review-data";
 import { approvalCapabilities, notStartedState, orderPageMode, parseOrderTab, priceIsFrozen, menuIsWithCustomer } from "@/modules/menu-approvals/page-access";
-import { listStatusChanges } from "@/modules/menu-approvals/status-history";
-import { getOrderStatusHintKey, KITCHEN_STATUS_TONE, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { listOrderHistory } from "@/modules/menu-approvals/status-history";
+import { getOrderStatusHintKey } from "@/modules/orders/order-status";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
@@ -93,7 +93,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const { tab, version } = await searchParams;
   const viewVersion = version && /^\d+$/.test(version) ? Number(version) : null;
   const { organizationId, session } = await requireActiveOrganization();
-  const [tMenu, tKitchen, t, tKind, tHint, tNav, locale] = await Promise.all([getTranslations("menuApprovalStatus"), getTranslations("kitchenStage"), getTranslations("orders.detail"), getTranslations("orderKind"), getTranslations("orders.statusHint"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
+  const [t, tKind, tHint, tNav, locale] = await Promise.all([getTranslations("orders.detail"), getTranslations("orderKind"), getTranslations("orders.statusHint"), getTranslations("shell.nav"), getLocale() as Promise<Locale>]);
   const [canEditOrders, canApproveMenus, canViewOrders] = await Promise.all([
     hasPermission({ orders: ["edit"] }, organizationId),
     hasPermission({ menus: ["approve"] }, organizationId),
@@ -118,7 +118,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     listInventoryItems(organizationId),
     hasPermission({ menus: ["approve"] }, organizationId),
     getOrderMenuApproval(organizationId, id),
-    listStatusChanges(organizationId, id, { subject: "ORDER" }),
+    listOrderHistory(organizationId, id),
   ]);
   if (!order) notFound();
   // The Menu Approval tab (where /menu-approvals/[id] redirects), for the viewer's capabilities (read-only without menus: approve).
@@ -306,28 +306,10 @@ export default async function OrderDetailPage({ params, searchParams }: { params
             <OrderStatusCard
               orderId={order.id}
               status={order.status}
-              extraBadges={
-                menuApproval
-                  ? [
-                      { label: t("menuStatus", { status: tMenu(menuApproval.status) }), tone: MENU_SELECTION_STATUS_TONE[menuApproval.status] },
-                      ...(menuApproval.status === "FINAL_LOCKED"
-                        ? [{ label: t("kitchenStatus", { status: tKitchen(menuApproval.kitchenProductionStatus) }), tone: KITCHEN_STATUS_TONE[menuApproval.kitchenProductionStatus] }]
-                        : []),
-                    ]
-                  : undefined
-              }
+              canApprove={canApproveMenus}
+              menu={menuApproval}
               hint={tHint(getOrderStatusHintKey(order.status, menuApproval ? [menuApproval.kitchenProductionStatus] : []))}
-              history={statusHistory.map((c) => ({
-                id: c.id,
-                subject: c.subject,
-                fromStatus: c.fromStatus,
-                toStatus: c.toStatus,
-                source: c.source,
-                trigger: c.trigger,
-                reason: c.reason,
-                actorName: c.actorName,
-                createdAt: c.createdAt,
-              }))}
+              history={statusHistory}
             />
           </Fragment>
         }
@@ -498,7 +480,7 @@ async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVe
   const [order, menuApproval, statusHistory, tKind, tHint, locale] = await Promise.all([
     getOrder(organizationId, orderId),
     getOrderMenuApproval(organizationId, orderId),
-    listStatusChanges(organizationId, orderId, { subject: "ORDER" }),
+    listOrderHistory(organizationId, orderId),
     getTranslations("orderKind"),
     getTranslations("orders.statusHint"),
     getLocale() as Promise<Locale>,
@@ -532,21 +514,12 @@ async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVe
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         statusHint: tHint(getOrderStatusHintKey(order.status, menuApproval ? [menuApproval.kitchenProductionStatus] : [])),
-        statusHistory: statusHistory.map((c) => ({
-          id: c.id,
-          subject: c.subject,
-          fromStatus: c.fromStatus,
-          toStatus: c.toStatus,
-          source: c.source,
-          trigger: c.trigger,
-          reason: c.reason,
-          actorName: c.actorName,
-          createdAt: c.createdAt,
-        })),
+        statusHistory,
       }}
       approval={review ? { ...review, capabilities: approvalCapabilities(can) } : null}
       notStarted={{ orderId: order.id, ...notStartedState(order, can) }}
       canApprove={can.approveMenus}
+      menu={menuApproval}
       kitchenStage={canMoveKitchenStage && menuApproval?.status === "FINAL_LOCKED" ? { menuSelectionId: menuApproval.menuSelectionId, currentStage: menuApproval.kitchenProductionStatus } : null}
     />
   );

@@ -1035,6 +1035,7 @@
   "statusHistory": {
     "manual": "మాన్యువల్",
     "automatic": "ఆటోమేటిక్",
+    "kitchen": "కిచెన్",
     "someone": "ఎవరో",
     "reasonRequired": "మార్పుకు కారణం రాయండి (కనీసం కొన్ని పదాలు).",
     "lastUpdated": "చివరి మార్పు {when}",

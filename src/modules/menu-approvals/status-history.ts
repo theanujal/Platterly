@@ -68,3 +68,23 @@ export async function listStatusChanges(organizationId: string, orderId: string,
     take: options?.limit,
   });
 }
+
+/**
+ * The Order page's history: the order's own changes plus every stage the kitchen picked (#135). A stage change has no `status_change` row;
+ * the audit log is its record, so orders from before this show theirs too. A stage set by hand is already there as the manual order change.
+ */
+export async function listOrderHistory(organizationId: string, orderId: string) {
+  const selections = await prisma.menuSelection.findMany({ where: { organizationId, event: { orderId } }, select: { id: true } });
+  const [changes, stages] = await Promise.all([
+    listStatusChanges(organizationId, orderId, { subject: "ORDER" }),
+    prisma.auditLog.findMany({
+      where: { organizationId, recordType: "MenuSelection", recordId: { in: selections.map((s) => s.id) }, action: "menu_selection.kitchen_production_status_change" },
+      select: { id: true, before: true, after: true, createdAt: true, actorUser: { select: { name: true } } },
+    }),
+  ]);
+  const stageOf = (value: Prisma.JsonValue) => (value as { kitchenProductionStatus?: string } | null)?.kitchenProductionStatus ?? null;
+  return [
+    ...stages.map((s) => ({ id: s.id, subject: "KITCHEN" as const, fromStatus: stageOf(s.before), toStatus: stageOf(s.after) ?? "", source: "AUTOMATIC" as const, trigger: null, reason: null, actorName: s.actorUser?.name ?? null, createdAt: s.createdAt })),
+    ...changes.map(({ id, subject, fromStatus, toStatus, source, trigger, reason, actorName, createdAt }) => ({ id, subject, fromStatus, toStatus, source, trigger, reason, actorName, createdAt })),
+  ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}

@@ -1,4 +1,6 @@
 import "server-only";
+import { countryOf } from "@platterly/contract/country";
+import { prisma } from "@/lib/db";
 import { getSetting, setSetting } from "@/lib/settings/settings";
 import { DEFAULT_KITCHEN_RULES, KITCHEN_RULES_KEY, type KitchenRules } from "@/modules/menu-approvals/kitchen-production-status";
 import { DEFAULT_KITCHEN_SHEET_TEXT, KITCHEN_SHEET_TEXT_KEY, KITCHEN_SHEET_TEXT_MAX, type KitchenSheetText } from "./sheet-text";
@@ -21,12 +23,14 @@ export async function setKitchenRules(organizationId: string, rules: KitchenRule
   await setSetting(organizationId, KITCHEN_RULES_KEY, { extraPercent: rules.extraPercent, daysBeforeEvent: rules.daysBeforeEvent });
 }
 
-/** The kitchen's own "Service Also Include" and "Please Note" texts; a block never saved falls back to the default wording, a block saved empty stays empty. */
+/** The kitchen's own "Service Also Include" and "Please Note" texts; a block never saved falls back to the default wording in India and is empty abroad (#208), a block saved empty stays empty. */
 export async function getKitchenSheetText(organizationId: string): Promise<KitchenSheetText> {
   const stored = await getSetting<Partial<KitchenSheetText>>(organizationId, KITCHEN_SHEET_TEXT_KEY);
+  const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { countryCode: true } });
+  const fallback = countryOf(org?.countryCode).code === "IN" ? DEFAULT_KITCHEN_SHEET_TEXT : { serviceIncludes: "", pleaseNote: "" };
   return {
-    serviceIncludes: typeof stored?.serviceIncludes === "string" ? stored.serviceIncludes : DEFAULT_KITCHEN_SHEET_TEXT.serviceIncludes,
-    pleaseNote: typeof stored?.pleaseNote === "string" ? stored.pleaseNote : DEFAULT_KITCHEN_SHEET_TEXT.pleaseNote,
+    serviceIncludes: typeof stored?.serviceIncludes === "string" ? stored.serviceIncludes : fallback.serviceIncludes,
+    pleaseNote: typeof stored?.pleaseNote === "string" ? stored.pleaseNote : fallback.pleaseNote,
   };
 }
 

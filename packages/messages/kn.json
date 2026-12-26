@@ -1035,6 +1035,7 @@
   "statusHistory": {
     "manual": "ಕೈಯಾರೆ",
     "automatic": "ಸ್ವಯಂಚಾಲಿತ",
+    "kitchen": "ಅಡುಗೆಮನೆ",
     "someone": "ಯಾರೋ",
     "reasonRequired": "ಬದಲಾವಣೆಗೆ ಕಾರಣ ಬರೆಯಿರಿ (ಕನಿಷ್ಠ ಕೆಲವು ಪದಗಳು).",
     "lastUpdated": "ಕೊನೆಯ ಬದಲಾವಣೆ {when}",

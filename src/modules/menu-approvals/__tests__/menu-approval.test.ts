@@ -25,7 +25,7 @@ import {
 } from "@/modules/menu-approvals/menu-approval";
 import { sendMenuForApproval } from "@/modules/menu-approvals/approval-link";
 import { changeStatusManually, ManualStatusChangeError } from "@/modules/menu-approvals/manual-status";
-import { listStatusChanges } from "@/modules/menu-approvals/status-history";
+import { listOrderHistory, listStatusChanges } from "@/modules/menu-approvals/status-history";
 import { createEventType } from "@/modules/events/event-type";
 import { createMenuItem } from "@/modules/menus/item";
 import { createMenu } from "@/modules/menus/menu";
@@ -573,6 +573,22 @@ describe("Kitchen Dashboard production status (Chunk 11 Group 11.5, PRD §34)", 
     });
     expect(logs).toHaveLength(3); // READY, PENDING, CANCELLED — each a real (non-no-op) transition
     expect(logs.some((l) => (l.after as { kitchenProductionStatus?: string } | null)?.kitchenProductionStatus === "CANCELLED")).toBe(true);
+  });
+
+  it("the order's history lists each stage the kitchen picked, with who picked it, for this business only (#135)", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    const eventType = await createEventType(org.id, { name: "Wedding" }, actor.id);
+    const { event, order } = await submitEventDetails(org.id, intakeInput(eventType.id));
+    const selection = await lockThroughWorkflow(org.id, event.id, actor.id);
+    await setKitchenProductionStatus(org.id, selection.id, "IN_PREPARATION", actor.id);
+
+    const history = await listOrderHistory(org.id, order.id);
+    const { name } = await prisma.user.findUniqueOrThrow({ where: { id: actor.id }, select: { name: true } });
+    expect(history.filter((h) => h.subject === "KITCHEN")).toMatchObject([{ fromStatus: "PENDING", toStatus: "IN_PREPARATION", actorName: name }]);
+    expect(history.some((h) => h.subject === "ORDER")).toBe(true);
+    expect(history.map((h) => h.createdAt.getTime())).toEqual(history.map((h) => h.createdAt.getTime()).sort((a, b) => b - a));
+    expect(await listOrderHistory((await makeOrg()).id, order.id)).toEqual([]);
   });
 
   it("setKitchenProductionStatus is a no-op (no write, no audit log) when the same stage is picked again", async () => {

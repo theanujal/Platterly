@@ -11,6 +11,7 @@ import { ORDERS_NAMESPACES } from "../../../orders-namespaces";
 import { StatusPanel, type StatusHistoryEntry } from "../../../_components/status-panel";
 import { DateTile } from "../../../_components/event-venues-editor";
 import { OrderSummaryCard } from "../order-summary-card";
+import { OrderStatusCard } from "../order-status-card";
 
 // The copy button keeps its text in a click handler; this stand-in shows it so the test can read it.
 vi.mock("@/components/ui/copy-button", async () => {
@@ -66,6 +67,25 @@ describe("order page text (L2 area 2, Part B)", () => {
     expect(text(render(panel({ compact: true }), plain))).toContain("View status history");
     const edit = render(panel({ requireEdit: true }), plain);
     expect(edit).toContain('aria-label="Edit order status"');
+  });
+
+  it("the status card leads with the kitchen's stage and offers send and recall only at the right stages (#130, #135)", () => {
+    const messages = areaMessages(EN, ORDERS_NAMESPACES) as Messages;
+    const kitchen = [{ id: "k", subject: "KITCHEN", fromStatus: "PENDING", toStatus: "IN_PREPARATION", source: "AUTOMATIC", trigger: null, reason: null, actorName: "Chef Ravi", createdAt: new Date("2026-11-21T08:00:00Z") }] as StatusHistoryEntry[];
+    const card = (status: string, menuStatus: string, stage = "PENDING", over: Record<string, unknown> = {}) =>
+      text(render(h(OrderStatusCard, { orderId: "o", status, hint: "", history: kitchen, canApprove: true, menu: { menuSelectionId: "m", status: menuStatus, kitchenProductionStatus: stage }, ...over } as never), messages));
+    const started = card("SENT_TO_KITCHEN", "FINAL_LOCKED", "IN_PREPARATION");
+    expect(started).toContain("Kitchen Status: In Preparation");
+    expect(started).toContain("Chef Ravi");
+    expect(started).not.toContain("Recall to Edit");
+    const pending = card("SENT_TO_KITCHEN", "FINAL_LOCKED");
+    expect(pending).toContain("Recall to Edit");
+    expect(pending).not.toContain("Chef Ravi"); // the stage was set some other way since
+    expect(card("SENT_TO_KITCHEN", "FINAL_LOCKED", "PENDING", { canChange: false })).not.toContain("Recall to Edit");
+    expect(card("APPROVED", "CUSTOMER_APPROVED")).toMatch(/Approve & Send to Kitchen[^]*Recall to Edit/);
+    expect(card("APPROVED", "CUSTOMER_APPROVED", "PENDING", { canApprove: false })).not.toMatch(/Send to Kitchen|Recall to Edit/);
+    expect(card("AWAITING_CUSTOMER_APPROVAL", "SENT_TO_CUSTOMER")).toContain("Recall to Edit");
+    expect(card("PENDING_REVIEW", "DRAFT")).not.toContain("Recall to Edit");
   });
 
   it("the status panel in another language keeps stored trigger text and names as they were saved", () => {

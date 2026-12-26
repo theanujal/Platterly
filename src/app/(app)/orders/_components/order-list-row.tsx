@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { TableCell } from "@/components/ui/table";
 import type { listOrders } from "@/modules/orders/order";
 import { approvalColumnStatus } from "@/modules/orders/approval-list";
-import { MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
+import { KITCHEN_STATUS_TONE, kitchenStageShown, MENU_SELECTION_STATUS_TONE } from "@/modules/orders/order-status";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { formatFor } from "@/lib/money/format";
@@ -22,7 +22,7 @@ const INLINE_START_ICON = { "data-icon": "inline-start" } as LucideProps;
  * The Orders list view's cells (AJ, 2026-09-26/27): order #, order type,
  * customer + venue, event (Today / Tomorrow / date, with the event type as
  * text below), guests, amount (with the payment status as colored text below),
- * status (the badge alone) and the menu approval status ("Not Started" when there is none). Same data and rules as the grid card (order-card.ts),
+ * status (with the kitchen stage as colored text below while the kitchen has it) and the menu approval status ("Not Started" when there is none). Same data and rules as the grid card (order-card.ts),
  * so the two views can't disagree. The row click itself is CatalogBrowser's;
  * the customer name is also a real link so the row is keyboard-reachable.
  */
@@ -30,6 +30,7 @@ export function OrderListCells({ order, now, timeZone, showMoney = true, showPay
   const { money } = formatFor(km);
   const tOrder = useTranslations("orderStatus");
   const tMenu = useTranslations("menuApprovalStatus");
+  const tKitchen = useTranslations("kitchenStage");
   const tKind = useTranslations("orderKind");
   const t = useTranslations("orders.card");
   const locale = useLocale() as Locale;
@@ -40,7 +41,9 @@ export function OrderListCells({ order, now, timeZone, showMoney = true, showPay
   const payment = getPaymentBreakdown({ total, advance: Number(order.advance), paymentStatus: order.paymentStatus, status: order.status, eventEndDate: order.eventEndDate }, now, timeZone);
   const guests = getGuestCount(order);
   const location = getOrderLocation(order);
-  const approval = approvalColumnStatus(order.events.flatMap((event) => (event.menuSelection ? [event.menuSelection] : [])), order.status);
+  const selections = order.events.flatMap((event) => (event.menuSelection ? [event.menuSelection] : []));
+  const approval = approvalColumnStatus(selections, order.status);
+  const stage = kitchenStageShown(order.status, selections.map((s) => s.kitchenProductionStatus));
 
   return (
     <>
@@ -102,10 +105,13 @@ export function OrderListCells({ order, now, timeZone, showMoney = true, showPay
       )}
 
       <TableCell className="px-3 py-3">
-        <Badge variant={STATUS_VARIANT[order.status]}>
-          {createElement(StatusIcon, INLINE_START_ICON)}
-          {tOrder(order.status)}
-        </Badge>
+        <div className="flex flex-col items-start gap-0.5">
+          <Badge variant={STATUS_VARIANT[order.status]}>
+            {createElement(StatusIcon, INLINE_START_ICON)}
+            {tOrder(order.status)}
+          </Badge>
+          {stage && <span className={`text-xs font-medium ${TONE_TEXT[KITCHEN_STATUS_TONE[stage]]}`} data-testid="order-kitchen-stage">{tKitchen(stage)}</span>}
+        </div>
       </TableCell>
 
       <TableCell className="px-3 py-3" data-testid="order-approval-cell">

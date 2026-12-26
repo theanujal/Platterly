@@ -9,7 +9,7 @@ import { StageActions } from "@/app/(app)/kitchen-dashboard/_components/stage-ac
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
 import { useTranslations } from "next-intl";
 import { OrderMenuApprovalTab, type NotStartedInfo } from "./order-menu-approval-tab";
-import { OrderStatusCard } from "./order-status-card";
+import { OrderStatusCard, type OrderMenuState } from "./order-status-card";
 import { OrderSummaryCard } from "./order-summary-card";
 
 /**
@@ -40,7 +40,7 @@ export interface ApprovalOnlyOrderData {
 }
 
 /** `canApprove` false = a person who can only view orders (the Kitchen Team): the banner says so. `kitchenStage` is set when they may move the kitchen stage. */
-export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove = true, kitchenStage = null }: { order: ApprovalOnlyOrderData; approval: MenuApprovalReviewProps | null; notStarted: NotStartedInfo; canApprove?: boolean; kitchenStage?: { menuSelectionId: string; currentStage: KitchenProductionStatus } | null }) {
+export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove = true, kitchenStage = null, menu = null }: { order: ApprovalOnlyOrderData; approval: MenuApprovalReviewProps | null; notStarted: NotStartedInfo; canApprove?: boolean; kitchenStage?: { menuSelectionId: string; currentStage: KitchenProductionStatus } | null; menu?: OrderMenuState | null }) {
   const tKitchen = useTranslations("kitchenStage");
   const t = useTranslations("orders.detail");
   const tNav = useTranslations("shell.nav");
@@ -116,7 +116,7 @@ export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove 
           venue={order.venue}
           guests={order.guests}
         />
-        <OrderStatusCard orderId={order.orderId} status={order.status} hint={order.statusHint} history={order.statusHistory} canChange={false} />
+        <OrderStatusCard orderId={order.orderId} status={order.status} hint={order.statusHint} history={order.statusHistory} canChange={false} menu={menu} />
       </div>
 
       <ApprovalSidebarLayout>

@@ -135,24 +135,24 @@ const KITCHEN_STAGE_HINT: Record<KitchenProductionStatus, string> = {
 // Progress order of the in-flight kitchen stages, for picking the one to show.
 const KITCHEN_STAGE_ORDER: KitchenProductionStatus[] = ["PENDING", "IN_PREPARATION", "READY", "DELIVERED", "CANCELLED"];
 
+/** The kitchen stage to show for an order: only while it is with the kitchen, and the least-advanced one when it has several menus. */
+export function kitchenStageShown(status: OrderStatus, kitchenStages: KitchenProductionStatus[]): KitchenProductionStatus | null {
+  if (status !== "SENT_TO_KITCHEN" || kitchenStages.length === 0) return null;
+  return kitchenStages.reduce((least, s) => (KITCHEN_STAGE_ORDER.indexOf(s) < KITCHEN_STAGE_ORDER.indexOf(least) ? s : least));
+}
+
 /**
  * The one-line description shown under an Order's status in the list view. Once
  * the order is with the kitchen it reports the kitchen's own stage instead of
  * a generic line — the least-advanced one when an order has several menus.
  */
 export function getOrderStatusHint(status: OrderStatus, kitchenStages: KitchenProductionStatus[] = []): string {
-  if (status === "SENT_TO_KITCHEN" && kitchenStages.length > 0) {
-    const current = kitchenStages.reduce((least, s) => (KITCHEN_STAGE_ORDER.indexOf(s) < KITCHEN_STAGE_ORDER.indexOf(least) ? s : least));
-    return KITCHEN_STAGE_HINT[current];
-  }
-  return ORDER_STATUS_HINT[status];
+  const current = kitchenStageShown(status, kitchenStages);
+  return current ? KITCHEN_STAGE_HINT[current] : ORDER_STATUS_HINT[status];
 }
 
 /** Where {@link getOrderStatusHint}'s text lives in the message catalog (under `orders.statusHint`), for a page that words it in the person's language. */
 export function getOrderStatusHintKey(status: OrderStatus, kitchenStages: KitchenProductionStatus[] = []): `order.${OrderStatus}` | `kitchen.${KitchenProductionStatus}` {
-  if (status === "SENT_TO_KITCHEN" && kitchenStages.length > 0) {
-    const current = kitchenStages.reduce((least, s) => (KITCHEN_STAGE_ORDER.indexOf(s) < KITCHEN_STAGE_ORDER.indexOf(least) ? s : least));
-    return `kitchen.${current}`;
-  }
-  return `order.${status}`;
+  const current = kitchenStageShown(status, kitchenStages);
+  return current ? `kitchen.${current}` : `order.${status}`;
 }

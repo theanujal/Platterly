@@ -14,12 +14,15 @@ import { type Tone } from "@/modules/orders/order-status";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
+import { cn } from "cn";
 import { SummaryCard } from "./order-form-parts";
+import { TONE_SURFACE } from "./order-display";
 import type { LucideIcon } from "lucide-react";
 
 export interface StatusHistoryEntry {
   id: string;
-  subject: "ORDER" | "MENU_APPROVAL";
+  /** KITCHEN: a stage the kitchen picked (`listOrderHistory`). */
+  subject: "ORDER" | "MENU_APPROVAL" | "KITCHEN";
   fromStatus: string | null;
   toStatus: string;
   source: "AUTOMATIC" | "MANUAL";
@@ -41,9 +44,10 @@ function formatWhen(date: Date, locale: Locale) {
 function HistoryItem({ entry }: { entry: StatusHistoryEntry }) {
   const tOrder = useTranslations("orderStatus");
   const tMenu = useTranslations("menuApprovalStatus");
+  const tKitchen = useTranslations("kitchenStage");
   const tHistory = useTranslations("statusHistory");
   const locale = useLocale() as Locale;
-  const t = (entry.subject === "ORDER" ? tOrder : tMenu) as unknown as { (key: string): string; has(key: string): boolean };
+  const t = (entry.subject === "ORDER" ? tOrder : entry.subject === "KITCHEN" ? tKitchen : tMenu) as unknown as { (key: string): string; has(key: string): boolean };
   // A status from an older version of the app may have no label any more: show it as it was saved.
   const labelFor = (status: string | null) => (!status ? "—" : t.has(status) ? t(status) : status);
   const manual = entry.source === "MANUAL";
@@ -54,7 +58,7 @@ function HistoryItem({ entry }: { entry: StatusHistoryEntry }) {
         <ArrowRight className="size-3.5 text-muted-foreground" />
         <span>{labelFor(entry.toStatus)}</span>
         <Badge variant={manual ? "warning" : "neutral"} className="ml-auto">
-          {manual ? tHistory("manual") : tHistory("automatic")}
+          {entry.subject === "KITCHEN" ? tHistory("kitchen") : manual ? tHistory("manual") : tHistory("automatic")}
         </Badge>
       </div>
       {entry.reason && <p className="whitespace-pre-wrap text-foreground">“{entry.reason}”</p>}
@@ -90,6 +94,8 @@ export function StatusPanel({
   historyName = "status",
   historyExtra,
   extraBadges,
+  lead,
+  actions,
 }: {
   title: string;
   icon: LucideIcon;
@@ -119,6 +125,10 @@ export function StatusPanel({
   historyExtra?: (close: () => void) => React.ReactNode;
   /** Compact only: more labelled badges beside the status badge, e.g. the menu approval and kitchen stages on the Order Status card. */
   extraBadges?: { label: string; tone: Tone }[];
+  /** Compact only: the main line above the badges, e.g. the kitchen's stage, with when it changed and who changed it (#135). */
+  lead?: { label: string; tone: Tone; changedAt: Date | null; by: string | null };
+  /** Compact only: buttons under the status; gets a function that opens the change dialog (reason required) for a status. */
+  actions?: (change: (value: string) => void) => React.ReactNode;
 }) {
   const router = useRouter();
   const t = useTranslations("statusHistory");
@@ -163,20 +173,27 @@ export function StatusPanel({
     const last = history[0];
     return (
       <SummaryCard icon={icon} title={title} description={description ?? hint}>
+        {lead && (
+          <div className={cn("flex flex-col gap-0.5 rounded-lg p-3", TONE_SURFACE[lead.tone])} data-testid="status-lead">
+            <span className="text-base font-semibold">{lead.label}</span>
+            {lead.changedAt && <span className="text-xs text-muted-foreground">{[formatWhen(lead.changedAt, locale), lead.by].filter(Boolean).join(" · ")}</span>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {/* Long translated statuses (ml) wrap inside the card instead of running past it. */}
           <Badge variant={currentTone} className="max-w-full whitespace-normal">{currentLabel}</Badge>
           {extraBadges?.map((b) => (
-            <Badge key={b.label} variant={b.tone}>
+            <Badge key={b.label} variant={b.tone} className="max-w-full whitespace-normal">
               {b.label}
             </Badge>
           ))}
         </div>
-        {last && (
+        {last && !(lead?.changedAt && last.createdAt <= lead.changedAt) && (
           <p className="text-xs text-muted-foreground" data-testid="status-last-update">
             {t("lastUpdated", { when: formatWhen(last.createdAt, locale) })}
           </p>
         )}
+        {actions?.(setPendingValue)}
         <Button type="button" variant="link" size="sm" className="w-fit px-0 text-info" onClick={() => setHistoryOpen(true)}>
           {t("viewHistory", { name: historyName })}
           <ArrowRight data-icon="inline-end" />

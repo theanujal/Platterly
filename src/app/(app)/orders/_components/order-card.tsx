@@ -10,7 +10,8 @@ import type { KitchenMoney } from "@platterly/contract/money";
 import { formatEventWhen, getGuestCount, getOrderLocation, getPaymentBreakdown, getCardCountdown, summarizeMenuApproval } from "@/modules/orders/order-card";
 import { OrderCardMenu } from "./order-card-menu";
 import { isOrderLocked } from "@/modules/orders/order-lock";
-import { ORDER_KIND_ICON, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_SURFACE, usePaymentText } from "./order-display";
+import { KITCHEN_STATUS_TONE, kitchenStageShown } from "@/modules/orders/order-status";
+import { ORDER_KIND_ICON, ORDER_KIND_VARIANT, STATUS_ICON, STATUS_VARIANT, TONE_SURFACE, TONE_TEXT, usePaymentText } from "./order-display";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 
@@ -55,6 +56,7 @@ interface OrderCardProps {
 export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney = true, showPayment = true, km }: OrderCardProps) {
   const { money } = formatFor(km);
   const tOrder = useTranslations("orderStatus");
+  const tKitchen = useTranslations("kitchenStage");
   const tKind = useTranslations("orderKind");
   const t = useTranslations("orders.card");
   const tMenu = useTranslations("orders.cardMenu");
@@ -67,10 +69,9 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
   const payment = getPaymentBreakdown({ total, advance: Number(order.advance), paymentStatus: order.paymentStatus, status: order.status, eventEndDate: order.eventEndDate }, now, timeZone);
   // Null only once the event has ended (AJ, 2026-09-26); Today / Tomorrow still show their countdown.
   const countdown = getCardCountdown(order.eventStartDate, order.eventEndDate, order.status, now, timeZone);
-  const menuApproval = summarizeMenuApproval(
-    order.events.flatMap((event) => (event.menuSelection ? [event.menuSelection] : [])),
-    order.status,
-  );
+  const selections = order.events.flatMap((event) => (event.menuSelection ? [event.menuSelection] : []));
+  const menuApproval = summarizeMenuApproval(selections, order.status);
+  const stage = kitchenStageShown(order.status, selections.map((s) => s.kitchenProductionStatus));
   const guests = getGuestCount(order);
   const location = getOrderLocation(order);
   const orderLabel = order.orderNumber ?? tMenu("fallbackOrder");
@@ -88,6 +89,7 @@ export function OrderCard({ order, now, timeZone, canEdit, canDelete, showMoney 
             <StatusIcon data-icon="inline-start" />
             {tOrder(order.status)}
           </Badge>
+          {stage && <span className={cn("mt-0.5 block text-xs font-medium", TONE_TEXT[KITCHEN_STATUS_TONE[stage]])} data-testid="order-kitchen-stage">{tKitchen(stage)}</span>}
         </div>
       </div>
 

@@ -1326,6 +1326,7 @@
   "statusHistory": {
     "manual": "Manual",
     "automatic": "Automatic",
+    "kitchen": "Kitchen",
     "someone": "Someone",
     "reasonRequired": "Write a reason for the change (at least a few words).",
     "lastUpdated": "Last updated {when}",

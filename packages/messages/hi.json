@@ -1035,6 +1035,7 @@
   "statusHistory": {
     "manual": "मैनुअल",
     "automatic": "ऑटोमैटिक",
+    "kitchen": "किचन",
     "someone": "कोई",
     "reasonRequired": "बदलाव की वजह लिखें (कम से कम कुछ शब्द)।",
     "lastUpdated": "आख़िरी बदलाव {when}",
