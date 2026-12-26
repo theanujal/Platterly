@@ -67,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const verifyCode = useCallback(async (email: string, code: string) => {
     const { token } = await api.post<{ token: string }>("/auth/verify", { email, code });
     await tokens.set(token);
+    queryClient.clear(); // a network failure also leads to the sign-in screen, with the last person's data still in memory
     await reload();
   }, [api, reload]);
 
