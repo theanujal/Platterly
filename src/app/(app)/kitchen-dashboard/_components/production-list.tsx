@@ -3,8 +3,9 @@ import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StageSelect } from "./stage-select";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import { formatDate, priority, useMenuName, usePriorityLabel, type ProductionCardMenuSelection } from "./production-card";
 
 const HEAD = "h-12 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
@@ -13,6 +14,7 @@ const HEAD = "h-12 px-3 text-xs font-semibold tracking-wide text-muted-foregroun
 export function ProductionList({ menuSelections }: { menuSelections: (ProductionCardMenuSelection & { event: { order: { orderNumber: string | null } | null } })[] }) {
   const t = useTranslations("kitchenDashboard.board");
   const locale = useLocale() as Locale;
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
   const priorityLabel = usePriorityLabel();
   const menuName = useMenuName();
   return (
@@ -34,7 +36,7 @@ export function ProductionList({ menuSelections }: { menuSelections: (Production
         </TableHeader>
         <TableBody>
           {menuSelections.map((ms) => {
-            const pr = priority(ms.event.startDate);
+            const pr = priority(ms.event.startDate, timeZone);
             return (
               <TableRow key={ms.id}>
                 <TableCell className="px-3 py-3 font-semibold text-primary">

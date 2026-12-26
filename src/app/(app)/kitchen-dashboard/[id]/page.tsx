@@ -127,7 +127,7 @@ export default async function KitchenPrepSheetPage({ params }: { params: Promise
                 <h2 className="font-semibold">{t("prep.notesTitle")}</h2>
                 {kitchenNotesUpdatedAt && notes.length > 0 && (
                   <p className="text-xs text-muted-foreground" data-testid="prep-notes-updated">
-                    {t("prep.updated", { when: kitchenNotesUpdatedAt.toLocaleString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) })}
+                    {t("prep.updated", { when: instant(kitchenNotesUpdatedAt, await getTenantTimeZone(organizationId), intlLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) })}
                   </p>
                 )}
               </div>

@@ -41,13 +41,24 @@ afterEach(() => vi.useRealTimers());
 
 describe("kitchen board text (L2 area 3, Task 2)", () => {
   it("priority gives a code and a count, and the badge reads today's English", () => {
-    expect(priority(day(4))).toMatchObject({ code: "today", variant: "orange" });
-    expect(priority(day(5))).toMatchObject({ code: "tomorrow", variant: "info" });
-    expect(priority(day(9))).toMatchObject({ code: "inDays", days: 5, variant: "neutral" });
-    expect(priority(day(1))).toMatchObject({ code: "overdue", variant: "danger" });
+    expect(priority(day(4), "Asia/Kolkata")).toMatchObject({ code: "today", variant: "orange" });
+    expect(priority(day(5), "Asia/Kolkata")).toMatchObject({ code: "tomorrow", variant: "info" });
+    expect(priority(day(9), "Asia/Kolkata")).toMatchObject({ code: "inDays", days: 5, variant: "neutral" });
+    expect(priority(day(1), "Asia/Kolkata")).toMatchObject({ code: "overdue", variant: "danger" });
     for (const [d, label] of [[4, "Today"], [5, "Tomorrow"], [9, "In 5 days"], [1, "Overdue"]] as const) {
       expect(text(render(h(ProductionCard, { menuSelection: selection({ startDate: day(d) }) })))).toContain(label);
     }
+  });
+
+  it("counts days in the kitchen's own zone, also while the UTC day is another one (#162)", () => {
+    const badge = (d: number, timeZone: string) => text(renderToStaticMarkup(h(NextIntlClientProvider, { locale: "en", messages: AREA, timeZone, children: h(ProductionCard, { menuSelection: selection({ startDate: day(d) }) }) })));
+    vi.setSystemTime(new Date("2026-12-04T21:30:00Z")); // 03:00 on 5 Dec in India, 16:30 on 4 Dec in New York
+    expect(badge(4, "Asia/Kolkata")).toContain("Overdue");
+    expect(badge(5, "Asia/Kolkata")).toContain("Today");
+    expect(badge(6, "Asia/Kolkata")).toContain("Tomorrow");
+    expect(badge(4, "America/New_York")).toContain("Today");
+    vi.setSystemTime(new Date("2026-12-05T01:30:00Z")); // still 4 Dec, 20:30, in New York
+    expect(badge(5, "America/New_York")).toContain("Tomorrow");
   });
 
   it("keeps the window sentence and its count in every form", () => {

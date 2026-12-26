@@ -7,10 +7,11 @@ import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 import { StageSelect } from "./stage-select";
 import type { KitchenProductionStatus } from "@/generated/prisma/enums";
 import type { VariantProps } from "class-variance-authority";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { intlLocale } from "@/lib/format/locale";
-import { dateOnly } from "@/lib/time/timezone";
+import { DEFAULT_TIME_ZONE, dateOnly } from "@/lib/time/timezone";
+import { daysFromToday } from "@/modules/orders/event-date-rule";
 
 export function formatDate(date: Date, locale: Locale) {
   return dateOnly(date, intlLocale(locale));
@@ -19,8 +20,8 @@ export function formatDate(date: Date, locale: Locale) {
 // Shared neutral/info/warning/success/danger legend (AJ, 2026-09-19) — Today
 // and Overdue used to both render "destructive" (same red for two different
 // urgency levels); Overdue is the one that's actually gone wrong.
-export function priority(eventDate: Date): { code: "overdue" | "today" | "tomorrow" | "inDays"; days: number; variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]> } {
-  const days = Math.ceil((eventDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)); // time arithmetic, not display (#162)
+export function priority(eventDate: Date, timeZone: string): { code: "overdue" | "today" | "tomorrow" | "inDays"; days: number; variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]> } {
+  const days = daysFromToday(eventDate, timeZone);
   if (days < 0) return { code: "overdue", days, variant: "danger" };
   // Same orange as "Today" on the Orders card (AJ, 2026-09-27).
   if (days === 0) return { code: "today", days, variant: "orange" };
@@ -77,7 +78,7 @@ export function ProductionCard({ menuSelection }: { menuSelection: ProductionCar
   const t = useTranslations("kitchenDashboard.board");
   const locale = useLocale() as Locale;
   const priorityLabel = usePriorityLabel();
-  const pr = priority(menuSelection.event.startDate);
+  const pr = priority(menuSelection.event.startDate, useTimeZone() ?? DEFAULT_TIME_ZONE);
   const menu = useMenuName()(menuSelection.event.eventType.menus);
 
   return (
