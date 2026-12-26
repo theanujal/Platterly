@@ -43,7 +43,7 @@ a successful deploy, and the old `require_app` refuses `platform`), so do these 
 
 ## Every release
 `deploy.sh catering` (or `ops`) builds the idle slot, runs the migration guard, backs up the database, runs migrations, starts the slot, waits for
-`/api/health`, tests and reloads Nginx, then stops the old slot after `DRAIN_MINUTES`. Any failure before the switch leaves the live slot as it was.
+`/api/health`, tests and reloads Nginx, then stops the old slot after `DRAIN_MINUTES` (60 by default, counted from the switch, so build time does not use it up). Any failure before the switch leaves the live slot as it was.
 Order for a release that touches several apps, the same as the first go-live: **platform, then ops, then catering** (`docs/go-live-order.md`). Catering last because it refuses to deploy until the central sign-in answers.
 
 - **Roll back:** `rollback.sh catering` (within the drain window it is instant; afterwards it restarts the old slot first).

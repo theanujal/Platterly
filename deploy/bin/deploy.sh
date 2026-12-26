@@ -69,6 +69,8 @@ as_app "$app" "$dir" npx prisma migrate deploy
 if [ "$app" = platform ]; then as_app "$app" "$dir" npm run identity:migrate; fi
 
 # 4. Start the idle slot and prove it works before any visitor is sent to it.
+# A second deploy inside the drain window: the last one's pending stop of this slot would take the new live slot down.
+systemctl stop "platterly-drain-$app-$idle.timer" 2>/dev/null || true
 systemctl restart "$(unit_of "$app" "$idle")"
 if ! wait_healthy "$app" "$idle"; then
   log "the $idle slot did not become healthy; the live slot ($active) is untouched. Last log lines:"

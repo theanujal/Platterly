@@ -211,7 +211,7 @@ Release order for several apps: catering, then Ops (`docs/production-checklist.m
 | Case | Procedure | Where it stands |
 |---|---|---|
 | Local | Restore the scratch or dev database from a `pg_dump` taken first; the previous code is the previous commit. | **Exists** (as practice) |
-| Bad release after the traffic moved (server) | `rollback.sh <app>`: instant within `DRAIN_MINUTES` (default 10), afterwards it restarts the previous slot first. | **Exists** (stand-ins only). Deferred for staging |
+| Bad release after the traffic moved (server) | `rollback.sh <app>`: instant within `DRAIN_MINUTES` (default 60), afterwards it restarts the previous slot first. | **Exists** (stand-ins only). Deferred for staging |
 | Failed health check | Traffic never moved; the idle slot is stopped. | **Exists** |
 | Migrations | Never undone. Releases only add. A destructive change ships in two releases. | **Exists** (rule) |
 | Billing | Unset `OPS_BILLING` and restart catering. | **Exists** |

@@ -15,7 +15,7 @@ UPLOAD_ROOT="${UPLOAD_ROOT:-$PLATTERLY_ROOT/uploads}"
 BACKUP_DIR="${BACKUP_DIR:-$PLATTERLY_ROOT/backups}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
 # How long the slot that just stopped serving stays up, so a bad release can be rolled back at once.
-DRAIN_MINUTES="${DRAIN_MINUTES:-10}"
+DRAIN_MINUTES="${DRAIN_MINUTES:-60}"
 SERVICE_USER="${SERVICE_USER:-platterly}"
 
 # deploy.sh and rollback.sh run as root (they restart services and reload Nginx). The code itself is fetched, built and migrated

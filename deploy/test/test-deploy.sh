@@ -56,8 +56,10 @@ assert_contains "$ROOT/state/releases.log" "catering green 1111111111" "the rele
 b=$(grep -n "^backup" "$CALLS" | head -1 | cut -d: -f1); m=$(grep -n "prisma migrate" "$CALLS" | head -1 | cut -d: -f1); s=$(grep -n "systemctl restart" "$CALLS" | head -1 | cut -d: -f1); n=$(grep -n "nginx -s reload" "$CALLS" | head -1 | cut -d: -f1)
 if [ "$b" -lt "$m" ] && [ "$m" -lt "$s" ] && [ "$s" -lt "$n" ]; then ok "order: backup, migrate, start the idle slot, then move traffic"; else bad "order wrong ($b $m $s $n)"; fi
 
-echo "second deploy: the other way round"; 
+echo "second deploy: the other way round"; : > "$CALLS"
 "$D" catering origin/main >"$T/out.log" 2>&1
+c=$(grep -n "systemctl stop platterly-drain-catering-blue.timer" "$CALLS" | head -1 | cut -d: -f1); s=$(grep -n "systemctl restart platterly-app@catering-blue" "$CALLS" | head -1 | cut -d: -f1)
+if [ -n "$c" ] && [ -n "$s" ] && [ "$c" -lt "$s" ]; then ok "the first deploy's pending stop of blue was cancelled before blue started"; else bad "a pending stop of blue would stop the new live slot ($c $s)"; fi
 assert_eq "$(active catering)" blue "traffic moved back to blue"
 assert_eq "$(upstream catering)" 3000 "nginx upstream is blue's port (3000)"
 assert_eq "$(tr -d '[:space:]' < "$ROOT/state/catering.previous")" green "green is remembered as the previous slot"
