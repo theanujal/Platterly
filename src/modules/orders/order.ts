@@ -591,7 +591,7 @@ export async function updateOrder(organizationId: string, id: string, input: Ord
   return updated;
 }
 
-/** Hard delete — items/mealPlanEntries cascade; any linked Event just gets orderId unset (SetNull), not deleted. */
+/** Hard delete — items/mealPlanEntries cascade, and its Events go with it (with their staffing, tasks, logistics and menu approval). */
 export async function deleteOrder(organizationId: string, id: string, actorUserId: string) {
   // One transaction, locks in the strategy's order (menu approvals, then the order): the eligibility check, the stock coming back and
   // the delete stand or fall together. A hand-off that lands first makes the check refuse and nothing is touched; a delete that fails
@@ -605,6 +605,8 @@ export async function deleteOrder(organizationId: string, id: string, actorUserI
       if (!state) throw new ValidationError("Order not found.");
       if (isOrderLocked(state.orderStatus) || state.selections.some((s) => s.status === "FINAL_LOCKED" && s.stage !== "CANCELLED")) throw new OrderLockedError();
       await returnAllOrderItemsInTransaction(tx, organizationId, id, actorUserId);
+      // First: the order's delete would only unlink them, and an Event with no Order counts as one of its own on the Calendar.
+      await tx.event.deleteMany({ where: { orderId: id, organizationId } });
       await tx.order.delete({ where: { id } });
     },
     { timeout: 20_000 },

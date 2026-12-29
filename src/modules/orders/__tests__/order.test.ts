@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { prisma } from "@/lib/db";
+import { getCalendarData } from "@/modules/orders/calendar";
 import {
   createOrder,
   updateOrder,
@@ -559,19 +560,21 @@ describe("createEventForOrder (Group 10.6 — Event Creation Prompt)", () => {
     await expect(createEventForOrder(org.id, order.id, actor.id)).rejects.toThrow(OrderEventTypeRequiredError);
   });
 
-  it("deleting the Order unlinks (not deletes) its Event — SetNull, not Cascade", async () => {
+  it("deleting the Order deletes its Event too, so nothing of it stays on the Calendar (Sharath, 2026-12-29)", async () => {
     const org = await makeOrg();
     const actor = await makeActor();
     const customer = await createCustomer(org.id, { name: "Priya Nair", phone: "9333333333" }, actor.id);
     const eventType = await createEventType(org.id, { name: "Birthday" }, actor.id);
-    const order = await createOrder(org.id, { customerId: customer.id, eventTypeId: eventType.id, eventStartDate: new Date(), eventEndDate: new Date() }, actor.id);
+    const day = new Date("2027-04-15");
+    const order = await createOrder(org.id, { customerId: customer.id, eventTypeId: eventType.id, eventStartDate: day, eventEndDate: day }, actor.id);
     const event = await createEventForOrder(org.id, order.id, actor.id);
+    const own = await prisma.event.create({ data: { organizationId: org.id, customerId: customer.id, eventTypeId: eventType.id, name: "On its own", startDate: day, endDate: day } });
 
     await deleteOrder(org.id, order.id, actor.id);
 
-    const stillExists = await prisma.event.findUnique({ where: { id: event.id } });
-    expect(stillExists).not.toBeNull();
-    expect(stillExists!.orderId).toBeNull();
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
+    // An Event that never had an Order is not touched, and is all the Calendar still shows.
+    expect((await getCalendarData(org.id, "2027-04-01", "2027-04-30")).events.map((e) => e.id)).toEqual([own.id]);
   });
 });
 

@@ -1454,7 +1454,7 @@
       "viewEdit": "View / Edit Order",
       "delete": "Delete Order",
       "confirmTitle": "Delete this order for \"{customer}\"?",
-      "confirmBody": "Its items and meal plan will be permanently removed. A linked Event is unlinked, not deleted.",
+      "confirmBody": "Its items, meal plan and event, with the staff assigned to it, will be permanently removed.",
       "deleting": "Deleting…"
     },
     "statusHint": {
