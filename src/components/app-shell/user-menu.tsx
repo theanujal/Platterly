@@ -20,7 +20,7 @@ import { cn } from "cn";
 const SOCIAL = [
   { name: "Facebook", Icon: FacebookIcon, href: "https://www.facebook.com/platterlyindia" },
   { name: "Instagram", Icon: InstagramIcon, href: "https://www.instagram.com/platterlyindia/" },
-  { name: "LinkedIn", Icon: LinkedinIcon, href: "https://www.linkedin.com/company/platterlyindia" },
+  { name: "LinkedIn", Icon: LinkedinIcon, href: "https://www.linkedin.com/company/getplatterly" },
 ];
 
 export type DrawerUsage = { key: "maxUsers" | "maxEvents" | "maxOrders" | "maxCustomers"; label: string; used: number; limit: number | null };

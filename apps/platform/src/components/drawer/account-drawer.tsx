@@ -9,7 +9,7 @@ import "./drawer.css";
 const SOCIAL: { name: string; icon: IconName; href: string }[] = [
   { name: "Facebook", icon: "facebook", href: "https://www.facebook.com/platterlyindia" },
   { name: "Instagram", icon: "instagram", href: "https://www.instagram.com/platterlyindia/" },
-  { name: "LinkedIn", icon: "linkedin", href: "https://www.linkedin.com/company/platterlyindia" },
+  { name: "LinkedIn", icon: "linkedin", href: "https://www.linkedin.com/company/getplatterly" },
 ];
 
 export interface DrawerPerson {

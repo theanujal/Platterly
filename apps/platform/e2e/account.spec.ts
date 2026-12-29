@@ -161,7 +161,7 @@ test.describe("No product switcher", () => {
     await expect(links.getByRole("link", { name: "My Profile", exact: true })).toBeVisible();
     await expect(links.getByRole("link", { name: "Security", exact: true })).toBeVisible();
     await expect(links.getByRole("link", { name: "Store" })).toHaveAttribute("href", /^http:\/\/store\.localhost:3300\/$/);
-    for (const [name, href] of [["Facebook", "facebook.com/platterlyindia"], ["Instagram", "instagram.com/platterlyindia"], ["LinkedIn", "linkedin.com/company/platterlyindia"]]) {
+    for (const [name, href] of [["Facebook", "facebook.com/platterlyindia"], ["Instagram", "instagram.com/platterlyindia"], ["LinkedIn", "linkedin.com/company/getplatterly"]]) {
       await expect(drawer.getByRole("link", { name: `Platterly on ${name}` })).toHaveAttribute("href", new RegExp(href));
     }
     await expect(drawer.getByRole("button", { name: "Sign out" })).toBeVisible();
