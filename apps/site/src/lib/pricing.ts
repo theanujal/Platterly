@@ -21,6 +21,8 @@ export interface PricingCard {
   per: string;
   blurb: string;
   yearly?: string;
+  /** The yearly price as a number, for the page data. */
+  priceYearly?: number;
   features: readonly string[];
   cta: string;
   featured: boolean;
@@ -59,7 +61,7 @@ export function pricingFromPlans(plans: OpsPlan[] | undefined): PricingData {
         price: p.isTrial ? "₹0" : rupees(p.priceMonthly ?? 0),
         per: p.isTrial ? `for ${p.trialDurationDays ?? 7} days` : "per month + GST",
         blurb: p.description ?? "",
-        ...(p.isTrial ? {} : yearly ? { yearly } : {}),
+        ...(p.isTrial ? {} : yearly ? { yearly, priceYearly: p.priceAnnual ?? undefined } : {}),
         features: p.highlights,
         cta: p.isTrial ? `Start ${p.trialDurationDays ?? 7}-day free trial` : "Get Started",
         ...(p.isTrial ? {} : { code: p.code, hasYearly: p.priceAnnual !== null }),
@@ -67,4 +69,20 @@ export function pricingFromPlans(plans: OpsPlan[] | undefined): PricingData {
       };
     }),
   };
+}
+
+/** The same prices as schema.org offers: one for the trial, one per paid plan and billing period. */
+export function offersFrom({ plans }: PricingData) {
+  const offer = (name: string, price: string, unitCode?: "MON" | "ANN") => ({
+    "@type": "Offer",
+    name,
+    price,
+    priceCurrency: "INR",
+    ...(unitCode ? { priceSpecification: { "@type": "UnitPriceSpecification", price, priceCurrency: "INR", billingDuration: 1, unitCode, valueAddedTaxIncluded: false } } : {}),
+  });
+  return plans.flatMap((plan) => {
+    const price = plan.price.replace(/[^\d]/g, "");
+    if (!plan.per.startsWith("per month")) return [offer(plan.name, price)];
+    return [offer(`${plan.name} (monthly)`, price, "MON"), ...(plan.priceYearly ? [offer(`${plan.name} (yearly)`, String(plan.priceYearly), "ANN")] : [])];
+  });
 }

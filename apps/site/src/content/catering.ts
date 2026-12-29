@@ -2,8 +2,16 @@ import type { ShowcaseItem } from "@/components/feature-showcase";
 
 export const CATERING = {
   hero: {
-    title: "Run your catering business without the chaos.",
-    copy: "From customer enquiries and order management to kitchen coordination and payment tracking, Caterly by Platterly brings your entire catering workflow into one place.",
+    title: "Catering management software",
+    line: "Run your catering business without the chaos.",
+    copy: "Caterly by Platterly is catering management software for caterers in India. It brings enquiries, orders, menus, kitchen work and payments into one place.",
+  },
+  about: {
+    title: "What is catering management software?",
+    paragraphs: [
+      "Catering management software keeps everything about an event in one shared place: the customer, the dates and guest counts, the menu for each meal, the kitchen's work, the staff and the payments. It replaces the mix of spreadsheets, notebooks and chat messages where details get lost.",
+      "In Caterly, the order holds it all. The price follows the menu and the guest count, your customer approves the menu from a link, and the kitchen works from what was approved.",
+    ],
   },
   howSteps: [
     { card: "order", colourway: "sunrise", title: "Add the customer and the event", text: "to keep every enquiry, date and guest count together. Adults and children are counted separately, so pricing and quantities are right." },
@@ -86,6 +94,7 @@ export const PRICING = {
       per: "per month + GST",
       blurb: "Everything in the trial, for as long as you run your business.",
       yearly: "or ₹33,000 a year + GST, which saves ₹3,000",
+      priceYearly: 33000,
       features: ["Everything in the Free Trial", "No limits on customers, events or orders", "Menu approval links for your customers", "Reports and CSV or Excel export", "Team roles for sales, kitchen, store and accounts"],
       cta: "Get Started",
       featured: true,

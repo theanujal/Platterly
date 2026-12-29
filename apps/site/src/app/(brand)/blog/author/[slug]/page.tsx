@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AuthorLinkedIn, AuthorPhoto, authorPath, personLd } from "@/components/author";
+import { AuthorLinkedIn, AuthorPhoto, authorPath, authorLd } from "@/components/author";
 import { BlogList } from "@/components/blog-list";
 import { JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
@@ -33,7 +33,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
   if (!author) notFound();
   const posts = (await getPosts()).filter((post) => post.author === author.name);
   const url = `${SITE.url}${authorPath(author)}`;
-  const ld = { "@context": "https://schema.org", "@type": "ProfilePage", url, mainEntity: personLd(author) };
+  const ld = { "@context": "https://schema.org", "@type": "ProfilePage", url, mainEntity: authorLd(author) };
   const breadcrumbs = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

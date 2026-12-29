@@ -17,7 +17,7 @@ import { pageLinks, SITE, TESTIMONIALS } from "@/content/site";
 import { getPosts } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: { absolute: "Platterly | Software built for the food business" },
+  title: { absolute: "Platterly | Catering management software" },
   description: SITE.description,
   ...pageLinks("/"),
 };
@@ -34,7 +34,7 @@ export default async function HomePage() {
           <h1 id="hero" style={d(0)} className="h-display enter mx-auto max-w-4xl">
             {HOME.hero.title}
           </h1>
-          <p style={d(120)} className="enter mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-navy sm:text-xl">
+          <p style={d(120)} className="enter mx-auto mt-6 max-w-2xl text-balance text-lg leading-relaxed text-ink-navy sm:text-xl">
             {HOME.hero.copy}
           </p>
           <div style={d(240)} className="enter mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">

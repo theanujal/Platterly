@@ -5,15 +5,18 @@ import { createHmac } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { makeCopies } from "./pictures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const file = join(here, "..", "src", "content", ".ops", "bundle.json");
+const picturesFile = join(dirname(file), "pictures.json");
 const uploads = join(here, "..", "public", "uploads");
 const url = process.env.OPS_CONTENT_URL;
 const secret = process.env.SITE_SECRET;
 
 if (!url && !secret) {
   rmSync(file, { force: true });
+  rmSync(picturesFile, { force: true });
   rmSync(uploads, { recursive: true, force: true });
   console.log("[content] OPS_CONTENT_URL and SITE_SECRET not set: using the content files in this repo.");
   process.exit(0);
@@ -46,12 +49,17 @@ try {
   for (const author of data.authors ?? []) if (author.photo) wanted.add(author.photo);
   rmSync(uploads, { recursive: true, force: true });
   if (wanted.size > 0) mkdirSync(uploads, { recursive: true });
+  const pictures = {};
   for (const name of wanted) {
     const pictureUrl = new URL(`/api/site/media/${encodeURIComponent(name)}`, url);
     const picture = await fetch(pictureUrl, { signal: AbortSignal.timeout(30_000), headers: signed(pictureUrl) });
     if (!picture.ok) throw new Error(`The picture ${name} is used by the content but Ops answered ${picture.status} for it.`);
-    writeFileSync(join(uploads, name), Buffer.from(await picture.arrayBuffer()));
+    const bytes = Buffer.from(await picture.arrayBuffer());
+    writeFileSync(join(uploads, name), bytes);
+    const copies = await makeCopies(bytes, name, uploads);
+    if (copies) pictures[name] = copies;
   }
+  writeFileSync(picturesFile, JSON.stringify(pictures));
   console.log(`[content] Fetched from Platterly Ops: ${data.posts.length} posts, ${data.releases.length} updates, ${data.pages.length} legal pages, ${wanted.size} pictures.`);
 } catch (error) {
   console.error(`[content] ${error instanceof Error ? error.message : error}`);

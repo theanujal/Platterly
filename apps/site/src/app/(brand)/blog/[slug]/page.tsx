@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { AuthorBox, AuthorPhoto, authorPath, personLd } from "@/components/author";
+import { AuthorBox, AuthorPhoto, authorPath, authorLd } from "@/components/author";
 import { JsonLd } from "@/components/json-ld";
 import { Markdown } from "@/components/markdown";
 import { ButtonLink } from "@/components/ui";
-import { OPEN_GRAPH, SITE } from "@/content/site";
+import { OPEN_GRAPH, ORGANIZATION_ID, SITE } from "@/content/site";
 import type { PostDoc } from "@/content/types";
 import { formatDate, getAuthorByName, getPost, getPosts } from "@/lib/content";
+import { pictureFor } from "@/lib/pictures";
 
 export const dynamicParams = false;
 
@@ -22,11 +23,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = post.metaTitle || post.title;
   const description = post.metaDescription || post.excerpt;
   const path = `/blog/${post.slug}/`;
-  return { title, description, alternates: { canonical: path }, openGraph: { ...OPEN_GRAPH, url: path, type: "article", publishedTime: post.date, title, description, images: [{ url: postImage(post), ...(post.ogImage ? {} : { width: 1200, height: 630 }), alt: post.title }] } };
+  // The post's own title only: with " | Platterly" most were cut off in search results.
+  return { title: { absolute: title }, description, alternates: { canonical: path }, openGraph: { ...OPEN_GRAPH, url: path, type: "article", publishedTime: post.date, title, description, images: [{ ...postImage(post), alt: post.title }] } };
 }
 
-/** The post's sharing picture: an Ops upload, a full https address, or the site picture. */
-const postImage = (post: PostDoc) => (post.ogImage ? (/^https:\/\//.test(post.ogImage) ? post.ogImage : `/uploads/${post.ogImage}`) : "/og.png");
+/** The post's sharing picture: the one set in Ops (an upload or a full https address), else the first upload in the text, else the site picture. */
+function postImage(post: PostDoc): { url: string; width?: number; height?: number } {
+  const name = post.ogImage?.replace(/^\/uploads\//, "") || post.body.match(/\]\(\/uploads\/([a-z0-9][a-z0-9._-]*)/)?.[1];
+  if (!name) return { url: "/og.png", width: 1200, height: 630 };
+  if (/^https:\/\//.test(name)) return { url: name };
+  const share = pictureFor(name)?.share;
+  return share ? { url: `/uploads/${share.file}`, width: share.width, height: share.height } : { url: `/uploads/${name}` };
+}
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const post = await getPost((await params).slug);
@@ -40,12 +48,12 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     "@type": "BlogPosting",
     headline: post.title,
     description: post.excerpt,
-    image: [new URL(postImage(post), SITE.url).href],
+    image: [new URL(postImage(post).url, SITE.url).href],
     datePublished: post.date,
     // Posts carry no separate edit date, so the publish date stands in.
     dateModified: post.date,
-    author: author ? personLd(author) : { "@type": "Organization", name: post.author },
-    publisher: { "@type": "Organization", name: "Platterly", url: SITE.url, logo: { "@type": "ImageObject", url: `${SITE.url}/platterly-logo.png` } },
+    author: author ? authorLd(author) : { "@type": "Organization", name: post.author },
+    publisher: { "@type": "Organization", "@id": ORGANIZATION_ID, name: "Platterly", url: SITE.url, logo: { "@type": "ImageObject", url: `${SITE.url}/platterly-logo.png` } },
     mainEntityOfPage: url,
   };
   const breadcrumbs = {

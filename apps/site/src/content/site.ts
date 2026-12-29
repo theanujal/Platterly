@@ -16,7 +16,7 @@ export const SITE = {
   tagline: "Software built for the food business.",
   description: "Platterly builds catering management software: customer enquiries, orders, menus, kitchen coordination and payment tracking in one place.",
   /** Real social profiles only; they become the Organization's `sameAs` and the footer's "Follow us" links. */
-  social: ["https://www.facebook.com/platterlyindia", "https://www.instagram.com/platterlyindia/", "https://www.linkedin.com/company/platterlyindia"],
+  social: ["https://www.facebook.com/platterlyindia", "https://www.instagram.com/platterlyindia/", "https://www.linkedin.com/company/getplatterly"],
 } as const;
 
 /** Sharing defaults. A page's own `openGraph` replaces the layout's whole object (Next merges metadata shallowly), so pages spread this. */
@@ -25,9 +25,14 @@ export const OPEN_GRAPH = { siteName: "Platterly", type: "website" as const, loc
 /** A page's canonical address and og:url, which must agree. `path` is like "/about/". */
 export const pageLinks = (path: string) => ({ alternates: { canonical: path }, openGraph: { ...OPEN_GRAPH, url: path } });
 
+/** Platterly's own address in the structured data: the layout describes it once and every page points at it. */
+export const ORGANIZATION_ID = `${SITE.url}/#organization`;
+
 /** The company behind Platterly, as named in the policies. */
 export const COMPANY = {
   legalName: "Fragen Network Private Limited",
+  /** The same address, in the parts search engines ask for. */
+  postalAddress: { "@type": "PostalAddress", streetAddress: "Rani Nivas, 138, 4th Cross Main, Gaurav Nagar, Kothanoor Village, JP Nagar 7th Phase", addressLocality: "Bengaluru", addressRegion: "Karnataka", postalCode: "560078", addressCountry: "IN" },
   address: "Rani Nivas, 138, 4th Cross Main, Gaurav Nagar, Kothanoor Village, JP Nagar 7th Phase, Bengaluru, Karnataka 560078",
   grievanceEmail: "hello@platterly.in",
   jurisdiction: "Bangalore, India",

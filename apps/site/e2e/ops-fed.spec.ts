@@ -57,7 +57,7 @@ test("the pricing offers in the page data follow the Ops plans", async ({ page }
     const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent ?? "{}"));
     return (ld.find((d) => d["@type"] === "SoftwareApplication")?.offers ?? []).map((o: { name: string; price: string }) => `${o.name}=${o.price}`);
   });
-  expect(offers).toEqual(["Free Trial=0", "Fixture Basic (monthly)=1500", "Fixture Plus (monthly)=4999"]);
+  expect(offers).toEqual(["Free Trial=0", "Fixture Basic (monthly)=1500", "Fixture Basic (yearly)=15000", "Fixture Plus (monthly)=4999"]);
 });
 
 test("the pricing cards fit a phone: one column, nothing wider than the screen", async ({ page }) => {
@@ -79,7 +79,7 @@ test("the blog and What's new come from the Ops content too", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Fixture release" })).toBeVisible();
 });
 
-test("a post names its author: byline link, author box, author page, Google's Person data and the sitemap", async ({ page, request }) => {
+test("a post names its author: byline link, author box, author page, Google's author data (a team is not a person) and the sitemap", async ({ page, request }) => {
   await page.goto("/blog/fixture-post/");
   const byline = page.locator("article header").getByRole("link", { name: "The Platterly team" });
   await expect(byline).toHaveAttribute("href", "/blog/author/the-platterly-team/");
@@ -89,7 +89,8 @@ test("a post names its author: byline link, author box, author page, Google's Pe
   await expect(box).toContainText("Fixture bio: we build tools for catering kitchens.");
   await expect(box.getByRole("link", { name: /on LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/company/fixture-platterly");
   const author = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent ?? "{}")).find((d) => d["@type"] === "BlogPosting")?.author);
-  expect(author).toMatchObject({ "@type": "Person", name: "The Platterly team", jobTitle: "Fixture role, Platterly", sameAs: ["https://www.linkedin.com/company/fixture-platterly"] });
+  expect(author).toMatchObject({ "@type": "Organization", name: "The Platterly team", sameAs: ["https://www.linkedin.com/company/fixture-platterly"] });
+  expect(author).not.toHaveProperty("jobTitle");
   expect(author).not.toHaveProperty("image"); // no photo in Ops: no empty field
 
   await byline.click();

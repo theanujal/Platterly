@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Newsreader } from "next/font/google";
 import "./globals.css";
 import { JsonLd } from "@/components/json-ld";
-import { OPEN_GRAPH, SITE } from "@/content/site";
+import { COMPANY, CONTACT, OPEN_GRAPH, ORGANIZATION_ID, SITE } from "@/content/site";
 
 // Geist is the typeface calendly.com uses for its interface, and it is free (SIL Open Font License).
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
@@ -36,10 +36,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           data={{
             "@context": "https://schema.org",
             "@type": "Organization",
+            "@id": ORGANIZATION_ID,
             name: "Platterly",
+            legalName: COMPANY.legalName,
             url: SITE.url,
             logo: `${SITE.url}/platterly-logo.png`,
             email: SITE.contactEmail,
+            telephone: CONTACT.phone,
+            address: COMPANY.postalAddress,
             contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SITE.contactEmail, areaServed: "IN" },
             sameAs: SITE.social,
           }}

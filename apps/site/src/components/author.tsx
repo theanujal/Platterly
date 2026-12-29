@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { SITE } from "@/content/site";
 import type { AuthorDoc } from "@/content/types";
+import { pictureFor } from "@/lib/pictures";
 
 export const authorPath = (author: AuthorDoc) => `/blog/author/${author.slug}/`;
 
 /** The author's picture, or their initials when Ops has no photo for them. Decorative: the name is always next to it. */
 export function AuthorPhoto({ author, size }: { author: AuthorDoc; size: number }) {
   if (author.photo) {
-    // eslint-disable-next-line @next/next/no-img-element -- a static export copies Ops pictures into /uploads as they are
-    return <img src={`/uploads/${author.photo}`} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
+    // eslint-disable-next-line @next/next/no-img-element -- a static export has no image server
+    return <img src={`/uploads/${pictureFor(author.photo)?.copies[0].file ?? author.photo}`} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
   }
   const initials = author.name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
@@ -28,13 +29,17 @@ export function AuthorLinkedIn({ author }: { author: AuthorDoc }) {
   );
 }
 
-/** schema.org Person for a post's author and the author page; a field Ops left empty is left out. */
-export function personLd(author: AuthorDoc) {
+/** The byline for posts nobody signs: a group, so search engines are told it is an organization. */
+const TEAM = "The Platterly team";
+
+/** schema.org data for a post's author and the author page; a field Ops left empty is left out. */
+export function authorLd(author: AuthorDoc) {
+  const team = author.name === TEAM;
   return {
-    "@type": "Person",
+    "@type": team ? "Organization" : "Person",
     name: author.name,
     url: `${SITE.url}${authorPath(author)}`,
-    ...(author.role ? { jobTitle: author.role } : {}),
+    ...(author.role && !team ? { jobTitle: author.role } : {}),
     ...(author.photo ? { image: `${SITE.url}/uploads/${author.photo}` } : {}),
     ...(author.linkedin ? { sameAs: [author.linkedin] } : {}),
   };

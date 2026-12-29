@@ -2,7 +2,7 @@
 export const HOME = {
   hero: {
     title: "Software built for the food business.",
-    copy: "Platterly builds simple software to help food businesses manage their work, serve their customers and grow with less operational chaos.",
+    copy: "Platterly builds catering management software that helps caterers handle enquiries, orders, menus, the kitchen and payments with less operational chaos.",
   },
   what: {
     title: "One platform. Built around the way food businesses work.",

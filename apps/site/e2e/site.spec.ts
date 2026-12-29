@@ -17,7 +17,7 @@ async function loadLazyImages(page: Page) {
 test("home: the headline, the Products menu, and the calls to action", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Software built for the food business.");
-  await expect(page).toHaveTitle(/Platterly/);
+  await expect(page).toHaveTitle("Platterly | Catering management software");
   // Sign in and Get Started Free both open the app's sign-in and sign-up screen
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Contact Sales" })).toHaveAttribute("href", "/talk-to-us/");
@@ -26,7 +26,8 @@ test("home: the headline, the Products menu, and the calls to action", async ({ 
   await header.getByRole("button", { name: "Product" }).click();
   await header.getByRole("link", { name: /Caterly by Platterly/ }).click();
   await expect(page).toHaveURL(/\/caterly\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Run your catering business without the chaos.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Catering management software");
+  await expect(page.getByText("Run your catering business without the chaos.")).toBeVisible();
 });
 
 test("existing customers are sent to the Account and the Store: the footer, the Resources menu and the pricing section; sign-up and log-in still start at the product", async ({ page }) => {
@@ -58,6 +59,7 @@ test("catering: every section, the pricing figures and the ten questions", async
   await page.goto("/caterly/");
   for (const heading of [
     "Everything your catering team needs.",
+    "What is catering management software?",
     "Easy and flexible catering management",
     "Built for the day the kitchen is busiest.",
     "Built for different catering businesses.",
@@ -68,7 +70,11 @@ test("catering: every section, the pricing figures and the ten questions", async
   ]) {
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   }
-  // the product page opens on a full-width gradient hero with the product's name, "See plans" and a demo button
+  // the product page opens on a full-width gradient hero: the free trial first, a demo button, and a plain link to the plans
+  const hero = page.locator("section[aria-labelledby=hero]");
+  await expect(hero.getByRole("link").first()).toHaveText("Start your 7-day free trial");
+  await expect(hero.getByRole("link").first()).toHaveAttribute("href", SIGNUP);
+  await expect(hero.getByRole("link", { name: "Book a demo" })).toHaveAttribute("href", "/talk-to-us/");
   await expect(page.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "#pricing");
   // how it works: five numbered cards in a row that scrolls sideways
   const how = page.getByRole("list", { name: /How it works/ });
@@ -167,7 +173,7 @@ test("search words: the Caterly title and the descriptions say catering manageme
     const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent ?? "{}"));
     return ld.find((d) => d["@type"] === "Organization")?.sameAs;
   });
-  expect(sameAs).toEqual(["https://www.facebook.com/platterlyindia", "https://www.instagram.com/platterlyindia/", "https://www.linkedin.com/company/platterlyindia"]);
+  expect(sameAs).toEqual(["https://www.facebook.com/platterlyindia", "https://www.instagram.com/platterlyindia/", "https://www.linkedin.com/company/getplatterly"]);
 });
 
 test("search files: the sitemap lists every page and robots allows the site", async ({ request }) => {
@@ -285,7 +291,7 @@ test("What's new lists what has shipped by month, and Upcoming shows the roadmap
   expect(await page.locator("article").count()).toBeGreaterThanOrEqual(8);
   await page.goto("/upcoming/");
   for (const column of ["Planned", "In progress", "In beta"]) await expect(page.getByRole("region", { name: column })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Planned" }).getByText("WhatsApp messages from Platterly")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Planned" }).getByText("WhatsApp messages to your customers")).toBeVisible();
   await expect(page.getByRole("link", { name: "Suggest a feature" })).toHaveAttribute("href", "/contact/");
 });
 
@@ -299,6 +305,34 @@ test("the announcement bar shows the notice, closes, and stays closed on every p
   await expect(bar).toHaveCount(0);
   await page.reload();
   await expect(bar).toHaveCount(0);
+});
+
+test("the announcement bar is left out on the page it links to", async ({ page }) => {
+  await page.goto("/caterly/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close announcement" })).toHaveCount(0);
+  await page.goto("/about/");
+  await expect(page.getByRole("button", { name: "Close announcement" })).toBeVisible();
+});
+
+test("page data: the company's legal name, address and phone, one id shared by the pages, and a price for each billing period", async ({ page }) => {
+  const data = (type: string) => page.evaluate((t) => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent ?? "{}")).find((d) => d["@type"] === t), type);
+  const id = "https://platterly.in/#organization";
+  await page.goto("/caterly/");
+  expect(await data("Organization")).toMatchObject({ "@id": id, legalName: "Fragen Network Private Limited", telephone: "+91 7624964646", address: { addressLocality: "Bengaluru", postalCode: "560078", addressCountry: "IN" } });
+  const app = await data("SoftwareApplication");
+  expect(app.publisher).toEqual({ "@id": id });
+  expect(app.offers.map((o: { name: string; price: string; priceSpecification?: { unitCode: string } }) => [o.name, o.price, o.priceSpecification?.unitCode])).toEqual([["Free Trial", "0", undefined], ["Premium (monthly)", "3000", "MON"], ["Premium (yearly)", "33000", "ANN"]]);
+  await page.goto("/blog/plan-a-multi-day-wedding-menu/");
+  await expect(page).toHaveTitle("How to plan a multi-day wedding menu without losing track"); // no " | Platterly": search results cut it off
+  expect((await data("BlogPosting")).publisher["@id"]).toBe(id);
+});
+
+test("browsers and search engines that ask for /favicon.ico get one", async ({ page, request }) => {
+  expect((await request.get("/favicon.ico")).ok()).toBe(true);
+  await page.goto("/");
+  await expect(page.locator('link[rel="icon"][href*="favicon.ico"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="icon"][href*="platterly-mark.svg"]')).toHaveCount(1);
 });
 
 test("choosing Catering from the Product menu loads the page at the top, at the top of the page and further down", async ({ page }) => {
@@ -345,7 +379,7 @@ test("Calendly's look: midnight buttons, one palette on every page, and the prod
   // the product page keeps the main palette: midnight buttons and the same orange family; the tile is the app's #ff6900
   await page.goto("/caterly/");
   expect(await token(page.locator("main"), "--color-accent")).toBe("#ffb067");
-  await expect(page.getByRole("main").getByRole("link", { name: "See plans" }).first()).toHaveCSS("background-color", MIDNIGHT);
+  await expect(page.getByRole("main").getByRole("link", { name: "Start your 7-day free trial" }).first()).toHaveCSS("background-color", MIDNIGHT);
   await expect(page.locator("main img[src='/caterly-mark.png']").first()).toBeVisible();
   await page.goto("/talk-to-us/");
   await expect(page.getByRole("button", { name: "Request a call" })).toHaveCSS("background-color", MIDNIGHT);
@@ -477,7 +511,7 @@ test("the footer has Products, Discover, Support and Follow us, and no Features 
   const footer = page.getByRole("contentinfo");
   for (const group of ["Products", "Discover", "Support", "Follow us"]) await expect(footer.getByRole("navigation", { name: group }).or(footer.getByText(group, { exact: true })).first()).toBeVisible();
   const follow = footer.getByRole("navigation", { name: "Follow us" });
-  for (const [name, href] of [["Facebook", "https://www.facebook.com/platterlyindia"], ["Instagram", "https://www.instagram.com/platterlyindia/"], ["LinkedIn", "https://www.linkedin.com/company/platterlyindia"]]) {
+  for (const [name, href] of [["Facebook", "https://www.facebook.com/platterlyindia"], ["Instagram", "https://www.instagram.com/platterlyindia/"], ["LinkedIn", "https://www.linkedin.com/company/getplatterly"]]) {
     await expect(follow.getByRole("link", { name })).toHaveAttribute("href", href);
     await expect(follow.getByRole("link", { name })).toHaveAttribute("target", "_blank");
   }

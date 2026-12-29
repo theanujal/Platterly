@@ -11,8 +11,9 @@ import { ClosingBand } from "@/components/closing-band";
 import { Badge, ButtonLink, Panel } from "@/components/ui";
 import { CATERING } from "@/content/catering";
 import { getPricing } from "@/lib/content";
+import { offersFrom } from "@/lib/pricing";
 import { CATERING_PRODUCT, productVars } from "@/content/products";
-import { pageLinks, SITE, TESTIMONIALS } from "@/content/site";
+import { ORGANIZATION_ID, pageLinks, SITE, TESTIMONIALS } from "@/content/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Catering Management Software | Caterly by Platterly" },
@@ -40,7 +41,8 @@ export default async function CateringPage() {
     operatingSystem: "Web",
     url: `${SITE.url}/caterly/`,
     description: CATERING.hero.copy,
-    offers: PRICING.plans.map((plan) => ({ "@type": "Offer", name: plan.per.startsWith("per month") ? `${plan.name} (monthly)` : plan.name, price: plan.price.replace(/[^\d]/g, ""), priceCurrency: "INR" })),
+    offers: offersFrom(PRICING),
+    publisher: { "@id": ORGANIZATION_ID },
   };
 
   const d = (n: number) => ({ "--d": `${n}ms` }) as React.CSSProperties;
@@ -50,7 +52,7 @@ export default async function CateringPage() {
       <JsonLd data={appLd} />
       <JsonLd data={faqLd} />
 
-      {/* 01 Hero: a full-width gradient panel and nothing else, like calendly.com's product pages: the product's tile and name, one headline, two buttons */}
+      {/* 01 Hero: a full-width gradient panel and nothing else, like calendly.com's product pages: the product's tile and name, one headline, one line, two buttons */}
       <section aria-labelledby="hero">
         <div className="relative isolate flex min-h-[calc(100vh-108px)] flex-col items-center justify-center overflow-hidden px-5 pb-24 pt-32 text-center" style={{ background: "var(--aurora)", ...productVars(CATERING_PRODUCT) }}>
           <p style={d(0)} className="enter inline-flex items-center gap-3 text-xl font-medium">
@@ -60,15 +62,21 @@ export default async function CateringPage() {
           <h1 id="hero" style={d(80)} className="h-display enter mx-auto mt-6 max-w-4xl">
             {CATERING.hero.title}
           </h1>
-          <p style={d(180)} className="enter mx-auto mt-6 max-w-2xl text-lg leading-relaxed sm:text-xl">
+          <p style={d(140)} className="h-sub enter mx-auto mt-5 max-w-3xl">
+            {CATERING.hero.line}
+          </p>
+          <p style={d(180)} className="enter mx-auto mt-5 max-w-2xl text-balance text-lg leading-relaxed sm:text-xl">
             {CATERING.hero.copy}
           </p>
           <div style={d(280)} className="enter mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <ButtonLink href="#pricing">See plans</ButtonLink>
+            <ButtonLink href={SITE.signupUrl} track="trial">Start your 7-day free trial</ButtonLink>
             <ButtonLink href="/talk-to-us/" variant="outline">Book a demo</ButtonLink>
           </div>
           <p style={d(340)} className="enter mt-4 text-sm">
-            Free for 7 days • No credit card required
+            No credit card required •{" "}
+            <a href="#pricing" className="font-medium underline underline-offset-4">
+              See plans
+            </a>
           </p>
         </div>
       </section>
@@ -77,6 +85,20 @@ export default async function CateringPage() {
       <div id="features" className="py-8 md:py-16">
         <FeatureShowcase id="features-title" label="Caterly" product={CATERING_PRODUCT} title={CATERING.features.title} items={CATERING.features.groups} />
       </div>
+
+      {/* The plain answer to what people search for */}
+      <section aria-labelledby="about" className="mx-auto w-full max-w-3xl px-5 py-16 sm:px-8 md:py-24">
+        <Reveal>
+          <h2 id="about" className="h-section text-center">
+            {CATERING.about.title}
+          </h2>
+          <div className="mt-8 flex flex-col gap-5 text-lg leading-relaxed text-slate-gray">
+            {CATERING.about.paragraphs.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </div>
+        </Reveal>
+      </section>
 
       {/* 03 How it works: a sideways row of coloured cards, each a small designed version of one screen */}
       <section aria-labelledby="how" className="py-16 md:py-24">

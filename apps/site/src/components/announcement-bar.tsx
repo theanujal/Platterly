@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { ArrowRight, Megaphone, X } from "lucide-react";
+import { SITE } from "@/content/site";
 import type { Notice } from "@/content/types";
 
 const keyFor = (text: string) => `platterly-notice-closed:${text}`;
+const trimmed = (path: string) => path.replace(SITE.url, "").replace(/\/$/, "");
 const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
@@ -14,9 +17,10 @@ const subscribe = (cb: () => void) => {
 
 /**
  * The strip above the header: an icon, one line, a small link and a close button. Once someone closes a notice it stays
- * closed for them (remembered on their device, per notice text), and a new notice shows again.
+ * closed for them (remembered on their device, per notice text), and a new notice shows again. It is left out on the page it links to.
  */
 export function AnnouncementBar({ notice }: { notice: Notice }) {
+  const path = usePathname();
   const closed = useSyncExternalStore(
     subscribe,
     () => {
@@ -28,7 +32,7 @@ export function AnnouncementBar({ notice }: { notice: Notice }) {
     },
     () => false,
   );
-  if (closed) return null;
+  if (closed || (notice.linkHref && trimmed(notice.linkHref) === trimmed(path))) return null;
   const close = () => {
     try {
       localStorage.setItem(keyFor(notice.text), "1");
