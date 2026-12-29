@@ -5,6 +5,7 @@ import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ConciergeBe
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AllergenLines, AllergenNote } from "@/components/allergens/allergen-lines";
 import { FormCard } from "@/components/public/form-section";
 import type { ApprovalAddOnView, ApprovalMealView, ApprovalView } from "@/modules/menu-approvals/approval-view";
 import { formatApprovalDay } from "@/modules/menu-approvals/approval-view";
@@ -213,15 +214,19 @@ export function ReviewMenuColumn({
                   {view.looseItems.map((item, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <Check className="mt-0.5 size-4 shrink-0 text-success" />
-                      {item.isExtra ? `${item.name} (extra)` : item.name}
+                      <span className="min-w-0">
+                        {item.isExtra ? `${item.name} (extra)` : item.name}
+                        <AllergenLines shown={item} kitchen={view.allergensBy ?? ""} />
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
+            {view.allergensBy && <AllergenNote kitchen={view.allergensBy} />}
           </FormCard>
 
-          <AddOnsCard addOns={view.addOns} />
+          <AddOnsCard addOns={view.addOns} kitchen={view.allergensBy ?? ""} />
           {children}
         </div>
 
@@ -241,9 +246,12 @@ export function ReviewMenuColumn({
                     </h3>
                     <ul className="flex flex-col gap-1 text-sm">
                       {group.items.map((item) => (
-                        <li key={item.name} className="flex items-center gap-2">
+                        <li key={item.name} className={cn("flex gap-2", item.allergens === undefined ? "items-center" : "items-start")}>
                           <Check className="size-4 shrink-0 text-success" />
-                          <span className="flex-1">{item.name}</span>
+                          <span className="min-w-0 flex-1">
+                            {item.name}
+                            <AllergenLines shown={item} kitchen={view.allergensBy ?? ""} />
+                          </span>
                           {item.isExtra && <Badge variant="warning">Extra</Badge>}
                         </li>
                       ))}
@@ -252,6 +260,7 @@ export function ReviewMenuColumn({
                 ))}
               </div>
             ))}
+            {view.allergensBy && <AllergenNote kitchen={view.allergensBy} />}
           </div>
           <DialogFooter>
             <Button type="button" onClick={() => setDishesFor(null)}>
@@ -292,7 +301,7 @@ const TABS = [
 ] as const;
 
 /** Add-ons & Live Counters: every extra the customer picked, filtered by All / Extra Items / Live Counters / Add-ons. */
-function AddOnsCard({ addOns }: { addOns: ApprovalAddOnView[] }) {
+function AddOnsCard({ addOns, kitchen }: { addOns: ApprovalAddOnView[]; kitchen: string }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("ALL");
   const [open, setOpen] = useState(false);
   if (addOns.length === 0) return null;
@@ -333,14 +342,14 @@ function AddOnsCard({ addOns }: { addOns: ApprovalAddOnView[] }) {
           })}
         </div>
       )}
-      <AddOnList rows={rows} testId="approval-addons" />
+      <AddOnList rows={rows} kitchen={kitchen} testId="approval-addons" />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] gap-4 overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">All add-ons & live counters</DialogTitle>
           </DialogHeader>
-          <AddOnList rows={addOns} />
+          <AddOnList rows={addOns} kitchen={kitchen} />
           <DialogFooter>
             <Button type="button" onClick={() => setOpen(false)}>
               Close
@@ -355,7 +364,7 @@ function AddOnsCard({ addOns }: { addOns: ApprovalAddOnView[] }) {
 const KIND_ICON = { LIVE_COUNTER: Flame, EXTRA_ITEM: UtensilsCrossed, ADD_ON: Sparkles } as const;
 const KIND_LABEL = { LIVE_COUNTER: "Live Counter", EXTRA_ITEM: "Extra Item", ADD_ON: "Add-on" } as const;
 
-function AddOnList({ rows, testId }: { rows: ApprovalAddOnView[]; testId?: string }) {
+function AddOnList({ rows, kitchen, testId }: { rows: ApprovalAddOnView[]; kitchen: string; testId?: string }) {
   return (
     <ul className="flex flex-col gap-2" data-testid={testId}>
       {rows.map((addOn) => {
@@ -367,6 +376,7 @@ function AddOnList({ rows, testId }: { rows: ApprovalAddOnView[]; testId?: strin
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{addOn.name}</span>
               <span className="block text-muted-foreground">{KIND_LABEL[addOn.kind]}</span>
+              <AllergenLines shown={addOn} kitchen={kitchen} />
             </span>
             <span className="shrink-0 text-right">
               <span className={cn("font-semibold", amount.startsWith("Included") ? "text-success" : "text-primary")}>{amount}</span>

@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { ApprovalSnapshot } from "../approval-snapshot";
-import { snapshotChanges } from "../snapshot-diff";
+import { allergenChanges, snapshotChanges } from "../snapshot-diff";
+
+describe("allergenChanges (worldwide W6b)", () => {
+  type Item = ApprovalSnapshot["meals"][number]["items"][number];
+  const menu = (...items: Partial<Item>[]): ApprovalSnapshot => ({ ...base, meals: [{ ...base.meals[0], items: items.map((i) => ({ name: "Korma", quantity: 1, catalogId: "d1", ...i })) }] });
+  const milk = { contains: ["MILK" as const], mayContain: [] };
+
+  it("names a dish whose list, confirmation or labels changed, once", () => {
+    expect(allergenChanges(menu({ allergens: milk, labels: [] }), menu({ allergens: { contains: ["MILK", "EGG"], mayContain: [] }, labels: [] }))).toEqual(["Korma"]);
+    expect(allergenChanges(menu({ allergens: milk, labels: [] }, { allergens: milk, labels: [] }), menu({ allergens: null }))).toEqual(["Korma"]);
+    expect(allergenChanges(menu({ allergens: milk, labels: ["VEGETARIAN"] }), menu({ allergens: milk, labels: [] }))).toEqual(["Korma"]);
+  });
+
+  it("stays quiet when nothing changed, when the dish left the order, and for a version from before allergens", () => {
+    expect(allergenChanges(menu({ allergens: milk, labels: [] }), menu({ allergens: { mayContain: [], contains: ["MILK"] }, labels: [] }))).toEqual([]);
+    expect(allergenChanges(menu({ allergens: milk, labels: [] }), menu({ catalogId: "d2", allergens: null }))).toEqual([]);
+    expect(allergenChanges(menu({}), menu({ allergens: milk, labels: [] }))).toEqual([]);
+    expect(allergenChanges(menu({ allergens: milk, labels: [] }), menu({}))).toEqual([]);
+  });
+});
 
 const base: ApprovalSnapshot = {
   customerName: "Asha",

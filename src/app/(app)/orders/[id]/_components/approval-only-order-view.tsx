@@ -1,4 +1,5 @@
 import { CalendarDays, Layers, Receipt, Tag, Users, UtensilsCrossed, Info } from "lucide-react";
+import { AllergenChangeNotice } from "@/components/allergens/allergen-change-notice";
 import { Badge } from "@/components/ui/badge";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import type { MenuApprovalReviewProps } from "@/modules/menu-approvals/_components/review/types";
@@ -40,7 +41,7 @@ export interface ApprovalOnlyOrderData {
 }
 
 /** `canApprove` false = a person who can only view orders (the Kitchen Team): the banner says so. `kitchenStage` is set when they may move the kitchen stage. */
-export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove = true, kitchenStage = null, menu = null }: { order: ApprovalOnlyOrderData; approval: MenuApprovalReviewProps | null; notStarted: NotStartedInfo; canApprove?: boolean; kitchenStage?: { menuSelectionId: string; currentStage: KitchenProductionStatus } | null; menu?: OrderMenuState | null }) {
+export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove = true, kitchenStage = null, menu = null, allergenChanges = [] }: { allergenChanges?: string[]; order: ApprovalOnlyOrderData; approval: MenuApprovalReviewProps | null; notStarted: NotStartedInfo; canApprove?: boolean; kitchenStage?: { menuSelectionId: string; currentStage: KitchenProductionStatus } | null; menu?: OrderMenuState | null }) {
   const tKitchen = useTranslations("kitchenStage");
   const t = useTranslations("orders.detail");
   const tNav = useTranslations("shell.nav");
@@ -90,6 +91,8 @@ export function ApprovalOnlyOrderView({ order, approval, notStarted, canApprove 
               : t("approvalOnly.viewOnly")}
         </p>
       </div>
+
+      <AllergenChangeNotice names={allergenChanges} />
 
       {kitchenStage && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4" data-testid="kitchen-stage-card">

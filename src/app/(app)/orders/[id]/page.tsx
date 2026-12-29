@@ -6,7 +6,8 @@ import { menuOptionsFor } from "@/modules/roles/redact";
 import { assertOrderAtMyLocation, getActiveLocation } from "@/modules/locations/active-location";
 import { getOrder } from "@/modules/orders/order";
 import { formatDateRange } from "@/modules/orders/order-card";
-import { getOrderMenuApproval } from "@/modules/menu-approvals/approval-link";
+import { allergensChangedSinceApproval, getOrderMenuApproval } from "@/modules/menu-approvals/approval-link";
+import { AllergenChangeNotice } from "@/components/allergens/allergen-change-notice";
 import { getMenuSelection } from "@/modules/menu-approvals/menu-approval";
 import { loadMenuApprovalReviewData } from "@/modules/menu-approvals/review-data";
 import { approvalCapabilities, notStartedState, orderPageMode, parseOrderTab, priceIsFrozen, menuIsWithCustomer } from "@/modules/menu-approvals/page-access";
@@ -109,7 +110,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   await assertOrderAtMyLocation(organizationId, session.user.id, id);
   const active = await getActiveLocation(organizationId, session.user.id);
   if (mode === "approval-only") return approvalOnlyPage({ organizationId, orderId: id, activeEnabled: active.enabled, viewVersion, can, showPrices: prices.orderPrices, canMoveKitchenStage: await hasPermission({ kitchen: ["updateStatus"] }, organizationId) });
-  const [order, customers, eventTypes, menus, kitchens, inventoryItems, , menuApproval, statusHistory] = await Promise.all([
+  const [allergenChanges, order, customers, eventTypes, menus, kitchens, inventoryItems, , menuApproval, statusHistory] = await Promise.all([
+    allergensChangedSinceApproval(organizationId, id),
     getOrder(organizationId, id),
     listCustomers(organizationId),
     listEventTypes(organizationId),
@@ -298,6 +300,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                 </span>
               </div>
             </div>
+            <AllergenChangeNotice names={allergenChanges} />
           </div>
         }
         headerActions={isOrderLocked(order.status) ? undefined : <DeleteOrderButton key="header-actions" orderId={order.id} name={order.customer.name} />}
@@ -477,7 +480,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
  * The caller has already checked the permission, the business (every read below is scoped by it) and the location.
  */
 async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVersion, can, canMoveKitchenStage, showPrices }: { organizationId: string; orderId: string; activeEnabled: boolean; viewVersion: number | null; can: { editOrders: boolean; approveMenus: boolean }; canMoveKitchenStage: boolean; showPrices: boolean }) {
-  const [order, menuApproval, statusHistory, tKind, tHint, locale] = await Promise.all([
+  const [allergenChanges, order, menuApproval, statusHistory, tKind, tHint, locale] = await Promise.all([
+    allergensChangedSinceApproval(organizationId, orderId),
     getOrder(organizationId, orderId),
     getOrderMenuApproval(organizationId, orderId),
     listOrderHistory(organizationId, orderId),
@@ -491,6 +495,7 @@ async function approvalOnlyPage({ organizationId, orderId, activeEnabled, viewVe
   const event = order.events[0] ?? null;
   return (
     <ApprovalOnlyOrderView
+      allergenChanges={allergenChanges}
       order={{
         orderId: order.id,
         orderNumber: order.orderNumber,

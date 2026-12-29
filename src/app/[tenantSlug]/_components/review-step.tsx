@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Send, Sparkles, X } from "lucide-react";
 import { StepFooter } from "@/components/public/step-footer";
+import { AllergenLines, AllergenNote } from "@/components/allergens/allergen-lines";
+import type { ShownAllergens } from "@/modules/allergens/dish-state";
 import { Button } from "@/components/ui/button";
 import { FormCard } from "@/components/public/form-section";
 import { SummaryRow, SummarySeparator } from "@/components/public/summary-row";
@@ -29,6 +31,8 @@ export interface ReviewSummary {
   child5To10Count: number;
   /** Each meal's own menu and dishes (AJ, 2026-10-12), in serving order. */
   meals: ReviewMeal[];
+  /** Allergens by dish and add-on id (worldwide W6b). Null when the kitchen does not track them: the dishes then stay on one line. */
+  allergens: Record<string, ShownAllergens> | null;
   venueLine: string;
   /** When the summary was produced, already formatted (server-side, so it never mismatches on hydration). */
   placedAt: string;
@@ -39,7 +43,7 @@ export interface ReviewMeal {
   label: string;
   menuName: string | null;
   /** The dishes inside the menu, by category. Extras are listed separately. */
-  selectedSections: { categoryName: string; items: string[] }[];
+  selectedSections: { categoryName: string; items: { id: string; name: string }[] }[];
   /** Extra dishes with the category each sits in. */
   extraCategories: Record<string, string>;
   itemIds: string[];
@@ -114,7 +118,8 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
   // Several meals (AJ, 2026-10-12): each has its own menu, dishes, extras and add-ons, so they are listed meal by meal.
   const several = quote.perMeal.length > 1;
   const labelOf = (mealType: MealType) => summary.meals.find((m) => m.mealType === mealType)?.label ?? mealType;
-  const nothingExtra = quote.extras.length === 0 && quote.addOns.length === 0;
+  const allergenLines = (id: string) => summary.allergens && <AllergenLines shown={summary.allergens[id] ?? {}} kitchen={editDetails.businessName} />;
+  const nothingExtra =quote.extras.length === 0 && quote.addOns.length === 0;
 
   return (
     <div className="flex flex-col gap-6 pb-28 lg:pb-0">
@@ -146,12 +151,24 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                   {meal.selectedSections.map((section) => (
                     <div key={section.categoryName} className="flex flex-col gap-1">
                       <h4 className="text-base font-semibold text-primary">{section.categoryName}</h4>
-                      <p className="text-sm">{section.items.join(", ")}</p>
+                      {summary.allergens ? (
+                        <ul className="flex flex-col gap-2 text-sm">
+                          {section.items.map((item) => (
+                            <li key={item.id}>
+                              {item.name}
+                              {allergenLines(item.id)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm">{section.items.map((item) => item.name).join(", ")}</p>
+                      )}
                     </div>
                   ))}
                 </div>
               ))}
             </div>
+            {summary.allergens && <AllergenNote kitchen={editDetails.businessName} />}
           </FormCard>
 
           <FormCard className="gap-5">
@@ -186,6 +203,7 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                         <span className="text-xs text-muted-foreground">
                           {money(extra.price)} × {quote.guests} guests
                         </span>
+                        {allergenLines(extra.id)}
                       </div>
                       <span className="font-semibold text-primary">{money(extra.amount)}</span>
                       <RemoveButton label={several ? `Remove ${extra.name} from ${labelOf(mealQuote.mealType)}` : `Remove ${extra.name}`} disabled={pending} onClick={() => removeExtra(mealQuote.mealType, extra.id)} />
@@ -209,6 +227,7 @@ export function ReviewStep({ tenantSlug, draftId, summary, quote, editDetails }:
                             {money(addOn.price)} × {quote.guests} guests
                           </span>
                         )}
+                        {allergenLines(addOn.id)}
                       </div>
                       <span className="font-semibold text-primary">{addOn.included ? "Included" : money(addOn.amount)}</span>
                       <RemoveButton label={several ? `Remove ${addOn.name} from ${labelOf(mealQuote.mealType)}` : `Remove ${addOn.name}`} disabled={pending} onClick={() => removeAddOn(mealQuote.mealType, addOn.id)} />

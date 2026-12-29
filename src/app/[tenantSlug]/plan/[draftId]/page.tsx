@@ -5,6 +5,9 @@ import { CheckCircle2, Clock } from "lucide-react";
 import { getPublishedTenantBySlug } from "@/modules/tenants/tenant";
 import { listEventTypes } from "@/modules/events/event-type";
 import { listAddOns } from "@/modules/addons/addon";
+import { customerAllergens } from "@/modules/allergens/dish-allergens";
+import { allergensOn } from "@/modules/allergens/settings";
+import { AreaIntl } from "@/i18n/area-intl";
 import { listStorefrontMenus, listCustomMenuSections, listMenus } from "@/modules/menus/menu";
 import { getDraft, getDraftOrderNumber, buildDraftQuote, allMealsComplete, isMealComplete, draftDays, draftContact, StorefrontDraftError } from "@/modules/menu-approvals/storefront-draft";
 import { WIZARD_STEPS, isDraftExpired, type WizardStepKey } from "@/modules/menu-approvals/storefront-draft-constants";
@@ -148,6 +151,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
     },
   });
 
+  const tracksAllergens = await allergensOn(organization.id);
   let content: React.ReactNode;
 
   if (step === "details") {
@@ -184,10 +188,12 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
       listAddOns(organization.id),
       listMenus(organization.id),
     ]);
+    const shown = await customerAllergens(organization.id, addOnRecords.map((a) => ({ addOnId: a.id })));
     const menuNameById = new Map(allMenus.map((m) => [m.id, m.name]));
     const addOns = addOnRecords
       .filter((a) => a.isActive)
       .map((a) => ({
+        ...shown({ addOnId: a.id }),
         id: a.id,
         name: a.name,
         description: a.description,
@@ -263,11 +269,13 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
         .map((section) => {
           const inSection = section.items.filter((i) => picked.has(i.id));
           for (const item of inSection) if (extraIds.has(item.id) && !extraCategories[item.id]) extraCategories[item.id] = section.categoryName;
-          return { categoryName: section.categoryName, items: inSection.filter((i) => !extraIds.has(i.id)).map((i) => i.name) };
+          return { categoryName: section.categoryName, items: inSection.filter((i) => !extraIds.has(i.id)).map((i) => ({ id: i.id, name: i.name })) };
         })
         .filter((section) => section.items.length > 0);
       return { mealType: mealQuote.mealType, label: MEAL_LABEL[mealQuote.mealType] ?? mealQuote.mealType, menuName: mealQuote.isCustomMenu ? "Custom Menu" : mealQuote.menuName, selectedSections, extraCategories, itemIds: selection.itemIds ?? [], addOnIds: selection.addOnIds ?? [] };
     });
+    const lines = meals.flatMap((meal) => [...meal.itemIds.map((menuItemId) => ({ menuItemId })), ...meal.addOnIds.map((addOnId) => ({ addOnId }))]);
+    const shown = tracksAllergens ? await customerAllergens(organization.id, lines) : null;
     content = (
       <ReviewStep
         tenantSlug={tenantSlug}
@@ -285,6 +293,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
           childBelow5Count: data.childBelow5Count,
           child5To10Count: data.child5To10Count,
           meals,
+          allergens: shown && Object.fromEntries(lines.map((line) => ["menuItemId" in line ? line.menuItemId : line.addOnId, shown(line)])),
           placedAt: instant(new Date(), await getTenantTimeZone(organization.id), "en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/, (?=\d{1,2}:)/, " | "),
           venueLine: data.venueLocation,
         }}
@@ -306,7 +315,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
       <WizardStepper tenantSlug={tenantSlug} draftId={draft.id} current={step} reachedStep={draft.currentStep} />
       <CountryProvider value={organization.countryCode}>
         <MoneyProvider value={km}>
-          <PlateTaxProvider value={{ lines: taxLines, country: { tax: countryOf(organization.countryCode).tax } }}>{content}</PlateTaxProvider>
+          <PlateTaxProvider value={{ lines: taxLines, country: { tax: countryOf(organization.countryCode).tax } }}>{tracksAllergens ? <AreaIntl namespaces={["allergens"]}>{content}</AreaIntl> : content}</PlateTaxProvider>
         </MoneyProvider>
       </CountryProvider>
     </Shell>

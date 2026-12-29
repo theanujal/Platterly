@@ -1,5 +1,6 @@
 import type { ChargedTaxLine } from "@platterly/contract/tax";
 import type { MealType } from "@/generated/prisma/enums";
+import type { ShownAllergens } from "@/modules/allergens/dish-state";
 
 // Client-safe (types only). The frozen content of one sent menu version —
 // what the customer's approval page renders and what "Approve Menu" approves.
@@ -25,7 +26,8 @@ export interface ApprovalSnapshot {
     menuImage?: string | null;
     menuDescription?: string | null;
     pricePerPlate?: number | null;
-    items: {
+    /** The allergen keys (worldwide W6b) are there only when the kitchen tracks allergens: what the customer read, frozen with the rest. */
+    items: (ShownAllergens & {
       name: string;
       quantity: number;
       itemType?: "MENU_ITEM" | "ADD_ON" | "MENU";
@@ -38,10 +40,10 @@ export interface ApprovalSnapshot {
       addOnType?: "LIVE_COUNTER" | "SPECIAL_ADD_ON" | "SETUP_STYLE";
       priceType?: "PER_PLATE" | "FIXED";
       included?: boolean;
-    }[];
+    })[];
   }[];
   /** Dishes/add-ons picked outside a meal slot (storefront orders keep them on the menu selection). */
-  selectedItems: { name: string; isExtra: boolean }[];
+  selectedItems: (ShownAllergens & { name: string; isExtra: boolean })[];
   isCustomMenu: boolean;
   /** From 2026-10-02 versions on: the pieces of `total`, for the Price Summary. Absent on older versions. */
   breakdown?: {

@@ -1,6 +1,7 @@
 import type { ApprovalSnapshot } from "./approval-snapshot";
 import { MEAL_TYPE_LABEL } from "./approval-snapshot";
 import { kitchenMoney, money, type KitchenMoney } from "@platterly/contract/money";
+import { sameAllergens, type ShownAllergens } from "@/modules/allergens/dish-state";
 
 // Client-safe. Compares what the customer was sent (a frozen snapshot) with what the order says now, in words for the team.
 
@@ -8,6 +9,19 @@ const dayText = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
 
 type Item = ApprovalSnapshot["meals"][number]["items"][number];
 const itemKey = (item: Item) => `${item.name}|${item.quantity}|${item.unitPrice ?? 0}|${item.isExtra ? 1 : 0}`;
+
+/** The dishes and add-ons on both sides whose allergens, confirmation or labels differ (worldwide W6b), by name, once each. A side that does not track them says nothing. */
+export function allergenChanges(sent: ApprovalSnapshot, live: ApprovalSnapshot): string[] {
+  const lines = (s: ApprovalSnapshot) => [...s.meals.flatMap((m) => m.items), ...s.selectedItems.map((i) => ({ ...i, catalogId: undefined }))];
+  // The stored JSON may have its keys in another order, so the lists are compared, not the text.
+  const same = (a: ShownAllergens, b: ShownAllergens) => (a.allergens && b.allergens ? sameAllergens(a.allergens, b.allergens) && String(a.labels) === String(b.labels) : a.allergens === b.allergens);
+  const now = new Map(lines(live).map((i) => [i.catalogId ?? i.name, i]));
+  const changed = lines(sent).filter((was) => {
+    const is = now.get(was.catalogId ?? was.name);
+    return is !== undefined && was.allergens !== undefined && is.allergens !== undefined && !same(was, is);
+  });
+  return [...new Set(changed.map((i) => i.name))];
+}
 
 /** The most reasons shown at once; the rest are counted. */
 const MAX_REASONS = 6;
@@ -54,6 +68,10 @@ export function snapshotChanges(sent: ApprovalSnapshot, live: ApprovalSnapshot, 
       reasons.push(`${mealLabel(now)}: dishes or add-ons changed (${names.join(", ")})`);
     }
   }
+
+  const allergens = allergenChanges(sent, live);
+  // First, so the cap below can never hide it.
+  if (allergens.length > 0) reasons.unshift(`Allergens or labels changed (${allergens.join(", ")})`);
 
   if (reasons.length <= MAX_REASONS) return reasons;
   return [...reasons.slice(0, MAX_REASONS), `and ${reasons.length - MAX_REASONS} more`];

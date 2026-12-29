@@ -3,13 +3,15 @@
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Check, Flame, Gift, LayoutGrid } from "lucide-react";
+import { AllergenLines, AllergenNote } from "@/components/allergens/allergen-lines";
+import type { ShownAllergens } from "@/modules/allergens/dish-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { usePlatePrice } from "@/lib/money/use-plate-price";
 import { cn } from "cn";
 import { PriceWithoutTax } from "./menu-section";
 
-export interface StorefrontAddOn {
+export interface StorefrontAddOn extends ShownAllergens {
   id: string;
   name: string;
   description: string | null;
@@ -45,6 +47,7 @@ interface ExtrasModalProps {
   /** Closing with the X or Escape: the picks made in the modal are dropped. */
   onClose: () => void;
   addOns: StorefrontAddOn[];
+  kitchen: string;
   guests: number;
   /** Event days; each extra is served every day, like the quote does. */
   days: number;
@@ -80,7 +83,7 @@ export function ExtrasModal({ open, onClose, ...body }: ExtrasModalProps) {
   );
 }
 
-function ExtrasBody({ addOns, guests, days, addOnIds, onDone, busy = false }: Omit<ExtrasModalProps, "open" | "onClose">) {
+function ExtrasBody({ addOns, kitchen, guests, days, addOnIds, onDone, busy = false }: Omit<ExtrasModalProps, "open" | "onClose">) {
   const plate = usePlatePrice();
   const [picked, setPicked] = useState<string[]>(addOnIds);
 
@@ -157,6 +160,7 @@ function ExtrasBody({ addOns, guests, days, addOnIds, onDone, busy = false }: Om
                               {plate(addOn.price * guests).main} for {guests} guests
                             </span>
                           )}
+                          <AllergenLines shown={addOn} kitchen={kitchen} />
                         </span>
                       </button>
                     );
@@ -165,6 +169,7 @@ function ExtrasBody({ addOns, guests, days, addOnIds, onDone, busy = false }: Om
               </section>
             );
           })}
+          {addOns.some((a) => a.allergens !== undefined) && <AllergenNote kitchen={kitchen} />}
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border bg-card px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:rounded-b-2xl">

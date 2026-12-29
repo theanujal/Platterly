@@ -8,6 +8,15 @@ export type RecipeAllergens = { name: string; allergens: AllergenSet | null };
 /** What a form sends. `confirm` is the whole list the person saw when they ticked "checked"; null = not confirmed. */
 export type DishAllergensInput = { manual: AllergenSet; labels: Diet[]; confirm: AllergenSet | null };
 
+/**
+ * What a customer may read about one dish (Task 6). No keys at all = the kitchen does not track allergens, or it is not food: say nothing.
+ * `allergens: null` = not confirmed, so neither a list nor a label is given.
+ */
+export type ShownAllergens = { allergens?: AllergenSet | null; labels?: Diet[] };
+
+/** Just those keys of a wider row, so an untracked dish adds nothing to a page. */
+export const shownOf = ({ allergens, labels }: ShownAllergens): ShownAllergens => (allergens === undefined ? {} : { allergens, ...(labels ? { labels } : {}) });
+
 export const NO_ALLERGENS: AllergenSet = { contains: [], mayContain: [] };
 export const NO_FACTS: DishFacts = { foodType: null, onionGarlic: null };
 

@@ -3,6 +3,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { listAddOns, addOnOfferedOnMenu } from "@/modules/addons/addon";
+import { customerAllergens } from "@/modules/allergens/dish-allergens";
+import type { ShownAllergens } from "@/modules/allergens/dish-state";
 import type { FoodType, ChildPricingType } from "@/generated/prisma/enums";
 
 export interface MenuInput {
@@ -207,7 +209,7 @@ export async function getMenu(organizationId: string, id: string) {
   });
 }
 
-export interface StorefrontMenuItem {
+export interface StorefrontMenuItem extends ShownAllergens {
   id: string;
   name: string;
   description: string | null;
@@ -286,8 +288,9 @@ function buildItemDetailRows(item: StorefrontItemSource): { label: string; value
   return rows.filter((row): row is { label: string; value: string } => row.value !== null);
 }
 
-function toStorefrontItem(item: StorefrontItemSource): StorefrontMenuItem {
+function toStorefrontItem(item: StorefrontItemSource, shown: ShownAllergens): StorefrontMenuItem {
   return {
+    ...shown,
     id: item.id,
     name: item.name,
     description: item.description,
@@ -335,6 +338,8 @@ export async function listStorefrontMenus(organizationId: string, filter?: Store
     },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
+  const shown = await customerAllergens(organizationId, menus.flatMap((menu) => menu.items));
+  const toItem = (item: StorefrontItemSource) => toStorefrontItem(item, shown({ menuItemId: item.id }));
 
   return menus.map((menu) => {
     const categorizedItemIds = new Set<string>();
@@ -349,14 +354,14 @@ export async function listStorefrontMenus(organizationId: string, filter?: Store
           categoryId: assignment.categoryId,
           categoryName: assignment.category.name,
           maxSelection: assignment.maxSelection,
-          items: categoryItems.map(toStorefrontItem),
+          items: categoryItems.map(toItem),
         };
       })
       .filter((section) => section.items.length > 0);
 
     const uncategorized = menu.items.filter((mi) => !categorizedItemIds.has(mi.menuItemId)).map((mi) => mi.menuItem);
     if (uncategorized.length > 0) {
-      sections.push({ categoryId: null, categoryName: "Other Items", maxSelection: null, items: uncategorized.map(toStorefrontItem) });
+      sections.push({ categoryId: null, categoryName: "Other Items", maxSelection: null, items: uncategorized.map(toItem) });
     }
 
     return {
@@ -502,6 +507,7 @@ export async function listCustomMenuSections(organizationId: string, menuPrefere
     include: { categories: { include: { category: true } } },
     orderBy: { name: "asc" },
   });
+  const shown = await customerAllergens(organizationId, items.map((item) => ({ menuItemId: item.id })));
 
   const sections = new Map<string, StorefrontMenuSection>();
   for (const item of items) {
@@ -510,7 +516,7 @@ export async function listCustomMenuSections(organizationId: string, menuPrefere
     if (!sections.has(key)) {
       sections.set(key, { categoryId: category?.id ?? null, categoryName: category?.name ?? "Other Items", maxSelection: null, items: [] });
     }
-    sections.get(key)!.items.push(toStorefrontItem(item));
+    sections.get(key)!.items.push(toStorefrontItem(item, shown({ menuItemId: item.id })));
   }
   return [...sections.values()].sort((a, b) => (a.categoryId === null ? 1 : 0) - (b.categoryId === null ? 1 : 0));
 }

@@ -3491,6 +3491,14 @@
     "toConfirm": "Allergens to confirm",
     "confirmed": "Allergens confirmed",
     "filter": "Allergens",
+    "customer": {
+      "notConfirmed": "Allergens not confirmed yet. Please ask {kitchen}.",
+      "none": "No listed allergens declared by {kitchen}",
+      "marked": "Marked {labels} by {kitchen}",
+      "provided": "Allergen information is provided by {kitchen}.",
+      "changed": "Allergens or labels changed since the customer approved: {names}",
+      "changedHint": "The customer's page still shows the list they approved. Decide whether to send the menu again."
+    },
     "needs": {
       "title": "Guests' Needs",
       "hint": "Allergies and diets, as numbers of guests. Do not type guests' names: an allergy is health information.",

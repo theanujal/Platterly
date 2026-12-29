@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { customerAllergens } from "@/modules/allergens/dish-allergens";
 import { menuGuestCount, priceMeals } from "@/modules/orders/meal-pricing";
 import { parseCustomCharges, resolveCustomCharges } from "@/modules/orders/custom-charges";
 import { orderTaxOf } from "@/modules/orders/order-tax";
@@ -17,7 +18,8 @@ export async function buildQuotationSnapshot(organizationId: string, quotation: 
   const allItems = quotation.mealPlanEntries.flatMap((entry) => entry.items);
   const dishIds = [...new Set(allItems.map((item) => item.menuItemId).filter((id): id is string => !!id))];
   const addOnIds = [...new Set(allItems.map((item) => item.addOnId).filter((id): id is string => !!id))];
-  const [dishCategories, addOns] = await Promise.all([
+  const [shown, dishCategories, addOns] = await Promise.all([
+    customerAllergens(organizationId, [...allItems, ...quotation.items]),
     dishIds.length > 0 ? prisma.menuItemCategory.findMany({ where: { menuItemId: { in: dishIds } }, select: { menuItemId: true, category: { select: { name: true } } }, orderBy: { createdAt: "asc" } }) : [],
     addOnIds.length > 0 ? prisma.addOn.findMany({ where: { id: { in: addOnIds }, organizationId }, select: { id: true, type: true, priceType: true, includedInPackage: true } }) : [],
   ]);
@@ -79,10 +81,11 @@ export async function buildQuotationSnapshot(organizationId: string, quotation: 
           isExtra: item.isExtra,
           category: item.menuItemId ? (categoryOfDish.get(item.menuItemId) ?? null) : null,
           ...(addOn ? { addOnType: addOn.type, priceType: addOn.priceType, included: addOn.includedInPackage } : {}),
+          ...shown(item),
         };
       }),
     })),
-    selectedItems: quotation.items.map((item) => ({ name: item.name, isExtra: false })),
+    selectedItems: quotation.items.map((item) => ({ name: item.name, isExtra: false, ...shown(item) })),
     isCustomMenu: false,
     breakdown: {
       menuAmount: pricing.menuAmount,

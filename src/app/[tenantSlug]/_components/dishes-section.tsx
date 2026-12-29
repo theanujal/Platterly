@@ -3,6 +3,7 @@
 import { ItemHighlightBadges } from "@/components/catalog/item-highlights";
 import { useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, CircleAlert, Eye, Layers, Search, UtensilsCrossed } from "lucide-react";
+import { AllergenLines, AllergenNote } from "@/components/allergens/allergen-lines";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
@@ -22,6 +23,7 @@ interface DishesSectionProps {
   sections: StorefrontMenuSection[];
   guests: number;
   isCustomMenu: boolean;
+  kitchen: string;
   itemIds: string[];
   onItemIdsChange: (update: (previous: string[]) => string[]) => void;
   /** Set once the dishes are complete: the card's heading then folds and unfolds the dishes (an accordion). */
@@ -35,7 +37,7 @@ const sectionKey = (section: StorefrontMenuSection) => section.categoryId ?? "ot
  * category's table; a phone shows every category as a folding section with its progress. A category past its limit
  * reads "2/2 selected + 1 extra". The "Additional Option" popup, the limits and the extra charges are unchanged.
  */
-export function DishesSection({ menuName, sections, guests, isCustomMenu, itemIds, onItemIdsChange, fold }: DishesSectionProps) {
+export function DishesSection({ menuName, sections, guests, isCustomMenu, kitchen, itemIds, onItemIdsChange, fold }: DishesSectionProps) {
   const compact = useIsMobile();
   const plate = usePlatePrice();
   const setItemIds = onItemIdsChange;
@@ -151,6 +153,7 @@ export function DishesSection({ menuName, sections, guests, isCustomMenu, itemId
               <Badge variant={veg ? "success" : "danger"}>{veg ? "Veg" : "Non-Veg"}</Badge>
               <ItemHighlightBadges highlights={item.highlights} className="contents" />
             </div>
+            <AllergenLines shown={item} kitchen={kitchen} />
             {needle !== "" && <span className="text-xs text-muted-foreground">{section.categoryName}</span>}
           </div>
         </div>
@@ -326,6 +329,7 @@ export function DishesSection({ menuName, sections, guests, isCustomMenu, itemId
                     </section>
                   );
                 })}
+                {sections.some((s) => s.items.some((i) => i.allergens !== undefined)) && <AllergenNote kitchen={kitchen} />}
               </div>
             </div>
           )}
@@ -361,6 +365,7 @@ export function DishesSection({ menuName, sections, guests, isCustomMenu, itemId
         selected={detail ? itemIds.includes(detail.item.id) : false}
         onToggle={() => detail && toggleItem(detail.item, detail.categoryName)}
         hidePrice={isCustomMenu}
+        kitchen={kitchen}
       />
 
       <Dialog open={extraPrompt !== null} onOpenChange={(open) => !open && setExtraPrompt(null)}>

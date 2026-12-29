@@ -2,6 +2,7 @@ import { money as formatMoney, type KitchenMoney } from "@platterly/contract/mon
 import { countryOf, type Country } from "@platterly/contract/country";
 import { taxLabel, type ChargedTaxLine } from "@platterly/contract/tax";
 import type { MealType } from "@/generated/prisma/enums";
+import { shownOf, type ShownAllergens } from "@/modules/allergens/dish-state";
 import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "./approval-snapshot";
 
 // Client-safe and pure: turns one frozen ApprovalSnapshot into what the customer's approval page draws (Event Details,
@@ -10,7 +11,7 @@ import { MEAL_TYPE_LABEL, type ApprovalSnapshot } from "./approval-snapshot";
 
 export interface ApprovalDishGroup {
   category: string;
-  items: { name: string; isExtra: boolean }[];
+  items: (ShownAllergens & { name: string; isExtra: boolean })[];
 }
 
 export interface ApprovalMealView {
@@ -22,7 +23,7 @@ export interface ApprovalMealView {
   groups: ApprovalDishGroup[];
 }
 
-export interface ApprovalAddOnView {
+export interface ApprovalAddOnView extends ShownAllergens {
   key: string;
   name: string;
   kind: "LIVE_COUNTER" | "EXTRA_ITEM" | "ADD_ON";
@@ -64,7 +65,9 @@ export interface ApprovalView {
   priceRows: ApprovalPriceRow[];
   total: number;
   /** Dishes picked outside any meal (older storefront orders), shown as one list. */
-  looseItems: { name: string; isExtra: boolean }[];
+  looseItems: (ShownAllergens & { name: string; isExtra: boolean })[];
+  /** The kitchen that stands behind the allergens (worldwide W6b). Only there when the page has any to show. */
+  allergensBy?: string;
 }
 
 const OTHER = "Other dishes";
@@ -74,7 +77,7 @@ export function formatApprovalDay(iso: string): string {
   return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMoney, countryCode?: string | null): ApprovalView {
+export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMoney, countryCode?: string | null, kitchenName?: string): ApprovalView {
   const price = (amount: number) => formatMoney(amount, money.currency, money.locale);
   const sameDay = snapshot.eventStartDate === snapshot.eventEndDate;
   // A quotation can be sent before the date is fixed.
@@ -86,7 +89,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMone
       if (item.itemType === "ADD_ON") continue;
       const category = item.category?.trim() || OTHER;
       const group = groups.get(category) ?? { category, items: [] };
-      group.items.push({ name: item.name, isExtra: item.isExtra === true });
+      group.items.push({ name: item.name, isExtra: item.isExtra === true, ...shownOf(item) });
       groups.set(category, group);
     }
     return {
@@ -113,6 +116,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMone
         name: item.name,
         kind: item.addOnType === "LIVE_COUNTER" ? "LIVE_COUNTER" : "ADD_ON",
         priceLabel: item.included || unit === 0 ? "Included in package" : `${price(unit)} ${perPlate ? "/ plate" : "flat"}`,
+        ...shownOf(item),
       });
     }
   }
@@ -122,7 +126,7 @@ export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMone
       if (item.itemType === "ADD_ON" || !item.isExtra) continue;
       const key = `extra-${item.catalogId ?? item.name}`;
       if (addOnMap.has(key)) continue;
-      addOnMap.set(key, { key, name: item.name, kind: "EXTRA_ITEM", priceLabel: `${price(item.unitPrice ?? 0)} / plate` });
+      addOnMap.set(key, { key, name: item.name, kind: "EXTRA_ITEM", priceLabel: `${price(item.unitPrice ?? 0)} / plate`, ...shownOf(item) });
     }
   }
 
@@ -218,7 +222,10 @@ export function buildApprovalView(snapshot: ApprovalSnapshot, money: KitchenMone
     for (const line of breakdown.tax ?? []) if (line.amount > 0) priceRows.push({ label: taxLabel(line), amount: line.amount });
   }
 
+  const tracked = [...snapshot.meals.flatMap((meal) => meal.items), ...snapshot.selectedItems].some((item) => item.allergens !== undefined);
+
   return {
+    ...(tracked && kitchenName ? { allergensBy: kitchenName } : {}),
     money,
     plateTax: { lines: breakdown?.tax ?? [], country: { tax: countryOf(countryCode).tax } },
     eventType: snapshot.eventTypeName,

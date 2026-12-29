@@ -29,7 +29,9 @@ import {
   InvalidMenuSelectionTransitionError,
 } from "./menu-approval";
 import type { ApprovalSnapshot } from "./approval-snapshot";
-import { snapshotChanges } from "./snapshot-diff";
+import { allergenChanges, snapshotChanges } from "./snapshot-diff";
+import { customerAllergens } from "@/modules/allergens/dish-allergens";
+import { allergensOn } from "@/modules/allergens/settings";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import type { MenuSelectionStatus, VenueType } from "@/generated/prisma/enums";
 
@@ -81,7 +83,8 @@ async function buildSnapshot(organizationId: string, orderId: string, menuSelect
   const allItems = order.mealPlanEntries.flatMap((entry) => entry.items);
   const dishIds = [...new Set(allItems.map((item) => item.menuItemId).filter((id): id is string => !!id))];
   const addOnIds = [...new Set(allItems.map((item) => item.addOnId).filter((id): id is string => !!id))];
-  const [dishCategories, addOns] = await Promise.all([
+  const [shown, dishCategories, addOns] = await Promise.all([
+    customerAllergens(organizationId, [...allItems, ...selection.items, ...order.items]),
     dishIds.length > 0
       ? prisma.menuItemCategory.findMany({ where: { menuItemId: { in: dishIds } }, select: { menuItemId: true, category: { select: { name: true } } }, orderBy: { createdAt: "asc" } })
       : [],
@@ -145,13 +148,14 @@ async function buildSnapshot(organizationId: string, orderId: string, menuSelect
           isExtra: item.isExtra,
           category: item.menuItemId ? (categoryOfDish.get(item.menuItemId) ?? null) : null,
           ...(addOn ? { addOnType: addOn.type, priceType: addOn.priceType, included: addOn.includedInPackage } : {}),
+          ...shown(item),
         };
       }),
     })),
     // The meal plan is the source of truth now; a dish already listed under a meal isn't repeated here.
     selectedItems: [
-      ...selection.items.filter((item) => !mealItemNames.has(item.name)).map((item) => ({ name: item.name, isExtra: item.isExtra })),
-      ...order.items.map((item) => ({ name: item.name, isExtra: false })),
+      ...selection.items.filter((item) => !mealItemNames.has(item.name)).map((item) => ({ name: item.name, isExtra: item.isExtra, ...shown(item) })),
+      ...order.items.map((item) => ({ name: item.name, isExtra: false, ...shown(item) })),
     ],
     isCustomMenu: selection.isCustomMenu,
     breakdown: {
@@ -359,6 +363,20 @@ export async function getApprovalFreshness(organizationId: string, menuSelection
   const live = await buildSnapshot(organizationId, selection.event.orderId, menuSelectionId);
   const reasons = snapshotChanges(sent, live, await getKitchenMoney(organizationId));
   return { stale: reasons.length > 0, reasons, sentTotal: sent.total, currentTotal: live.total };
+}
+
+/**
+ * The dishes whose allergens or labels are no longer what the customer approved (worldwide W6b), by name. The approval page keeps the frozen
+ * list and nothing is sent by itself: the kitchen reads this on the order and decides. Empty before the approval and once the order is closed.
+ */
+export async function allergensChangedSinceApproval(organizationId: string, orderId: string): Promise<string[]> {
+  if (!(await allergensOn(organizationId))) return [];
+  const selection = await prisma.menuSelection.findFirst({
+    where: { organizationId, status: { in: APPROVED }, event: { orderId, order: { status: { notIn: ["COMPLETED", "CANCELLED"] } } } },
+    select: { id: true, currentVersion: true, versions: { select: { versionNumber: true, snapshot: true } } },
+  });
+  const approved = selection?.versions.find((v) => v.versionNumber === selection.currentVersion)?.snapshot as ApprovalSnapshot | null | undefined;
+  return selection && approved ? allergenChanges(approved, await buildSnapshot(organizationId, orderId, selection.id)) : [];
 }
 
 /**

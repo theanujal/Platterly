@@ -19,6 +19,7 @@ import { getCustomerPaymentView, orderBalance } from "@/modules/payments/payment
 import { advanceAmount } from "@/modules/payments/payment-math";
 import { getPaymentSettingsView } from "@/modules/payments/payment-settings";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { AreaIntl } from "@/i18n/area-intl";
 import { CountryProvider } from "@/lib/country/use-country";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { instant } from "@/lib/time/timezone";
@@ -75,15 +76,14 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   const venuePayment: VenuePayment | null = canPay && money ? { advance, balance: money.balance, advancePercent: paymentSettings.advancePercent, orderNumber: money.orderNumber, money: km } : null;
 
   const orderNumber = money?.orderNumber ?? null;
-  const view = buildApprovalView(link.snapshot, km, kitchen?.countryCode);
+  const view = buildApprovalView(link.snapshot, km, kitchen?.countryCode, link.organizationName);
   const brand = { name: link.organizationName, logo: link.organizationLogo };
 
   if (link.stage === "REVIEW") {
+    const flow = <ReviewFlow token={token} view={view} versionNumber={link.versionNumber} venue={link.venue} venuePerEvent={link.venuePerEvent} eventVenues={link.eventVenues} payment={venuePayment} orderNumber={orderNumber} />;
     return (
       <PublicShell brand={brand} width="max-w-7xl">
-        <CountryProvider value={kitchen?.countryCode}>
-          <ReviewFlow token={token} view={view} versionNumber={link.versionNumber} venue={link.venue} venuePerEvent={link.venuePerEvent} eventVenues={link.eventVenues} payment={venuePayment} orderNumber={orderNumber} />
-        </CountryProvider>
+        <CountryProvider value={kitchen?.countryCode}>{view.allergensBy ? <AreaIntl namespaces={["allergens"]}>{flow}</AreaIntl> : flow}</CountryProvider>
       </PublicShell>
     );
   }

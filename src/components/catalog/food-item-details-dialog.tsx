@@ -2,6 +2,7 @@
 
 import { ItemHighlightBadges } from "./item-highlights";
 import { Check, ChefHat, CookingPot, Flame, Globe, Info, Layers, Plus, Salad, Sparkles, UtensilsCrossed, Users, Wheat, type LucideIcon } from "lucide-react";
+import { AllergenLines, AllergenNote } from "@/components/allergens/allergen-lines";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +19,8 @@ interface FoodItemDetailsDialogProps {
   onToggle: () => void;
   /** Custom Menu shows no prices at all — the kitchen quotes the plate price. */
   hidePrice?: boolean;
+  /** Who stands behind the allergens. */
+  kitchen: string;
 }
 
 /** One icon per Additional Detail the caterer can fill in; anything new falls back to the info icon. */
@@ -39,7 +42,7 @@ const DETAIL_ICONS: Record<string, LucideIcon> = {
  * it, then every Additional Detail the caterer filled in as an icon tile (blank ones never render), and a Close and
  * Add-to/Remove-from-Selection footer. Built shared so the admin's Create Order picker can adopt it later.
  */
-export function FoodItemDetailsDialog({ item, categoryName, open, onOpenChange, selected, onToggle, hidePrice }: FoodItemDetailsDialogProps) {
+export function FoodItemDetailsDialog({ item, categoryName, open, onOpenChange, selected, onToggle, hidePrice, kitchen }: FoodItemDetailsDialogProps) {
   const plate = usePlatePrice();
   if (!item) return null;
   const isVeg = item.foodType === "VEGETARIAN";
@@ -91,6 +94,13 @@ export function FoodItemDetailsDialog({ item, categoryName, open, onOpenChange, 
                 );
               })}
             </dl>
+          </section>
+        )}
+
+        {item.allergens !== undefined && (
+          <section className="flex flex-col gap-2 rounded-xl border border-border p-4">
+            <AllergenLines shown={item} kitchen={kitchen} className="text-sm" />
+            <AllergenNote kitchen={kitchen} />
           </section>
         )}
 

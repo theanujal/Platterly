@@ -257,6 +257,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
                   sections={sections}
                   guests={guests}
                   isCustomMenu={isCustomMenu}
+                  kitchen={editDetails.businessName}
                   itemIds={itemIds}
                   onItemIdsChange={changeItems}
                   fold={complete ? { folded: dishesFolded, onToggle: () => setDishesOpen((open) => !open), summary: `${dishesLine}${!isCustomMenu && cappedSections.length > 0 ? ` · ${categoriesDone} of ${cappedSections.length} categories` : ""}` } : undefined}
@@ -372,7 +373,7 @@ export function BuildMenuStep({ tenantSlug, draftId, meal, mealTabs, menus, cust
         </aside>
       </div>
 
-      <ExtrasModal open={extrasMode !== null && menuAddOns.length > 0} onClose={() => !pending && setExtrasMode(null)} addOns={menuAddOns} guests={guests} days={days} addOnIds={addOnIds} onDone={finishExtras} busy={pending} />
+      <ExtrasModal open={extrasMode !== null && menuAddOns.length > 0} onClose={() => !pending && setExtrasMode(null)} addOns={menuAddOns} kitchen={editDetails.businessName} guests={guests} days={days} addOnIds={addOnIds} onDone={finishExtras} busy={pending} />
 
       <EditDetailsSheet
         tenantSlug={tenantSlug}

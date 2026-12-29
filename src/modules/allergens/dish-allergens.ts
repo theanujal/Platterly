@@ -4,7 +4,7 @@ import { DIETS, parseAllergenSet, type AllergenSet, type Diet, type DishFacts } 
 import { audit } from "@/lib/audit/audit";
 import { prisma } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
-import { currentAllergens, labelAllowed, NO_ALLERGENS, NO_FACTS, sameAllergens, uncheckedIngredients, type DishAllergensInput, type RecipeAllergens } from "./dish-state";
+import { currentAllergens, labelAllowed, NO_ALLERGENS, NO_FACTS, sameAllergens, uncheckedIngredients, type DishAllergensInput, type RecipeAllergens, type ShownAllergens } from "./dish-state";
 import { allergensOn } from "./settings";
 
 /** The columns of a dish or an add-on that this file reads. */
@@ -60,6 +60,30 @@ export async function dishAllergens(organizationId: string, menuItemIds?: string
 export async function addOnAllergens(organizationId: string, addOnIds?: string[]): Promise<Map<string, AllergenState>> {
   const addOns = await prisma.addOn.findMany({ where: { organizationId, id: addOnIds && { in: addOnIds }, type: { not: "SETUP_STYLE" } }, select: SAVED });
   return new Map(addOns.map((a) => [a.id, stateOf(a, [], NO_FACTS)]));
+}
+
+/** A dish or an add-on on a customer's page. Neither id = a line with nothing behind it. */
+type CustomerLine = { menuItemId?: string | null; addOnId?: string | null };
+
+/**
+ * What a customer may read about each of these lines (Task 6), for the storefront, the approval page and the quotation page. Only a confirmed
+ * list is ever given; anything else, a deleted dish included, reads as not confirmed.
+ */
+export async function customerAllergens(organizationId: string, lines: readonly CustomerLine[]): Promise<(line: CustomerLine) => ShownAllergens> {
+  if (!(await allergensOn(organizationId))) return () => ({});
+  const ids = (key: keyof CustomerLine) => [...new Set(lines.flatMap((line) => line[key] ?? []))];
+  const addOnIds = ids("addOnId");
+  const [dishes, addOns, decor] = await Promise.all([
+    dishAllergens(organizationId, ids("menuItemId")),
+    addOnAllergens(organizationId, addOnIds),
+    prisma.addOn.findMany({ where: { organizationId, id: { in: addOnIds }, type: "SETUP_STYLE" }, select: { id: true } }),
+  ]);
+  const notFood = new Set(decor.map((a) => a.id));
+  return ({ menuItemId, addOnId }) => {
+    if (addOnId && notFood.has(addOnId)) return {};
+    const state = dishes.get(menuItemId ?? "") ?? addOns.get(addOnId ?? "");
+    return state?.confirmed ? { allergens: state.current, labels: state.labels } : { allergens: null };
+  };
 }
 
 const labelName = (label: Diet) => label[0] + label.slice(1).toLowerCase().replace("_", "-");

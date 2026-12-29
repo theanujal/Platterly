@@ -7,6 +7,7 @@ import { buildApprovalView } from "@/modules/menu-approvals/approval-view";
 import { buildQuotationSnapshot } from "@/modules/quotations/quotation-snapshot";
 import { QuotationReview } from "./_components/quotation-review";
 import type { QuotationStatus } from "@/generated/prisma/enums";
+import { AreaIntl } from "@/i18n/area-intl";
 import { dateOnly } from "@/lib/time/timezone";
 import { currencyOf, moneyFor } from "@platterly/contract/money";
 
@@ -95,7 +96,7 @@ export default async function PublicQuotationPage({ params }: { params: Promise<
 
   const isExpiredByDate = isQuotationPastValidity(quotation.validUntil);
   // A saved document prints in its own currency.
-  const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation), moneyFor(currencyOf(quotation.currency)), organization.countryCode);
+  const view = buildApprovalView(await buildQuotationSnapshot(resolved.organizationId, quotation), moneyFor(currencyOf(quotation.currency)), organization.countryCode, organization.name);
   const validUntil = quotation.validUntil ? dateOnly(quotation.validUntil, "en-IN") : null;
   const statusMessage =
     quotation.status === "ACCEPTED"
@@ -106,20 +107,24 @@ export default async function PublicQuotationPage({ params }: { params: Promise<
           ? "This quotation has expired."
           : null;
 
+  const review = (
+    <QuotationReview
+      token={token}
+      view={view}
+      validUntil={validUntil}
+      pastValidity={isExpiredByDate}
+      terms={quotation.terms}
+      actionable={ACTIONABLE_STATUSES.includes(quotation.status)}
+      statusMessage={statusMessage}
+    />
+  );
+
   return (
     <PublicShell brand={{ name: organization.name, logo: organization.logo }} title="Your Quotation" subtitle={`Quotation for ${quotation.customer.name}`} width="max-w-6xl">
       <div className="flex justify-center">
         <Badge variant={STATUS_VARIANT[quotation.status]}>{STATUS_LABEL[quotation.status]}</Badge>
       </div>
-      <QuotationReview
-        token={token}
-        view={view}
-        validUntil={validUntil}
-        pastValidity={isExpiredByDate}
-        terms={quotation.terms}
-        actionable={ACTIONABLE_STATUSES.includes(quotation.status)}
-        statusMessage={statusMessage}
-      />
+      {view.allergensBy ? <AreaIntl namespaces={["allergens"]}>{review}</AreaIntl> : review}
     </PublicShell>
   );
 }

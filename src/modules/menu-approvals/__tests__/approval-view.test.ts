@@ -43,6 +43,24 @@ const rich: ApprovalSnapshot = {
   child5To10Count: 0,
 };
 
+describe("allergens on the customer's page (worldwide W6b)", () => {
+  const milk = { allergens: { contains: ["MILK" as const], mayContain: [] }, labels: ["VEGETARIAN" as const] };
+
+  it("a snapshot without them draws as before, also when the kitchen's name is given", () => {
+    expect(buildApprovalView(rich, INDIA, "IN", "Spice Room")).toEqual(buildApprovalView(rich, INDIA, "IN"));
+    expect(JSON.stringify(buildApprovalView(rich, INDIA, "IN", "Spice Room"))).not.toMatch(/allergen|labels/i);
+  });
+
+  it("carries them to the dishes, the extras, the add-ons and the loose items, with the kitchen's name", () => {
+    const items = rich.meals[0].items.map((item) => (item.name === "Dal Makhani" ? { ...item, allergens: null } : { ...item, ...milk }));
+    const view = buildApprovalView({ ...rich, meals: [{ ...rich.meals[0], items }], selectedItems: [{ name: "Papad", isExtra: false, allergens: null }] }, INDIA, "GB", "Spice Room");
+    expect(view.allergensBy).toBe("Spice Room");
+    expect(view.meals[0].groups[0].items).toEqual([{ name: "Dal Makhani", isExtra: false, allergens: null }, { name: "Paneer Butter Masala", isExtra: false, ...milk }]);
+    expect(view.addOns.map((a) => [a.name, a.allergens])).toEqual([["Chaat Counter", milk.allergens], ["Welcome Drink", milk.allergens], ["Spring Roll", milk.allergens]]);
+    expect(view.looseItems).toEqual([{ name: "Papad", isExtra: false, allergens: null }]);
+  });
+});
+
 describe("buildApprovalView", () => {
   it("groups dishes by category and keeps add-ons out of the dish list", () => {
     const view = buildApprovalView(rich, INDIA);
