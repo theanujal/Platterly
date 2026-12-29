@@ -22,6 +22,7 @@ const ACTIONS: Record<string, string> = {
   "order.create": "Order created",
   "order.update": "Order updated",
   "order.delete": "Order deleted",
+  "order.recall": "Deleted order recalled",
   "order.status_synced": "Order status followed the menu approval",
   "order.status_changed_manually": "Order status set by hand",
   "order.event_created": "Event created for the order",

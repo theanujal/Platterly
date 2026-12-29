@@ -1,6 +1,6 @@
 import { RULES, validateInput } from "@/lib/validation";
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 
 export class EventTypeInUseError extends Error {}
@@ -127,7 +127,8 @@ export async function reorderEventTypes(organizationId: string, orderedIds: stri
 export async function deleteEventType(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.eventType.findFirstOrThrow({ where: { id, organizationId } });
 
-  const eventCount = await prisma.event.count({ where: { eventTypeId: id } });
+  // Deleted orders' events count too: they still point at the type (#220).
+  const eventCount = await prismaWithDeleted.event.count({ where: { eventTypeId: id } });
   if (eventCount > 0) {
     throw new EventTypeInUseError(`"${before.name}" has ${eventCount} Event(s) and can't be deleted. Deactivate it instead.`);
   }

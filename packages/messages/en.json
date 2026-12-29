@@ -1373,6 +1373,7 @@
     "list": {
       "title": "Orders",
       "description": "The commercial record of every catering sale — pricing, participants, and what's included.",
+      "deletedOrders": "Deleted orders",
       "createOrder": "Create Order",
       "addTileDescription": "Start a new catering sale",
       "searchPlaceholder": "Search orders by customer, phone, or order #…",
@@ -1448,13 +1449,40 @@
         }
       }
     },
+    "deleted": {
+      "title": "Deleted orders",
+      "description": "Deleted orders are kept here. Recall one to use it again on a new date.",
+      "empty": "No deleted orders.",
+      "deleted": "Deleted",
+      "by": "by {name}",
+      "banner": "Deleted on {date} by {name}. This order is read-only.",
+      "bannerNoName": "Deleted on {date}. This order is read-only.",
+      "recall": "Recall",
+      "recallTitle": "Recall {order}?",
+      "recallBody": "It comes back as Pending Review with the same number and prices. The customer approves the menu again.",
+      "newDate": "New event date",
+      "otherDays": "The other days move along with it.",
+      "recalling": "Recalling…",
+      "statusHint": "The status it had when it was deleted.",
+      "meals": "Meals and dishes",
+      "noMeals": "No meals.",
+      "notes": "Notes",
+      "kitchenNotes": "Kitchen notes",
+      "staff": "Staff numbers",
+      "amounts": "Amounts",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "extras": "Extra charges",
+      "total": "Total",
+      "expenses": "Expenses"
+    },
     "cardMenu": {
       "actionsFor": "Actions for {order}",
       "fallbackOrder": "order",
       "viewEdit": "View / Edit Order",
       "delete": "Delete Order",
       "confirmTitle": "Delete this order for \"{customer}\"?",
-      "confirmBody": "Its items, meal plan and event, with the staff assigned to it, will be permanently removed.",
+      "confirmBody": "It moves to Deleted Orders. You can recall it from there with a new event date.",
       "deleting": "Deleting…"
     },
     "statusHint": {
@@ -1663,6 +1691,8 @@
       "paymentNotRecorded": "The order was saved, but a payment could not be recorded: {reason} Record it from the order's Pricing & Payment tab.",
       "orderCompleted": "This order is completed, so it can't be changed any more.",
       "orderLocked": "This order has been sent to the kitchen, so it can't be changed any more.",
+      "hasInvoiceOrPayment": "This order has an invoice or a payment, so it can't be deleted. Set its status to Cancelled instead.",
+      "alreadyRecalled": "This order is no longer in Deleted Orders.",
       "kitchenStarted": "The kitchen has already started on this order (it was in preparation, or stock was sent to it), so it can't be moved back. Contact the kitchen; a correction after that needs its own approved process.",
       "tax": "Check the tax: use each tax name once, with a rate from 0 to {max}.",
       "taxInvoiced": "This order has an invoice, so its tax can't change. Cancel the invoice first."
@@ -2351,7 +2381,8 @@
       "noLongerActionable": "This Quotation can no longer be acted on (status: {status}).",
       "onlyAccepted": "Only an Accepted Quotation can be converted to an Order.",
       "datesRequired": "Set this Quotation's Event Start/End Date before converting it to an Order.",
-      "alreadyConverted": "This quotation has already been converted to an order."
+      "alreadyConverted": "This quotation has already been converted to an order.",
+      "orderDeleted": "The order made from this quotation was deleted. Recall it from Deleted Orders."
     }
   },
   "customers": {

@@ -75,7 +75,7 @@ export async function loadSalesReport(scope: ReportScope, range: ReportRange) {
   const created = dateFilter(range, timeZone);
   const [orders, customers, quotations] = await Promise.all([
     prisma.order.findMany({ where: { ...orderScope(scope), ...(created ? { createdAt: created } : {}) }, select: orderSelect }),
-    byLocation(scope) ? Promise.resolve([]) : prisma.customer.findMany({ where: { ...scopeWhere(scope), ...(created ? { createdAt: created } : {}) }, select: { createdAt: true, orders: { select: { id: true }, take: 1 } } }),
+    byLocation(scope) ? Promise.resolve([]) : prisma.customer.findMany({ where: { ...scopeWhere(scope), ...(created ? { createdAt: created } : {}) }, select: { createdAt: true, orders: { where: { deletedAt: null }, select: { id: true }, take: 1 } } }),
     byLocation(scope) ? Promise.resolve([]) : prisma.quotation.findMany({ where: { ...scopeWhere(scope), ...(created ? { createdAt: created } : {}) }, select: { total: true, taxTotal: true, status: true } }),
   ]);
   const reportOrders = orders.map(toReportOrder);

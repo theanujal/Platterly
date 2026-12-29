@@ -18,6 +18,7 @@ import {
   type OrderItemCatalogInput,
   type MealPlanEntryInput,
 } from "@/modules/orders/order";
+import { getDeletedOrder, recallOrder } from "@/modules/orders/deleted-orders";
 import { setGuestNeeds } from "@/modules/allergens/guest-needs";
 import { needsFromField } from "@/modules/allergens/need-state";
 import { parseCustomCharges } from "@/modules/orders/custom-charges";
@@ -321,6 +322,24 @@ export async function deleteOrderAction(id: string): Promise<ActionResult> {
     return failure(error, t);
   }
   revalidatePath("/orders");
+  revalidatePath("/orders/deleted");
+  return { ok: true };
+}
+
+/** Recall on the Deleted Orders pages (#220): the same right as deleting. `eventDate` is the new first day, "YYYY-MM-DD". */
+export async function recallOrderAction(id: string, eventDate: string): Promise<ActionResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ orders: ["delete"] }, organizationId);
+  const t = await translator();
+  try {
+    // `assertOrderAtMyLocation` cannot see a deleted order, so the person's own location is checked here.
+    if (!(await getDeletedOrder(organizationId, id, await myHeldLocation(organizationId, session.user.id)))) throw new ValidationError("This order is no longer in Deleted Orders.", { key: "orders.errors.alreadyRecalled" });
+    await recallOrder(organizationId, id, new Date(/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ? `${eventDate}T00:00:00.000Z` : NaN), session.user.id);
+  } catch (error) {
+    return failure(error, t);
+  }
+  revalidatePath("/orders");
+  revalidatePath("/orders/deleted");
   return { ok: true };
 }
 

@@ -1,6 +1,7 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import { KeyedError } from "@/lib/errors";
+import { LIVE_EVENT } from "@/lib/hide-deleted-orders";
 import { audit } from "@/lib/audit/audit";
 import { RULES, validateInput, checkPhone } from "@/lib/validation";
 import type { StaffDuty } from "@/generated/prisma/enums";
@@ -48,12 +49,13 @@ export async function setStaffMemberActive(organizationId: string, id: string, i
 /** Refused once they have been on an event (the history matters); mark them inactive instead. */
 export async function deleteStaffMember(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.staffMember.findFirstOrThrow({ where: { id, organizationId } });
-  const used = await prisma.staffAssignment.count({ where: { staffMemberId: id } });
+  // Deleted orders count too: a recall needs the history (#220).
+  const used = await prismaWithDeleted.staffAssignment.count({ where: { staffMemberId: id } });
   if (used > 0) throw new StaffMemberError(`"${before.name}" has been scheduled on ${used} event(s). Mark them inactive instead.`, { key: "staff.errors.scheduled", params: { name: before.name, count: used } });
   await prisma.staffMember.delete({ where: { id } });
   await audit({ organizationId, actorUserId, action: "staff_member.delete", recordType: "StaffMember", recordId: id, before: { name: before.name } });
 }
 
 export function listStaffMembers(organizationId: string) {
-  return prisma.staffMember.findMany({ where: { organizationId }, orderBy: [{ isActive: "desc" }, { name: "asc" }], include: { _count: { select: { assignments: true } } } });
+  return prisma.staffMember.findMany({ where: { organizationId }, orderBy: [{ isActive: "desc" }, { name: "asc" }], include: { _count: { select: { assignments: { where: { event: LIVE_EVENT } } } } } });
 }

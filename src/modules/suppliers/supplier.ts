@@ -1,6 +1,7 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
+import { LIVE_EXPENSE } from "@/lib/hide-deleted-orders";
 import { audit } from "@/lib/audit/audit";
 import { RULES, validateInput, checkPhone } from "@/lib/validation";
 
@@ -123,9 +124,9 @@ export async function updateSupplier(organizationId: string, id: string, input: 
       return updated;
     })
     .catch(conflictMessage);
-  // Expenses keep the name as it was when they were booked, except those that point here: keep them in step.
+  // Expenses keep the name as it was when they were booked, except those that point here: keep them in step (a deleted order's too, it can be recalled).
   if (before.name !== after.name) {
-    await prisma.expense.updateMany({ where: { organizationId, supplierId: id }, data: { supplierName: after.name } });
+    await prismaWithDeleted.expense.updateMany({ where: { organizationId, supplierId: id }, data: { supplierName: after.name } });
     await prisma.recurringExpense.updateMany({ where: { organizationId, supplierId: id }, data: { supplierName: after.name } });
   }
   await audit({ organizationId, actorUserId, action: "supplier.update", recordType: "Supplier", recordId: id, before: JSON.parse(JSON.stringify(before)), after: JSON.parse(JSON.stringify(after)) });
@@ -144,7 +145,7 @@ export async function deleteSupplier(organizationId: string, id: string, actorUs
   const before = await prisma.supplier.findFirstOrThrow({ where: { id, organizationId } });
   const [items, expenses, repeating, orders, payments] = await Promise.all([
     prisma.inventory.count({ where: { supplierId: id } }),
-    prisma.expense.count({ where: { supplierId: id } }),
+    prismaWithDeleted.expense.count({ where: { supplierId: id } }),
     prisma.recurringExpense.count({ where: { supplierId: id } }),
     prisma.purchaseOrder.count({ where: { supplierId: id } }),
     prisma.supplierPayment.count({ where: { supplierId: id } }),
@@ -159,7 +160,7 @@ export async function deleteSupplier(organizationId: string, id: string, actorUs
 /** Every supplier with how many inventory items and how much spend point at it, for the list. */
 export async function listSuppliers(organizationId: string) {
   const [suppliers, spend] = await Promise.all([
-    prisma.supplier.findMany({ where: { organizationId }, orderBy: { name: "asc" }, include: { _count: { select: { inventoryItems: true, expenses: true } }, products: { select: { inventoryId: true, isPreferred: true } } } }),
+    prisma.supplier.findMany({ where: { organizationId }, orderBy: { name: "asc" }, include: { _count: { select: { inventoryItems: true, expenses: { where: LIVE_EXPENSE } } }, products: { select: { inventoryId: true, isPreferred: true } } } }),
     prisma.expense.groupBy({ by: ["supplierId"], where: { organizationId, supplierId: { not: null } }, _sum: { amount: true } }),
   ]);
   const spendBySupplier = new Map(spend.map((s) => [s.supplierId, Number(s._sum.amount ?? 0)]));

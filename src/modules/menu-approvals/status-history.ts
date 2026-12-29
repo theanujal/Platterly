@@ -61,8 +61,8 @@ export async function recordStatusChange(input: StatusChangeInput, context: Stat
  * Newest first. Pass `subject` to show one side's automatic changes (the Order page shows the order's, Menu Approvals the
  * menu's) — manual changes are always included, whichever side they were made on, since each one carries its reason.
  */
-export async function listStatusChanges(organizationId: string, orderId: string, options?: { subject?: "ORDER" | "MENU_APPROVAL"; limit?: number }) {
-  return prisma.statusChange.findMany({
+export async function listStatusChanges(organizationId: string, orderId: string, options?: { subject?: "ORDER" | "MENU_APPROVAL"; limit?: number }, db: typeof prisma = prisma) {
+  return db.statusChange.findMany({
     where: { organizationId, orderId, ...(options?.subject ? { OR: [{ subject: options.subject }, { source: "MANUAL" }] } : {}) },
     orderBy: { createdAt: "desc" },
     take: options?.limit,
@@ -72,11 +72,12 @@ export async function listStatusChanges(organizationId: string, orderId: string,
 /**
  * The Order page's history: the order's own changes plus every stage the kitchen picked (#135). A stage change has no `status_change` row;
  * the audit log is its record, so orders from before this show theirs too. A stage set by hand is already there as the manual order change.
+ * A deleted order's page passes `prismaWithDeleted`, because `prisma` hides its history with it (#220).
  */
-export async function listOrderHistory(organizationId: string, orderId: string) {
-  const selections = await prisma.menuSelection.findMany({ where: { organizationId, event: { orderId } }, select: { id: true } });
+export async function listOrderHistory(organizationId: string, orderId: string, db: typeof prisma = prisma) {
+  const selections = await db.menuSelection.findMany({ where: { organizationId, event: { orderId } }, select: { id: true } });
   const [changes, stages] = await Promise.all([
-    listStatusChanges(organizationId, orderId, { subject: "ORDER" }),
+    listStatusChanges(organizationId, orderId, { subject: "ORDER" }, db),
     prisma.auditLog.findMany({
       where: { organizationId, recordType: "MenuSelection", recordId: { in: selections.map((s) => s.id) }, action: "menu_selection.kitchen_production_status_change" },
       select: { id: true, before: true, after: true, createdAt: true, actorUser: { select: { name: true } } },

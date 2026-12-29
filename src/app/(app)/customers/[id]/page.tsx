@@ -105,7 +105,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     hasPermission({ customers: ["delete"] }, organizationId),
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, slug: true, slugChangeCount: true } }),
     prisma.order.findMany({ where: { organizationId, customerId: id }, include: { eventType: { select: { name: true } } }, orderBy: { createdAt: "desc" } }),
-    prisma.quotation.findMany({ where: { organizationId, customerId: id }, include: { eventType: { select: { name: true } }, order: { select: { id: true } } }, orderBy: { createdAt: "desc" } }),
+    prisma.quotation.findMany({ where: { organizationId, customerId: id }, include: { eventType: { select: { name: true } }, order: { select: { deletedAt: true } } }, orderBy: { createdAt: "desc" } }),
     listAbandonedOrders(organizationId, "ALL"),
     listCustomerNotes(organizationId, id),
   ]);
@@ -162,7 +162,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const orderStatusOptions = [...new Set(orders.map((o) => o.status))].map((value) => ({ value, label: tOrder(value) }));
 
   // Once a quotation becomes an order, the order is the record (AJ, 2026-10-17): the tab lists only quotations still open. The activity timeline keeps the history.
-  const openQuotations = quotations.filter((q) => !q.order);
+  const openQuotations = quotations.filter((q) => !q.order || q.order.deletedAt);
   const quotationRows: FilterableRow[] = openQuotations.map((quotation) => {
     const StatusIcon = QUOTE_STATUS_ICON[quotation.status];
     const total = Number(quotation.total);

@@ -136,3 +136,11 @@ On a saved order the Event Information card lists what it still needs: the event
 ## Required fields, and no Menu Planning card on an order (2026-10-18)
 
 A new order needs its event type, event date, venue location (the Venue / Building Name) and at least one adult (`required-fields.ts`, shared by the form and `orders/actions.ts`); a saved order can't have one of them cleared, but an older order that never had a venue can still be saved (its Event Information card says what it needs). The order form has no Menu Planning card any more: meals, dishes and the menu preference are built only in the order's Menu Approval tab (the approval starts when the order is saved with an event type), so a new order starts with no meals and its total is the charges until the menu is built. A quotation's Build Menu tab is the one place a menu is planned before an order exists, and Convert to Order moves it here.
+
+## Deleted orders and Recall (2026-12-29, #220)
+
+`deleteOrder` marks the order (`Order.deletedAt`, `deletedByUserId`) and keeps everything it holds: meals, events, staffing, expenses, receipts, menu approval. It refuses an order with an invoice or a payment of any status, returns sent stock, and revokes the customer's approval, share and payment links for good.
+
+`prisma` (`src/lib/db.ts`) hides marked orders, and every table that hangs off an order, from all reads and updates through one client extension (`src/lib/hide-deleted-orders.ts`), so a new screen hides them without doing anything. **It does not reach relations loaded or counted with another table** (`include: { orders }`, `_count`, `orders: { some }`): add `deletedAt: null`, or `LIVE_EVENT` / `LIVE_EXPENSE`, there. Raw SQL is not filtered. A new table linked to `Order` or `Event` must be added to `HIDDEN_WITH_ORDER` (a test fails until it is). `prismaWithDeleted` sees everything; use it only for Deleted Orders and for "is this still in use?" checks before deleting something an order points at.
+
+`deleted-orders.ts` lists and recalls them for `/orders/deleted` (right: `orders: ["delete"]`). `recallOrder` moves every day by the same number of days, keeps the number and all amounts, sets Pending Review with a draft menu approval, takes off people booked by name and the vehicle details, and lets the reminders go out again for the new date. The customer is not told.

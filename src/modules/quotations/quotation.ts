@@ -1,7 +1,7 @@
 import { assertOwnedRefs } from "@/lib/tenant-refs";
 import { validateOrderLike } from "@/lib/validation";
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { notifyCustomer, onQuotationResponded } from "@/modules/notifications/triggers";
@@ -358,14 +358,14 @@ export async function listQuotations(organizationId: string, filter?: { status?:
         ]
       : [];
   return prisma.quotation.findMany({
-    where: { organizationId, status: filter?.status, ...(filter?.excludeConverted ? { order: null } : {}), AND: upcoming },
+    where: { organizationId, status: filter?.status, AND: [...upcoming, ...(filter?.excludeConverted ? [{ OR: [{ order: null }, { order: { deletedAt: { not: null } } }] }] : [])] },
     include: { customer: { select: { id: true, name: true, phone: true } }, eventType: { select: { id: true, name: true, icon: true } } },
     orderBy: { createdAt: "desc" },
   });
 }
 
 export async function getQuotation(organizationId: string, id: string) {
-  return prisma.quotation.findFirst({
+  const quotation = await prisma.quotation.findFirst({
     where: { id, organizationId },
     include: {
       customer: true,
@@ -377,9 +377,11 @@ export async function getQuotation(organizationId: string, id: string) {
       // Legacy/carried-over only (pre-parity artifacts) — mirrors getOrder's own split.
       items: { where: { mealPlanEntryId: null }, orderBy: { createdAt: "asc" } },
       childPricingMenu: { select: { id: true, name: true } },
-      order: { select: { id: true } },
+      order: { select: { id: true, deletedAt: true } },
     },
   });
+  // A deleted order is no order here, as on every other page (#220).
+  return quotation && { ...quotation, order: quotation.order?.deletedAt ? null : quotation.order };
 }
 
 /**
@@ -607,7 +609,10 @@ export async function convertQuotationToOrder(organizationId: string, quotationI
   const alreadyConverted = () => new InvalidQuotationTransitionError("This quotation has already been converted to an order.", { key: "quotations.errors.alreadyConverted" });
   // An order already linked here is either a finished conversion (refused below) or one that failed part-way, which a
   // retry finishes instead of refusing, so the quotation never gets stuck.
-  const existing = await prisma.order.findFirst({ where: { quotationId, organizationId }, select: { id: true } });
+  const existing = await prismaWithDeleted.order.findFirst({ where: { quotationId, organizationId }, select: { id: true, deletedAt: true } });
+  if (existing?.deletedAt) {
+    throw new InvalidQuotationTransitionError("The order made from this quotation was deleted. Recall it from Deleted Orders.", { key: "quotations.errors.orderDeleted" });
+  }
   const order = existing ?? await createOrder(
     organizationId,
     {

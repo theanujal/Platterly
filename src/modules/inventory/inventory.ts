@@ -1,7 +1,7 @@
 import { RULES, validateInput, checkMoney } from "@/lib/validation";
 import "server-only";
 import { sharedOrAt } from "@/modules/locations/scope";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { valueStock } from "./valuation";
 import { defaultTracksExpiry, checkUnitCost, checkQuantityPrecision } from "@/modules/purchasing/receipt-rules";
@@ -247,7 +247,8 @@ export class InventoryInUseError extends Error {}
 export async function deleteInventoryItem(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.inventory.findFirstOrThrow({ where: { id, organizationId } });
 
-  const eventCount = await prisma.eventRequiredInventory.count({ where: { inventoryId: id } });
+  // Deleted orders count too: they still need the item if recalled (#220).
+  const eventCount = await prismaWithDeleted.eventRequiredInventory.count({ where: { inventoryId: id } });
   if (eventCount > 0) {
     throw new InventoryInUseError(`"${before.name}" is required by ${eventCount} Event(s) and can't be deleted.`);
   }

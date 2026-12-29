@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { getActiveLocation } from "@/modules/locations/active-location";
 import { requireActiveOrganization, requirePermission, hasPermission, sensitiveAccess } from "@/lib/auth/require-session";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
@@ -104,9 +104,16 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
           <h1 className="text-2xl font-semibold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("description")}</p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 max-sm:min-w-44 lg:shrink-0">
           {/* Filters by the event's dates; with no range every order is listed (AJ, 2026-10-16). */}
           <DashboardRangePicker range={range} todayIso={dayKeyInZone(now, timeZone)} emptyLabel={tRange("allDates")} testId="orders-range" />
+          {canDelete && (
+            <Button variant="outline" render={<Link href="/orders/deleted" />} nativeButton={false}>
+              <Trash2 className="size-4" />
+              {/* The icon alone on a phone: the words are too long there in Tamil and Malayalam. */}
+              <span className="sr-only sm:not-sr-only">{t("deletedOrders")}</span>
+            </Button>
+          )}
           {canCreate && (
             <Button render={<Link href="/orders/new" />} nativeButton={false}>
               <Plus className="size-4" />

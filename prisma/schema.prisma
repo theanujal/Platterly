@@ -2108,6 +2108,9 @@ model Order {
   guestNeedsUpdatedAt   DateTime?
   // Staffing and logistics notes (AJ, 2026-10-04): free text under Additional Details; replaces per-person and per-task notes.
   staffingNotes         String?
+  // Set = deleted (#220): kept for the Deleted Orders page and hidden from every other read by src/lib/hide-deleted-orders.ts.
+  deletedAt             DateTime?
+  deletedByUserId       String?
 
   items           OrderItem[]
   mealPlanEntries MealPlanEntry[]

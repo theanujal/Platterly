@@ -1,7 +1,7 @@
 import { RULES, validateInput } from "@/lib/validation";
 import { assertWithinPlanLimit } from "@/modules/subscriptions/limits";
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { normalizePhone } from "@/lib/phone";
 import { ValidationError } from "@/lib/errors";
@@ -119,10 +119,11 @@ export async function updateCustomerNotes(organizationId: string, id: string, no
  */
 export async function deleteCustomer(organizationId: string, id: string, actorUserId: string) {
   const before = await prisma.customer.findFirstOrThrow({ where: { id, organizationId } });
+  // Deleted orders count too: they still point at the customer, and can be recalled (#220).
   const [orders, quotations, events] = await Promise.all([
-    prisma.order.count({ where: { organizationId, customerId: id } }),
+    prismaWithDeleted.order.count({ where: { organizationId, customerId: id } }),
     prisma.quotation.count({ where: { organizationId, customerId: id } }),
-    prisma.event.count({ where: { organizationId, customerId: id } }),
+    prismaWithDeleted.event.count({ where: { organizationId, customerId: id } }),
   ]);
   const parts = [
     orders > 0 && `${orders} order${orders === 1 ? "" : "s"}`,
@@ -171,8 +172,8 @@ export async function listCustomers(organizationId: string, filter?: CustomerLis
   const customers = await prisma.customer.findMany({
     where: {
       organizationId,
-      ...(filter?.status === "CUSTOMER" ? { orders: { some: {} } } : {}),
-      ...(filter?.status === "LEAD" ? { orders: { none: {} } } : {}),
+      ...(filter?.status === "CUSTOMER" ? { orders: { some: { deletedAt: null } } } : {}),
+      ...(filter?.status === "LEAD" ? { orders: { none: { deletedAt: null } } } : {}),
       ...(filter?.search
         ? {
             OR: [
@@ -183,8 +184,8 @@ export async function listCustomers(organizationId: string, filter?: CustomerLis
         : {}),
     },
     include: {
-      _count: { select: { orders: true } },
-      orders: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+      _count: { select: { orders: { where: { deletedAt: null } } } },
+      orders: { where: { deletedAt: null }, select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
     },
     orderBy: { name: "asc" },
     take: filter?.take,
@@ -209,7 +210,7 @@ export async function findCustomerByPhone(organizationId: string, phone: string)
 }
 
 export async function getCustomer(organizationId: string, id: string) {
-  const customer = await prisma.customer.findFirst({ where: { id, organizationId }, include: { _count: { select: { orders: true } } } });
+  const customer = await prisma.customer.findFirst({ where: { id, organizationId }, include: { _count: { select: { orders: { where: { deletedAt: null } } } } } });
   if (!customer) return null;
   const { _count, ...rest } = customer;
   return { ...rest, status: statusOf(_count.orders) };

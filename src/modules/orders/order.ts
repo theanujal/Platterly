@@ -12,7 +12,6 @@ import { runAfterCommit, type AfterCommit } from "@/lib/after-commit";
 import { validateOrderLike } from "@/lib/validation";
 import { assertOwnedRefs } from "@/lib/tenant-refs";
 import { assertWithinPlanLimit } from "@/modules/subscriptions/limits";
-import { deleteStoredFiles } from "@/modules/expenses/attachment";
 import { derivePaymentState, tenantTodayStart } from "@/modules/payments/payment-math";
 import "server-only";
 import { parseCustomCharges, type CustomCharge } from "./custom-charges";
@@ -591,28 +590,31 @@ export async function updateOrder(organizationId: string, id: string, input: Ord
   return updated;
 }
 
-/** Hard delete — items/mealPlanEntries cascade, and its Events go with it (with their staffing, tasks, logistics and menu approval). */
+/**
+ * Marks the order as deleted and keeps everything it holds (#220): `prisma` hides it from then on (src/lib/hide-deleted-orders.ts), with
+ * its Events, meals, staffing, expenses and menu approval. The Deleted Orders page can recall it.
+ */
 export async function deleteOrder(organizationId: string, id: string, actorUserId: string) {
   // One transaction, locks in the strategy's order (menu approvals, then the order): the eligibility check, the stock coming back and
   // the delete stand or fall together. A hand-off that lands first makes the check refuse and nothing is touched; a delete that fails
-  // part way (a later statement, a constraint) rolls the returned stock back with it. A Cancelled order that never reached the
-  // kitchen can still be removed; anything with the kitchen can't.
+  // part way rolls the returned stock back with it. A Cancelled order that never reached the kitchen can still be removed; anything
+  // with the kitchen can't.
   const before = await prisma.order.findFirstOrThrow({ where: { id, organizationId } });
-  const expenseFiles = await prisma.expenseAttachment.findMany({ where: { expense: { orderId: id } }, select: { key: true } });
   await prisma.$transaction(
     async (tx) => {
       const state = await lockAndReadOrder(tx, organizationId, id, { alsoLockOrder: true });
       if (!state) throw new ValidationError("Order not found.");
       if (isOrderLocked(state.orderStatus) || state.selections.some((s) => s.status === "FINAL_LOCKED" && s.stage !== "CANCELLED")) throw new OrderLockedError();
+      // Checked here because the database no longer does: its RESTRICT only stops a real delete. Payments and invoices take the same
+      // order lock, so neither can slip in between.
+      const [invoices, payments] = [await tx.invoice.count({ where: { orderId: id } }), await tx.payment.count({ where: { orderId: id } })];
+      if (invoices + payments > 0) throw new ValidationError("This order has an invoice or a payment, so it can't be deleted. Set its status to Cancelled instead.", { key: "orders.errors.hasInvoiceOrPayment" });
       await returnAllOrderItemsInTransaction(tx, organizationId, id, actorUserId);
-      // First: the order's delete would only unlink them, and an Event with no Order counts as one of its own on the Calendar.
-      await tx.event.deleteMany({ where: { orderId: id, organizationId } });
-      await tx.order.delete({ where: { id } });
+      await revokeOrderLinks(tx, organizationId, id);
+      await tx.order.update({ where: { id }, data: { deletedAt: new Date(), deletedByUserId: actorUserId, stockDeductedAt: null, stockDeductedByUserId: null } });
     },
     { timeout: 20_000 },
   );
-  // The DB removed the order's expenses and their attachment rows; their stored files need removing by hand (after the commit).
-  await deleteStoredFiles(expenseFiles.map((f) => f.key));
 
   await audit({
     organizationId,
@@ -621,6 +623,26 @@ export async function deleteOrder(organizationId: string, id: string, actorUserI
     recordType: "Order",
     recordId: id,
     before: JSON.parse(JSON.stringify(before)),
+  });
+}
+
+/** Every link the customer holds for this order (menu approval, shared order, payment) stops working, and stays dead after a recall. */
+async function revokeOrderLinks(tx: Prisma.TransactionClient, organizationId: string, orderId: string) {
+  const [versions, links] = [
+    await tx.menuVersion.findMany({ where: { menuSelection: { event: { orderId } } }, select: { id: true } }),
+    await tx.paymentLink.findMany({ where: { orderId }, select: { id: true } }),
+  ];
+  await tx.secureAccessToken.updateMany({
+    where: {
+      organizationId,
+      revokedAt: null,
+      OR: [
+        { resourceType: "MENU_APPROVAL", resourceId: { in: versions.map((v) => v.id) } },
+        { resourceType: "PAYMENT_LINK", resourceId: { in: links.map((l) => l.id) } },
+        { resourceType: "ORDER_SHARE", resourceId: orderId },
+      ],
+    },
+    data: { revokedAt: new Date() },
   });
 }
 
@@ -662,6 +684,14 @@ function whenWhere(when: OrderListWhen | undefined): Prisma.OrderWhereInput {
   return {};
 }
 
+/** What a row or card of the Orders list needs; the Deleted Orders list uses the same. */
+export const ORDER_LIST_INCLUDE = {
+  customer: { select: { id: true, name: true, phone: true } },
+  eventType: { select: { id: true, name: true, icon: true } },
+  // Feeds the Orders card's menu-approval callout (order-card.ts).
+  events: { select: { menuSelection: { select: { status: true, currentVersion: true, kitchenProductionStatus: true } } } },
+} satisfies Prisma.OrderInclude;
+
 export async function listOrders(organizationId: string, filter?: OrderListFilter) {
   return prisma.order.findMany({
     where: {
@@ -689,12 +719,7 @@ export async function listOrders(organizationId: string, filter?: OrderListFilte
           }
         : {}),
     },
-    include: {
-      customer: { select: { id: true, name: true, phone: true } },
-      eventType: { select: { id: true, name: true, icon: true } },
-      // Feeds the Orders card's menu-approval callout (order-card.ts).
-      events: { select: { menuSelection: { select: { status: true, currentVersion: true, kitchenProductionStatus: true } } } },
-    },
+    include: ORDER_LIST_INCLUDE,
     orderBy: { createdAt: "desc" },
     take: filter?.take,
     skip: filter?.skip,
@@ -775,33 +800,33 @@ export async function getPartialPaymentsOverview(organizationId: string, locatio
   };
 }
 
-export async function getOrder(organizationId: string, id: string) {
-  return prisma.order.findFirst({
-    where: { id, organizationId },
+/** Everything the order page shows; a deleted order's page uses the same. */
+export const ORDER_DETAIL_INCLUDE = {
+  customer: true,
+  eventType: true,
+  childPricingMenu: { select: { id: true, name: true } },
+  // Whole-order items (mealPlanEntryId: null) only exist for Orders
+  // converted from an accepted Quotation (quotations/quotation.ts's
+  // convertQuotationToOrder writes them directly) — the Create Order
+  // form itself no longer has a whole-order item picker as of the
+  // 2026-09-20 redesign, so these aren't rendered by order-form.tsx.
+  items: { where: { mealPlanEntryId: null }, orderBy: { createdAt: "asc" } },
+  mealPlanEntries: {
+    orderBy: [{ date: "asc" }, { mealType: "asc" }],
+    include: { menu: { select: { id: true, name: true } }, items: { orderBy: { createdAt: "asc" } } },
+  },
+  eventVenues: true,
+  events: {
     include: {
-      customer: true,
+      assignedKitchen: true,
       eventType: true,
-      childPricingMenu: { select: { id: true, name: true } },
-      // Whole-order items (mealPlanEntryId: null) only exist for Orders
-      // converted from an accepted Quotation (quotations/quotation.ts's
-      // convertQuotationToOrder writes them directly) — the Create Order
-      // form itself no longer has a whole-order item picker as of the
-      // 2026-09-20 redesign, so these aren't rendered by order-form.tsx.
-      items: { where: { mealPlanEntryId: null }, orderBy: { createdAt: "asc" } },
-      mealPlanEntries: {
-        orderBy: [{ date: "asc" }, { mealType: "asc" }],
-        include: { menu: { select: { id: true, name: true } }, items: { orderBy: { createdAt: "asc" } } },
-      },
-      eventVenues: true,
-      events: {
-        include: {
-          assignedKitchen: true,
-          eventType: true,
-          requiredInventory: { select: { inventoryId: true, quantity: true } },
-        },
-      },
+      requiredInventory: { select: { inventoryId: true, quantity: true } },
     },
-  });
+  },
+} satisfies Prisma.OrderInclude;
+
+export async function getOrder(organizationId: string, id: string) {
+  return prisma.order.findFirst({ where: { id, organizationId }, include: ORDER_DETAIL_INCLUDE });
 }
 
 /** Group 10.5's "Create & Send WhatsApp" action — reuses Chunk 2.1's log-only notify() driver; a real send lands in Chunk 16. */

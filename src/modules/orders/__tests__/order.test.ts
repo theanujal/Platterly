@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { prisma } from "@/lib/db";
+import { prisma, prismaWithDeleted } from "@/lib/db";
 import { getCalendarData } from "@/modules/orders/calendar";
 import {
   createOrder,
@@ -164,7 +164,7 @@ describe("Order CRUD (Chunk 10 Groups 10.2/10.3)", () => {
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).kitchenNotesUpdatedAt).toBeNull();
   });
 
-  it("deleteOrder hard-deletes and cascades items/mealPlanEntries", async () => {
+  it("deleteOrder hides the order with its items and meals, and keeps them (#220)", async () => {
     const org = await makeOrg();
     const actor = await makeActor();
     const customer = await makeCustomer(org.id, actor.id);
@@ -185,6 +185,8 @@ describe("Order CRUD (Chunk 10 Groups 10.2/10.3)", () => {
     expect(await getOrder(org.id, order.id)).toBeNull();
     expect(await prisma.orderItem.count({ where: { orderId: order.id } })).toBe(0);
     expect(await prisma.mealPlanEntry.count({ where: { orderId: order.id } })).toBe(0);
+    expect(await prismaWithDeleted.orderItem.count({ where: { orderId: order.id } })).toBe(1);
+    expect(await prismaWithDeleted.mealPlanEntry.count({ where: { orderId: order.id } })).toBe(1);
   });
 
   it("listOrders filters by status/search and is tenant-isolated", async () => {
@@ -560,7 +562,7 @@ describe("createEventForOrder (Group 10.6 — Event Creation Prompt)", () => {
     await expect(createEventForOrder(org.id, order.id, actor.id)).rejects.toThrow(OrderEventTypeRequiredError);
   });
 
-  it("deleting the Order deletes its Event too, so nothing of it stays on the Calendar (Sharath, 2026-12-29)", async () => {
+  it("deleting the Order hides its Event too, so nothing of it stays on the Calendar (#219, #220)", async () => {
     const org = await makeOrg();
     const actor = await makeActor();
     const customer = await createCustomer(org.id, { name: "Priya Nair", phone: "9333333333" }, actor.id);
@@ -573,6 +575,7 @@ describe("createEventForOrder (Group 10.6 — Event Creation Prompt)", () => {
     await deleteOrder(org.id, order.id, actor.id);
 
     expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
+    expect((await prismaWithDeleted.event.findUnique({ where: { id: event.id } }))?.orderId).toBe(order.id);
     // An Event that never had an Order is not touched, and is all the Calendar still shows.
     expect((await getCalendarData(org.id, "2027-04-01", "2027-04-30")).events.map((e) => e.id)).toEqual([own.id]);
   });

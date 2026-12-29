@@ -227,7 +227,7 @@ describe("expense attachments", () => {
     await expect(addExpenseAttachment(org.id, exp.id, pdf("sixth.pdf"))).rejects.toThrow(/at most/);
   });
 
-  it("deleting the expense, or its order, deletes the stored files too", async () => {
+  it("deleting the expense deletes its stored file; deleting the order keeps it for a recall (#220)", async () => {
     const { org, actor, order } = await makeOrder();
     const e1 = await createExpense(org.id, order.id, { category: "FOOD", amount: 10, spentAt: day });
     const e2 = await createExpense(org.id, order.id, { category: "LABOUR", amount: 20, spentAt: day });
@@ -238,7 +238,8 @@ describe("expense attachments", () => {
     expect(stored(a2.key)).toBe(true);
     const { deleteOrder } = await import("@/modules/orders/order");
     await deleteOrder(org.id, order.id, actor.id);
-    expect(stored(a2.key)).toBe(false);
+    expect(stored(a2.key)).toBe(true);
+    await deleteStoredFiles([a2.key]);
   });
 
   it("never lets one kitchen attach to or remove another's receipt", async () => {
