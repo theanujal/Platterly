@@ -4,6 +4,18 @@ import { fail, isIsoDate, isRecord, ok, type ParseResult } from "./result";
 import { CONTRACT_VERSION, DELETE_RETENTION_DAYS } from "./version";
 import type { EntitlementDef } from "./manifest";
 import { parseProductBillingProfileRecord, type ProductBillingProfileRecord } from "./product-billing-profile";
+import { isCountryCode, type CountryCode } from "./country";
+
+/** An IANA zone name the runtime knows, such as "America/Los_Angeles". */
+function isTimeZone(value: unknown): value is string {
+  if (typeof value !== "string" || !value || value.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /* ---------- Commands: ops -> product (POST {product}/api/ops/commands) ---------- */
 
@@ -159,7 +171,8 @@ export type AlertSeverity = (typeof ALERT_SEVERITIES)[number];
 export type EventData =
   // `backfill: true` marks a business that already existed when the product was linked to ops: ops records it but raises no "signed up" alert.
   | { type: "business.signed_up"; data: { businessName: string; ownerName: string; ownerEmail: string; backfill?: boolean } }
-  | { type: "business.updated"; data: { businessName?: string; ownerName?: string; contactPhone?: string } }
+  // `countryCode` and `timeZone` (W7): where the business is and its zone, sent when they differ from India's defaults. Left out by an older product.
+  | { type: "business.updated"; data: { businessName?: string; ownerName?: string; contactPhone?: string; countryCode?: CountryCode; timeZone?: string } }
   | { type: "usage.reported"; data: { periodStart: string; counts: Record<string, number> } }
   | { type: "alert.raised"; data: { severity: AlertSeverity; code: string; message: string } }
   | { type: "owner.changed"; data: { ownerEmail: string } }
@@ -195,9 +208,12 @@ export function parseEvent(input: unknown): ParseResult<ProductEvent> {
       const contactPhone = data.contactPhone === undefined ? undefined : shortText(data.contactPhone, 16);
       if (businessName === null || ownerName === null) return fail("businessName and ownerName must be short text");
       if (contactPhone !== undefined && (contactPhone === null || !/^\+?\d{8,15}$/.test(contactPhone))) return fail("contactPhone must be a phone number");
-      if (businessName === undefined && ownerName === undefined && contactPhone === undefined) return fail("business.updated needs businessName, ownerName or contactPhone");
+      if (data.countryCode !== undefined && !isCountryCode(data.countryCode)) return fail("countryCode is not known");
+      if (data.timeZone !== undefined && !isTimeZone(data.timeZone)) return fail("timeZone is not known");
+      const { countryCode, timeZone } = data as { countryCode?: CountryCode; timeZone?: string };
+      if (businessName === undefined && ownerName === undefined && contactPhone === undefined && countryCode === undefined && timeZone === undefined) return fail("business.updated needs businessName, ownerName, contactPhone, countryCode or timeZone");
       if (businessName !== undefined && !businessName.trim()) return fail("businessName must not be empty");
-      return ok({ ...base, type, data: { ...(businessName !== undefined ? { businessName } : {}), ...(ownerName !== undefined ? { ownerName } : {}), ...(contactPhone !== undefined ? { contactPhone } : {}) } });
+      return ok({ ...base, type, data: { ...(businessName !== undefined ? { businessName } : {}), ...(ownerName !== undefined ? { ownerName } : {}), ...(contactPhone !== undefined ? { contactPhone } : {}), ...(countryCode !== undefined ? { countryCode } : {}), ...(timeZone !== undefined ? { timeZone } : {}) } });
     }
     case "usage.reported": {
       if (!isIsoDate(data.periodStart)) return fail("periodStart must be an ISO date");

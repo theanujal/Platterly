@@ -343,6 +343,15 @@ describe("events", () => {
     expect(parseEvent({ ...base, type: "business.updated", data: {} }).ok).toBe(false);
   });
 
+  it("W7: business.updated can carry the country and time zone, keeps them only when sent, and refuses unknown ones", () => {
+    const both = parseEvent({ ...base, type: "business.updated", data: { countryCode: "US", timeZone: "America/Los_Angeles" } });
+    expect(both.ok && both.value.type === "business.updated" && both.value.data).toEqual({ countryCode: "US", timeZone: "America/Los_Angeles" });
+    const older = parseEvent({ ...base, type: "business.updated", data: { businessName: "Spice Co" } });
+    expect(older.ok && older.value.data).toEqual({ businessName: "Spice Co" });
+    expect(parseEvent({ ...base, type: "business.updated", data: { countryCode: "FR" } }).ok).toBe(false);
+    expect(parseEvent({ ...base, type: "business.updated", data: { timeZone: "Mars/Olympus" } }).ok).toBe(false);
+  });
+
   it("parses the optional backfill flag on sign-up", () => {
     const data = { businessName: "Spice Co", ownerName: "Asha", ownerEmail: "o@x.in" };
     const parsed = parseEvent({ ...base, type: "business.signed_up", data: { ...data, backfill: true } });

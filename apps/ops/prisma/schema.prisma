@@ -186,6 +186,9 @@ model Business {
   ownerEmail  String?
   // The number Ops's billing WhatsApps go to: the business's mobile number, sent by the product in `business.updated`.
   ownerPhone  String?
+  // Where the business is and its zone (W7), sent by the product in `business.updated`; renewal reminders count days in this zone.
+  countryCode String         @default("IN")
+  timeZone    String         @default("Asia/Kolkata")
   status      BusinessStatus @default(ACTIVE)
   deleteAfter DateTime?
   createdAt   DateTime       @default(now())

@@ -145,12 +145,19 @@ export async function sendTrialNotices(now: Date = new Date(), productKey?: stri
   return sent;
 }
 
-const IST_OFFSET = 5.5 * 3_600_000;
-const istDay = (d: Date) => Math.floor((d.getTime() + IST_OFFSET) / DAY);
-const istHour = (d: Date) => new Date(d.getTime() + IST_OFFSET).getUTCHours();
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+const zoneParts = (d: Date, zone: string) => {
+  let format = zoneFormats.get(zone);
+  if (!format) zoneFormats.set(zone, (format = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })));
+  const parts = Object.fromEntries(format.formatToParts(d).map((p) => [p.type, p.value]));
+  return { day: Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / DAY, hour: Number(parts.hour) };
+};
+/** The calendar day number of `d` in the business's zone (W7); in Asia/Kolkata the same number the old IST count gave. */
+export const businessDay = (d: Date, zone: string) => zoneParts(d, zone).day;
+const businessHour = (d: Date, zone: string) => zoneParts(d, zone).hour;
 
 /**
- * Renewal reminders for every paid plan (Sharath, 2026-10-23), in Asia/Kolkata calendar days, by email and WhatsApp:
+ * Renewal reminders for every paid plan (Sharath, 2026-10-23), in the business's calendar days (its time zone, India's by default; W7), by email and WhatsApp:
  *   auto-pay on: 7 days before, "we will charge"; on the day from 8 am, "charging today". A charge before 8 am moves the
  *                period on, so that day only gets the payment confirmation.
  *   paid by hand (monthly, yearly, paused or halted auto-pay, or a downgrade waiting): 7 days before and on the day; yearly also
@@ -162,20 +169,21 @@ const istHour = (d: Date) => new Date(d.getTime() + IST_OFFSET).getUTCHours();
 export async function sendRenewalReminders(now: Date = new Date(), productKey?: string): Promise<number> {
   const subs = await prisma.subscription.findMany({
     where: { endDate: null, status: "ACTIVE", cancelledAt: null, billingInterval: { not: null }, currentPeriodEnd: { gt: now, lte: new Date(now.getTime() + 31 * DAY) }, ...(productKey ? { productKey } : {}) },
-    select: { id: true, businessId: true, productKey: true, currentPeriodEnd: true, billingInterval: true, autoPay: true, pendingPlanId: true, razorpaySubscriptionId: true, plan: { select: { name: true, priceMonthly: true, gstPercent: true } } },
+    select: { id: true, businessId: true, productKey: true, currentPeriodEnd: true, billingInterval: true, autoPay: true, pendingPlanId: true, razorpaySubscriptionId: true, plan: { select: { name: true, priceMonthly: true, gstPercent: true } }, business: { select: { timeZone: true } } },
   });
   let sent = 0;
   for (const sub of subs) {
     const end = sub.currentPeriodEnd!;
+    const zone = sub.business.timeZone;
     const yearly = sub.billingInterval === "ANNUAL";
-    const daysLeft = istDay(end) - istDay(now);
+    const daysLeft = businessDay(end, zone) - businessDay(now, zone);
     const autoPayOn = !yearly && sub.autoPay === "ACTIVE" && !sub.pendingPlanId;
-    // Paid by hand: a plan that ends before 8 am IST counts its stages a day early, so the last reminder goes out by day the day before
+    // Paid by hand: a plan that ends before 8 am (the business's time) counts its stages a day early, so the last reminder goes out by day the day before
     // instead of never (#97). The message still gives the real days left.
-    const d = autoPayOn ? daysLeft : istDay(new Date(end.getTime() - 8 * 3_600_000)) - istDay(now);
-    const stage = d < 0 ? null : d === 0 ? (istHour(now) >= 8 ? 0 : null) : d === 1 ? (yearly ? 1 : null) : d <= 7 ? 7 : yearly && d <= 30 ? 30 : null;
+    const d = autoPayOn ? daysLeft : businessDay(new Date(end.getTime() - 8 * 3_600_000), zone) - businessDay(now, zone);
+    const stage = d < 0 ? null : d === 0 ? (businessHour(now, zone) >= 8 ? 0 : null) : d === 1 ? (yearly ? 1 : null) : d <= 7 ? 7 : yearly && d <= 30 ? 30 : null;
     if (stage === null) continue;
-    const endsOn = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(end);
+    const endsOn = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: zone }).format(end);
     const base = { businessId: sub.businessId, productKey: sub.productKey };
     if (autoPayOn) {
       const lastPaid = sub.razorpaySubscriptionId ? await prisma.subscriptionPayment.findFirst({ where: { razorpaySubscriptionId: sub.razorpaySubscriptionId, status: "PAID" }, orderBy: { createdAt: "desc" }, select: { total: true } }) : null;

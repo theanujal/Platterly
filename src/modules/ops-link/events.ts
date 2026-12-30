@@ -5,6 +5,9 @@ import { usageCounts } from "./directory";
 import { emitEvent, enqueueEvent, runDueOutbox } from "./outbox";
 import { kitchenWhatsAppPhone } from "@/modules/notifications/triggers";
 import { pullDueSnapshots } from "./pull";
+import { countryOf } from "@platterly/contract";
+import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 
 /** Everything here is fire-and-forget: a problem with ops is logged and never reaches the kitchen's request. */
 
@@ -79,7 +82,7 @@ export async function runOpsLinkJobs(now: Date = new Date(), limit = 200): Promi
   try {
     let signedUp = 0;
     const known = new Set((await prisma.opsOutbox.findMany({ where: { dedupeKey: { startsWith: "signed_up:" } }, select: { dedupeKey: true } })).map((r) => r.dedupeKey));
-    const orgs = await prisma.organization.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, businessId: true } });
+    const orgs = await prisma.organization.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, businessId: true, countryCode: true } });
     for (const org of orgs) {
       if (signedUp >= limit) break;
       if (known.has(`signed_up:${org.businessId}`)) continue;
@@ -104,6 +107,21 @@ export async function runOpsLinkJobs(now: Date = new Date(), limit = 200): Promi
       const phone = await kitchenWhatsAppPhone(org.id);
       if (!phone || phone === lastPhone.get(org.businessId)) continue;
       if (await enqueueEvent({ type: "business.updated", businessId: org.businessId, dedupeKey: `phone:${org.businessId}:${phone}:${now.getTime()}`, data: { contactPhone: phone } })) phones += 1;
+    }
+
+    // Where the business is and its time zone (W7), sent whenever they differ from the last ones sent; Ops counts renewal reminder days in that
+    // zone. Ops starts every business on India's defaults, so a kitchen that never left them sends nothing.
+    const lastPlace = new Map<string, string>();
+    for (const row of await prisma.opsOutbox.findMany({ where: { dedupeKey: { startsWith: "place:" } }, orderBy: { createdAt: "desc" }, distinct: ["businessId"], select: { businessId: true, dedupeKey: true } })) {
+      const [, , countryCode, timeZone] = row.dedupeKey!.split(":");
+      lastPlace.set(row.businessId, `${countryCode}:${timeZone}`);
+    }
+    for (const org of orgs) {
+      if (!known.has(`signed_up:${org.businessId}`)) continue;
+      const countryCode = countryOf(org.countryCode).code;
+      const timeZone = await getTenantTimeZone(org.id);
+      if (`${countryCode}:${timeZone}` === (lastPlace.get(org.businessId) ?? `IN:${DEFAULT_TIME_ZONE}`)) continue;
+      await enqueueEvent({ type: "business.updated", businessId: org.businessId, dedupeKey: `place:${org.businessId}:${countryCode}:${timeZone}:${now.getTime()}`, data: { countryCode, timeZone } });
     }
 
     let usage = 0;

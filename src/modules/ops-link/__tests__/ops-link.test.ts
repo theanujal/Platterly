@@ -580,6 +580,25 @@ describe("events to ops", () => {
     expect(await phones()).toEqual(["+919812345678"]);
   });
 
+  it("W7: the scheduled job tells ops the country and time zone once, again when they change, and never for a kitchen on India's defaults", async () => {
+    const abroad = await makeOrg();
+    const india = await makeOrg();
+    await prisma.organization.update({ where: { id: abroad.id }, data: { countryCode: "US" } });
+    const setZone = (zone: string) => prisma.tenantSetting.upsert({ where: { organizationId_key: { organizationId: abroad.id, key: "timezone" } }, create: { organizationId: abroad.id, key: "timezone", value: zone }, update: { value: zone } });
+    await setZone("America/Los_Angeles");
+    const places = async () => {
+      await runOpsLinkJobs(new Date(), 1000);
+      while ((await runDueOutbox(new Date(), 50)) > 0);
+      const mine = received.map((r) => JSON.parse(r.body)).filter((e) => (e.businessId === abroad.businessId || e.businessId === india.businessId) && e.type === "business.updated" && e.data.countryCode);
+      received = [];
+      return mine.map((e) => [e.businessId === abroad.businessId ? "abroad" : "india", e.data.countryCode, e.data.timeZone]);
+    };
+    expect(await places()).toEqual([["abroad", "US", "America/Los_Angeles"]]);
+    expect(await places()).toEqual([]);
+    await setZone("America/New_York");
+    expect(await places()).toEqual([["abroad", "US", "America/New_York"]]);
+  });
+
   it("a business with no owner email is neither announced nor reported on", async () => {
     const org = await makeOrg({ ownerEmail: null });
     await runOpsLinkJobs(new Date(), 1000);

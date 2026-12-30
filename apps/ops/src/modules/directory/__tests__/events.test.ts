@@ -146,6 +146,17 @@ describe("receiveEvent", () => {
     expect((await prisma.business.findUniqueOrThrow({ where: { id: String(su.businessId) } })).ownerPhone).toBe("+919812345678");
   });
 
+  it("W7: business.updated stores the country and time zone; a business that never sends them stays India", async () => {
+    const su = signup();
+    await send(su);
+    const row = () => prisma.business.findUniqueOrThrow({ where: { id: String(su.businessId) }, select: { countryCode: true, timeZone: true } });
+    expect(await row()).toEqual({ countryCode: "IN", timeZone: "Asia/Kolkata" });
+    expect((await send(event("business.updated", { contactPhone: "+919812345678" }, { businessId: su.businessId }))).status).toBe(200);
+    expect(await row()).toEqual({ countryCode: "IN", timeZone: "Asia/Kolkata" });
+    expect((await send(event("business.updated", { countryCode: "US", timeZone: "America/Los_Angeles" }, { businessId: su.businessId }))).status).toBe(200);
+    expect(await row()).toEqual({ countryCode: "US", timeZone: "America/Los_Angeles" });
+  });
+
   it("a repeated sign-up raises no second notification, and business.updated renames the business", async () => {
     const su = signup();
     await send(su);

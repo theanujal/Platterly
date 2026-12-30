@@ -9,7 +9,7 @@ import { createPlan } from "@/modules/plans/plans";
 import { cancelRazorpaySubscription, createRazorpayPlan, createRazorpaySubscription, pauseRazorpaySubscription, resumeRazorpaySubscription, verifySubscriptionSignature, type PlatformRazorpay } from "../razorpay";
 import { getProductBillingProfile, saveProductBillingProfile } from "../product-billing-profile";
 import { cancelAutoPay, cancelScheduledDowngrade, chargeAutoPay, confirmPayment, failAutoPayCheckout, getBillingView, pauseAutoPay, resumeAutoPay, scheduleDowngrade, startAutoPayCheckout, startCheckout, verifyAutoPayCheckout } from "../billing";
-import { sendGraceNotices, sendRenewalReminders, sweepExpired } from "@/modules/subscriptions/subscriptions";
+import { businessDay, sendGraceNotices, sendRenewalReminders, sweepExpired } from "@/modules/subscriptions/subscriptions";
 import { POST as cancelPOST } from "@/app/api/products/[productKey]/businesses/[businessId]/billing/autopay/cancel/route";
 import { POST as pausePOST } from "@/app/api/products/[productKey]/businesses/[businessId]/billing/autopay/pause/route";
 import { POST as webhookPOST } from "@/app/api/webhooks/razorpay/route";
@@ -617,5 +617,41 @@ describe("renewal reminders", () => {
     for (const [d, h] of [[2, 9], [1, 7], [1, 9], [1, 23], [0, 1]]) await sendRenewalReminders(at(d, h), KEY);
     const logs = await prisma.messageLog.findMany({ where: { businessId: biz, template: "plan_renewal_due" }, orderBy: [{ createdAt: "asc" }, { channel: "asc" }] });
     expect(logs.map((l) => [(l.variables as { daysLeft: number }).daysLeft, l.channel])).toEqual([[2, "EMAIL"], [1, "EMAIL"], [1, "WHATSAPP"]]);
+  });
+
+  it("W7: businessDay in India is the old IST day count, for every 7th minute of a year", () => {
+    const IST = 5.5 * 3_600_000;
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 7 * 60_000) {
+      if (businessDay(new Date(t), "Asia/Kolkata") !== Math.floor((t + IST) / DAY)) throw new Error(`differs at ${new Date(t).toISOString()}`);
+    }
+  });
+
+  it("W7: a business abroad counts its days, the 8 am rule and the printed date in its own time zone", async () => {
+    const { pro } = await setup();
+    const onAutoPayIn = async (zone: string, end: Date) => {
+      const id = businessId();
+      await prisma.business.create({ data: { id, name: "AutoPayTest LA", ownerEmail: "la@example.test", ownerPhone: "9845671205", countryCode: "US", timeZone: zone, products: { create: { productKey: KEY } } } });
+      const a = await startAutoPayCheckout({ businessId: id, productKey: KEY, planId: pro.id, buyer });
+      await chargeAutoPay({ razorpaySubscriptionId: a.razorpaySubscriptionId, razorpayPaymentId: `pay_la${++counter}`, ...cycle(a.razorpaySubscriptionId, new Date(Date.now() - DAY)) });
+      await pinPeriodEnd(id, end);
+      return id;
+    };
+    const sent = (id: string) => prisma.messageLog.findMany({ where: { businessId: id, channel: "EMAIL", template: { in: ["autopay_upcoming", "autopay_today"] } }, orderBy: { createdAt: "asc" } });
+    // Ends 2027-01-08 00:30 in Los Angeles (08:30 UTC). The 7-day heads-up starts at midnight there on 1 January (08:00 UTC), not on India's day.
+    const la = await onAutoPayIn("America/Los_Angeles", new Date("2027-01-08T08:30:00Z"));
+    await sendRenewalReminders(new Date("2027-01-01T07:59:00Z"), KEY);
+    expect(await sent(la)).toEqual([]);
+    await sendRenewalReminders(new Date("2027-01-01T08:01:00Z"), KEY);
+    expect((await sent(la)).map((l) => l.template)).toEqual(["autopay_upcoming"]);
+    // "Charging today" waits for 8 am in Los Angeles: 00:10 there is 13:40 in India, the same day there (the plan ends 23:30 India time).
+    const today = await onAutoPayIn("America/Los_Angeles", new Date("2027-01-08T18:00:00Z"));
+    await sendRenewalReminders(new Date("2027-01-08T08:10:00Z"), KEY);
+    expect((await sent(today)).map((l) => l.template)).toEqual([]);
+    await sendRenewalReminders(new Date("2027-01-08T16:05:00Z"), KEY);
+    expect((await sent(today)).map((l) => l.template)).toEqual(["autopay_today"]);
+    // The charge date is printed in Los Angeles: 21:30 on 8 January there is already 9 January in India.
+    const late = await onAutoPayIn("America/Los_Angeles", new Date("2027-01-09T05:30:00Z"));
+    await sendRenewalReminders(new Date("2027-01-01T08:01:00Z"), KEY);
+    expect((await sent(late)).map((l) => (l.variables as { chargeOn: string }).chargeOn)).toEqual(["8 Jan 2027"]);
   });
 });
