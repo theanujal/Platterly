@@ -133,6 +133,13 @@ describe("dietary labels", () => {
     expect(await prisma.menuItem.count({ where: { organizationId: org } })).toBe(0);
   });
 
+  it("refuses Jain when the kitchen's own Onion / Garlic option contains onion or garlic, and takes it when it does not", async () => {
+    const org = await makeOrg();
+    await expect(createMenuItem(org, dish(said({ labels: ["JAIN"] }), { onionGarlicCustom: "Onion only", onionGarlic: "WITH_ONION_GARLIC" }), actorId)).rejects.toThrow("Jain");
+    const item = await createMenuItem(org, dish(said({ labels: ["JAIN"] }), { onionGarlicCustom: "Hing instead", onionGarlic: "WITHOUT_ONION_GARLIC" }), actorId);
+    expect(item).toMatchObject({ onionGarlic: "WITHOUT_ONION_GARLIC", onionGarlicCustom: "Hing instead", dietaryLabels: ["JAIN"] });
+  });
+
   it("hides a saved label once oats come in as 'may contain'", async () => {
     const org = await makeOrg();
     const item = await createMenuItem(org, dish(said({ labels: ["GLUTEN_FREE", "VEGETARIAN"] })), actorId);

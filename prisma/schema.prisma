@@ -855,6 +855,16 @@ model MenuItem {
   nonVegFriendly    Boolean?
   texture           MenuItemTexture?
   tasteProfile      MenuItemTasteProfile?
+  // 2026-12-30: a kitchen's own option for each field above, used instead of the built-in one (that one is then null).
+  // Onion / Garlic keeps its built-in value next to its own text: it says whether the option contains onion or garlic,
+  // which the Jain check reads. The kitchen's list of options = the different texts its dishes use.
+  originCustom            String?
+  baseTypeCustom          String?
+  preparationMethodCustom String?
+  spiceLevelCustom        String?
+  onionGarlicCustom       String?
+  textureCustom           String?
+  tasteProfileCustom      String?
   // Free text — ingredient names have no fixed vocabulary, unlike the
   // curated fields above. Comma-separated, parsed at the form boundary.
   keyIngredients    String?

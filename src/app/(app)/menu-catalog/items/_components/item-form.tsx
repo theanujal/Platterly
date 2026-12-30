@@ -1,8 +1,9 @@
 "use client";
 
 import { useMenuPricesVisible } from "../../_components/menu-prices-context";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { UtensilsCrossed } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconInput } from "@/components/ui/icon-input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,7 @@ import { useAllergens } from "@/lib/allergens/use-allergens";
 import { dishAllergensField, EMPTY_DISH_ALLERGENS, type DishAllergensValue, type RecipeAllergens } from "@/modules/allergens/dish-state";
 import type { DishFacts } from "@platterly/contract/allergens";
 import type { ActionResult } from "../actions";
+import type { CustomDetailOption, DetailField } from "@/modules/menus/item";
 
 const FOOD_TYPE_OPTIONS = [
   { value: "VEGETARIAN", label: "Vegetarian" },
@@ -102,6 +104,25 @@ const TASTE_PROFILE_OPTIONS = [
   { value: "MILD", label: "Mild" },
 ] as const;
 
+/** The Additional Details dropdowns, in the order shown. */
+const DETAIL_SELECTS: { field: DetailField; id: string; label: string; options: readonly { value: string; label: string }[] }[] = [
+  { field: "origin", id: "item-origin", label: "Origin", options: ORIGIN_OPTIONS },
+  { field: "baseType", id: "item-base-type", label: "Base Type", options: BASE_TYPE_OPTIONS },
+  { field: "preparationMethod", id: "item-preparation-method", label: "Preparation Method", options: PREPARATION_METHOD_OPTIONS },
+  { field: "spiceLevel", id: "item-spice-level", label: "Spice Level", options: SPICE_LEVEL_OPTIONS },
+  { field: "onionGarlic", id: "item-onion-garlic", label: "Onion / Garlic", options: ONION_GARLIC_OPTIONS },
+  { field: "texture", id: "item-texture", label: "Texture", options: TEXTURE_OPTIONS },
+  { field: "tasteProfile", id: "item-taste-profile", label: "Taste Profile", options: TASTE_PROFILE_OPTIONS },
+];
+
+type KitchenOptions = Partial<Record<DetailField, CustomDetailOption[]>>;
+const KitchenOptionsContext = createContext<KitchenOptions>({});
+
+/** Hands the kitchen's own Additional Details options to every food item form inside it (2026-12-30). */
+export function KitchenDetailOptions({ options, children }: { options: KitchenOptions; children: React.ReactNode }) {
+  return <KitchenOptionsContext value={options}>{children}</KitchenOptionsContext>;
+}
+
 export interface ItemFormValues {
   name: string;
   description: string;
@@ -124,6 +145,8 @@ export interface ItemFormValues {
   nonVegFriendly: boolean;
   texture: string;
   tasteProfile: string;
+  /** The kitchen's own option per field, used instead of the built-in one ("" or left out = none). */
+  custom: Partial<Record<DetailField, string>>;
   keyIngredients: string;
   /** W6b, shown only while the kitchen works with allergens. */
   allergens: DishAllergensValue;
@@ -152,6 +175,7 @@ export const EMPTY_ITEM_VALUES: ItemFormValues = {
   nonVegFriendly: false,
   texture: "",
   tasteProfile: "",
+  custom: {},
   keyIngredients: "",
   allergens: EMPTY_DISH_ALLERGENS,
   recipeAllergens: [],
@@ -170,6 +194,7 @@ interface ItemFormProps {
 export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess, submitLabel, onCancel }: ItemFormProps) {
   const showPrice = useMenuPricesVisible();
   const countryAllergens = useAllergens();
+  const kitchenOptions = useContext(KitchenOptionsContext);
   const [values, setValues] = useState<ItemFormValues>({ ...EMPTY_ITEM_VALUES, ...initialValues });
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -211,6 +236,7 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
     formData.set("nonVegFriendly", String(values.nonVegFriendly));
     formData.set("texture", values.texture);
     formData.set("tasteProfile", values.tasteProfile);
+    for (const { field } of DETAIL_SELECTS) formData.set(`${field}Custom`, values.custom[field] ?? "");
     formData.set("keyIngredients", values.keyIngredients);
     if (countryAllergens) formData.set("allergens", dishAllergensField(values.allergens, values.recipeAllergens, facts));
     if (image) formData.set("image", image);
@@ -347,145 +373,16 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-origin">Origin</Label>
-            <Select
-              items={Object.fromEntries(ORIGIN_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.origin}
-              onValueChange={(v) => setField("origin", v ?? "")}
-            >
-              <SelectTrigger id="item-origin" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {ORIGIN_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-base-type">Base Type</Label>
-            <Select
-              items={Object.fromEntries(BASE_TYPE_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.baseType}
-              onValueChange={(v) => setField("baseType", v ?? "")}
-            >
-              <SelectTrigger id="item-base-type" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {BASE_TYPE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-preparation-method">Preparation Method</Label>
-            <Select
-              items={Object.fromEntries(PREPARATION_METHOD_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.preparationMethod}
-              onValueChange={(v) => setField("preparationMethod", v ?? "")}
-            >
-              <SelectTrigger id="item-preparation-method" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {PREPARATION_METHOD_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-spice-level">Spice Level</Label>
-            <Select
-              items={Object.fromEntries(SPICE_LEVEL_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.spiceLevel}
-              onValueChange={(v) => setField("spiceLevel", v ?? "")}
-            >
-              <SelectTrigger id="item-spice-level" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {SPICE_LEVEL_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-onion-garlic">Onion / Garlic</Label>
-            <Select
-              items={Object.fromEntries(ONION_GARLIC_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.onionGarlic}
-              onValueChange={(v) => setField("onionGarlic", v ?? "")}
-            >
-              <SelectTrigger id="item-onion-garlic" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {ONION_GARLIC_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-texture">Texture</Label>
-            <Select
-              items={Object.fromEntries(TEXTURE_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.texture}
-              onValueChange={(v) => setField("texture", v ?? "")}
-            >
-              <SelectTrigger id="item-texture" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {TEXTURE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-taste-profile">Taste Profile</Label>
-            <Select
-              items={Object.fromEntries(TASTE_PROFILE_OPTIONS.map((o) => [o.value, o.label]))}
-              value={values.tasteProfile}
-              onValueChange={(v) => setField("tasteProfile", v ?? "")}
-            >
-              <SelectTrigger id="item-taste-profile" className="w-full">
-                <SelectValue placeholder="Not specified" />
-              </SelectTrigger>
-              <SelectContent>
-                {TASTE_PROFILE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {DETAIL_SELECTS.map((detail) => (
+            <DetailSelect
+              key={detail.field}
+              {...detail}
+              own={kitchenOptions[detail.field] ?? []}
+              value={values[detail.field]}
+              custom={values.custom[detail.field] ?? ""}
+              onChange={(value, custom) => setValues((prev) => ({ ...prev, [detail.field]: value, custom: { ...prev.custom, [detail.field]: custom } }))}
+            />
+          ))}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="item-key-ingredients">Key Ingredients</Label>
@@ -516,5 +413,133 @@ export function ItemForm({ initialValues, categories, menus, onSubmit, onSuccess
         </div>
       )}
     </DrawerForm>
+  );
+}
+
+const ADD_OWN = "__add_own";
+const OWN = "own:";
+const CUSTOM_MAX = 40; // the server's CUSTOM_OPTION_MAX
+
+/**
+ * One Additional Details dropdown: the built-in options, then the kitchen's own, then "+ Add your own…".
+ * Onion / Garlic also stores whether an own option contains onion or garlic, so the Jain check keeps working.
+ */
+function DetailSelect({ field, id, label, options, own, value, custom, onChange }: {
+  field: DetailField;
+  id: string;
+  label: string;
+  options: readonly { value: string; label: string }[];
+  own: CustomDetailOption[];
+  value: string;
+  custom: string;
+  onChange: (value: string, custom: string) => void;
+}) {
+  const onionGarlic = field === "onionGarlic";
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [contains, setContains] = useState<boolean | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // An option added on this dish shows in the list before it is saved.
+  const ownList = custom && !own.some((o) => same(o.label, custom)) ? [...own, { label: custom, contains: value === "WITH_ONION_GARLIC" }] : own;
+
+  function choose(option: CustomDetailOption) {
+    onChange(onionGarlic ? (option.contains ? "WITH_ONION_GARLIC" : "WITHOUT_ONION_GARLIC") : "", option.label);
+  }
+
+  function pick(next: string | null) {
+    // The list has no "none" item, so null only comes from the Select itself when an option added here is new to it: keep the value.
+    if (next === null) return;
+    if (next === ADD_OWN) {
+      setAdding(true);
+      setDraft("");
+      setContains(null);
+      setProblem(null);
+      return;
+    }
+    const option = next.startsWith(OWN) ? ownList.find((o) => o.label === next.slice(OWN.length)) : undefined;
+    if (option) choose(option);
+    else onChange(next, "");
+  }
+
+  function add() {
+    const text = draft.trim();
+    if (!text) return setProblem("Type the option first.");
+    if (text.length > CUSTOM_MAX) return setProblem(`Keep it to ${CUSTOM_MAX} characters or fewer.`);
+    const builtIn = options.find((o) => same(o.label, text));
+    const existing = ownList.find((o) => same(o.label, text));
+    if (builtIn) onChange(builtIn.value, "");
+    else if (existing) choose(existing);
+    else if (onionGarlic && contains === null) return setProblem("Say whether it contains onion or garlic.");
+    else onChange(onionGarlic ? (contains ? "WITH_ONION_GARLIC" : "WITHOUT_ONION_GARLIC") : "", text);
+    setAdding(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        items={{ ...Object.fromEntries(options.map((o) => [o.value, o.label])), ...Object.fromEntries(ownList.map((o) => [OWN + o.label, o.label])), [ADD_OWN]: "+ Add your own…" }}
+        value={custom ? OWN + (ownList.find((o) => same(o.label, custom))?.label ?? custom) : value}
+        onValueChange={pick}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue placeholder="Not specified" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+          {ownList.map((option) => (
+            <SelectItem key={OWN + option.label} value={OWN + option.label}>
+              {option.label}
+            </SelectItem>
+          ))}
+          <SelectItem value={ADD_OWN} className="font-medium text-primary">
+            + Add your own…
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      {adding && (
+        <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-3">
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label={`Your own ${label.toLowerCase()} option`}
+              placeholder="Type your option"
+              maxLength={CUSTOM_MAX}
+              value={draft}
+              autoFocus
+              className="min-w-0 flex-1"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+            />
+            <Button type="button" size="md" onClick={add}>
+              Add
+            </Button>
+            <Button type="button" size="md" variant="ghost" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+          </div>
+          {onionGarlic && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Does it contain onion or garlic?">
+              <Button type="button" size="md" variant={contains === true ? "default" : "outline"} aria-pressed={contains === true} onClick={() => setContains(true)}>
+                Contains onion or garlic
+              </Button>
+              <Button type="button" size="md" variant={contains === false ? "default" : "outline"} aria-pressed={contains === false} onClick={() => setContains(false)}>
+                No onion or garlic
+              </Button>
+            </div>
+          )}
+          {problem && <p className="text-xs text-destructive">{problem}</p>}
+        </div>
+      )}
+    </div>
   );
 }

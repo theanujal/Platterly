@@ -267,22 +267,34 @@ type StorefrontItemSource = {
   nonVegFriendly: boolean | null;
   texture: string | null;
   tasteProfile: string | null;
+  /** The kitchen's own options (2026-12-30), shown as typed in place of the built-in one. */
+  originCustom: string | null;
+  baseTypeCustom: string | null;
+  preparationMethodCustom: string | null;
+  spiceLevelCustom: string | null;
+  onionGarlicCustom: string | null;
+  textureCustom: string | null;
+  tasteProfileCustom: string | null;
   keyIngredients: string | null;
 };
 
 function buildItemDetailRows(item: StorefrontItemSource): { label: string; value: string }[] {
+  const own = (text: string | null, builtIn: string | null) => text?.trim() || builtIn;
   const rows: { label: string; value: string | null }[] = [
-    { label: "Origin", value: item.origin ? humanize(item.origin) : null },
-    { label: "Base", value: item.baseType ? humanize(item.baseType) : null },
-    { label: "Preparation", value: item.preparationMethod ? humanize(item.preparationMethod) : null },
-    { label: "Spice Level", value: item.spiceLevel ? humanize(item.spiceLevel) : null },
-    { label: "Onion / Garlic", value: item.onionGarlic ? (item.onionGarlic === "WITH_ONION_GARLIC" ? "With onion & garlic" : "Without onion & garlic") : null },
+    { label: "Origin", value: own(item.originCustom, item.origin ? humanize(item.origin) : null) },
+    { label: "Base", value: own(item.baseTypeCustom, item.baseType ? humanize(item.baseType) : null) },
+    { label: "Preparation", value: own(item.preparationMethodCustom, item.preparationMethod ? humanize(item.preparationMethod) : null) },
+    { label: "Spice Level", value: own(item.spiceLevelCustom, item.spiceLevel ? humanize(item.spiceLevel) : null) },
+    {
+      label: "Onion / Garlic",
+      value: own(item.onionGarlicCustom, item.onionGarlic ? (item.onionGarlic === "WITH_ONION_GARLIC" ? "With onion & garlic" : "Without onion & garlic") : null),
+    },
     {
       label: "Also Suits",
       value: [item.vegFriendly ? "Veg guests" : null, item.nonVegFriendly ? "Non-veg guests" : null].filter(Boolean).join(" & ") || null,
     },
-    { label: "Texture", value: item.texture ? humanize(item.texture) : null },
-    { label: "Taste", value: item.tasteProfile ? humanize(item.tasteProfile) : null },
+    { label: "Texture", value: own(item.textureCustom, item.texture ? humanize(item.texture) : null) },
+    { label: "Taste", value: own(item.tasteProfileCustom, item.tasteProfile ? humanize(item.tasteProfile) : null) },
     { label: "Key Ingredients", value: item.keyIngredients?.trim() || null },
   ];
   return rows.filter((row): row is { label: string; value: string } => row.value !== null);

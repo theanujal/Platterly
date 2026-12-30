@@ -271,6 +271,24 @@ describe("listStorefrontMenus (Chunk 8 Group 8.3 — public storefront)", () => 
     ]);
   });
 
+  it("shows the kitchen's own Additional Details options as typed, next to the built-in ones", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    const menu = await createMenu(org.id, { name: "Menu", menuType: "VEGETARIAN", pricePerPlate: 200 }, actor.id);
+    await createMenuItem(
+      org.id,
+      { name: "Kofta", foodType: "VEGETARIAN", price: 120, menuIds: [menu.id], baseTypeCustom: "Onion gravy", spiceLevel: "MILD", onionGarlicCustom: "Hing instead", onionGarlic: "WITHOUT_ONION_GARLIC" },
+      actor.id,
+    );
+
+    const [storefrontMenu] = await listStorefrontMenus(org.id);
+    expect(storefrontMenu.sections[0].items[0].details).toEqual([
+      { label: "Base", value: "Onion gravy" },
+      { label: "Spice Level", value: "Mild" },
+      { label: "Onion / Garlic", value: "Hing instead" },
+    ]);
+  });
+
   it("omits a category section entirely once it has no active/assigned items, rather than rendering it empty", async () => {
     const org = await makeOrg();
     const actor = await makeActor();

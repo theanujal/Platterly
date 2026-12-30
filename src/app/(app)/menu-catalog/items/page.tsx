@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { UtensilsCrossed } from "lucide-react";
 import { requireActiveOrganization, requirePermission, sensitiveAccess } from "@/lib/auth/require-session";
-import { listMenuItems } from "@/modules/menus/item";
+import { DETAIL_FIELDS, listCustomDetailOptions, listMenuItems } from "@/modules/menus/item";
 import { listCategories } from "@/modules/menus/category";
 import { listMenus } from "@/modules/menus/menu";
 import { usableQueues } from "@/modules/inventory/batches";
@@ -26,7 +26,7 @@ import { AddItemDialog } from "./_components/add-item-dialog";
 import { AddItemMenu } from "./_components/add-item-menu";
 import { listCatalog } from "@/modules/menus/catalog/catalog";
 import { ItemCardActions } from "./_components/item-card-actions";
-import type { ItemFormValues } from "./_components/item-form";
+import { KitchenDetailOptions, type ItemFormValues } from "./_components/item-form";
 
 export const metadata: Metadata = {
   title: "Food Items — Caterly",
@@ -40,7 +40,7 @@ export default async function ItemsPage() {
   // Dish prices and recipe costs are sensitive data, separate from opening the catalog (AJ, 2026-10-17).
   const prices = await sensitiveAccess(organizationId);
   const { money } = formatFor(await getKitchenMoney(organizationId));
-  const [items, categories, menus, inventory, recipes, catalog, units] = await Promise.all([
+  const [items, categories, menus, inventory, recipes, catalog, units, kitchenOptions] = await Promise.all([
     listMenuItems(organizationId),
     listCategories(organizationId),
     listMenus(organizationId),
@@ -48,6 +48,7 @@ export default async function ItemsPage() {
     listRecipes(organizationId),
     listCatalog(organizationId),
     getKitchenUnits(organizationId),
+    listCustomDetailOptions(organizationId),
   ]);
   const allergens = (await allergensOn(organizationId)) ? await dishAllergens(organizationId) : null;
   const t = await getTranslations("allergens");
@@ -87,6 +88,7 @@ export default async function ItemsPage() {
       nonVegFriendly: item.nonVegFriendly ?? false,
       texture: item.texture ?? "",
       tasteProfile: item.tasteProfile ?? "",
+      custom: Object.fromEntries(DETAIL_FIELDS.map((field) => [field, item[`${field}Custom`] ?? ""])),
       keyIngredients: item.keyIngredients ?? "",
       allergens: allergen ? { manual: allergen.manual, labels: allergen.labels, confirmed: allergen.confirmed } : EMPTY_DISH_ALLERGENS,
       recipeAllergens: allergen?.ingredients ?? [],
@@ -180,31 +182,33 @@ export default async function ItemsPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageBreadcrumb
-        items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Menu Catalog", href: "/menu-catalog" }, { label: "Food Items" }]}
-      />
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Food Items</h1>
-          <p className="text-sm text-muted-foreground">Your reusable product catalog — the dishes caterers add to menus.</p>
+    <KitchenDetailOptions options={kitchenOptions}>
+      <div className="flex flex-col gap-4">
+        <PageBreadcrumb
+          items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Menu Catalog", href: "/menu-catalog" }, { label: "Food Items" }]}
+        />
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold">Food Items</h1>
+            <p className="text-sm text-muted-foreground">Your reusable product catalog — the dishes caterers add to menus.</p>
+          </div>
+          <AddItemMenu categories={categoryOptions} menus={menuOptions} catalog={catalog} />
         </div>
-        <AddItemMenu categories={categoryOptions} menus={menuOptions} catalog={catalog} />
-      </div>
-      <Separator />
+        <Separator />
 
-      <CatalogBrowser
-        entries={entries}
-        defaultView="list"
-        addTile={<AddItemDialog categories={categoryOptions} menus={menuOptions} variant="tile" />}
-        columns={["Food Item", "Category", "Type", ...(prices.menuPrices ? ["Price"] : []), "Status", ""]}
-        richList
-        gridColumnsClassName={CATALOG_GRID_CLASSNAME}
-        searchPlaceholder="Search food items…"
-        emptyLabel="No food items yet."
-        filterOptions={filterOptions}
-        sortOptions={sortOptions}
-      />
-    </div>
+        <CatalogBrowser
+          entries={entries}
+          defaultView="list"
+          addTile={<AddItemDialog categories={categoryOptions} menus={menuOptions} variant="tile" />}
+          columns={["Food Item", "Category", "Type", ...(prices.menuPrices ? ["Price"] : []), "Status", ""]}
+          richList
+          gridColumnsClassName={CATALOG_GRID_CLASSNAME}
+          searchPlaceholder="Search food items…"
+          emptyLabel="No food items yet."
+          filterOptions={filterOptions}
+          sortOptions={sortOptions}
+        />
+      </div>
+    </KitchenDetailOptions>
   );
 }

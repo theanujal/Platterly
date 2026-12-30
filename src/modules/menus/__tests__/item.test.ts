@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { prisma } from "@/lib/db";
-import { createMenuItem, duplicateMenuItem, updateMenuItem, deleteMenuItem, listMenuItems, getMenuItem } from "@/modules/menus/item";
+import { createMenuItem, duplicateMenuItem, updateMenuItem, deleteMenuItem, listMenuItems, getMenuItem, listCustomDetailOptions } from "@/modules/menus/item";
 import { createCategory } from "@/modules/menus/category";
 import { createMenu } from "@/modules/menus/menu";
 
@@ -229,5 +229,69 @@ describe("MenuItem CRUD (Chunk 6, reworked 2026-09-14)", () => {
 
     const allForOrgA = await listMenuItems(orgA.id);
     expect(allForOrgA).toHaveLength(2);
+  });
+});
+
+describe("a kitchen's own Additional Details options (2026-12-30)", () => {
+  const base = { foodType: "VEGETARIAN", price: 200 } as const;
+
+  it("saves its own text instead of the built-in option, keeps it when left out, and a built-in pick or a clear removes it", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    const item = await createMenuItem(org.id, { ...base, name: "Kofta", baseType: "GRAVY_BASED", baseTypeCustom: "  Onion gravy " }, actor.id);
+    expect(item).toMatchObject({ baseType: null, baseTypeCustom: "Onion gravy" });
+
+    expect((await updateMenuItem(org.id, item.id, { ...base, name: "Kofta" }, actor.id)).baseTypeCustom).toBe("Onion gravy");
+    expect(await updateMenuItem(org.id, item.id, { ...base, name: "Kofta", baseType: "DRY" }, actor.id)).toMatchObject({ baseType: "DRY", baseTypeCustom: null });
+
+    await updateMenuItem(org.id, item.id, { ...base, name: "Kofta", baseType: null, baseTypeCustom: "Onion gravy" }, actor.id);
+    expect(await updateMenuItem(org.id, item.id, { ...base, name: "Kofta", baseType: null, baseTypeCustom: "" }, actor.id)).toMatchObject({ baseType: null, baseTypeCustom: null });
+  });
+
+  it("takes the built-in option or the kitchen's existing spelling instead of a near copy, and never another kitchen's", async () => {
+    const org = await makeOrg();
+    const other = await makeOrg();
+    const actor = await makeActor();
+    expect(await createMenuItem(org.id, { ...base, name: "Dal", originCustom: "north indian", spiceLevelCustom: "Extra-spicy" }, actor.id)).toMatchObject({
+      origin: "NORTH_INDIAN",
+      originCustom: null,
+      spiceLevel: "EXTRA_SPICY",
+      spiceLevelCustom: null,
+    });
+    await createMenuItem(org.id, { ...base, name: "Kheer", textureCustom: "Melt-in-mouth" }, actor.id);
+    expect((await createMenuItem(org.id, { ...base, name: "Halwa", textureCustom: "MELT-IN-MOUTH" }, actor.id)).textureCustom).toBe("Melt-in-mouth");
+    expect((await createMenuItem(other.id, { ...base, name: "Halwa", textureCustom: "MELT-IN-MOUTH" }, actor.id)).textureCustom).toBe("MELT-IN-MOUTH");
+  });
+
+  it("needs the onion or garlic answer with its own Onion / Garlic option, and refuses text over 40 characters", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    await expect(createMenuItem(org.id, { ...base, name: "Pulao", onionGarlicCustom: "Onion only" }, actor.id)).rejects.toThrow("contains onion or garlic");
+    await expect(createMenuItem(org.id, { ...base, name: "Pulao", tasteProfileCustom: "x".repeat(41) }, actor.id)).rejects.toThrow("40 characters");
+    expect(await prisma.menuItem.count({ where: { organizationId: org.id } })).toBe(0);
+
+    const item = await createMenuItem(org.id, { ...base, name: "Pulao", onionGarlicCustom: "Onion only", onionGarlic: "WITH_ONION_GARLIC" }, actor.id);
+    expect(item).toMatchObject({ onionGarlic: "WITH_ONION_GARLIC", onionGarlicCustom: "Onion only" });
+  });
+
+  it("lists the kitchen's own options once each, A–Z, with Onion / Garlic's answer, and only its own", async () => {
+    const org = await makeOrg();
+    const other = await makeOrg();
+    const actor = await makeActor();
+    await createMenuItem(org.id, { ...base, name: "Kofta", baseTypeCustom: "Tomato gravy", onionGarlicCustom: "Garlic only", onionGarlic: "WITH_ONION_GARLIC" }, actor.id);
+    await createMenuItem(org.id, { ...base, name: "Paneer", baseTypeCustom: "Onion gravy", onionGarlicCustom: "Hing instead", onionGarlic: "WITHOUT_ONION_GARLIC" }, actor.id);
+    await createMenuItem(org.id, { ...base, name: "Chole", baseTypeCustom: "tomato gravy" }, actor.id);
+    await createMenuItem(other.id, { ...base, name: "Kofta", textureCustom: "Other kitchen's" }, actor.id);
+    const options = await listCustomDetailOptions(org.id);
+    expect(options.baseType).toEqual([{ label: "Onion gravy" }, { label: "Tomato gravy" }]);
+    expect(options.onionGarlic).toEqual([{ label: "Garlic only", contains: true }, { label: "Hing instead", contains: false }]);
+    expect(options.texture).toEqual([]);
+  });
+
+  it("duplicate copies the kitchen's own options", async () => {
+    const org = await makeOrg();
+    const actor = await makeActor();
+    const item = await createMenuItem(org.id, { ...base, name: "Kofta", baseTypeCustom: "Onion gravy", onionGarlicCustom: "Garlic only", onionGarlic: "WITH_ONION_GARLIC" }, actor.id);
+    expect(await duplicateMenuItem(org.id, item.id, actor.id)).toMatchObject({ baseType: null, baseTypeCustom: "Onion gravy", onionGarlic: "WITH_ONION_GARLIC", onionGarlicCustom: "Garlic only" });
   });
 });

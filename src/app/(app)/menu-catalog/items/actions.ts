@@ -4,7 +4,7 @@ import { userMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireActiveOrganization, requirePermission, canSee, requireSensitive } from "@/lib/auth/require-session";
-import { duplicateMenuItem, setMenuItemActive, createMenuItem, updateMenuItem, deleteMenuItem, type MenuItemInput } from "@/modules/menus/item";
+import { duplicateMenuItem, setMenuItemActive, createMenuItem, updateMenuItem, deleteMenuItem, DETAIL_FIELDS, type MenuItemInput } from "@/modules/menus/item";
 import { catalogImageFromForm } from "@/lib/storage/catalog-image";
 import { importFoodItems } from "@/modules/menus/import/import";
 import { addCatalogItems } from "@/modules/menus/catalog/catalog";
@@ -69,6 +69,12 @@ async function buildInput(organizationId: string, formData: FormData, existingId
     texture: (stringField(formData, "texture") as MenuItemTexture | undefined) ?? null,
     tasteProfile: (stringField(formData, "tasteProfile") as MenuItemTasteProfile | undefined) ?? null,
     keyIngredients: stringField(formData, "keyIngredients") ?? null,
+    // The kitchen's own options; a form that does not send one keeps what is saved.
+    ...Object.fromEntries(
+      DETAIL_FIELDS.map((field) => `${field}Custom`)
+        .filter((key) => formData.has(key))
+        .map((key) => [key, stringField(formData, key) ?? null]),
+    ),
     // Only sent by a kitchen that works with allergens; left out = kept as saved.
     allergens: formData.has("allergens") ? parseDishAllergens(String(formData.get("allergens"))) : undefined,
   };
