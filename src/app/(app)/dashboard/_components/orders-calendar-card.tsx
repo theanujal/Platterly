@@ -8,6 +8,8 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { CardFooterLink } from "./card-footer-link";
 import { DensityLegend, DensityLine, densityBand } from "@/components/calendar/order-density";
+import { countryOf } from "@platterly/contract/country";
+import { useCountry } from "@/lib/country/use-country";
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
@@ -28,15 +30,16 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
   const locale = useLocale() as Locale;
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const { weekStartsOn } = countryOf(useCountry());
 
   // Fixed 6-week (42-cell) grid so the card doesn't change height between
   // months; leading/trailing cells are the adjacent months' real dates.
   const cells = useMemo(() => {
     const year = cursor.getFullYear();
     const month = cursor.getMonth();
-    const firstWeekday = new Date(year, month, 1).getDay();
+    const firstWeekday = (new Date(year, month, 1).getDay() - weekStartsOn + 7) % 7;
     return Array.from({ length: 42 }, (_, i) => new Date(year, month, i - firstWeekday + 1));
-  }, [cursor]);
+  }, [cursor, weekStartsOn]);
 
   const todayKey = dateKey(today);
 
@@ -75,7 +78,7 @@ export function OrdersCalendarCard({ orderCountsByDay }: OrdersCalendarCardProps
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="grid grid-cols-7 gap-1 text-center text-xs">
-          {WEEKDAYS.map((day) => (
+          {[...WEEKDAYS.slice(weekStartsOn), ...WEEKDAYS.slice(0, weekStartsOn)].map((day) => (
             <span key={day} className="py-1 font-medium text-muted-foreground">
               {t(`weekdays.${day}`)}
             </span>

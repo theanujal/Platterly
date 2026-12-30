@@ -34,10 +34,10 @@ export function formatDay(iso: string, opts: Intl.DateTimeFormatOptions = { week
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { ...opts, timeZone: "UTC" });
 }
 
-/** The 42 (6 weeks x 7) "YYYY-MM-DD" cells shown for a month, Sunday-first, including adjacent-month days. */
-export function monthGrid(monthKey: string): string[] {
+/** The 42 (6 weeks x 7) "YYYY-MM-DD" cells shown for a month, including adjacent-month days; the week starts on `weekStartsOn` (0 Sunday, 1 Monday). */
+export function monthGrid(monthKey: string, weekStartsOn: 0 | 1 = 0): string[] {
   const first = `${monthKey}-01`;
-  const weekday = new Date(`${first}T00:00:00Z`).getUTCDay();
+  const weekday = (new Date(`${first}T00:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7;
   const start = addDays(first, -weekday);
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 }

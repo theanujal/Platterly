@@ -13,6 +13,7 @@ import { DensityLegend } from "@/components/calendar/order-density";
 import { MonthGrid } from "./_components/month-grid";
 import { DayList } from "./_components/day-list";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { countryOfKitchen } from "@/modules/payments/tax-settings";
 import { addDays, addMonths, formatDay, monthGrid, monthLabel, parseMonthParam, todayIso } from "./_lib";
 
 export const metadata: Metadata = {
@@ -52,7 +53,8 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const monthKey = parseMonthParam(params.month, today);
   const view = params.view === "list" ? "list" : "month";
 
-  const cells = monthGrid(monthKey);
+  const { weekStartsOn } = await countryOfKitchen(organizationId);
+  const cells = monthGrid(monthKey, weekStartsOn);
   const monthStart = `${monthKey}-01`;
   const monthEnd = addDays(addMonths(monthKey, 1) + "-01", -1);
 
@@ -139,6 +141,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
         <MonthGrid
           monthKey={monthKey}
           cells={cells}
+          weekStartsOn={weekStartsOn}
           today={today}
           orders={data.orders}
           standaloneEvents={standaloneEvents}

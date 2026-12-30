@@ -5,8 +5,15 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronsLeft, Chev
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "cn";
 import { DensityLegend, DensityLine, densityBand } from "@/components/calendar/order-density";
+import { countryOf } from "@platterly/contract/country";
+import { useCountry } from "@/lib/country/use-country";
 
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+/** The weekday header, starting on the country's first day (0 Sunday, 1 Monday). */
+export function weekdayLabels(weekStartsOn: 0 | 1): string[] {
+  return [...WEEKDAY_LABELS.slice(weekStartsOn), ...WEEKDAY_LABELS.slice(0, weekStartsOn)];
+}
 
 function toIsoDate(d: Date): string {
   const year = d.getFullYear();
@@ -24,10 +31,10 @@ function formatDisplay(d: Date): string {
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function buildMonthGrid(viewMonth: Date): (Date | null)[] {
+export function buildMonthGrid(viewMonth: Date, weekStartsOn: 0 | 1): (Date | null)[] {
   const first = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1);
   const daysInMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
-  const leading = first.getDay();
+  const leading = (first.getDay() - weekStartsOn + 7) % 7;
   const cells: (Date | null)[] = [];
   for (let i = 0; i < leading; i++) cells.push(null);
   for (let day = 1; day <= daysInMonth; day++) cells.push(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), day));
@@ -126,7 +133,8 @@ export function DateRangePicker({ id, startDate, endDate, onChange, placeholder 
     setOpen(false);
   }
 
-  const grid = buildMonthGrid(viewMonth);
+  const { weekStartsOn } = countryOf(useCountry());
+  const grid = buildMonthGrid(viewMonth, weekStartsOn);
   const todayIso = toIsoDate(new Date());
 
   const label =
@@ -192,7 +200,7 @@ export function DateRangePicker({ id, startDate, endDate, onChange, placeholder 
           </div>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
-          {WEEKDAY_LABELS.map((label) => (
+          {weekdayLabels(weekStartsOn).map((label) => (
             <div key={label} className="py-1">
               {label}
             </div>

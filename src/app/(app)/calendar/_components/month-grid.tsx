@@ -11,6 +11,8 @@ const MAX_CHIPS = 3;
 interface MonthGridProps {
   monthKey: string;
   cells: string[];
+  /** The country's first day of the week, the same one `monthGrid` built `cells` from. */
+  weekStartsOn: 0 | 1;
   today: string;
   orders: CalendarOrder[];
   /** Events with no Order in this view — an Event that has its own Order shows as a marker on that Order's chip instead. */
@@ -25,11 +27,11 @@ interface MonthGridProps {
  * its band colour), adjacent-month days are faded. Bigger cells here also
  * list the actual Orders/Events so a day can be read without leaving the page.
  */
-export function MonthGrid({ monthKey, cells, today, orders, standaloneEvents, orderCountsByDay, listHref }: MonthGridProps) {
+export function MonthGrid({ monthKey, cells, weekStartsOn, today, orders, standaloneEvents, orderCountsByDay, listHref }: MonthGridProps) {
   return (
     <div className="overflow-x-auto">
       <div className="grid min-w-[760px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">
-        {WEEKDAYS.map((w) => (
+        {[...WEEKDAYS.slice(weekStartsOn), ...WEEKDAYS.slice(0, weekStartsOn)].map((w) => (
           <div key={w} className="bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground">
             {w}
           </div>
