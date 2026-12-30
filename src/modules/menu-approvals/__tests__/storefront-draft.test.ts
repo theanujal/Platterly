@@ -359,7 +359,8 @@ describe("quote + final submit (Order created only here)", () => {
       const t = await setup();
       await prisma.organization.update({ where: { id: t.org.id }, data });
       if (line) await saveTaxSettings(t.org.id, { number: "", lines: [line] });
-      const { draft } = await completeDraft(t);
+      // With its own code: a bare number is read in the kitchen's country (W7 Task 7).
+      const { draft } = await completeDraft(t, { phone: "+91 98765 43210" });
       const quote = await buildDraftQuote(t.org.id, (await getDraft(t.org.id, draft.id))!.data);
       expect(quote.tax.map((l) => l.amount)).toEqual(tax);
       expect(quote.total).toBe(net + tax.reduce((a, b) => a + b, 0));

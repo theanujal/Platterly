@@ -33,9 +33,9 @@ export async function skipOnboardingAction(formData: FormData): Promise<ActionRe
   const { session, organizationId } = await requireActiveOrganization();
 
   const mobileNumber = stringField(formData, "mobileNumber");
-  if (!mobileNumber || !isValidPhone(normalizePhone(mobileNumber))) return { ok: false, error: "Enter a valid mobile number to skip for now." };
-  const phone = normalizePhone(mobileNumber);
-  const organization = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } });
+  const organization = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, countryCode: true } });
+  const phone = mobileNumber ? normalizePhone(mobileNumber, countryOf(organization.countryCode).phoneCode) : "";
+  if (!mobileNumber || !isValidPhone(phone)) return { ok: false, error: "Enter a valid mobile number to skip for now." };
   const nextValue = Number.parseInt(stringField(formData, "orderNumberNextValue") ?? "", 10);
   const padding = Number.parseInt(stringField(formData, "orderNumberPadding") ?? "", 10);
   const numberingOk = Number.isInteger(nextValue) && nextValue >= 1 && Number.isInteger(padding) && padding >= 1 && padding <= 10;
@@ -121,7 +121,7 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
 
   // The business always has a phone (the wizard pre-fills the sign-up number).
   const mobileNumber = stringField(formData, "mobileNumber");
-  if (!mobileNumber || !isValidPhone(normalizePhone(mobileNumber))) {
+  if (!mobileNumber || !isValidPhone(normalizePhone(mobileNumber, country.phoneCode))) {
     return { ok: false, error: "Enter a valid mobile number." };
   }
 
@@ -170,7 +170,7 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
       state: stringField(formData, "state"),
       postalCode: stringField(formData, "postalCode"),
       country: stringField(formData, "country"),
-      contactPhone: normalizePhone(mobileNumber),
+      contactPhone: normalizePhone(mobileNumber, country.phoneCode),
       orderNumberPrefix: stringField(formData, "orderNumberPrefix")?.toUpperCase(),
       orderNumberNextValue,
       orderNumberPadding,

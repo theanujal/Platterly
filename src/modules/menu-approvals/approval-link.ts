@@ -1,5 +1,6 @@
 import { createPaymentLink, sendPaymentLink } from "@/modules/payments/payment-links";
 import { getPaymentSettingsView } from "@/modules/payments/payment-settings";
+import { countryOfKitchen } from "@/modules/payments/tax-settings";
 import "server-only";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -642,14 +643,15 @@ export async function saveVenueViaLink(token: string, submission: VenueSubmissio
   if (!link.ok || link.stage === "CONFIRMATION" || !link.orderId) return { ok: false as const };
 
   const orderId = link.orderId;
+  const { phoneCode } = await countryOfKitchen(link.organizationId);
   let mirror: ReturnType<typeof cleanVenue>;
   let perDay: PerEventVenue[] | null = null;
   if ("perEvent" in submission) {
     // One venue for every event (meal slot) of the order, no more and no fewer.
-    perDay = cleanEventVenues(link.snapshot.meals.map((meal) => ({ date: meal.date, mealType: meal.mealType })), submission.events);
+    perDay = cleanEventVenues(link.snapshot.meals.map((meal) => ({ date: meal.date, mealType: meal.mealType })), submission.events, phoneCode);
     mirror = perDay[0].data;
   } else {
-    mirror = cleanVenue(submission);
+    mirror = cleanVenue(submission, "", phoneCode);
   }
   // The venue is an order field: once the order has reached the kitchen the customer's link can't change it (checked in the same
   // transaction as the write, under the menu's lock).

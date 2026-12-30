@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { MealType, VenueType } from "@/generated/prisma/enums";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/db";
+import { countryOf } from "@platterly/contract/country";
 
 /**
  * The venue and delivery details of an order, for the whole order or one per event (a meal slot: a date and a meal).
@@ -43,11 +44,11 @@ function cleanText(value: string | undefined, label: string, required = false): 
   return trimmed.length > 0 ? trimmed : null;
 }
 
-/** Validates one venue form and returns it as Order / OrderEventVenue columns (the two share names). */
-export function cleanVenue(input: VenueDetailsInput, where = "") {
+/** Validates one venue form and returns it as Order / OrderEventVenue columns (the two share names). `phoneCode`: the kitchen's, for a number typed without one. */
+export function cleanVenue(input: VenueDetailsInput, where = "", phoneCode = "+91") {
   const at = (label: string) => `${label}${where}`;
   if (!VENUE_TYPES.includes(input.venueType as VenueType)) throw new VenueDetailsError(`${at("Venue Type")} is required.`);
-  const phone = normalizePhone(input.venueContactPhone?.trim() ?? "");
+  const phone = normalizePhone(input.venueContactPhone?.trim() ?? "", phoneCode);
   if (!phone) throw new VenueDetailsError(`${at("Contact Number")} is required.`);
   if (!isValidPhone(phone)) throw new VenueDetailsError(`Please enter a valid contact number for the selected country${where}.`);
   return {
@@ -77,12 +78,12 @@ export const eventKey = (date: Date | string, mealType: MealType | string) => `$
  * Checks one venue per event against the events (meal slots) the order really has: no more and no fewer, at least two. Returns them
  * in event order (Event 1, Event 2, ...), each cleaned. Throws a message for the first thing missing.
  */
-export function cleanEventVenues(slots: { date: string; mealType: MealType }[], sent: EventVenueInput[]): PerEventVenue[] {
+export function cleanEventVenues(slots: { date: string; mealType: MealType }[], sent: EventVenueInput[], phoneCode = "+91"): PerEventVenue[] {
   const ordered = [...new Map(slots.map((slot) => [eventKey(slot.date, slot.mealType), slot])).entries()].sort(([x], [y]) => x.localeCompare(y));
   const keys = sent.map((event) => event.key);
   if (ordered.length < 2 || keys.length !== ordered.length || ordered.some(([key]) => !keys.includes(key))) throw new VenueDetailsError("Please give the venue details for every event.");
   const byKey = new Map(sent.map((event) => [event.key, event.details]));
-  return ordered.map(([key, slot], index) => ({ date: new Date(`${slot.date.slice(0, 10)}T00:00:00.000Z`), mealType: slot.mealType, data: cleanVenue(byKey.get(key)!, ` (Event ${index + 1})`) }));
+  return ordered.map(([key, slot], index) => ({ date: new Date(`${slot.date.slice(0, 10)}T00:00:00.000Z`), mealType: slot.mealType, data: cleanVenue(byKey.get(key)!, ` (Event ${index + 1})`, phoneCode) }));
 }
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -106,5 +107,6 @@ export async function applyEventVenues(db: Db, orderId: string, choice: { perEve
   }
   const meals = await db.mealPlanEntry.findMany({ where: { orderId }, select: { date: true, mealType: true } });
   const slots = meals.map((meal) => ({ date: meal.date.toISOString().slice(0, 10), mealType: meal.mealType }));
-  await writeEventVenues(db, orderId, cleanEventVenues(slots, choice.events ?? []));
+  const { organization } = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { organization: { select: { countryCode: true } } } });
+  await writeEventVenues(db, orderId, cleanEventVenues(slots, choice.events ?? [], countryOf(organization.countryCode).phoneCode));
 }

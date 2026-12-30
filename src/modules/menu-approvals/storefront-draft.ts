@@ -6,7 +6,7 @@ import { normalizePhone, isValidPhone } from "@/lib/phone";
 import { findCustomerByPhone, createCustomer } from "@/modules/customers/customer";
 import { createOrder, createEventForOrder, computeChildrenCharge, type OrderItemCatalogInput } from "@/modules/orders/order";
 import { ownVisitId } from "@/modules/storefront-visits/visits";
-import { defaultOrderTax } from "@/modules/payments/tax-settings";
+import { countryOfKitchen, defaultOrderTax } from "@/modules/payments/tax-settings";
 import { addOnOfferedOnMenu } from "@/modules/addons/addon";
 import { getMenuForOrderPicker, type OrderPickerSection } from "@/modules/menus/menu";
 import { createMenuSelection, mirrorSelectionItemsFromMealPlan } from "./menu-approval";
@@ -204,7 +204,7 @@ export async function startDraft(organizationId: string, input: StartDraftInput)
   const name = requireText(input.name, "Your Name", 2);
   const email = requireText(input.email, "Email Address");
   if (!EMAIL_PATTERN.test(email)) throw new StorefrontDraftError("Please enter a valid email address.");
-  const phone = normalizePhone(requireText(input.phone, "Phone Number"));
+  const phone = normalizePhone(requireText(input.phone, "Phone Number"), (await countryOfKitchen(organizationId)).phoneCode);
   if (!isValidPhone(phone)) throw new StorefrontDraftError("Please enter a valid phone number for the selected country.");
   const details = await validateEventDetails(organizationId, input);
 

@@ -33,15 +33,21 @@ export function formatPhoneDisplay(phone: string | null | undefined): string {
  * `@@unique([organizationId, phone])`, since the constraint compares raw
  * strings, not phone-equivalence. Every write/lookup site must run the value
  * through this first. A "+"-prefixed number keeps its own country code
- * (E.164, spaces stripped); anything without one is read as an Indian
- * 10-digit number; anything else is returned unchanged so a malformed value
+ * (E.164, spaces stripped); anything without one is read in the kitchen's
+ * country (`phoneCode`, India's "+91" by default: a 10-digit number, as
+ * before); anything else is returned unchanged so a malformed value
  * fails validation elsewhere rather than being silently coerced.
  */
-export function normalizePhone(phone: string): string {
+export function normalizePhone(phone: string, phoneCode = "+91"): string {
   const trimmed = phone.trim();
   if (trimmed.startsWith("+")) {
     const parsed = parsePhoneNumberFromString(trimmed);
     return parsed ? parsed.number : `+${trimmed.replace(/\D/g, "")}`;
+  }
+  if (phoneCode !== "+91") {
+    // A national number ("(212) 555-0123", "07400 123456") in the kitchen's country (W7).
+    const parsed = parsePhoneNumberFromString(trimmed, { defaultCallingCode: phoneCode.slice(1) });
+    return parsed ? parsed.number : phone;
   }
   const last10 = phone.replace(/\D/g, "").slice(-10);
   return last10.length === 10 ? `+91${last10}` : phone;

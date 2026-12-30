@@ -51,7 +51,9 @@ export async function updateBusinessProfileAction(formData: FormData): Promise<A
   if (section === "business") {
     // The business always has a mobile number: it cannot be cleared or saved invalid here.
     const mobileNumber = stringField(formData, "mobileNumber");
-    if (!mobileNumber || !isValidPhone(normalizePhone(mobileNumber))) return { ok: false, error: "Enter a valid mobile number." };
+    const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+    const contactPhone = mobileNumber ? normalizePhone(mobileNumber, countryOf(countryCode).phoneCode) : "";
+    if (!mobileNumber || !isValidPhone(contactPhone)) return { ok: false, error: "Enter a valid mobile number." };
 
     const logo = formData.get("logo");
     if (logo instanceof File && logo.size > 0) {
@@ -73,7 +75,7 @@ export async function updateBusinessProfileAction(formData: FormData): Promise<A
 
     Object.assign(input, {
       businessDescription: textOrNull(formData, "businessDescription"),
-      contactPhone: normalizePhone(mobileNumber),
+      contactPhone,
       websiteUrl: textOrNull(formData, "websiteUrl"),
       instagramUrl: textOrNull(formData, "instagramUrl"),
       facebookUrl: textOrNull(formData, "facebookUrl"),

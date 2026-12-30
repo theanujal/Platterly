@@ -35,6 +35,23 @@ async function makeActor() {
   return actor;
 }
 
+describe("a customer's bare phone number takes the kitchen's country (W7 Task 7)", () => {
+  it("a US kitchen saves 2125550123 as +12125550123, finds it again by the bare number, and refuses it twice", async () => {
+    const org = await makeOrg();
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "US" } });
+    const customer = await createCustomer(org.id, { name: "Ann Lee", phone: "2125550123" });
+    expect(customer.phone).toBe("+12125550123");
+    await expect(createCustomer(org.id, { name: "Ann Again", phone: "(212) 555-0123" })).rejects.toThrow("Ann Lee already has this phone number.");
+    const updated = await updateCustomer(org.id, customer.id, { name: "Ann Lee", phone: "212 555 0199" });
+    expect(updated.phone).toBe("+12125550199");
+  });
+
+  it("an India kitchen still saves 9876543210 as +919876543210", async () => {
+    const org = await makeOrg();
+    expect((await createCustomer(org.id, { name: "Asha Rao", phone: "9876543210" })).phone).toBe("+919876543210");
+  });
+});
+
 describe("Customer CRUD (Chunk 9 Group 9.2, merged with Lead/Enquiry 2026-09-17)", () => {
   it("createCustomer stores fields, defaults isActive to true and isEnquiry to false, and writes an AuditLog row", async () => {
     const org = await makeOrg();

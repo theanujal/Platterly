@@ -5,6 +5,7 @@ import { prisma, prismaWithDeleted } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { normalizePhone } from "@/lib/phone";
 import { ValidationError } from "@/lib/errors";
+import { countryOfKitchen } from "@/modules/payments/tax-settings";
 import type { EnquiryLeadSource } from "@/generated/prisma/enums";
 
 export type CustomerStatus = "LEAD" | "CUSTOMER";
@@ -17,6 +18,11 @@ export interface CustomerInput {
   isActive?: boolean;
   isEnquiry?: boolean;
   leadSource?: EnquiryLeadSource | null;
+}
+
+/** A number typed without a country code is read in the kitchen's country (W7); India's numbers come out as before. */
+async function kitchenPhone(organizationId: string, phone: string): Promise<string> {
+  return normalizePhone(phone, (await countryOfKitchen(organizationId)).phoneCode);
 }
 
 /** One phone per customer in a kitchen (unique in the database): say who has it, instead of the database's "Something went wrong". */
@@ -33,7 +39,7 @@ export async function createCustomer(organizationId: string, input: CustomerInpu
     data: {
       organizationId,
       name: input.name,
-      phone: normalizePhone(input.phone),
+      phone: await kitchenPhone(organizationId, input.phone),
       email: input.email,
       notes: input.notes,
       isActive: input.isActive ?? true,
@@ -70,7 +76,7 @@ export async function updateCustomer(organizationId: string, id: string, input: 
     where: { id },
     data: {
       name: input.name,
-      phone: normalizePhone(input.phone),
+      phone: await kitchenPhone(organizationId, input.phone),
       email: input.email,
       isActive: input.isActive ?? before.isActive,
       isEnquiry,
@@ -206,7 +212,7 @@ export async function listCustomers(organizationId: string, filter?: CustomerLis
  * but that's the reason it exists.
  */
 export async function findCustomerByPhone(organizationId: string, phone: string) {
-  return prisma.customer.findUnique({ where: { organizationId_phone: { organizationId, phone: normalizePhone(phone) } } });
+  return prisma.customer.findUnique({ where: { organizationId_phone: { organizationId, phone: await kitchenPhone(organizationId, phone) } } });
 }
 
 export async function getCustomer(organizationId: string, id: string) {
