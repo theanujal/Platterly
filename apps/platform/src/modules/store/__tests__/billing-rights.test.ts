@@ -18,8 +18,14 @@ const run = (overview: OverviewResult, admin: boolean, s: Session | null = sessi
 describe("who may buy and see billing", () => {
   it("the active Admin of the business may, and the business is the person's own, never named by a request", async () => {
     const { r, asked } = await run(okBusiness(), true);
-    expect(r).toEqual({ status: "ok", businessId: "biz_1", businessName: "Spice Route" });
+    expect(r).toEqual({ status: "ok", businessId: "biz_1", businessName: "Spice Route", country: "IN" }); // no country on the business = India
     expect(asked).toEqual(["u-1:biz_1"]);
+  });
+
+  it("carries the business's country, for the billing forms (W7)", async () => {
+    const us = okBusiness() as unknown as { overview: { business: { business: Record<string, unknown> } } };
+    us.overview.business.business.country = "US";
+    expect((await run(us as unknown as OverviewResult, true)).r).toMatchObject({ status: "ok", country: "US" });
   });
 
   it("a person who is a member but not the active Admin (the Old Admin) is refused as not_admin", async () => {
@@ -47,7 +53,7 @@ describe("a paid-plan sign-up that has not paid yet", () => {
   const pending = { businessId: `biz_${"c".repeat(32)}`, businessName: "Asha Rao", productKey: "caterly", planCode: "premium", interval: "ANNUAL" };
   it("is the buyer for the id reserved for them, found from their own session", async () => {
     const r = await billingAccess(session, { overview: async () => noBusiness, pending: async () => pending });
-    expect(r).toEqual({ status: "ok", businessId: pending.businessId, businessName: "Asha Rao" });
+    expect(r).toEqual({ status: "ok", businessId: pending.businessId, businessName: "Asha Rao", country: "IN" });
   });
   it("is not asked about when the person has a business whose access ended, and a person with nothing pending still has no business", async () => {
     let asked = 0;

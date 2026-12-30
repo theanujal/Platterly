@@ -42,18 +42,13 @@ export interface KitchenSheetInput {
   pleaseNote: string[];
   /** Who runs the event and who goes (#134, #136): a duty prints its picked names, else its planned number; empty ones are left out. */
   staffing?: { manager: string | null; duties: { label: string; count: number; names: string[] }[] };
+  /** The country's paper: Letter in the US and Canada. Left out = A4, as before. */
+  paper?: "a4" | "letter";
 }
 
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
 const MARGIN = 36; // half an inch, as on the paper sheet
-const CONTENT_W = PAGE_W - MARGIN * 2;
-const LABEL_W = Math.round(CONTENT_W * 0.36);
-const VALUE_W = CONTENT_W - LABEL_W;
-const COL_W = CONTENT_W / 2;
 const PAD = 10;
 const RADIUS = 7;
-const BOTTOM = PAGE_H - MARGIN - 14;
 
 type Rgb = [number, number, number];
 // The app's tokens: primary orange, its 50 tint, gray 900 / 500, the hairline border and the danger red.
@@ -67,7 +62,15 @@ const DANGER: Rgb = [220, 38, 38];
 type Line = { text: string; bold?: boolean; color?: Rgb; indent?: number; size?: number; gap?: number };
 
 export function buildKitchenSheetPdf(input: KitchenSheetInput): jsPDF {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const doc = new jsPDF({ unit: "pt", format: input.paper ?? "a4" });
+  // Sizes from the page itself; on A4 these are exactly the numbers the sheet always used (595.28 by 841.89).
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const CONTENT_W = PAGE_W - MARGIN * 2;
+  const LABEL_W = Math.round(CONTENT_W * 0.36);
+  const VALUE_W = CONTENT_W - LABEL_W;
+  const COL_W = CONTENT_W / 2;
+  const BOTTOM = PAGE_H - MARGIN - 14;
   let y = MARGIN;
 
   const card = (x: number, top: number, width: number, height: number) => doc.setDrawColor(...LINE).setLineWidth(0.9).roundedRect(x, top, width, height, RADIUS, RADIUS);

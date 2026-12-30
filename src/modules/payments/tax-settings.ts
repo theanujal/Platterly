@@ -1,5 +1,5 @@
 import "server-only";
-import { checkTaxId, countryOf } from "@platterly/contract";
+import { checkTaxId, countryOf, formatAddress } from "@platterly/contract";
 import { parseTaxLines, taxLineError, taxNamesFor, MAX_TAX_RATE, type TaxLine } from "@platterly/contract/tax";
 import { prisma } from "@/lib/db";
 import { getSetting, setSetting } from "@/lib/settings/settings";
@@ -13,7 +13,8 @@ const TAX_KEY = "payments.tax";
 
 export type TaxSettings = { number: string; lines: TaxLine[] };
 
-async function countryOfKitchen(organizationId: string) {
+/** The kitchen's country entry (India when unknown). */
+export async function countryOfKitchen(organizationId: string) {
   return countryOf((await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } })).countryCode);
 }
 
@@ -44,9 +45,12 @@ export async function saveTaxSettings(organizationId: string, input: TaxSettings
  */
 export async function businessOnInvoice(organizationId: string, locationId: string | null) {
   const [org, tax, location] = await Promise.all([prisma.organization.findUniqueOrThrow({ where: { id: organizationId } }), getTaxSettings(organizationId), locationInUse(organizationId, locationId)]);
-  const address = location?.addressLine1 ? [location.addressLine1, location.city, location.region, location.postalCode] : [org.addressLine1, org.addressLine2, org.city, org.state, org.postalCode];
+  const address = location?.addressLine1
+    ? { line1: location.addressLine1, city: location.city, region: location.region, postcode: location.postalCode }
+    : { line1: org.addressLine1, line2: org.addressLine2, city: org.city, region: org.state, postcode: org.postalCode };
   return {
-    businessAddress: address.filter(Boolean).join(", ") || null,
+    // One line per address line abroad (the invoice page and PDF keep the breaks); India's is today's single line.
+    businessAddress: formatAddress(countryOf(org.countryCode).code, address).join("\n") || null,
     businessGstNumber: (!tax && location?.taxNumber) || org.gstNumber,
     ...(tax ? { businessTaxNumber: location?.taxNumber || tax.number || null, businessTaxLabel: countryOf(org.countryCode).tax.idLabel } : {}),
     locationName: location?.name ?? null,

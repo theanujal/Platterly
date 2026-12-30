@@ -9,7 +9,7 @@ import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { stringField } from "@/lib/form-data";
 import { prisma } from "@/lib/db";
 import { canonicalUrl } from "@/lib/seo/canonical";
-import type { ProductBillingProfileRecord } from "@platterly/contract";
+import { checkAddressAbroad, countryOf, type ProductBillingProfileRecord } from "@platterly/contract";
 import { profileLinkOn, saveOwnProfile, storeProfileCopy } from "@/modules/ops-link/billing-profile";
 
 /** `conflict` means the shared profile changed elsewhere (the Account) since the form opened: the form keeps the person's edits and offers the new values. */
@@ -90,6 +90,10 @@ export async function updateBusinessProfileAction(formData: FormData): Promise<A
     input.name = businessName;
     const gstin = textOrNull(formData, "gstin")?.toUpperCase() ?? null;
     if (gstin && !GSTIN.test(gstin)) return { ok: false, error: "Enter a valid 15-character GSTIN, or leave it blank." };
+    // The same region and postcode rules the form follows, so a hand-made request cannot save what the form refuses.
+    const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+    const badAddress = checkAddressAbroad(countryOf(countryCode).code, { region: textOrNull(formData, "state"), postcode: textOrNull(formData, "postalCode") });
+    if (badAddress) return { ok: false, error: badAddress };
     Object.assign(input, {
       addressLine1: textOrNull(formData, "addressLine1"),
       addressLine2: textOrNull(formData, "addressLine2"),

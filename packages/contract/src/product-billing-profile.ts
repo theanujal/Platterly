@@ -1,4 +1,5 @@
 import { checkBillingProfile } from "./billing-profile";
+import type { CountryCode } from "./country";
 import { isProductKey } from "./ids";
 import { fail, isIsoDate, isRecord, ok, type ParseResult } from "./result";
 
@@ -37,7 +38,7 @@ export interface ProductBillingProfileRequest {
  * `lenient` is for a save made in the product itself: the product's form does not ask for a billing contact, so a profile it saves may still be incomplete (the Account
  * shows it as incomplete). Whatever IS given must still be well formed. The Account's own save stays strict.
  */
-function parseFields(input: unknown, lenient = false): ParseResult<ProductProfileFields> {
+function parseFields(input: unknown, lenient = false, country?: CountryCode): ParseResult<ProductProfileFields> {
   if (!isRecord(input)) return fail("fields must be an object");
   const out: Record<string, string | null> = {};
   for (const key of PROFILE_TEXT_FIELDS) {
@@ -54,7 +55,7 @@ function parseFields(input: unknown, lenient = false): ParseResult<ProductProfil
   const numbering = checkOrderNumbering(out);
   if (numbering) return fail(numbering);
   const value = { ...out, gstin, orderNumberPrefix: out.orderNumberPrefix ? out.orderNumberPrefix.toUpperCase() : null } as ProductProfileFields;
-  const problems = lenient ? checkLenient(value) : checkBillingProfile({ name: value.name, addressLine1: value.addressLine1, addressLine2: value.addressLine2, city: value.city, state: value.state, postalCode: value.postalCode, country: value.country, gstin: value.gstin, contactName: value.contactName, contactEmail: value.contactEmail, contactPhone: value.contactPhone });
+  const problems = lenient ? checkLenient(value, country) : checkBillingProfile({ name: value.name, addressLine1: value.addressLine1, addressLine2: value.addressLine2, city: value.city, state: value.state, postalCode: value.postalCode, country: value.country, gstin: value.gstin, contactName: value.contactName, contactEmail: value.contactEmail, contactPhone: value.contactPhone }, country);
   const first = Object.entries(problems)[0];
   return first ? fail(`fields.${first[0]}: ${first[1]}`) : ok(value);
 }
@@ -87,12 +88,14 @@ export function parseProductCounterRequest(input: unknown): ParseResult<ProductC
   return ok({ orderNumberNextValue: c.orderNumberNextValue, ...(typeof c.orderNumberPrefix === "string" ? { orderNumberPrefix: c.orderNumberPrefix.toUpperCase() } : {}), ...(typeof c.orderNumberPadding === "string" ? { orderNumberPadding: c.orderNumberPadding } : {}) });
 }
 
-function checkLenient(v: ProductProfileFields): Record<string, string> {
-  const all = checkBillingProfile({ name: v.name, addressLine1: v.addressLine1 || "x", addressLine2: v.addressLine2, city: v.city || "x", state: v.state || "x", postalCode: v.postalCode || "000000", country: v.country || "x", gstin: v.gstin, contactName: v.contactName || "x", contactEmail: v.contactEmail || "x@x.xx", contactPhone: v.contactPhone || "9876543210" });
-  return all;
+/** The full check, keeping only the problems with fields that were given: a blank one is fine here. */
+function checkLenient(v: ProductProfileFields, country?: CountryCode): Record<string, string> {
+  const all = checkBillingProfile({ name: v.name, addressLine1: v.addressLine1, addressLine2: v.addressLine2, city: v.city, state: v.state, postalCode: v.postalCode, country: v.country, gstin: v.gstin, contactName: v.contactName, contactEmail: v.contactEmail, contactPhone: v.contactPhone }, country);
+  return Object.fromEntries(Object.entries(all).filter(([key]) => v[key as ProductProfileField]));
 }
 
-export function parseProductBillingProfileRequest(input: unknown, options: { lenient?: boolean } = {}): ParseResult<ProductBillingProfileRequest> {
+/** `country` is the business's country (Ops and the Platform know it): the address and phone follow its rules. Left out, India's, as before. */
+export function parseProductBillingProfileRequest(input: unknown, options: { lenient?: boolean; country?: CountryCode } = {}): ParseResult<ProductBillingProfileRequest> {
   if (!isRecord(input)) return fail("body must be an object");
   const base = input.baseVersion;
   if (base !== null && !(typeof base === "number" && Number.isInteger(base) && base >= 1)) return fail("baseVersion must be a version number or null");
@@ -104,7 +107,7 @@ export function parseProductBillingProfileRequest(input: unknown, options: { len
     if (!isProductKey(input.copyFrom)) return fail("copyFrom must be a product key");
     return ok({ ...common, copyFrom: input.copyFrom });
   }
-  const fields = parseFields(input.fields, options.lenient || businessOnly);
+  const fields = parseFields(input.fields, options.lenient || businessOnly, options.country);
   return fields.ok ? ok({ ...common, fields: fields.value }) : fields;
 }
 

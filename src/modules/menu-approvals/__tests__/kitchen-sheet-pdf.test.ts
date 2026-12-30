@@ -45,6 +45,14 @@ const input = (meals: KitchenSheetMeal[], extra: Partial<KitchenSheetInput> = {}
 const text = (doc: ReturnType<typeof buildKitchenSheetPdf>) => Buffer.from(doc.output("arraybuffer")).toString("latin1");
 
 describe("kitchen sheet PDF", () => {
+  it("prints on Letter when asked (US and Canada), A4 by default, with the order number at Letter's right margin", () => {
+    const meals = [meal("Lunch"), meal("Dinner", { dayLabel: "Day 2" })];
+    expect(text(buildKitchenSheetPdf(input(meals, { paper: "letter" })))).toMatch(/\/MediaBox \[0 0 612\. 792\.\]/);
+    expect(text(buildKitchenSheetPdf(input(meals)))).toMatch(/\/MediaBox \[0 0 595\.27/);
+    const x = (paper?: "letter") => Number(pdfTextLines(buildKitchenSheetPdf(input(meals, { paper })).output("arraybuffer")).find((l) => l.endsWith("Order ORD-0007"))!.match(/@(-?[\d.]+)/)![1]);
+    expect(x("letter")).toBeCloseTo(x() + (612 - 595.28), 0);
+  });
+
   // Worldwide step 0: India's kitchen sheet locked as it is today (text, order and positions on the A4 page).
   it("India lock: every line of a two-meal sheet is unchanged", () => {
     const doc = buildKitchenSheetPdf(input([meal("Lunch"), meal("Dinner", { dayLabel: "Day 2" })]));

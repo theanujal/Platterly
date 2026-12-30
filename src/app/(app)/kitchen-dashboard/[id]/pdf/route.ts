@@ -15,6 +15,7 @@ import { getLogisticsSlots, listLogistics } from "@/modules/logistics/logistics"
 import { formatPhoneDisplay } from "@/lib/phone";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { instant } from "@/lib/time/timezone";
+import { countryOf } from "@platterly/contract";
 
 const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) => date.toLocaleDateString("en-IN", { timeZone: "UTC", ...options });
 
@@ -35,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const order = event.order;
 
   const [organization, sheetText, logistics, staffing, timeZone] = await Promise.all([
-    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, addressLine1: true, addressLine2: true, city: true, state: true, contactPhone: true } }),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, addressLine1: true, addressLine2: true, city: true, state: true, contactPhone: true, countryCode: true } }),
     getKitchenSheetText(organizationId),
     listLogistics(organizationId, event.id),
     // Who runs the event and who goes (#134, #136).
@@ -66,6 +67,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const marked = (item: { name: string; marks?: DishMark[] }) => (item.marks ? `${item.name} [${item.marks.map((m) => tAllergens(`needs.marks.${m.clash}`, { name: tAllergens(`names.${m.code}`) })).join("; ")}]` : item.name);
 
   const doc = buildKitchenSheetPdf({
+    paper: countryOf(organization.countryCode).paper,
     kitchen: {
       name: organization.name,
       address: [organization.addressLine1, organization.addressLine2, organization.city, organization.state].filter(Boolean).join(", "),

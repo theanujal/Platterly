@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { ImageDropzone } from "@/components/ui/image-dropzone";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { COUNTRIES, INDIA_STATES } from "@/lib/india-states";
+import { COUNTRIES_BY_CODE, type CountryCode } from "@platterly/contract/country";
 import { useStopEditing } from "../../../../_components/editable-panel";
 import { FormFooter, SettingsSection } from "../../../../_components/settings-ui";
 import { updateBusinessProfileAction, type ProfileConflict } from "../actions";
@@ -52,6 +52,8 @@ export interface BillingCardValues {
   state: string;
   postalCode: string;
   country: string;
+  /** The kitchen's country: the region list and the postcode label follow it. India's fields stay as they were. */
+  countryCode: CountryCode;
 }
 
 function useCardForm<T extends { profileVersion: string }>(initialValues: T, section: "business" | "billing") {
@@ -207,6 +209,8 @@ export function BusinessProfileForm({ initialValues }: { initialValues: Business
 
 export function BillingProfileForm({ initialValues }: { initialValues: BillingCardValues }) {
   const { values, setField, error, pending, conflict, submit, useNewValues, stopEditing } = useCardForm(initialValues, "billing");
+  const country = COUNTRIES_BY_CODE[initialValues.countryCode];
+  const india = country.code === "IN";
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -249,14 +253,19 @@ export function BillingProfileForm({ initialValues }: { initialValues: BillingCa
           <Field id="city" label="City">
             <Input id="city" value={values.city} onChange={(e) => setField("city", e.target.value)} />
           </Field>
-          <Field id="state" label="State">
-            <SearchableSelect aria-label="State" options={INDIA_STATES.map((n) => ({ value: n, label: n }))} value={values.state} onValueChange={(v) => setField("state", v)} placeholder="Select state" searchPlaceholder="Search states…" allowCustom />
+          <Field id="state" label={country.regions.label}>
+            {india || country.regions.list.length ? (
+              // A region saved as its code ("TX") shows as its name; saving unchanged keeps what was saved.
+              <SearchableSelect aria-label={country.regions.label} options={country.regions.list.map((r) => ({ value: r.name, label: r.name }))} value={country.regions.list.find((r) => r.code && r.code.toLowerCase() === values.state.trim().toLowerCase())?.name ?? values.state} onValueChange={(v) => setField("state", v)} placeholder={`Select ${country.regions.label.toLowerCase()}`} searchPlaceholder={india ? "Search states…" : "Search…"} allowCustom={india} />
+            ) : (
+              <Input id="state" value={values.state} onChange={(e) => setField("state", e.target.value)} />
+            )}
           </Field>
-          <Field id="postalCode" label="ZIP code">
+          <Field id="postalCode" label={india ? "ZIP code" : country.postcodeLabel}>
             <Input id="postalCode" value={values.postalCode} onChange={(e) => setField("postalCode", e.target.value)} />
           </Field>
           <Field id="country" label="Country">
-            <SearchableSelect aria-label="Country" options={COUNTRIES.map((n) => ({ value: n, label: n }))} value={values.country} onValueChange={(v) => setField("country", v)} placeholder="Select country" allowCustom />
+            <SearchableSelect aria-label="Country" options={[{ value: country.name, label: country.name }]} value={values.country} onValueChange={(v) => setField("country", v)} placeholder="Select country" allowCustom={india} />
           </Field>
         </div>
       </SettingsSection>

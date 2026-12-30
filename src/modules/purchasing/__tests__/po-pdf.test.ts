@@ -20,8 +20,22 @@ const base = (over: Partial<PoPdfSource> = {}): PoPdfSource => ({
 
 const text = (po: PoPdfSource) => Buffer.from(renderPurchaseOrderPdf(po)).toString("latin1");
 const pages = (pdf: string) => (pdf.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+const LETTER = /\/MediaBox \[0 0 612\. 792\.\]/;
+const A4 = /\/MediaBox \[0 0 595\.27/;
+/** A drawn line's distance from the page's foot (PDF counts up from the bottom), and from its left edge. */
+const at = (line: string) => line.match(/@(-?[\d.]+),(-?[\d.]+)/)!.slice(1).map(Number);
 
 describe("purchase order PDF", () => {
+  it("prints on Letter in the US and Canada, A4 elsewhere and when the country is missing, the footer on the page", () => {
+    expect(text(base({ countryCode: "US" }))).toMatch(LETTER);
+    expect(text(base({ countryCode: "CA" }))).toMatch(LETTER);
+    for (const countryCode of ["GB", "AU", "IN", null]) expect(text(base({ countryCode }))).toMatch(A4);
+    const footer = (countryCode: string) => at(pdfTextLines(renderPurchaseOrderPdf(base({ countryCode }))).find((l) => l.includes("Page 1 of 1"))!);
+    const [usX, usY] = footer("US");
+    expect(usY).toBeGreaterThan(10);
+    expect(usX).toBeCloseTo(footer("IN")[0] + 17, 0); // right-aligned to Letter's own margin: the page is 17 pt wider
+  });
+
   // Worldwide step 0: India's purchase order locked as it is today (Rs., Indian grouping, dates, A4 positions).
   it("India lock: every line of a priced, part-received order is unchanged", () => {
     const lines = [{ name: "Basmati Rice", unit: "kg", quantity: 120, receivedQuantity: 40, unitCost: 1234.5 }, { name: "Ghee", unit: "ltr", quantity: 15.5, receivedQuantity: 0, unitCost: 650 }];

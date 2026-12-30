@@ -31,17 +31,21 @@ const STATUS_COLOR: Record<string, { fg: Rgb; bg: Rgb }> = {
 // The standard PDF font has no ₹ glyph, so INR is written "Rs." (moneyPdf); $ and £ print as they are.
 
 const LEFT = 40;
-const RIGHT = 555;
-const WIDTH = RIGHT - LEFT;
-const BOTTOM = 790;
 
 /**
- * An invoice or receipt as an A4 PDF, laid out like the sample bill and built from the same document as the invoice page:
+ * An invoice or receipt as a PDF on the kitchen's paper (`paper`: Letter in the US and Canada, A4 elsewhere and by default), laid out like the sample bill and built from the same document as the invoice page:
  * business and invoice number, invoice and customer information, the event, the menu by category, the charges, the payment
  * summary, notes, terms, the total, and "Powered by Platterly" at the foot of every page.
  */
-export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DEFAULT_TIME_ZONE): Uint8Array {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DEFAULT_TIME_ZONE, paper: "a4" | "letter" = "a4"): Uint8Array {
+  const doc = new jsPDF({ unit: "pt", format: paper });
+  // The page's own size in whole points: A4 gives exactly the numbers this PDF always used (595 by 841), so India's file is unchanged.
+  const pageW = Math.floor(doc.internal.pageSize.getWidth());
+  const pageH = Math.floor(doc.internal.pageSize.getHeight());
+  const RIGHT = pageW - 40;
+  const WIDTH = RIGHT - LEFT;
+  const BOTTOM = pageH - 51;
+  const FOOT = pageH - 23;
   const pdfAmount = (n: unknown) => moneyPdf(n, invoice.currency, moneyFor(invoice.currency).locale);
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const fill = (c: Rgb) => doc.setFillColor(c[0], c[1], c[2]);
@@ -384,11 +388,11 @@ export function renderInvoicePdf(invoice: InvoiceDocument, timeZone: string = DE
     const label = "Powered by ";
     const brand = "Platterly";
     const total = doc.getTextWidth(label) + doc.setFont("helvetica", "bold").getTextWidth(brand);
-    const startX = (595 - total) / 2;
+    const startX = (pageW - total) / 2;
     doc.setFont("helvetica", "normal");
-    doc.text(label, startX, 818);
+    doc.text(label, startX, FOOT);
     color(PRIMARY);
-    doc.setFont("helvetica", "bold").text(brand, startX + doc.setFont("helvetica", "normal").getTextWidth(label), 818);
+    doc.setFont("helvetica", "bold").text(brand, startX + doc.setFont("helvetica", "normal").getTextWidth(label), FOOT);
   }
   return new Uint8Array(doc.output("arraybuffer"));
 }

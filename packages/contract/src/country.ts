@@ -5,7 +5,9 @@
  */
 
 import { GLUTEN_CEREALS, TREE_NUTS, type Allergen } from "./allergens";
-import { GSTIN } from "./billing-profile";
+
+/** GSTIN: 15 characters, state code, PAN, entity, Z, check. */
+export const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
 
 export type CountryCode = "IN" | "US" | "GB" | "CA" | "AU";
 export type Region = { name: string; code?: string };
@@ -251,7 +253,25 @@ export function checkPostcode(code: CountryCode, value: string): boolean {
   return !v || POSTCODE[code].test(v);
 }
 
-export type AddressParts = { line1?: string | null; line2?: string | null; city?: string | null; region?: string | null; postcode?: string | null };
+/** Whether a typed region is one of the country's (its name or code, any case). A country with no list (the UK's counties) takes any text. */
+export function isKnownRegion(code: CountryCode, value: string): boolean {
+  const v = value.trim().toLowerCase();
+  const list = COUNTRIES_BY_CODE[code].regions.list;
+  return !list.length || list.some((r) => r.name.toLowerCase() === v || r.code?.toLowerCase() === v);
+}
+
+/** "ZIP code", "postcode", "postal code": the country's label as it reads inside a sentence. */
+export const postcodeWords = (code: CountryCode) => COUNTRIES_BY_CODE[code].postcodeLabel.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+
+/** A kitchen's typed region and postcode abroad: the message for the first one its form would refuse, or null. Blank is fine. India is not checked: its forms take free text, as today. */
+export function checkAddressAbroad(code: CountryCode, a: { region?: string | null; postcode?: string | null }): string | null {
+  if (code === "IN") return null;
+  if (a.region?.trim() && !isKnownRegion(code, a.region)) return `Choose the ${COUNTRIES_BY_CODE[code].regions.label.toLowerCase()} from the list.`;
+  if (!checkPostcode(code, a.postcode ?? "")) return `Enter a valid ${postcodeWords(code)}.`;
+  return null;
+}
+
+export type AddressParts ={ line1?: string | null; line2?: string | null; city?: string | null; region?: string | null; postcode?: string | null };
 
 /**
  * The printed lines of an address, empty parts dropped. India: one line, joined with ", " exactly as invoices print it today.

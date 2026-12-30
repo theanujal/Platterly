@@ -106,3 +106,16 @@ describe("India lock: invoice and receipt", () => {
     });
   }
 });
+
+describe("paper and address abroad (W7)", () => {
+  it("a US invoice prints on Letter, each address line on its own line, the footer on the page; A4 is the default", () => {
+    const doc = buildInvoiceDocument(source({ businessAddress: "1 Main St\nAustin, TX 78701" }), 0);
+    const letter = renderInvoicePdf(doc, "America/Chicago", "letter");
+    expect(Buffer.from(letter).toString("latin1")).toMatch(/\/MediaBox \[0 0 612\. 792\.\]/);
+    expect(Buffer.from(renderInvoicePdf(doc)).toString("latin1")).toMatch(/\/MediaBox \[0 0 595\.27/);
+    // jsPDF draws the second line with T* ("next line"), which pdfTextLines does not read, so the raw text is checked.
+    expect(Buffer.from(letter).toString("latin1")).toContain("(1 Main St) Tj\nT* (Austin, TX 78701) Tj");
+    const footer = pdfTextLines(letter).find((l) => l.endsWith("Platterly"))!;
+    expect(Number(footer.match(/@-?[\d.]+,(-?[\d.]+)/)![1])).toBeGreaterThan(10);
+  });
+});

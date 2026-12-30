@@ -12,6 +12,8 @@ import { BusinessSetupStep } from "./steps/business-setup-step";
 import { OnlinePresenceStep } from "./steps/online-presence-step";
 import { BrandIdentityStep } from "./steps/brand-identity-step";
 import { isValidPhone } from "@/lib/phone";
+import { checkAddressAbroad, COUNTRIES_BY_CODE } from "@platterly/contract/country";
+import { useCountry } from "@/lib/country/use-country";
 import { EMPTY_WIZARD_STATE, STEP_LABELS, type WizardState, type StageStatus } from "./types";
 
 const MAX_LOGO_BYTES = 4 * 1024 * 1024;
@@ -44,7 +46,9 @@ interface OnboardingWizardProps {
 export function OnboardingWizard({ accountHolderFirstName, accountHolderLastName, signUpPhone, showGst }: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [values, setValues] = useState<WizardState>({ ...EMPTY_WIZARD_STATE, contactPhone: signUpPhone });
+  const country = COUNTRIES_BY_CODE[useCountry()];
+  // A kitchen abroad starts with its country filled in; India's step starts blank, as today.
+  const [values, setValues] = useState<WizardState>({ ...EMPTY_WIZARD_STATE, contactPhone: signUpPhone, country: country.code === "IN" ? "" : country.name });
   const [logo, setLogo] = useState<File | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,8 +82,9 @@ export function OnboardingWizard({ accountHolderFirstName, accountHolderLastName
     return (
       values.addressLine1.trim().length > 0 &&
       values.city.trim().length > 0 &&
-      values.state.trim().length > 0 &&
+      (values.state.trim().length > 0 || (country.code !== "IN" && !country.regions.required)) &&
       values.postalCode.trim().length > 0 &&
+      checkAddressAbroad(country.code, { region: values.state, postcode: values.postalCode }) === null &&
       values.country.trim().length > 0 &&
       isValidPhone(values.contactPhone)
     );

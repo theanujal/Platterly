@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { ProductBillingProfileRecord } from "@platterly/contract";
+import { COUNTRIES_BY_CODE, type CountryCode, type ProductBillingProfileRecord } from "@platterly/contract";
 import { useProductCards } from "./cards";
 import { Icon, type IconName } from "./icons";
 import { AccountShell, useLeafCrumb } from "./shell";
@@ -18,13 +18,12 @@ import { billingComplete } from "@/modules/store/profile-ready";
  */
 
 type Product = { productKey: string; name: string };
-type Loaded = { businessName: string; products: Product[]; profiles: ProductBillingProfileRecord[]; prefill?: Prefill };
+type Loaded = { businessName: string; country?: CountryCode; products: Product[]; profiles: ProductBillingProfileRecord[]; prefill?: Prefill };
 type Prefill = { contactName: string; contactEmail: string; contactPhone: string } | null;
 type State = { phase: "loading" } | { phase: "error" } | { phase: "no_business" } | { phase: "not_admin" } | ({ phase: "ready" } & Loaded);
 
 const STATES = ["Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
-// Platterly bills in India only for now, so India is the one country; GST invoices need an Indian state.
-const COUNTRY = "India";
+// India's list stays this one (GST invoices need an Indian state); another country's comes from the country file. The country is the business's, never picked here.
 /** Products that number their orders (and so share prefix, next number and digits on both pages). */
 const ORDER_NUMBERING_PRODUCTS = ["catering"];
 
@@ -50,7 +49,7 @@ function useProfiles() {
         if (!alive) return;
         if (res.status === 409) return setState({ phase: "no_business" });
         if (res.status === 403) return setState({ phase: "not_admin" });
-        if (res.ok && body?.status === "ok") setState({ phase: "ready", businessName: body.businessName, products: body.products, profiles: body.profiles, prefill: body.prefill ?? null });
+        if (res.ok && body?.status === "ok") setState({ phase: "ready", businessName: body.businessName, country: body.country, products: body.products, profiles: body.profiles, prefill: body.prefill ?? null });
         else setState({ phase: "error" });
       } catch {
         if (alive) setState({ phase: "error" });
@@ -165,7 +164,7 @@ type Values = Record<Field, string>;
 type Notice = { kind: "saved" | "failed"; text: string };
 
 /** A saved profile fills the form; a product with none starts from the business name and the person's own contact. */
-function toValues(p: ProductBillingProfileRecord | null, businessName: string, prefill?: Prefill): Values {
+function toValues(p: ProductBillingProfileRecord | null, businessName: string, prefill?: Prefill, countryName = "India"): Values {
   const b = p;
   return {
     name: b?.name || businessName,
@@ -184,7 +183,7 @@ function toValues(p: ProductBillingProfileRecord | null, businessName: string, p
     city: b?.city ?? "",
     state: b?.state ?? "",
     postalCode: b?.postalCode ?? "",
-    country: b?.country || COUNTRY,
+    country: b?.country || countryName,
     gstin: b?.gstin ?? "",
     businessPhone: b?.businessPhone || prefill?.contactPhone || "",
     orderNumberPrefix: p?.orderNumberPrefix ?? "",
@@ -301,7 +300,7 @@ function Detail({ s, product, setState }: { s: Extract<State, { phase: "ready" }
   const saved = s.profiles.find((p) => p.productKey === key) ?? null;
   const [tab, setTab] = useState<"profile" | "history">("profile");
   const [editing, setEditing] = useState<"business" | "billing" | null>(null);
-  const [draft, setDraft] = useState<Values>(() => toValues(saved, s.businessName, s.prefill));
+  const [draft, setDraft] = useState<Values>(() => toValues(saved, s.businessName, s.prefill, COUNTRIES_BY_CODE[s.country ?? "IN"].name));
   const [base, setBase] = useState<number | null>(saved ? saved.version : null);
   const [conflict, setConflict] = useState<ProductBillingProfileRecord | null | undefined>(undefined);
   const [errors, setErrors] = useState<Errors>({});
@@ -337,10 +336,13 @@ function Detail({ s, product, setState }: { s: Extract<State, { phase: "ready" }
   const nameOf = (k: string) => s.products.find((p) => p.productKey === k)?.name ?? k;
   const change = (field: Field, value: string) => setDraft({ ...draft, [field]: value });
   const fieldProps = { values: draft, errors, onChange: change };
-  const stateOptions = draft.state && !STATES.includes(draft.state) ? [draft.state, ...STATES] : STATES;
+  const country = COUNTRIES_BY_CODE[s.country ?? "IN"];
+  const india = country.code === "IN";
+  const regions = india ? STATES : country.regions.list.map((r) => r.name);
+  const stateOptions = draft.state && !regions.includes(draft.state) ? [draft.state, ...regions] : regions;
 
   const startEdit = (which: "business" | "billing") => {
-    setDraft(toValues(saved, s.businessName, s.prefill));
+    setDraft(toValues(saved, s.businessName, s.prefill, COUNTRIES_BY_CODE[s.country ?? "IN"].name));
     setErrors({});
     setNotice(null);
     setEditing(which);
@@ -394,13 +396,13 @@ function Detail({ s, product, setState }: { s: Extract<State, { phase: "ready" }
   }
   const useCurrent = () => {
     if (!conflict) return;
-    setDraft(toValues(conflict, s.businessName, s.prefill));
+    setDraft(toValues(conflict, s.businessName, s.prefill, COUNTRIES_BY_CODE[s.country ?? "IN"].name));
     setConflict(undefined);
   };
   const copyFrom = (from: string) => {
     const source = s.profiles.find((p) => p.productKey === from);
     if (!source) return;
-    setDraft(toValues(source, s.businessName, s.prefill));
+    setDraft(toValues(source, s.businessName, s.prefill, COUNTRIES_BY_CODE[s.country ?? "IN"].name));
     setErrors({});
   };
 
@@ -580,35 +582,36 @@ function Detail({ s, product, setState }: { s: Extract<State, { phase: "ready" }
                 )}
                 <div className="pa-bd-grid">
                   <Input {...fieldProps} id="name" label="Business name" span={3} maxLength={120} autoComplete="organization" />
-                  <Input {...fieldProps} id="gstin" label="GSTIN" optional span={3} maxLength={15} autoComplete="off" />
+                  <Input {...fieldProps} id="gstin" label={country.tax.idLabel} optional span={3} maxLength={india ? 15 : 30} autoComplete="off" />
                   <Input {...fieldProps} id="contactName" label="Billing contact person" span={3} maxLength={120} autoComplete="name" />
                   <Input {...fieldProps} id="contactEmail" label="Billing email" span={3} maxLength={160} type="email" autoComplete="email" />
                   <div className="pa-field pa-span-6">
                     <label htmlFor="bd-contactPhone">Billing phone number <span className="pa-required" aria-hidden="true">*</span></label>
-                    <PhoneField id="bd-contactPhone" value={draft.contactPhone} onChange={(v) => change("contactPhone", v)} describedBy={errors.contactPhone ? "bd-contactPhone-err" : undefined} invalid={!!errors.contactPhone} />
+                    <PhoneField id="bd-contactPhone" country={country.code} value={draft.contactPhone} onChange={(v) => change("contactPhone", v)} describedBy={errors.contactPhone ? "bd-contactPhone-err" : undefined} invalid={!!errors.contactPhone} />
                     {errors.contactPhone && <span className="pa-hint" id="bd-contactPhone-err" role="alert">{errors.contactPhone}</span>}
                   </div>
                   <h3 className="pa-span-6 pa-bd-subhead">Billing address</h3>
                   <Input {...fieldProps} id="addressLine1" label="Address line 1" span={6} maxLength={200} autoComplete="address-line1" />
                   <Input {...fieldProps} id="addressLine2" label="Address line 2" optional span={6} maxLength={200} autoComplete="address-line2" />
                   <Input {...fieldProps} id="city" label="City" span={2} maxLength={80} autoComplete="address-level2" />
-                  <div className="pa-field pa-span-2">
-                    <label htmlFor="bd-state">State <span className="pa-required" aria-hidden="true">*</span></label>
+                  {/* A country without a region list (the UK's counties) takes the region as text. */}
+                  {!regions.length ? <Input {...fieldProps} id="state" label={country.regions.label} optional span={2} maxLength={80} autoComplete="address-level1" /> : <div className="pa-field pa-span-2">
+                    <label htmlFor="bd-state">{country.regions.label}{country.regions.required && <> <span className="pa-required" aria-hidden="true">*</span></>}</label>
                     <span className="pa-select">
-                      <select id="bd-state" value={draft.state} aria-required="true" aria-invalid={errors.state ? true : undefined} aria-describedby={errors.state ? "bd-state-err" : undefined} autoComplete="address-level1" onChange={(e) => change("state", e.target.value)}>
-                        <option value="">Select state</option>
+                      <select id="bd-state" value={draft.state} aria-required={country.regions.required} aria-invalid={errors.state ? true : undefined} aria-describedby={errors.state ? "bd-state-err" : undefined} autoComplete="address-level1" onChange={(e) => change("state", e.target.value)}>
+                        <option value="">Select {country.regions.label.toLowerCase()}</option>
                         {stateOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                       </select>
                       <Icon name="chevronDown" size={16} />
                     </span>
                     {errors.state && <span className="pa-hint" id="bd-state-err" role="alert">{errors.state}</span>}
-                  </div>
-                  <Input {...fieldProps} id="postalCode" label="PIN code" span={2} maxLength={6} autoComplete="postal-code" />
+                  </div>}
+                  <Input {...fieldProps} id="postalCode" label={country.postcodeLabel} span={2} maxLength={india ? 6 : 10} autoComplete="postal-code" />
                   <div className="pa-field pa-span-3">
                     <label htmlFor="bd-country">Country <span className="pa-required" aria-hidden="true">*</span></label>
                     <span className="pa-select">
                       <select id="bd-country" value={draft.country} aria-required="true" aria-invalid={errors.country ? true : undefined} autoComplete="country-name" onChange={(e) => change("country", e.target.value)}>
-                        <option value={COUNTRY}>{COUNTRY}</option>
+                        <option value={country.name}>{country.name}</option>
                       </select>
                       <Icon name="chevronDown" size={16} />
                     </span>
@@ -621,7 +624,7 @@ function Detail({ s, product, setState }: { s: Extract<State, { phase: "ready" }
             ) : (
               <dl className="pa-bb-grid">
                 <Item label="Business Name">{dash(saved?.name)}</Item>
-                <Item label="GSTIN">{dash(saved?.gstin)}</Item>
+                <Item label={COUNTRIES_BY_CODE[s.country ?? "IN"].tax.idLabel}>{dash(saved?.gstin)}</Item>
                 <Item label="Billing Address" wide>{address.length ? address.map((line) => <span key={line} className="pa-bb-line">{line}</span>) : dash(null)}</Item>
                 <Item label="Billing Contact">{dash(saved?.contactName)}</Item>
                 <Item label="Billing Email">{dash(saved?.contactEmail)}</Item>
@@ -634,7 +637,7 @@ function Detail({ s, product, setState }: { s: Extract<State, { phase: "ready" }
             <Icon name="helpCircle" size={22} />
             <div>
               <h3>Invoice update rule</h3>
-              <p className="pa-muted">Changes to GSTIN, business name or billing address will apply to future invoices only. Previously issued invoices will remain unchanged.</p>
+              <p className="pa-muted">Changes to {country.tax.idLabel}, business name or billing address will apply to future invoices only. Previously issued invoices will remain unchanged.</p>
             </div>
           </aside>
         </>

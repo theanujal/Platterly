@@ -167,7 +167,7 @@ describe("the location on its invoices", () => {
     const { org, main, set, orderAt } = await texas();
     await set(main.id, { ...AUSTIN, taxNumber: "AUSTIN-9", taxLines: salesTax(8.25) });
     const { order } = await orderAt(main.id);
-    const want = { businessAddress: "12 Congress Ave, Austin, Texas, 78701", businessTaxNumber: "AUSTIN-9", locationName: "Main" };
+    const want = { businessAddress: "12 Congress Ave\nAustin, Texas 78701", businessTaxNumber: "AUSTIN-9", locationName: "Main" };
     expect(await generateInvoiceFromOrder(org.id, order.id)).toMatchObject(want);
     await recordPayment({ organizationId: org.id, orderId: order.id, amount: 10, type: "ADVANCE", method: "CASH" });
     expect(await prisma.invoice.findFirstOrThrow({ where: { orderId: order.id, type: "RECEIPT" } })).toMatchObject(want);
@@ -176,7 +176,7 @@ describe("the location on its invoices", () => {
   it("falls back group by group: no street means the kitchen's whole address, never a mix", async () => {
     const { org, dallas, set, orderAt } = await texas();
     await set(dallas.id, { city: "Dallas", postalCode: "75201", taxNumber: "DALLAS-2" });
-    expect(await generateInvoiceFromOrder(org.id, (await orderAt(dallas.id)).order.id)).toMatchObject({ businessAddress: "1 Head Office, Home City, Home State, 00001", businessTaxNumber: "DALLAS-2" });
+    expect(await generateInvoiceFromOrder(org.id, (await orderAt(dallas.id)).order.id)).toMatchObject({ businessAddress: "1 Head Office\nHome City, Home State 00001", businessTaxNumber: "DALLAS-2" });
     await set(dallas.id, { addressLine1: "5 Elm St" });
     expect(await generateInvoiceFromOrder(org.id, (await orderAt(dallas.id)).order.id)).toMatchObject({ businessAddress: "5 Elm St", businessTaxNumber: "KITCHEN-1" });
   });

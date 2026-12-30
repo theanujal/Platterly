@@ -68,6 +68,14 @@ describe("per-product billing profile routes", () => {
     expect(await prisma.productBillingProfile.count({ where: { businessId: BIZ } })).toBe(0);
   });
 
+  it("checks the details by the business's country: a US ZIP code passes for a US business, not for an India one", async () => {
+    const us = { ...fields, contactPhone: "+1 512 555 0123", city: "Austin", state: "Texas", postalCode: "78701", country: "United States", gstin: null };
+    expect((await put("caterly", { baseVersion: null, source: "account", fields: us })).status).toBe(400);
+    await prisma.business.update({ where: { id: BIZ }, data: { countryCode: "US", timeZone: "America/Chicago" } });
+    expect((await put("caterly", { baseVersion: null, source: "account", fields: us })).status).toBe(200);
+    expect((await put("rivo", { baseVersion: null, source: "account", fields })).status).toBe(400);
+  });
+
   it("answers 404 for an unknown business and requires the reader secret to list", async () => {
     const url = `${BASE}${platformProductBillingProfilePath(`biz_${"e".repeat(32)}`, "caterly")}`;
     const text = JSON.stringify({ baseVersion: null, source: "account", fields });

@@ -2,17 +2,18 @@ import { describe, expect, it } from "vitest";
 import { checkPostcode, countryOf, formatAddress } from "@platterly/contract";
 import { TREE_NUTS } from "@platterly/contract/allergens";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
-import { COUNTRIES, INDIA_STATES } from "@/lib/india-states";
 import { normalizePhone } from "@/lib/phone";
 
 // The contract's India entry must say what live India does today (worldwide W1).
+// The states the billing forms offered before they read the country file (src/lib/india-states.ts, removed in W7 Task 5), frozen here.
+const INDIA_STATES = ["Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
 describe("India entry equals today's constants", () => {
   const india = countryOf("IN");
 
   it("zone, states, name and phone code", () => {
     expect(india.timeZones).toEqual([DEFAULT_TIME_ZONE]);
     expect(india.regions.list.map((r) => r.name)).toEqual(INDIA_STATES);
-    expect(india.name).toBe(COUNTRIES[0]);
+    expect(india.name).toBe("India");
     expect(normalizePhone("9876543210")).toBe(`${india.phoneCode}9876543210`);
   });
 

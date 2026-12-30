@@ -1,4 +1,4 @@
-import { parseProductBillingProfileRequest, parseProductCounterRequest } from "@platterly/contract";
+import { countryOf, parseProductBillingProfileRequest, parseProductCounterRequest } from "@platterly/contract";
 import { billingRoute, parseJson } from "@/modules/billing/api";
 import { getProductBillingProfile, saveProductBillingProfile, setOrderCounter } from "@/modules/billing/product-billing-profile";
 import { prisma } from "@/lib/db";
@@ -35,7 +35,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ prod
       const applied = await setOrderCounter(businessId, productKey, counter.value);
       return { body: { ok: true, applied } };
     }
-    const parsed = parseProductBillingProfileRequest(json && typeof json === "object" ? { ...(json as object), source: "product" } : json, { lenient: true });
+    const country = countryOf((await prisma.business.findUnique({ where: { id: businessId }, select: { countryCode: true } }))?.countryCode).code;
+    const parsed = parseProductBillingProfileRequest(json && typeof json === "object" ? { ...(json as object), source: "product" } : json, { lenient: true, country });
     if (!parsed.ok || !parsed.value.fields) return { status: 400, body: { error: parsed.ok ? "fields are required" : parsed.error } };
     if (!(await registered(businessId, productKey))) return { status: 404, body: { error: "unknown_business" } };
     const result = await saveProductBillingProfile({ businessId, productKey, fields: parsed.value.fields, baseVersion: parsed.value.baseVersion, source: "product", editedBy: parsed.value.editedBy });

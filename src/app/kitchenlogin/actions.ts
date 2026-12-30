@@ -10,6 +10,7 @@ import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { userMessage } from "@/lib/errors";
 import { saveGstSettings, DEFAULT_GST_RATE } from "@/modules/payments/payment-settings";
 import { stringField } from "@/lib/form-data";
+import { checkAddressAbroad, countryOf } from "@platterly/contract";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -99,11 +100,15 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
   // AJ's explicit ask (2026-09-16): every Contact & Address field is
   // mandatory — client-side gating (onboarding-wizard.tsx's
   // canAdvanceFromStep2) already blocks Continue, this is defense in depth.
+  // A kitchen abroad gets its own labels and region and postcode rules (W7); India's checks and messages are today's.
+  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  const country = countryOf(countryCode);
+  const india = country.code === "IN";
   const REQUIRED_STEP_2_FIELDS: Record<string, string> = {
     addressLine1: "Street address",
     city: "City",
-    state: "State",
-    postalCode: "ZIP code",
+    ...(india || country.regions.required ? { state: country.regions.label } : {}),
+    postalCode: india ? "ZIP code" : country.postcodeLabel,
     country: "Country",
   };
   for (const [field, label] of Object.entries(REQUIRED_STEP_2_FIELDS)) {
@@ -111,6 +116,8 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
       return { ok: false, error: `${label} is required.` };
     }
   }
+  const badAddress = checkAddressAbroad(country.code, { region: stringField(formData, "state"), postcode: stringField(formData, "postalCode") });
+  if (badAddress) return { ok: false, error: badAddress };
 
   // The business always has a phone (the wizard pre-fills the sign-up number).
   const mobileNumber = stringField(formData, "mobileNumber");
@@ -150,7 +157,6 @@ export async function completeOnboardingAction(formData: FormData): Promise<Acti
   }
 
   // Abroad the wizard has no GST fields; the kitchen's tax rates are in Settings -> Payments.
-  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
   const gstNumber = countryCode === "IN" ? stringField(formData, "gstNumber") : undefined;
   const gstShowOnInvoices = countryCode === "IN" && formData.get("gstShowOnInvoices") === "true";
 

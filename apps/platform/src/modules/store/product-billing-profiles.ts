@@ -1,5 +1,5 @@
 import "server-only";
-import { checkBillingProfile, checkOrderNumbering, type Buyer, isProductKey, parseProductBillingProfileRequest, PROFILE_TEXT_FIELDS, type ProductBillingProfileChange, type ProductBillingProfileRecord, type ProductBillingProfileRequest } from "@platterly/contract";
+import { checkBillingProfile, checkOrderNumbering, type Buyer, type CountryCode, isProductKey, parseProductBillingProfileRequest, PROFILE_TEXT_FIELDS, type ProductBillingProfileChange, type ProductBillingProfileRecord, type ProductBillingProfileRequest } from "@platterly/contract";
 import type { Session } from "@/lib/session";
 import { removeReplacedLogo } from "@/modules/account/business-logo";
 import { markLogoSaved } from "@/modules/account/logo-sweep";
@@ -37,12 +37,12 @@ export async function saveMyProductBillingProfile(session: Session | null, produ
   if (access.status !== "ok" || !session) return refusal(access.status === "ok" ? "unauthenticated" : access.status);
   if (!isProductKey(productKey) || !input || typeof input !== "object") return { ok: false, reason: "bad_request" };
   const body = { ...(input as Record<string, unknown>), source: "account", editedBy: session.userId };
-  const parsed = parseProductBillingProfileRequest(body);
+  const parsed = parseProductBillingProfileRequest(body, { country: access.country });
   if (!parsed.ok) {
     // Field-by-field messages for the form, the same checks Ops runs.
     const f = (input as { fields?: Record<string, unknown> }).fields;
     const str = (k: string) => (typeof f?.[k] === "string" ? (f[k] as string).trim() || null : null);
-    const fields = f ? (checkBillingProfile({ name: str("name") ?? "", addressLine1: str("addressLine1"), addressLine2: str("addressLine2"), city: str("city"), state: str("state"), postalCode: str("postalCode"), country: str("country"), gstin: str("gstin"), contactName: str("contactName"), contactEmail: str("contactEmail"), contactPhone: str("contactPhone") }) as Record<string, string>) : {};
+    const fields = f ? (checkBillingProfile({ name: str("name") ?? "", addressLine1: str("addressLine1"), addressLine2: str("addressLine2"), city: str("city"), state: str("state"), postalCode: str("postalCode"), country: str("country"), gstin: str("gstin"), contactName: str("contactName"), contactEmail: str("contactEmail"), contactPhone: str("contactPhone") }, access.country) as Record<string, string>) : {};
     const numbering = f ? checkOrderNumbering({ orderNumberPrefix: str("orderNumberPrefix"), orderNumberNextValue: str("orderNumberNextValue"), orderNumberPadding: str("orderNumberPadding") }) : null;
     if (numbering) {
       const key = (/^fields\.(\w+):/.exec(numbering)?.[1] ?? "orderNumberPrefix") as string;
@@ -87,7 +87,7 @@ export async function saveStoreBillingDetails(session: Session | null, productKe
 }
 
 /** What the Account page shows: the business's products, each product's saved profile (if any), and the business's older single record as a starting point for a product with none. */
-export type ProfilesPage = { businessName: string; products: { productKey: string; name: string }[]; profiles: ProductBillingProfileRecord[] };
+export type ProfilesPage = { businessName: string; country: CountryCode; products: { productKey: string; name: string }[]; profiles: ProductBillingProfileRecord[] };
 export type ProfilesPageResult = { ok: true; page: ProfilesPage } | { ok: false; reason: ProductProfilesFailure };
 
 export async function loadMyBillingProfilesPage(session: Session | null): Promise<ProfilesPageResult> {
@@ -99,7 +99,7 @@ export async function loadMyBillingProfilesPage(session: Session | null): Promis
   // A business Ops does not know yet has no products; one Ops knows lists every product it uses, subscribed or not.
   const products = billing.ok ? billing.billing.products.map((p) => ({ productKey: p.productKey, name: p.name })) : [];
   for (const p of profiles) if (!products.some((x) => x.productKey === p.productKey)) products.push({ productKey: p.productKey, name: p.productKey });
-  return { ok: true, page: { businessName: access.businessName, products, profiles } };
+  return { ok: true, page: { businessName: access.businessName, country: access.country ?? "IN", products, profiles } };
 }
 
 /** The Change History tab: each change with who made it ("you", a teammate, or the product itself). The person's own id never leaves the server. */

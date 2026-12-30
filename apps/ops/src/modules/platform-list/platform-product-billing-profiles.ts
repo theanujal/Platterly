@@ -1,5 +1,5 @@
 import "server-only";
-import { CONTRACT_VERSION, isId, isProductKey, parseProductBillingProfileRequest, requestTarget, signedHeaders, verifyRequest, type ProductBillingProfileRecord } from "@platterly/contract";
+import { CONTRACT_VERSION, countryOf, isId, isProductKey, parseProductBillingProfileRequest, requestTarget, signedHeaders, verifyRequest, type ProductBillingProfileRecord } from "@platterly/contract";
 import { sendCommand } from "@/modules/commands/outbox";
 import { productBillingProfileHistory, copyProductBillingProfile, listProductBillingProfiles, saveProductBillingProfile, type ProductBillingProfile, type SaveResult } from "@/modules/billing/product-billing-profile";
 import { prisma } from "@/lib/db";
@@ -73,7 +73,8 @@ export async function handleProductProfilePut(request: Request, businessId: stri
   } catch {
     return reply(400, { error: "body is not JSON" });
   }
-  const parsed = parseProductBillingProfileRequest(json);
+  const country = countryOf((await prisma.business.findUnique({ where: { id: businessId }, select: { countryCode: true } }))?.countryCode).code;
+  const parsed = parseProductBillingProfileRequest(json, { country });
   if (!parsed.ok) return reply(400, { error: parsed.error });
   const req = parsed.value;
   try {

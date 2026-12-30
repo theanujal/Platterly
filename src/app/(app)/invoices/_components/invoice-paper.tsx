@@ -87,7 +87,8 @@ export function InvoicePaper({ doc, t = ENGLISH, locale = "en", timeZone = DEFAU
           <h1 className="text-3xl font-bold tracking-tight">{doc.business.name}</h1>
           {/* Letter spacing pulls Indic letters apart, so only English keeps it. */}
           <p className={english ? "mt-1 text-xs tracking-[0.25em] text-muted-foreground uppercase" : "mt-1 text-xs text-muted-foreground"}>{t("cateringServices")}</p>
-          {doc.business.address && <p className="mt-2 text-sm text-muted-foreground">{doc.business.address}</p>}
+          {/* An address abroad comes one line per address line; India's single line keeps its exact markup (the India lock). */}
+          {doc.business.address && <p className={doc.business.address.includes("\n") ? "mt-2 whitespace-pre-line text-sm text-muted-foreground" : "mt-2 text-sm text-muted-foreground"}>{doc.business.address}</p>}
           {doc.business.gstNumber && <p className="text-sm text-muted-foreground">{t("gstin", { number: doc.business.gstNumber })}</p>}
           {doc.business.taxIds?.map(({ label, number: taxNumber }) => (
             <p key={label} className="text-sm text-muted-foreground">

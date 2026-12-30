@@ -1,4 +1,5 @@
 import "server-only";
+import { countryOf, type CountryCode } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import type { Session } from "@/lib/session";
 import { loadAccountOverview } from "@/modules/account/overview";
@@ -12,7 +13,7 @@ import { pendingBuyerFor, type PendingBuyer } from "./pending-buyer";
  * The business is always the signed-in person's own, never one a request names.
  */
 export type BillingAccess =
-  | { status: "ok"; businessId: string; businessName: string }
+  | { status: "ok"; businessId: string; businessName: string; /** The business's country: the billing forms follow it; absent means India. */ country?: CountryCode }
   | { status: "unauthenticated" | "no_business" | "not_admin" };
 
 type Deps = {
@@ -31,8 +32,8 @@ export async function billingAccess(session: Session | null, deps: Deps = {}): P
   const section = overview.overview.business;
   if (section.state !== "ok") {
     const pending = section.state === "none" ? await (deps.pending ?? pendingBuyerFor)(session) : null;
-    return pending ? { status: "ok", businessId: pending.businessId, businessName: pending.businessName } : { status: "no_business" };
+    return pending ? { status: "ok", businessId: pending.businessId, businessName: pending.businessName, country: "IN" } : { status: "no_business" }; // a paid sign-up makes an India business
   }
   const admin = await (deps.isActiveAdmin ?? isActiveAdminInDb)(session.userId, section.business.id);
-  return admin ? { status: "ok", businessId: section.business.id, businessName: section.business.name } : { status: "not_admin" };
+  return admin ? { status: "ok", businessId: section.business.id, businessName: section.business.name, country: countryOf(section.business.country).code } : { status: "not_admin" };
 }

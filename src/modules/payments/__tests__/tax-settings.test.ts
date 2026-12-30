@@ -20,7 +20,7 @@ import PaymentsSettingsPage from "@/app/(app)/settings/(sections)/integration/pa
 import { saveTaxAction } from "@/app/(app)/settings/(sections)/integration/payments/actions";
 import { completeOnboardingAction } from "@/app/kitchenlogin/actions";
 import { getGstSettings, saveGstSettings } from "../payment-settings";
-import { getTaxSettings, saveTaxSettings } from "../tax-settings";
+import { businessOnInvoice, getTaxSettings, saveTaxSettings } from "../tax-settings";
 
 const orgIds: string[] = [];
 async function kitchen(countryCode: string, state: string | null = null) {
@@ -142,6 +142,18 @@ describe("the payments settings page", () => {
   });
 });
 
+describe("the address an invoice prints", () => {
+  it("follows the country's order abroad, one line each; India's stays one line joined with commas", async () => {
+    const address = { addressLine1: "1 Main St", addressLine2: "Suite 4", city: "Austin", state: "TX", postalCode: "78701" };
+    await kitchen("US");
+    await prisma.organization.update({ where: { id: organizationId }, data: address });
+    expect((await businessOnInvoice(organizationId, null)).businessAddress).toBe("1 Main St\nSuite 4\nAustin, TX 78701");
+    await kitchen("IN");
+    await prisma.organization.update({ where: { id: organizationId }, data: { ...address, city: "Pune", state: "Maharashtra", postalCode: "411001" } });
+    expect((await businessOnInvoice(organizationId, null)).businessAddress).toBe("1 Main St, Suite 4, Pune, Maharashtra, 411001");
+  });
+});
+
 describe("onboarding abroad", () => {
   it("never stores a GST number", async () => {
     await kitchen("US");
@@ -150,5 +162,23 @@ describe("onboarding abroad", () => {
     for (const [k, v] of Object.entries(fields)) data.set(k, v);
     expect(await completeOnboardingAction(data)).toEqual({ ok: true });
     expect(await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })).toMatchObject({ gstNumber: null, gstShowOnInvoices: false });
+  });
+
+  it("refuses a region or postcode the address step would refuse (a hand-made request); India takes free text as today", async () => {
+    const send = async (fields: Record<string, string>) => {
+      const data = new FormData();
+      for (const [k, v] of Object.entries({ businessName: "Tax", addressLine1: "1 Main St", city: "Austin", country: "X", mobileNumber: "+15125550123", ...fields })) data.set(k, v);
+      return completeOnboardingAction(data);
+    };
+    await kitchen("CA");
+    expect(await send({ state: "Texas", postalCode: "K1A 0B1" })).toEqual({ ok: false, error: "Choose the province or territory from the list." });
+    expect(await send({ state: "Ontario", postalCode: "78701" })).toEqual({ ok: false, error: "Enter a valid postal code." });
+    expect(await send({ state: "Ontario", postalCode: "" })).toEqual({ ok: false, error: "Postal code is required." });
+    expect(await send({ state: "Ontario", postalCode: "K1A 0B1" })).toEqual({ ok: true });
+    await kitchen("GB");
+    expect(await send({ state: "", postalCode: "LS1 4AP" })).toEqual({ ok: true }); // the county is optional
+    await kitchen("IN");
+    expect(await send({ state: "Anywhere", postalCode: "1", mobileNumber: "+919876543210" })).toEqual({ ok: true });
+    expect(await send({ state: "", postalCode: "560001", mobileNumber: "+919876543210" })).toEqual({ ok: false, error: "State is required." });
   });
 });

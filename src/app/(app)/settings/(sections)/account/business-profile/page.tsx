@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Building2, Globe, Hash, MapPin, Phone, Receipt, Store } from "lucide-react";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
+import { countryOf } from "@platterly/contract";
 import { profileLinkOn, refreshOwnProfile } from "@/modules/ops-link/billing-profile";
 import { EditablePanel } from "../../../_components/editable-panel";
 import { Detail, DetailGrid, SettingsCard, SettingsSection } from "../../../_components/settings-ui";
@@ -132,8 +133,8 @@ export default async function BusinessProfilePage() {
                 <DetailGrid>
                   <Detail label="Street Address" value={street} className="sm:col-span-2" />
                   <Detail label="City" value={organization.city} />
-                  <Detail label="State" value={organization.state} />
-                  <Detail label="ZIP Code" value={organization.postalCode} />
+                  <Detail label={countryOf(organization.countryCode).regions.label} value={organization.state} />
+                  <Detail label={organization.countryCode === "IN" ? "ZIP Code" : countryOf(organization.countryCode).postcodeLabel} value={organization.postalCode} />
                   <Detail label="Country" value={organization.country} />
                 </DetailGrid>
               </SettingsSection>
@@ -167,6 +168,7 @@ export default async function BusinessProfilePage() {
                 state: organization.state ?? "",
                 postalCode: organization.postalCode ?? "",
                 country: organization.country ?? "",
+                countryCode: countryOf(organization.countryCode).code,
               }}
             />
           }

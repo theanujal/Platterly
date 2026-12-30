@@ -7,7 +7,7 @@ import { currencyOf, moneyFor, moneyPdf, number } from "@platterly/contract/mone
 import { DEFAULT_TIME_ZONE, instant } from "@/lib/time/timezone";
 
 /**
- * A purchase order as an A4 PDF, built only from the saved order: the quantities and unit costs on its lines, never the current
+ * A purchase order as a PDF on the country's paper (Letter in the US and Canada, A4 elsewhere), built only from the saved order: the quantities and unit costs on its lines, never the current
  * inventory costs. A line with no unit cost is "Not priced" (never Rs. 0.00), and the order total is shown only when every line is priced.
  */
 
@@ -39,8 +39,6 @@ const BAR: Rgb = [243, 244, 246];
 const day = (d: Date, timeZone: string) => instant(d, timeZone, "en-IN");
 
 const LEFT = 40;
-const RIGHT = 555;
-const BOTTOM = 790;
 
 /** What the PDF says about the money: per-line figures only for priced lines, and a total only when nothing is unpriced. */
 export function poPricing(lines: PoPdfSource["lines"]) {
@@ -49,7 +47,13 @@ export function poPricing(lines: PoPdfSource["lines"]) {
 }
 
 export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAULT_TIME_ZONE): Uint8Array {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const doc = new jsPDF({ unit: "pt", format: countryOf(po.countryCode).paper });
+  // The page's own size in whole points: A4 gives exactly the numbers this PDF always used (595 by 841), so India's file is unchanged.
+  const pageW = Math.floor(doc.internal.pageSize.getWidth());
+  const pageH = Math.floor(doc.internal.pageSize.getHeight());
+  const RIGHT = pageW - 40;
+  const BOTTOM = pageH - 51;
+  const FOOT = pageH - 23;
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const pricing = poPricing(po.lines);
   const km = moneyFor(currencyOf(po.currency));
@@ -110,7 +114,7 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
   // --- Items: the table wraps long names and repeats its header on every page ---
   autoTable(doc, {
     startY: y,
-    margin: { left: LEFT, right: 595 - RIGHT, bottom: 50 },
+    margin: { left: LEFT, right: pageW - RIGHT, bottom: 50 },
     theme: "grid",
     head: [["#", "Item", "Ordered", ...(showReceived ? ["Received"] : []), ...(pricing.anyPriced ? ["Unit cost", "Amount"] : [])]],
     body: po.lines.map((l, i) => [
@@ -176,12 +180,12 @@ export function renderPurchaseOrderPdf(po: PoPdfSource, timeZone: string = DEFAU
     doc.setFont("helvetica", "normal").setFontSize(8.5);
     color(MUTED);
     const label = "Powered by ";
-    const startX = (595 - doc.getTextWidth(label) - doc.setFont("helvetica", "bold").getTextWidth("Platterly")) / 2;
-    doc.setFont("helvetica", "normal").text(label, startX, 818);
+    const startX = (pageW - doc.getTextWidth(label) - doc.setFont("helvetica", "bold").getTextWidth("Platterly")) / 2;
+    doc.setFont("helvetica", "normal").text(label, startX, FOOT);
     color(PRIMARY);
-    doc.setFont("helvetica", "bold").text("Platterly", startX + doc.setFont("helvetica", "normal").getTextWidth(label), 818);
+    doc.setFont("helvetica", "bold").text("Platterly", startX + doc.setFont("helvetica", "normal").getTextWidth(label), FOOT);
     color(MUTED);
-    doc.setFont("helvetica", "normal").text(`${po.number} · Page ${p} of ${pages}`, RIGHT, 818, { align: "right" });
+    doc.setFont("helvetica", "normal").text(`${po.number} · Page ${p} of ${pages}`, RIGHT, FOOT, { align: "right" });
   }
   return new Uint8Array(doc.output("arraybuffer"));
 }

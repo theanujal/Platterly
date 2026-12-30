@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRIES_BY_CODE, COUNTRY_CODES, checkBuyer, checkPostcode, checkTaxId, countryOf, formatAddress, isCountryCode, type CountryCode } from "../index";
+import { COUNTRIES_BY_CODE, COUNTRY_CODES, checkAddressAbroad, checkBuyer, checkPostcode, checkTaxId, countryOf, formatAddress, isCountryCode, type CountryCode } from "../index";
 
 const all = COUNTRY_CODES.map((code) => COUNTRIES_BY_CODE[code]);
 
@@ -135,5 +135,18 @@ describe("postcodes, addresses and week start (W7)", () => {
 
   it("starts the week on Monday in the UK and Australia, Sunday elsewhere", () => {
     expect(Object.fromEntries(all.map((c) => [c.code, c.weekStartsOn]))).toEqual({ IN: 0, US: 0, GB: 1, CA: 0, AU: 1 });
+  });
+
+  it("checks a typed region and postcode abroad; India's forms stay free text", () => {
+    expect(checkAddressAbroad("IN", { region: "Atlantis", postcode: "1" })).toBeNull();
+    expect(checkAddressAbroad("US", { region: "Texas", postcode: "78701" })).toBeNull();
+    expect(checkAddressAbroad("US", { region: "tx", postcode: "" })).toBeNull();
+    expect(checkAddressAbroad("US", {})).toBeNull();
+    expect(checkAddressAbroad("US", { region: "Ontario" })).toBe("Choose the state from the list.");
+    expect(checkAddressAbroad("US", { postcode: "411001" })).toBe("Enter a valid ZIP code.");
+    expect(checkAddressAbroad("CA", { region: "Texas" })).toBe("Choose the province or territory from the list.");
+    expect(checkAddressAbroad("CA", { postcode: "K1A 0B" })).toBe("Enter a valid postal code.");
+    expect(checkAddressAbroad("GB", { region: "West Yorkshire", postcode: "LS1 4AP" })).toBeNull(); // no county list
+    expect(checkAddressAbroad("AU", { region: "NSW", postcode: "200" })).toBe("Enter a valid postcode.");
   });
 });

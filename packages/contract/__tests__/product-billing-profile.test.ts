@@ -30,6 +30,17 @@ describe("product billing profile contract", () => {
     // What IS given must still be well formed.
     expect(parseProductBillingProfileRequest({ baseVersion: null, source: "account", section: "business", fields: { ...partial, gstin: "bad" } }).ok).toBe(false);
   });
+  it("checks the address and phone for the business's country; no country is India, as before", () => {
+    const us = { ...fields, contactPhone: "+1 512 555 0123", state: "Texas", city: "Austin", postalCode: "78701", country: "United States", gstin: null };
+    expect(parseProductBillingProfileRequest({ baseVersion: null, source: "account", fields: us }).ok).toBe(false);
+    expect(parseProductBillingProfileRequest({ baseVersion: null, source: "account", fields: us }, { country: "US" }).ok).toBe(true);
+    expect(parseProductBillingProfileRequest({ baseVersion: null, source: "account", fields }, { country: "US" }).ok).toBe(false);
+    // A product's own save (lenient): a blank ZIP code or phone is fine, a wrong one is not.
+    const partial = { name: "Lone Star", city: "Austin", state: "TX", postalCode: null, contactPhone: null };
+    expect(parseProductBillingProfileRequest({ baseVersion: null, source: "product", fields: partial }, { lenient: true, country: "US" }).ok).toBe(true);
+    expect(parseProductBillingProfileRequest({ baseVersion: null, source: "product", fields: { ...partial, postalCode: "411001" } }, { lenient: true, country: "US" }).ok).toBe(false);
+    expect(parseProductBillingProfileRequest({ baseVersion: null, source: "product", fields: { ...partial, postalCode: "78701" } }, { lenient: true }).ok).toBe(false);
+  });
   it("reads a conflict answer and matches only the two real routes", () => {
     expect(parseProductBillingProfileConflict({ current: null })).toEqual({ ok: true, value: { current: null } });
     expect(parseProductBillingProfileConflict({}).ok).toBe(false);
