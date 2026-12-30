@@ -6,7 +6,7 @@ let organizationId = "";
 const requirePermission = vi.fn<(...args: unknown[]) => Promise<void>>();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/auth/require-session", () => ({ requireActiveOrganization: async () => ({ organizationId }), requirePermission: (...args: unknown[]) => requirePermission(...args) }));
+vi.mock("@/lib/auth/require-session", () => ({ requireActiveOrganization: async () => ({ organizationId, session: { user: { id: "" } } }), requirePermission: (...args: unknown[]) => requirePermission(...args) }));
 
 import CurrencyPreferencesPage from "../page";
 import { updateMeasurementSystemAction } from "../actions";

@@ -47,6 +47,7 @@ afterEach(async () => {
   await prisma.platformEvent.deleteMany({ where: { businessId: { in: businessIds } } });
   await prisma.platformEventState.deleteMany({ where: { businessId: { in: businessIds } } });
   await prisma.auditLog.deleteMany({ where: { organization: { businessId: { in: businessIds } } } });
+  await prisma.tenantSetting.deleteMany({ where: { organization: { businessId: { in: businessIds } } } });
   await prisma.organization.deleteMany({ where: { businessId: { in: businessIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 });
@@ -78,6 +79,30 @@ describe("platform link: organisation.link", () => {
     const reply = await commandsPOST(signed("/api/platform/commands", linkBody(businessId)));
     expect(await reply.json()).toEqual({ businessId, created: false });
     expect((await prisma.organization.findUniqueOrThrow({ where: { businessId } })).name).toBe("Existing");
+  });
+
+  it("makes a kitchen in the country the Platform sends, and an India one when it sends none (W7)", async () => {
+    const gb = bizId();
+    await commandsPOST(signed("/api/platform/commands", { ...linkBody(gb), country: "GB" }));
+    const london = await prisma.organization.findUniqueOrThrow({ where: { businessId: gb } });
+    expect([london.countryCode, london.currency, london.measurementSystem]).toEqual(["GB", "GBP", "METRIC"]);
+    expect((await prisma.tenantSetting.findUnique({ where: { organizationId_key: { organizationId: london.id, key: "timezone" } } }))?.value).toBe("Europe/London");
+
+    const india = bizId();
+    await commandsPOST(signed("/api/platform/commands", linkBody(india)));
+    const today = await prisma.organization.findUniqueOrThrow({ where: { businessId: india } });
+    expect([today.countryCode, today.currency, today.measurementSystem]).toEqual(["IN", "INR", "METRIC"]);
+    expect(await prisma.tenantSetting.count({ where: { organizationId: today.id } })).toBe(0);
+  });
+
+  it("changes nothing when a repeat link names another country", async () => {
+    const businessId = bizId();
+    await commandsPOST(signed("/api/platform/commands", linkBody(businessId)));
+    const before = await prisma.organization.findUniqueOrThrow({ where: { businessId } });
+    const reply = await commandsPOST(signed("/api/platform/commands", { ...linkBody(businessId), country: "US" }));
+    expect(await reply.json()).toEqual({ businessId, created: false });
+    expect(await prisma.organization.findUniqueOrThrow({ where: { businessId } })).toEqual(before);
+    expect(await prisma.tenantSetting.count({ where: { organizationId: before.id } })).toBe(0);
   });
 
   it("creates no users", async () => {

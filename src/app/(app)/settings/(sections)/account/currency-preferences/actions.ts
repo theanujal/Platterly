@@ -6,6 +6,9 @@ import { getSetting, setSetting } from "@/lib/settings/settings";
 import { TIME_ZONE_SETTING_KEY, isValidTimeZone } from "@/lib/time/timezone";
 import { prisma } from "@/lib/db";
 import { getKitchenUnits } from "@/lib/units/kitchen-units";
+import { isCountryCode } from "@platterly/contract/country";
+import { userMessage } from "@/lib/errors";
+import { changeCountry } from "@/modules/tenants/country-change";
 import { CURRENCY_PREFERENCES_KEY, DEFAULT_CURRENCY_PREFERENCES, MEASUREMENT_OPTIONS, type CurrencyPreferences } from "./types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -57,6 +60,22 @@ export async function updateTimeZoneAction(formData: FormData): Promise<ActionRe
 
   await setSetting(organizationId, TIME_ZONE_SETTING_KEY, timeZone);
   revalidatePath("/settings/account/currency-preferences");
+  return { ok: true };
+}
+
+/** The kitchen's country (W7 decision 3): the owner only, and only until an invoice or a country-sized unit locks it. */
+export async function updateCountryAction(formData: FormData): Promise<ActionResult> {
+  const { session, organizationId } = await requireActiveOrganization();
+  await requirePermission({ settings: ["edit"] }, organizationId);
+
+  const code = formData.get("country");
+  if (!isCountryCode(code)) return { ok: false, error: "Pick a country." };
+  try {
+    await changeCountry(organizationId, code, session.user.id);
+  } catch (error) {
+    return { ok: false, error: userMessage(error) };
+  }
+  revalidatePath("/", "layout"); // currency, zone and units reach every page through the layout
   return { ok: true };
 }
 

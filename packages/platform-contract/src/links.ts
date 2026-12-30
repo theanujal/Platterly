@@ -1,5 +1,6 @@
 import { fail, isRecord, ok, type ParseResult } from "../../contract/src/result";
 import { isId, isProductKey } from "../../contract/src/ids";
+import { isCountryCode, type CountryCode } from "../../contract/src/country";
 import { PLATFORM_CONTRACT_VERSION } from "./version";
 
 /** Where a product receives Platform Core's commands and events. */
@@ -17,6 +18,8 @@ export interface OrganisationLinkCommand {
   type: "organisation.link";
   businessId: string;
   businessName: string;
+  /** Where the business is (W7). Left out by an older Platform: the product makes an India kitchen, as before. */
+  country?: CountryCode;
 }
 
 export interface OrganisationLinkAnswer {
@@ -33,7 +36,8 @@ export function parseOrganisationLinkCommand(input: unknown): ParseResult<Organi
   if (!isId("business", input.businessId)) return fail("businessId is not valid");
   const name = typeof input.businessName === "string" ? input.businessName.trim() : "";
   if (!name || name.length > 200) return fail("businessName is required");
-  return ok({ version: input.version, commandId: input.commandId, type: "organisation.link", businessId: input.businessId, businessName: name });
+  if (input.country !== undefined && !isCountryCode(input.country)) return fail("country is not known");
+  return ok({ version: input.version, commandId: input.commandId, type: "organisation.link", businessId: input.businessId, businessName: name, ...(input.country ? { country: input.country } : {}) });
 }
 
 export function parseOrganisationLinkAnswer(input: unknown): ParseResult<OrganisationLinkAnswer> {

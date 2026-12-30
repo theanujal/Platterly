@@ -2,7 +2,10 @@ import "server-only";
 import { parseOrganisationLinkCommand } from "@platterly/platform-contract";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { COUNTRIES_BY_CODE } from "@platterly/contract";
 import { audit } from "@/lib/audit/audit";
+import { setSetting } from "@/lib/settings/settings";
+import { TIME_ZONE_SETTING_KEY } from "@/lib/time/timezone";
 import { generatePlaceholderSlug } from "@/modules/tenants/slug";
 
 export interface PlatformReply {
@@ -16,11 +19,16 @@ export interface PlatformReply {
  * command id is answered from the stored result and runs once.
  */
 async function link(command: ReturnType<typeof parseOrganisationLinkCommand> & { ok: true }): Promise<PlatformReply> {
-  const { businessId, businessName } = command.value;
+  const { businessId, businessName, country: code } = command.value;
   const existing = await prisma.organization.findUnique({ where: { businessId }, select: { id: true } });
   if (existing) return { status: 200, body: { businessId, created: false } };
-  const org = await prisma.organization.create({ data: { id: crypto.randomUUID(), businessId, createdAt: new Date(), name: businessName, slug: await generatePlaceholderSlug() } });
-  await audit({ organizationId: org.id, recordType: "Organization", recordId: org.id, action: "tenant.linked_by_platform", after: { name: org.name } });
+  // No country (an older Platform) or India: the row stays exactly as before W7, with the column defaults.
+  const country = code && code !== "IN" ? COUNTRIES_BY_CODE[code] : null;
+  const org = await prisma.organization.create({
+    data: { id: crypto.randomUUID(), businessId, createdAt: new Date(), name: businessName, slug: await generatePlaceholderSlug(), ...(country ? { countryCode: country.code, currency: country.currency, measurementSystem: country.measurementSystem } : {}) },
+  });
+  if (country) await setSetting(org.id, TIME_ZONE_SETTING_KEY, country.timeZones[0]);
+  await audit({ organizationId: org.id, recordType: "Organization", recordId: org.id, action: "tenant.linked_by_platform", after: { name: org.name, ...(country ? { countryCode: country.code } : {}) } });
   return { status: 200, body: { businessId, created: true } };
 }
 

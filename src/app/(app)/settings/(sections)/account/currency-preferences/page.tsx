@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { EditablePanel } from "../../../_components/editable-panel";
-import { Detail, DetailGrid, InfoBox, SettingsCard } from "../../../_components/settings-ui";
+import { Detail, DetailGrid, InfoBox, SettingsCard, SettingsPanel } from "../../../_components/settings-ui";
+import { COUNTRIES_BY_CODE, COUNTRY_CODES, countryOf } from "@platterly/contract/country";
+import { COUNTRY_LOCK_REASON, countryLock } from "@/modules/tenants/country-change";
+import { CountryForm } from "./_components/country-form";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { timeZoneOptions } from "@/lib/time/time-zone-options";
 import { prisma } from "@/lib/db";
@@ -19,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CurrencyPreferencesPage() {
-  const { organizationId } = await requireActiveOrganization();
+  const { session, organizationId } = await requireActiveOrganization();
   await requirePermission({ settings: ["view"] }, organizationId);
   const preferences = await getCurrencyPreferencesAction();
   const timeZone = await getTenantTimeZone(organizationId);
@@ -27,9 +30,32 @@ export default async function CurrencyPreferencesPage() {
   const currency = currencyOf(storedCurrency);
   const units = await getKitchenUnits(organizationId);
   const zoneOptions = timeZoneOptions(countryCode, timeZone);
+  const [lock, owner] = await Promise.all([countryLock(organizationId), prisma.member.findFirst({ where: { organizationId, userId: session.user.id, role: "owner", disabledAt: null }, select: { id: true } })]);
+  const country = countryOf(countryCode);
+  const countryView = (
+    <>
+      <DetailGrid>
+        <Detail label="Country" value={country.name} />
+      </DetailGrid>
+      {lock && <p className="text-sm text-muted-foreground">{COUNTRY_LOCK_REASON[lock]}</p>}
+    </>
+  );
 
   return (
     <SettingsCard title="Currency & Time Zone" description="How amounts are displayed, and when a day starts for your business.">
+      {owner && !lock ? (
+        <EditablePanel
+          editLabel="Edit Country"
+          heading={<h2 className="text-sm font-semibold">Country</h2>}
+          view={countryView}
+          edit={<CountryForm initialValue={country.code} options={COUNTRY_CODES.map((code) => ({ value: code, label: COUNTRIES_BY_CODE[code].name }))} />}
+        />
+      ) : (
+        <SettingsPanel>
+          <h2 className="text-sm font-semibold">Country</h2>
+          {countryView}
+        </SettingsPanel>
+      )}
       <EditablePanel
         editLabel="Edit Preferences"
         heading={<h2 className="text-sm font-semibold">Display Format</h2>}

@@ -170,6 +170,15 @@ describe("organisation claims and link commands", () => {
     expect(parseOrganisationLinkCommand({ ...command, businessName: " " }).ok).toBe(false);
   });
 
+  it("takes an optional country of the five and refuses any other (W7)", () => {
+    const command = { version: PLATFORM_CONTRACT_VERSION, commandId: newId("command"), type: "organisation.link", businessId: business, businessName: "Spice Route" };
+    const parsed = parseOrganisationLinkCommand(command);
+    expect(parsed.ok && parsed.value.country).toBeUndefined();
+    expect(parseOrganisationLinkCommand({ ...command, country: "US" })).toEqual({ ok: true, value: { ...command, country: "US" } });
+    expect(parseOrganisationLinkCommand({ ...command, country: "XX" })).toEqual({ ok: false, error: "country is not known" });
+    expect(parseOrganisationLinkCommand({ ...command, country: "us" }).ok).toBe(false);
+  });
+
   it("parses the answer, including a repeat that created nothing", () => {
     expect(parseOrganisationLinkAnswer({ businessId: business, created: false })).toEqual({ ok: true, value: { businessId: business, created: false } });
     expect(parseOrganisationLinkAnswer({ businessId: business, created: "no" }).ok).toBe(false);
