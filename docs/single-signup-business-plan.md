@@ -26,7 +26,7 @@ So today **the product creates the business and the Platform learns about it**. 
 | Piece | Where | What it does |
 |---|---|---|
 | `createOrganisation` | `apps/platform/src/modules/organisations/create.ts` | Makes the organisation, the product link, the creator as first Admin, the slot and the audit row in one transaction. It can mint a new business id. |
-| `organisation.link` command (receiver) | `src/modules/platform-link/commands.ts` | Caterly adopts a business id and name and makes an empty organisation with no users. Safe to repeat. |
+| `organisation.link` command (receiver) | `src/modules/platform-link/commands.ts` | Caterly adopts a business id and name and makes an empty organisation with no users. Safe to repeat. Since worldwide W7 (2026-12-30) it may carry `country` (one of `IN`, `US`, `GB`, `CA`, `AU`, from the Platform sign-up); the kitchen takes that country's currency and time zone. No `country` means India, and the command's bytes are the same as before W7. |
 | `membership.changed` and pending member | `src/modules/platform-link/membership.ts`, `pending.ts` | A person the Platform has already made a member joins that business at their first central sign-in, as owner when they are the Admin. Caterly then skips making a tenant of its own. |
 | Rename sync | `business.updated` and `business-renamed.ts` | Caterly's onboarding name reaches the Platform, Account, Store and Ops. |
 | Ops trial | `business.signed_up` in `apps/ops/src/modules/directory/events.ts` | Starts the trial when it first hears of a business. |
