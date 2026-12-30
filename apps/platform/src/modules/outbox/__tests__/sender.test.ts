@@ -40,6 +40,30 @@ describe("membership events get the person's identity id when sent", () => {
   });
 });
 
+describe("organisation.link carries the business's country (W7)", () => {
+  const link = (payload: unknown): DeliverableEvent => event({ eventType: "organisation.link", payload });
+  const capture = () => {
+    const bodies: string[] = [];
+    const f = (async (_u: unknown, init?: RequestInit) => { bodies.push(String(init!.body)); return answer({ businessId: JSON.parse(String(init!.body)).businessId, created: true }); }) as unknown as typeof fetch;
+    return { bodies, f };
+  };
+  it("sends the country when the business has one", async () => {
+    const { bodies, f } = capture();
+    expect(await createSender({ registry: registry(), fetch: f })(link({ businessName: "London Feasts", country: "GB" }))).toEqual({ ok: true });
+    expect(JSON.parse(bodies[0])).toMatchObject({ type: "organisation.link", businessName: "London Feasts", country: "GB" });
+  });
+  it("sends the same bytes as before when there is no country", async () => {
+    const { bodies, f } = capture();
+    expect(await createSender({ registry: registry(), fetch: f })(link({ businessName: "Pune Feasts" }))).toEqual({ ok: true });
+    expect(Object.keys(JSON.parse(bodies[0]))).toEqual(["version", "commandId", "type", "businessId", "businessName"]);
+  });
+  it("refuses a country outside the five, without sending", async () => {
+    const fetchMock = vi.fn();
+    expect(await createSender({ registry: registry(), fetch: fetchMock as unknown as typeof fetch })(link({ businessName: "Paris Feasts", country: "FR" }))).toEqual({ ok: false, error: "link command is not valid" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("wireEventId", () => {
   it("is the contract's evt_ id, the same for the same row", () => {
     expect(wireEventId(UUID)).toBe("evt_0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d");

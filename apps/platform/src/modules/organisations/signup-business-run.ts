@@ -26,7 +26,7 @@ export async function provisionBusinessForVerifiedSignup(subject: string): Promi
       {
         prisma,
         readPerson: async (id) => {
-          const found = await identityPool().query<{ email: string; emailVerified: boolean; name: string }>(`select "email", "emailVerified", "name" from "user" where "id" = $1`, [id]);
+          const found = await identityPool().query<{ email: string; emailVerified: boolean; name: string; country: string | null }>(`select "email", "emailVerified", "name", "country" from "user" where "id" = $1`, [id]);
           return found.rows[0] ?? null;
         },
       },

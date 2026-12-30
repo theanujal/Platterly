@@ -242,6 +242,7 @@
   gap: 16px;
 }
 .pl-cat .pa-field input,
+.pl-cat .pa-field select,
 .pl-cat .pa-field .pa-phone {
   background: transparent;
 }

@@ -36,9 +36,10 @@ export function createSender(deps: Deps = {}): Sender {
 
     // `organisation.link` is a command, not an event: it goes to the product's command route and the answer must say the product now has the business.
     if (event.eventType === "organisation.link") {
-      const businessName = typeof event.payload === "object" && event.payload !== null ? (event.payload as { businessName?: unknown }).businessName : undefined;
+      const { businessName, country } = typeof event.payload === "object" && event.payload !== null ? (event.payload as { businessName?: unknown; country?: unknown }) : {};
       const commandId = `cmd_${wireEventId(event.eventId).slice(4)}`;
-      const command = JSON.stringify({ version: PLATFORM_CONTRACT_VERSION, commandId, type: "organisation.link", businessId: event.organisationId, businessName });
+      // No country in the row (every business before W7): the same bytes as before, and the product makes an India kitchen.
+      const command = JSON.stringify({ version: PLATFORM_CONTRACT_VERSION, commandId, type: "organisation.link", businessId: event.organisationId, businessName, ...(country === undefined ? {} : { country }) });
       if (!parseOrganisationLinkCommand(JSON.parse(command)).ok) return { ok: false, error: "link command is not valid" };
       const out = await registry.secrets(event.productKey, "outbound");
       const inn = await registry.secrets(event.productKey, "inbound");

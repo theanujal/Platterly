@@ -18,9 +18,11 @@ import { BillingSummary } from "./billing-views";
 import { SignInHistory } from "./sign-in-history";
 import { ProfileDetails } from "./profile-details";
 import { Avatar, Badge, PageHeader } from "./ui";
+// The sub-path, not the contract's index: the index pulls in node:crypto, which a browser bundle cannot load.
+import { countryOf } from "../../../../../packages/contract/src/country";
 
 /** What the Overview's top shows: the welcome line and the account card, from the Account's stored profile (falling back to the email while loading). */
-function OverviewTop({ email, emailVerified, fallbackName, storeOrigin }: { email: string; emailVerified: boolean; fallbackName?: string; storeOrigin: string }) {
+function OverviewTop({ email, emailVerified, fallbackName, storeOrigin, country }: { email: string; emailVerified: boolean; fallbackName?: string; storeOrigin: string; /** The business's country (W7), when the person has a business. */ country?: string }) {
   const [profile, setProfile] = useState<{ name: string; phone: string } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -56,6 +58,11 @@ function OverviewTop({ email, emailVerified, fallbackName, storeOrigin }: { emai
                 <Icon name="phone" size={14} /> {profile.phone}
               </p>
             ) : null}
+            {country ? (
+              <p className="pa-line">
+                <Icon name="mapPin" size={14} /> Business in {countryOf(country).name}
+              </p>
+            ) : null}
           </div>
           <Link href="/profile" className="pa-btn pa-btn-outline">
             <Icon name="pencil" size={15} /> Edit profile
@@ -89,7 +96,7 @@ export function OverviewView({ storeOrigin }: { storeOrigin: string }) {
       <DataGate>
         {(overview) => (
           <>
-            <OverviewTop email={overview.user.email} emailVerified={overview.user.emailVerified} fallbackName={overview.user.name} storeOrigin={storeOrigin} />
+            <OverviewTop email={overview.user.email} emailVerified={overview.user.emailVerified} fallbackName={overview.user.name} storeOrigin={storeOrigin} country={overview.business.state === "ok" ? overview.business.business.country : undefined} />
 
             <section aria-labelledby="ov-products">
               <div className="pa-section-head">

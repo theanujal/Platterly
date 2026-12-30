@@ -43,13 +43,15 @@ export async function signInOnCentralPage(page: Page, email: string, password = 
 }
 
 /** On the central sign-in page: create the account, verify the emailed code, and sign in, which sends the browser back to where it came from. */
-export async function signUpOnCentralPage(page: Page, person: { email: string; firstName?: string; lastName?: string; phone?: string; password?: string }): Promise<void> {
-  const { email, firstName = "E2E", lastName = "Tester", phone = "9800000099", password = CENTRAL_PASSWORD } = person;
+export async function signUpOnCentralPage(page: Page, person: { email: string; firstName?: string; lastName?: string; phone?: string; password?: string; country?: string }): Promise<void> {
+  const { email, firstName = "E2E", lastName = "Tester", phone = "9800000099", password = CENTRAL_PASSWORD, country } = person;
   await expect(page).toHaveURL(/auth\.localhost:3300\/sign-in\?/);
   await page.getByRole("link", { name: "Create an account" }).click();
   await centralFill(page, "First name", firstName);
   await centralFill(page, "Last name", lastName);
   await centralFill(page, "Phone", phone);
+  // W7: the country follows the phone number unless picked here (a name from the list, e.g. "United Kingdom").
+  if (country) await page.getByLabel("Where is your business?").selectOption({ label: country });
   await centralFill(page, "Confirm password", password);
   await page.getByRole("checkbox", { name: /I accept the Terms/ }).check();
   await centralFill(page, "Email", email);
@@ -65,6 +67,8 @@ export interface SignUpOptions {
   firstName?: string;
   lastName?: string;
   phone?: string;
+  /** W7: the country picked on the sign-up page, by its name in the list; left out, it follows the phone number. */
+  country?: string;
   /** Dismiss the "Create Your Custom Link" dialog a fresh Dashboard opens. Default true; the storefront spec needs it open. */
   closeClaimDialog?: boolean;
   /** Leave the "Stay updated" push popup schedule alone, so it shows. Default false (marked "Don't ask again"). */
@@ -76,9 +80,9 @@ export interface SignUpOptions {
  * the Dashboard. Every spec carries its own caterer through this, so it is the single place to change when the sign-up flow changes.
  */
 export async function signUpCaterer(page: Page, email: string, options: SignUpOptions = {}): Promise<void> {
-  const { firstName, lastName, phone, closeClaimDialog = true } = options;
+  const { firstName, lastName, phone, country, closeClaimDialog = true } = options;
   await page.goto("/");
-  await signUpOnCentralPage(page, { email, firstName, lastName, phone });
+  await signUpOnCentralPage(page, { email, firstName, lastName, phone, country });
   await expect(page).toHaveURL(/\/kitchenlogin\/onboarding$/);
   // The "Stay updated" push popup would sit over the page under test; push-prompt.spec.ts covers it itself.
   if (!options.pushPrompt) await setPushPromptState(email, "NEVER");

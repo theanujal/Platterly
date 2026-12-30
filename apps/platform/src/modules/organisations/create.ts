@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { isId } from "@platterly/contract";
+import { isCountryCode, isId, type CountryCode } from "@platterly/contract";
 import type { Prisma } from "@/generated/prisma/client";
 import { writeAudit } from "../audit/write-audit";
 import { getUserStanding } from "../users/standing";
@@ -22,7 +22,7 @@ function checkName(name: string) {
 }
 
 /** `organisationId` adopts an existing business id (a Caterly `businessId`, so Platform and Ops agree on one id); without it a new one is minted. */
-export type CreateOrganisationInput = { userId: string; idempotencyKey: string; name: string; productKey: string; organisationId?: string; /** Also queue `organisation.link` for the product, ahead of the membership event (a business made by the Account, not reported by the product). */ queueLink?: boolean };
+export type CreateOrganisationInput = { userId: string; idempotencyKey: string; name: string; productKey: string; organisationId?: string; /** Also queue `organisation.link` for the product, ahead of the membership event (a business made by the Account, not reported by the product). */ queueLink?: boolean; /** Where the business is (W7); left out, it is India and the link carries no country. */ country?: CountryCode };
 export type CreatedOrganisation = { organisationId: string; created: boolean };
 
 /**
@@ -55,8 +55,9 @@ export async function createOrganisation(tx: Prisma.TransactionClient, ctx: Cont
   if ((await slotsTakenElsewhere(tx, "", input.productKey, [input.userId])) > 0) return refuse(tx, ctx, action, null, "slot_taken", { people: 1 });
 
   if (input.organisationId !== undefined && !isId("business", input.organisationId)) throw new InvalidInputError("an adopted business id must look like biz_ followed by 32 hex characters");
+  if (input.country !== undefined && !isCountryCode(input.country)) throw new InvalidInputError("a country is IN, US, GB, CA or AU");
   const organisationId = input.organisationId ?? mintOrganisationId();
-  await tx.organisation.create({ data: { id: organisationId, name }, select: { id: true } });
+  await tx.organisation.create({ data: { id: organisationId, name, ...(input.country ? { country: input.country } : {}) }, select: { id: true } });
   await lockOrganisation(tx, organisationId);
   // Claim the idempotency key. A concurrent request with the same key waits here on the first one's uncommitted row; if that commits, this
   // insert does nothing and the stored organisation is returned instead (our own organisation row is removed again, nothing else exists yet).
@@ -87,7 +88,7 @@ export async function createOrganisation(tx: Prisma.TransactionClient, ctx: Cont
     requestId: ctx.requestId,
   });
   // The link goes first: events of one business and product are delivered in order, so the product always has the business before it hears who its Admin is.
-  if (input.queueLink) await enqueueOutbox(tx, { organisationId, productKey: input.productKey, eventType: "organisation.link", payload: { businessName: name } });
+  if (input.queueLink) await enqueueOutbox(tx, { organisationId, productKey: input.productKey, eventType: "organisation.link", payload: { businessName: name, ...(input.country ? { country: input.country } : {}) } });
   await queueMembership(tx, organisationId, { userId: input.userId, status: "active", membershipVersion: Number(membershipVersion) });
   return { ok: true, organisationId, created: true };
 }

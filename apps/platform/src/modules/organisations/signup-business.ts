@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isProductKey } from "@platterly/contract";
+import { isCountryCode, isProductKey } from "@platterly/contract";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getIntegration } from "../integrations/registry";
 import type { IdentityLinkClient } from "../users/identity-link";
@@ -10,7 +10,8 @@ import { createOrganisation } from "./create";
 // and attaches the product they signed up from, then asks that product to adopt the business (`organisation.link`, then `membership.changed`, delivered in that order).
 // The product's own onboarding supplies the real business name later; until then the business carries the person's name. Safe to repeat: one business per person and product.
 
-export type SignupPerson = { email: string; emailVerified: boolean; name: string };
+/** `country`: picked at sign-up (W7); empty for everyone who signed up before, which makes an India business as before. */
+export type SignupPerson = { email: string; emailVerified: boolean; name: string; country?: string | null };
 export type SignupBusinessDeps = { prisma: PrismaClient; readPerson: (subject: string) => Promise<SignupPerson | null>; linkClient?: IdentityLinkClient };
 export type SignupBusinessResult = { ok: true; organisationId: string; created: boolean } | { ok: false; reason: string };
 
@@ -37,6 +38,7 @@ export async function createBusinessForSignup(deps: SignupBusinessDeps, input: {
       name: placeholderBusinessName(linked.person.name),
       productKey: input.productKey,
       queueLink: true,
+      ...(isCountryCode(linked.person.country) ? { country: linked.person.country } : {}),
     }),
   );
   return result.ok ? { ok: true, organisationId: result.organisationId, created: result.created } : { ok: false, reason: result.code };

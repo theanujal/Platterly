@@ -76,6 +76,8 @@ model Organisation {
   adminEstablished  Boolean  @default(false) @map("admin_established")
   linkEstablished   Boolean  @default(false) @map("link_established")
   importBatchId     String?  @map("import_batch_id")
+  /// Where the business is (W7), picked at sign-up: IN, US, GB, CA or AU.
+  country           String   @default("IN")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

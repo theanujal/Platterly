@@ -109,7 +109,7 @@ describe.skipIf(credentials === null)("Account data layer against the real datab
       const org = await business(tx, id, "Spice Route Caterers");
       const o = okOverview(await loadAccountOverview(readOnly(tx), testSession(id)));
       expect(o.user.emailVerified).toBe(true);
-      expect(o.business).toEqual({ state: "ok", business: { id: org, name: "Spice Route Caterers", status: "active", role: "Admin" }, products: { caterly: "linked", rivo: "none" }, team: [], openUrls: expect.any(Object) });
+      expect(o.business).toEqual({ state: "ok", business: { id: org, name: "Spice Route Caterers", status: "active", role: "Admin", country: "IN" }, products: { caterly: "linked", rivo: "none" }, team: [], openUrls: expect.any(Object) });
     }));
 
   it("a linked product's Open address is its registered dashboard; an unlinked or retired registry entry gives none", () =>

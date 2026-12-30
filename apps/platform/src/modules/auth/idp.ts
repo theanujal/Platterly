@@ -11,6 +11,7 @@ import { deviceLabel } from "@/modules/account/devices";
 import { alertIfNewDevice } from "@/modules/account/new-sign-in-alert";
 import { trustedOrigins } from "@/lib/routing/hosts";
 import { normalizePhone } from "@/modules/account/phone";
+import { isCountryCode } from "@platterly/contract";
 import { ACCOUNT_SCOPES, COOKIES, OTP, PASSWORD, SESSION_POLICY, accountOrigin, authOrigin } from "./config";
 import { photoVersion } from "../account/photo";
 import { photoLinkUrl } from "../account/photo-link";
@@ -49,6 +50,8 @@ export function createIdp(options: IdpOptions = {}) {
         firstName: { type: "string", required: false, input: true },
         lastName: { type: "string", required: false, input: true },
         phone: { type: "string", required: false, input: true },
+        // Where the person's business is (W7). Left out by an older sign-up form: empty, which means India.
+        country: { type: "string", required: false, input: true },
       },
     },
     databaseHooks: {
@@ -78,12 +81,13 @@ export function createIdp(options: IdpOptions = {}) {
       user: {
         create: {
           before: async (user) => {
-            const u = user as typeof user & { firstName?: unknown; lastName?: unknown; phone?: unknown };
+            const u = user as typeof user & { firstName?: unknown; lastName?: unknown; phone?: unknown; country?: unknown };
             const first = typeof u.firstName === "string" ? u.firstName.trim().replace(/\s+/g, " ") : "";
             const last = typeof u.lastName === "string" ? u.lastName.trim().replace(/\s+/g, " ") : "";
             const phone = typeof u.phone === "string" ? normalizePhone(u.phone) : null;
             if (!first || !last || first.length > 40 || last.length > 40 || /[\u0000-\u001f<>]/.test(first + last)) throw new APIError("BAD_REQUEST", { message: "Enter your first and last name." });
             if (!phone) throw new APIError("BAD_REQUEST", { message: "Enter a valid phone number." });
+            if (u.country != null && !isCountryCode(u.country)) throw new APIError("BAD_REQUEST", { message: "Choose where your business is." });
             return { data: { ...user, firstName: first, lastName: last, phone, name: `${first} ${last}` } };
           },
         },

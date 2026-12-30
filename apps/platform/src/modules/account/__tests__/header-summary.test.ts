@@ -7,7 +7,7 @@ const card = (accountKey: string, name: string) => ({ key: accountKey, accountKe
 const overview = (over: Partial<Extract<AccountOverview["business"], { state: "ok" }>> | null, name = "Priya Menon"): AccountOverview => ({
   user: { id: "u1", email: "priya@x.test", emailVerified: true, name },
   business: over
-    ? { state: "ok", business: { id: "b1", name: "Spice Route", status: "active", role: "Admin" }, products: { caterly: "linked", rivo: "none" }, team: [], openUrls: { caterly: "https://catering.platterly.in/dashboard" }, ...over }
+    ? { state: "ok", business: { id: "b1", name: "Spice Route", status: "active", role: "Admin", country: "IN" }, products: { caterly: "linked", rivo: "none" }, team: [], openUrls: { caterly: "https://catering.platterly.in/dashboard" }, ...over }
     : { state: "none" },
 });
 

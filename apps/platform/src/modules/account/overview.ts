@@ -20,7 +20,7 @@ export async function loadAccountOverview(db: AccountDb, session: Session | null
 
     const rows = await db.organisationMember.findMany({
       where: { userId: user.id },
-      select: { organisationId: true, centralRole: true, status: true, organisation: { select: { id: true, name: true, status: true } } },
+      select: { organisationId: true, centralRole: true, status: true, organisation: { select: { id: true, name: true, status: true, country: true } } },
     });
     // One sign-in holds one business: the active membership if there is one, else the most relevant retired one.
     const chosen = [...rows].sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9))[0];
@@ -39,7 +39,7 @@ export async function loadAccountOverview(db: AccountDb, session: Session | null
         const registered = await db.productIntegration.findMany({ where: { key: { in: [...CATALOGUE_KEYS] }, status: "current" }, select: { key: true, baseUrl: true } });
         const openUrls: Partial<Record<ProductKey, string>> = {};
         for (const r of registered) if (products[r.key as ProductKey] === "linked") openUrls[r.key as ProductKey] = `${r.baseUrl}/dashboard`;
-        business = { state: "ok", business: { id: chosen.organisation.id, name: chosen.organisation.name, status: chosen.organisation.status === "suspended" ? "suspended" : "active", role: "Admin" }, products, team, openUrls };
+        business = { state: "ok", business: { id: chosen.organisation.id, name: chosen.organisation.name, status: chosen.organisation.status === "suspended" ? "suspended" : "active", role: "Admin", country: chosen.organisation.country }, products, team, openUrls };
       }
     }
     const overview: AccountOverview = { user: { id: user.id, email: user.email, emailVerified: user.emailVerified }, business };

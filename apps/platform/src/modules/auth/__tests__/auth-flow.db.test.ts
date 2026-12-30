@@ -88,6 +88,20 @@ describe.skipIf(!testUrl || !platformUrl)("F4 sign-in against the real identity 
       expect(shape(await dup.json())).toEqual(shape(await fresh.json()));
     });
 
+    it("W7: keeps the country picked at sign-up, refuses one outside the five, and leaves it empty when none is sent", async () => {
+      const body = (to: string, country?: string) => ({ email: to, password: PASSWORD, name: "Test Person", firstName: "Test", lastName: "Person", phone: "+61412345678", ...(country === undefined ? {} : { country }) });
+      const countryOf = async (to: string) => (await h.pool.query<{ country: string | null }>('select "country" from "user" where "email" = $1', [to])).rows[0]?.country;
+      const au = email();
+      expect((await call(h, new Jar(), "POST", "/api/auth/sign-up/email", body(au, "AU"))).status).toBe(200);
+      expect(await countryOf(au)).toBe("AU");
+      const fr = email();
+      expect((await call(h, new Jar(), "POST", "/api/auth/sign-up/email", body(fr, "FR"))).status).toBe(400);
+      expect(await countryOf(fr)).toBeUndefined();
+      const none = email();
+      expect((await call(h, new Jar(), "POST", "/api/auth/sign-up/email", body(none))).status).toBe(200);
+      expect(await countryOf(none)).toBeNull();
+    });
+
     it("refuses a short password and an over-long one, creating nobody", async () => {
       const short = await signUp(new Jar(), email(), "short1");
       const long = await signUp(new Jar(), email(), "x".repeat(129));

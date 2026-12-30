@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { PhoneField } from "../phone-field";
+import { SIGNUP_COUNTRIES, countryFromPhone } from "./signup-country";
 import "../account/account.css";
 import "./auth.css";
 import { resumeQuery } from "@/modules/auth/resume-query";
@@ -384,6 +385,9 @@ export function SignUpForm({ termsUrl, privacyUrl }: { termsUrl: string; privacy
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
+  // Follows the phone number's country until the person picks one (W7).
+  const [pickedCountry, setPickedCountry] = useState<string | null>(null);
+  const country = pickedCountry ?? countryFromPhone(phone);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -402,7 +406,7 @@ export function SignUpForm({ termsUrl, privacyUrl }: { termsUrl: string; privacy
     setBusy(true);
     const first = firstName.trim();
     const last = lastName.trim();
-    const res = await post("/sign-up/email", { name: `${first} ${last}`, firstName: first, lastName: last, phone, email, password }, { [OAUTH_QUERY_HEADER]: window.location.search.replace(/^\?/, "") });
+    const res = await post("/sign-up/email", { name: `${first} ${last}`, firstName: first, lastName: last, phone, country, email, password }, { [OAUTH_QUERY_HEADER]: window.location.search.replace(/^\?/, "") });
     setBusy(false);
     if (res.status === 200) return void window.location.assign(withCarry("/verify", carry, { email, sent: "1" }));
     setError(res.status === 429 ? BUSY : res.status === 400 || res.status === 422 ? "Check your details: your name, a valid phone number and email, and a password of at least 8 characters." : GENERIC);
@@ -432,6 +436,18 @@ export function SignUpForm({ termsUrl, privacyUrl }: { termsUrl: string; privacy
             Business phone number
           </label>
           <PhoneField id="phone" value={phone} onChange={setPhone} />
+        </div>
+        <div className="pa-field">
+          <label htmlFor="country" className="pl-req">
+            Where is your business?
+          </label>
+          <select id="country" name="country" value={country} onChange={(e) => setPickedCountry(e.target.value)} autoComplete="country">
+            {SIGNUP_COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </div>
         <Field id="password" label="Password" type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={`At least ${PASSWORD_MIN} characters.`} star />
         <Field id="confirmPassword" label="Confirm password" type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" star />

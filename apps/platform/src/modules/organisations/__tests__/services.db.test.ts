@@ -107,6 +107,17 @@ describe.skipIf(credentials === null)("F3.2.2 organisation services against the 
         await commitCheck(tx);
       }));
 
+    it("W7: keeps the country of a business abroad and sends it with the link; without one the business is India and the link is as before", () =>
+      scenario(async (tx) => {
+        const abroad = ok(await createOrganisation(tx, ctx, { userId: await newUser(tx), idempotencyKey: key(), name: "Sydney Feasts", productKey: "alpha", queueLink: true, country: "AU" })).organisationId;
+        expect((await tx.organisation.findUniqueOrThrow({ where: { id: abroad } })).country).toBe("AU");
+        expect((await events(tx, abroad))[0]).toMatchObject({ eventType: "organisation.link", payload: { businessName: "Sydney Feasts", country: "AU" } });
+        const india = ok(await createOrganisation(tx, ctx, { userId: await newUser(tx), idempotencyKey: key(), name: "Pune Feasts", productKey: "alpha", queueLink: true })).organisationId;
+        expect((await tx.organisation.findUniqueOrThrow({ where: { id: india } })).country).toBe("IN");
+        expect((await events(tx, india))[0]).toMatchObject({ eventType: "organisation.link" });
+        expect((await events(tx, india))[0].payload).toEqual({ businessName: "Pune Feasts" });
+      }));
+
     it("the same idempotency key returns the stored business with no new rows; a different request with that key is refused", () =>
       scenario(async (tx) => {
         const user = await newUser(tx);

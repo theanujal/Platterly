@@ -8,7 +8,7 @@ export type LinkState = "linked" | "suspended" | "none";
 /** Read-only: a person Caterly lists in this business. Not a Platform member (no sign-in here, no permission). */
 export type TeamMemberView = { id: string; name: string; email: string; role: string };
 
-export type BusinessSummary = { id: string; name: string; status: "active" | "suspended"; role: "Admin" };
+export type BusinessSummary = { id: string; name: string; status: "active" | "suspended"; role: "Admin"; /** Where the business is (W7): IN, US, GB, CA or AU. */ country: string };
 
 export type BusinessSection =
   /** The person has no business yet. */

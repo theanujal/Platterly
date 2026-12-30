@@ -60,6 +60,16 @@ export async function cleanupOnboardingTestUser(email: string): Promise<void> {
   await pool.query('DELETE FROM "user" WHERE id = $1', [user.id]);
 }
 
+/** The country, currency and time zone of the kitchen this person belongs to (W7 sign-up country). Time zone null = the India default. */
+export async function kitchenCountryOf(email: string): Promise<{ countryCode: string; currency: string; timeZone: string | null } | undefined> {
+  const { rows } = await pool.query<{ countryCode: string; currency: string; timeZone: string | null }>(
+    `SELECT o."countryCode", o.currency, (SELECT s.value #>> '{}' FROM tenant_setting s WHERE s."organizationId" = o.id AND s.key = 'timezone') AS "timeZone"
+       FROM organization o JOIN member m ON m."organizationId" = o.id JOIN "user" u ON u.id = m."userId" WHERE u.email = $1`,
+    [email],
+  );
+  return rows[0];
+}
+
 /** Deletes kitchens with everything in them, in the order the Restrict foreign keys need. */
 export async function deleteOrganizations(orgIds: string[]): Promise<void> {
   if (orgIds.length > 0) {
