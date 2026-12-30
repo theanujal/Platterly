@@ -24,6 +24,8 @@ export type Country = {
   measurementSystem: "METRIC" | "US_CUSTOMARY";
   /** jsPDF format names. */
   paper: "a4" | "letter";
+  /** First day of a calendar week, as Date.getDay() counts (0 Sunday, 1 Monday). Kept here because Intl's week data is missing in Firefox. */
+  weekStartsOn: 0 | 1;
   postcodeLabel: string;
   regions: { label: string; required: boolean; list: readonly Region[] };
   tax: {
@@ -79,6 +81,7 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     timeZones: ["Asia/Kolkata"],
     measurementSystem: "METRIC",
     paper: "a4",
+    weekStartsOn: 0,
     postcodeLabel: "PIN code",
     regions: { label: "State", required: true, list: INDIA_STATES.map((name) => ({ name })) },
     // Today's GST split: CGST + SGST inside the state, IGST across states; invoice totals include GST (splitInclusiveGst).
@@ -98,6 +101,7 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     timeZones: ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"],
     measurementSystem: "US_CUSTOMARY",
     paper: "letter",
+    weekStartsOn: 0,
     postcodeLabel: "ZIP code",
     regions: { label: "State", required: true, list: US_STATES },
     // State and local sales tax go in as one rate; shelf prices exclude it.
@@ -117,6 +121,7 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     timeZones: ["Europe/London"],
     measurementSystem: "METRIC",
     paper: "a4",
+    weekStartsOn: 1,
     // Postcode: https://www.gov.uk/find-local-council ("Enter a postcode")
     postcodeLabel: "Postcode",
     regions: { label: "County", required: false, list: [] },
@@ -136,6 +141,7 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     timeZones: ["America/Toronto", "America/Vancouver", "America/Edmonton", "America/Winnipeg", "America/Halifax", "America/St_Johns", "America/Regina"],
     measurementSystem: "METRIC",
     paper: "letter",
+    weekStartsOn: 0,
     // Postal code: https://www.canadapost-postescanada.ca/cpc/en/tools/find-a-postal-code.page
     postcodeLabel: "Postal code",
     regions: { label: "Province or territory", required: true, list: CA_PROVINCES },
@@ -170,6 +176,7 @@ export const COUNTRIES_BY_CODE: Readonly<Record<CountryCode, Country>> = {
     timeZones: ["Australia/Sydney", "Australia/Melbourne", "Australia/Brisbane", "Australia/Adelaide", "Australia/Perth", "Australia/Darwin", "Australia/Hobart"],
     measurementSystem: "METRIC",
     paper: "a4",
+    weekStartsOn: 1,
     postcodeLabel: "Postcode",
     regions: { label: "State or territory", required: true, list: AU_STATES },
     // Source: ATO, what a tax invoice needs ("Total price includes GST", seller's ABN): https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices/what-your-invoice-needs-to-include
@@ -225,6 +232,42 @@ export function checkTaxId(code: CountryCode, value: string): boolean {
   if (code === "CA") return isCaBn(n);
   if (code === "AU") return isAbn(n);
   return /^[A-Z0-9]{1,30}$/.test(n); // US: state permits and EINs share no format
+}
+
+// Postcode shapes. IN: India Post, 6-digit PIN (the same check as checkBuyer). US: USPS Publication 28, ZIP or ZIP+4.
+// GB: Royal Mail, outward code (area letters, district) + space + inward code (digit, 2 letters). CA: Canada Post, A1A 1A1 without D F I O Q U, and no W or Z first.
+// AU: Australia Post, 4 digits. Sources not reopened on 2026-12-30.
+const POSTCODE: Readonly<Record<CountryCode, RegExp>> = {
+  IN: /^\d{6}$/,
+  US: /^\d{5}(?:-\d{4})?$/,
+  GB: /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/,
+  CA: /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z] ?\d[ABCEGHJ-NPRSTV-Z]\d$/,
+  AU: /^\d{4}$/,
+};
+
+/** Whether a typed postcode has the country's shape, in any case; blank is fine (the forms decide whether it is required). */
+export function checkPostcode(code: CountryCode, value: string): boolean {
+  const v = value.trim().toUpperCase();
+  return !v || POSTCODE[code].test(v);
+}
+
+export type AddressParts = { line1?: string | null; line2?: string | null; city?: string | null; region?: string | null; postcode?: string | null };
+
+/**
+ * The printed lines of an address, empty parts dropped. India: one line, joined with ", " exactly as invoices print it today.
+ * US (USPS Publication 28): "Austin, TX 78701". UK (Royal Mail): town, county and postcode each on a line. Canada (Canada Post): "Ottawa ON K1A 0B1".
+ * Australia (Australia Post): "SYDNEY NSW 2000", the town in capitals.
+ */
+export function formatAddress(code: CountryCode, a: AddressParts): string[] {
+  // India skips the trim so a saved address prints byte for byte as before (the India lock).
+  if (code === "IN") return [[a.line1, a.line2, a.city, a.region, a.postcode].filter(Boolean).join(", ")].filter(Boolean);
+  const parts = (...xs: (string | null | undefined)[]) => xs.map((x) => x?.trim() ?? "").filter(Boolean);
+  const town = code === "AU" ? a.city?.toUpperCase() : a.city;
+  const last =
+    code === "GB" ? parts(town, a.region, a.postcode)
+    : code === "US" ? [parts(town, parts(a.region, a.postcode).join(" ")).join(", ")]
+    : [parts(town, a.region, a.postcode).join(" ")];
+  return parts(a.line1, a.line2, ...last);
 }
 
 /** The country for a stored or typed code; "UK" means GB, and anything unknown means India. */

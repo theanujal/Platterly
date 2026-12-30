@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryOf } from "@platterly/contract";
+import { checkPostcode, countryOf, formatAddress } from "@platterly/contract";
 import { TREE_NUTS } from "@platterly/contract/allergens";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import { COUNTRIES, INDIA_STATES } from "@/lib/india-states";
@@ -25,5 +25,15 @@ describe("India entry equals today's constants", () => {
 
   it("the allergens FSSAI names (W6b)", () => {
     expect(india.allergens.filter((a) => !(TREE_NUTS as readonly string[]).includes(a))).toEqual(["WHEAT", "RYE", "BARLEY", "OATS", "CRUSTACEAN", "MILK", "EGG", "FISH", "PEANUT", "TREE_NUT", "SOY", "SULPHITE"]);
+  });
+
+  it("week start, PIN code and the invoice address line (W7)", () => {
+    expect(india.weekStartsOn).toBe(0); // the date picker and Calendar start on Sunday today
+    expect(checkPostcode("IN", "560001")).toBe(true);
+    expect(checkPostcode("IN", "5600011")).toBe(false);
+    // Same parts, same order and the same ", " join as businessOnInvoice in src/modules/payments/tax-settings.ts.
+    const a = { line1: "12 MG Road", line2: "", city: "Bengaluru", region: "Karnataka", postcode: "560001" };
+    expect(formatAddress("IN", a)).toEqual([[a.line1, a.line2, a.city, a.region, a.postcode].filter(Boolean).join(", ")]);
+    expect(formatAddress("IN", {})).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRIES_BY_CODE, COUNTRY_CODES, checkBuyer, checkTaxId, countryOf, isCountryCode } from "../index";
+import { COUNTRIES_BY_CODE, COUNTRY_CODES, checkBuyer, checkPostcode, checkTaxId, countryOf, formatAddress, isCountryCode, type CountryCode } from "../index";
 
 const all = COUNTRY_CODES.map((code) => COUNTRIES_BY_CODE[code]);
 
@@ -109,5 +109,31 @@ describe("checkTaxId", () => {
     expect(checkTaxId("US", "SR GEA 123-456")).toBe(true);
     expect(checkTaxId("US", "A".repeat(31))).toBe(false);
     expect(checkTaxId("US", "12/34")).toBe(false);
+  });
+});
+
+describe("postcodes, addresses and week start (W7)", () => {
+  it("checks each country's postcode format; blank is fine", () => {
+    const cases: [CountryCode, string, boolean][] = [
+      ["IN", "560001", true], ["IN", "56001", false],
+      ["US", "94105", true], ["US", "94105-1234", true], ["US", "9410", false],
+      ["GB", "SW1A 1AA", true], ["GB", "sw1a1aa", true], ["GB", "12345", false],
+      ["CA", "K1A 0B1", true], ["CA", "K1A 0B", false],
+      ["AU", "2000", true], ["AU", "200", false],
+    ];
+    for (const [code, value, want] of cases) expect([code, value, checkPostcode(code, value)]).toEqual([code, value, want]);
+    for (const code of COUNTRY_CODES) expect(checkPostcode(code, "  ")).toBe(true);
+  });
+
+  it("prints an address the country's way, empty parts dropped", () => {
+    expect(formatAddress("US", { line1: "1 Main St", city: "Austin", region: "TX", postcode: "78701" })).toEqual(["1 Main St", "Austin, TX 78701"]);
+    expect(formatAddress("GB", { line1: "10 High St", city: "Leeds", postcode: "LS1 4AP" })).toEqual(["10 High St", "Leeds", "LS1 4AP"]);
+    expect(formatAddress("CA", { line1: "111 Wellington St", city: "Ottawa", region: "ON", postcode: "K1A 0B1" })).toEqual(["111 Wellington St", "Ottawa ON K1A 0B1"]);
+    expect(formatAddress("AU", { line1: "1 George St", line2: "Level 2", city: "Sydney", region: "NSW", postcode: "2000" })).toEqual(["1 George St", "Level 2", "SYDNEY NSW 2000"]);
+    expect(formatAddress("US", { line1: " ", city: null })).toEqual([]);
+  });
+
+  it("starts the week on Monday in the UK and Australia, Sunday elsewhere", () => {
+    expect(Object.fromEntries(all.map((c) => [c.code, c.weekStartsOn]))).toEqual({ IN: 0, US: 0, GB: 1, CA: 0, AU: 1 });
   });
 });
