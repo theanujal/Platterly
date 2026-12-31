@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, ChefHat, Code2, Coins, CreditCard, FileText, Link2, Mail, MessageCircle, Users, Wallet } from "lucide-react";
+import { Bell, Building2, ChefHat, Code2, Coins, CreditCard, FileText, Link2, Mail, MessageCircle, MessageSquare, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "cn";
 
@@ -38,6 +38,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Communication",
     items: [
       { label: "WhatsApp Settings", href: "/settings/communication/whatsapp-settings", icon: MessageCircle },
+      { label: "Chat Buttons", href: "/settings/communication/chat-buttons", icon: MessageSquare },
       { label: "Email Settings", href: "/settings/communication/email-settings", icon: Mail },
       { label: "Push Notifications", href: "/settings/communication/push-notifications", icon: Bell },
       { label: "Invoice Settings", href: "/settings/communication/invoice-settings", icon: FileText },

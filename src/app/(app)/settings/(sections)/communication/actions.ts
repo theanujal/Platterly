@@ -9,6 +9,8 @@ import {
   setChannelMessages,
 } from "@/modules/notifications/channel-settings";
 import type { MessageKey, SettingsChannel } from "@/modules/notifications/channel-settings-config";
+import { setChatChannels } from "@/lib/settings/chat-channels";
+import type { ChatChannel } from "@platterly/contract/country";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -40,6 +42,15 @@ export async function setChannelActiveAction(channel: SettingsChannel, active: b
 
 export async function saveChannelMessagesAction(channel: SettingsChannel, messages: Partial<Record<MessageKey, boolean>>): Promise<ActionResult> {
   return guarded(channel, (organizationId) => setChannelMessages(organizationId, channel, messages));
+}
+
+/** The chat buttons (W8): which of WhatsApp, text message and call the kitchen's pages show. */
+export async function saveChatChannelsAction(channels: ChatChannel[]): Promise<ActionResult> {
+  const { organizationId } = await requireActiveOrganization();
+  await requirePermission({ settings: ["edit"] }, organizationId);
+  await setChatChannels(organizationId, Array.isArray(channels) ? channels : []);
+  revalidatePath("/settings/communication/chat-buttons");
+  return { ok: true };
 }
 
 export async function getInvoiceTermsAction(): Promise<string> {

@@ -58,8 +58,8 @@ export function isValidPhone(phone: string): boolean {
   return isValidPhoneNumber(phone);
 }
 
-/** Digits-only international form ("919876543210") for wa.me links; falls back to India for a bare 10-digit legacy number. */
-export function whatsappDigits(phone: string): string {
-  const normalized = normalizePhone(phone);
+/** Digits-only international form ("919876543210") for wa.me links; a number without its code is read in the kitchen's country (`phoneCode`, India by default). */
+export function whatsappDigits(phone: string, phoneCode = "+91"): string {
+  const normalized = normalizePhone(phone, phoneCode);
   return normalized.replace(/\D/g, "");
 }
