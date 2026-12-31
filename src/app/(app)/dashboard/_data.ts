@@ -12,6 +12,8 @@ import { netTotal } from "@/modules/orders/order-tax";
 const DAY_MS = 86_400_000;
 /** Closed orders: neither of these is "active" any more. */
 const CLOSED: OrderStatus[] = ["COMPLETED", "CANCELLED"];
+/** An event follows its order (as on the Calendar): a cancelled order's event drops out; one made on its own keeps its own status. */
+const LIVE_EVENT = { status: { not: "CANCELLED" as const }, OR: [{ orderId: null }, { order: { status: { not: "CANCELLED" as const } } }] };
 const MEAL_ORDER: MealType[] = ["BREAKFAST", "LUNCH", "HITEA", "DINNER", "OTHER"];
 const MEAL_LABEL: Record<MealType, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", HITEA: "Hi-Tea", DINNER: "Dinner", OTHER: "Other" };
 
@@ -143,7 +145,7 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
     prisma.order.count({ where: activeWhere }),
     prisma.order.count({ where: { organizationId, ...atOrder, status: "PENDING_REVIEW" } }),
     prisma.order.count({ where: { organizationId, ...atOrder, status: "AWAITING_CUSTOMER_APPROVAL" } }),
-    prisma.event.count({ where: { organizationId, ...eventAt(locationId), status: { not: "CANCELLED" }, startDate: { gte: todayUtc, lt: in7DaysUtc } } }),
+    prisma.event.count({ where: { organizationId, ...eventAt(locationId), ...LIVE_EVENT, startDate: { gte: todayUtc, lt: in7DaysUtc } } }),
     prisma.order.findMany({
       where: { ...notCancelled, eventStartDate: eventInRange },
       select: { totalParticipants: true, adultCount: true, childBelow5Count: true, child5To10Count: true },
@@ -161,7 +163,7 @@ export async function getDashboardSnapshot(organizationId: string, locationId?: 
       where: { ...notCancelled, createdAt: createdInRange },
       select: { createdAt: true, total: true, taxTotal: true, totalParticipants: true, adultCount: true, childBelow5Count: true, child5To10Count: true },
     }),
-    prisma.event.groupBy({ by: ["eventTypeId"], where: { organizationId, ...eventAt(locationId), status: { not: "CANCELLED" }, startDate: eventInRange }, _count: { _all: true } }),
+    prisma.event.groupBy({ by: ["eventTypeId"], where: { organizationId, ...eventAt(locationId), ...LIVE_EVENT, startDate: eventInRange }, _count: { _all: true } }),
     prisma.order.findMany({ where: { ...notCancelled, eventStartDate: { gte: todayUtc, lt: tomorrowUtc } }, orderBy: { createdAt: "desc" }, take: 7, select: ORDER_ROW_SELECT }),
     prisma.order.count({ where: { ...notCancelled, eventStartDate: { gte: todayUtc, lt: tomorrowUtc } } }),
     prisma.order.findMany({ where: { ...notCancelled, eventStartDate: { gte: tomorrowUtc } }, orderBy: { eventStartDate: "asc" }, take: 7, select: ORDER_ROW_SELECT }),
