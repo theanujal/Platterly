@@ -32,9 +32,31 @@ describe("Platterly ingredient catalog data", () => {
     const names = new Set(INGREDIENT_SEED.map((i) => i.name));
     expect(SUGGESTED_NAMES.filter((n) => !names.has(n))).toEqual([]);
     const suggested = INGREDIENT_SEED.filter((i) => i.allergens);
-    for (const item of suggested) expect(parseAllergenSet(item.allergens)?.contains.length, item.name).toBeGreaterThan(0);
+    for (const item of suggested) {
+      const parsed = parseAllergenSet(item.allergens);
+      // Every code survives parsing (none misspelled), and a suggestion says something.
+      expect([parsed?.contains.length, parsed?.mayContain.length], item.name).toEqual([item.allergens!.contains.length, item.allergens!.mayContain.length]);
+      expect(item.allergens!.contains.length + item.allergens!.mayContain.length, item.name).toBeGreaterThan(0);
+    }
     console.log(`Allergen suggestions: ${suggested.length} of ${INGREDIENT_SEED.length} ingredients.`);
     expect(suggested).toHaveLength(new Set(SUGGESTED_NAMES).size);
+  });
+
+  // Sharath's review, 2026-12-31 (sharat-docs/allergen-suggestions-review.md): the "look twice" picks, brand-dependent items as
+  // "may contain", highly refined oils left without a suggestion.
+  it("carries the reviewed suggestions", () => {
+    const of = (name: string) => INGREDIENT_SEED.find((i) => i.name === name)?.allergens ?? null;
+    expect(of("Soy Sauce")).toEqual({ contains: ["WHEAT", "SOY"], mayContain: [] });
+    expect(of("Whipping Cream")).toEqual({ contains: [], mayContain: ["MILK"] });
+    expect(of("Badam Milk Mix")).toEqual({ contains: ["ALMOND"], mayContain: ["MILK"] });
+    expect(of("Vermicelli (Semiya)")).toEqual({ contains: ["WHEAT"], mayContain: [] });
+    expect(of("Multigrain Atta")).toEqual({ contains: ["WHEAT"], mayContain: ["BARLEY", "OATS", "SOY"] });
+    for (const bread of ["Sandwich Bread", "Pav", "Burger Buns", "Pizza Base"]) expect(of(bread), bread).toEqual({ contains: ["WHEAT"], mayContain: ["MILK", "SESAME", "SOY"] });
+    expect(of("Garam Masala")).toEqual({ contains: [], mayContain: ["CELERY", "MUSTARD", "WHEAT"] });
+    expect(of("Mayonnaise")).toEqual({ contains: [], mayContain: ["EGG", "MILK", "MUSTARD", "SOY"] });
+    expect(of("Raisins (Kishmish)")).toEqual({ contains: [], mayContain: ["SULPHITE"] });
+    expect(of("Vanaspati")).toBeNull();
+    expect(of("Refined Oil")).toBeNull();
   });
 
   it("has an illustration file for every category", () => {

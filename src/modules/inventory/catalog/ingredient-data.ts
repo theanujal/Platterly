@@ -20,11 +20,13 @@ const CONTAINS: Record<string, string[]> = {
   WHEAT: [
     "Rava (Semolina)", "Bombay Rava", "Vermicelli (Semiya)", "Daliya (Broken Wheat)", "Wheat Flour (Atta)", "Multigrain Atta", "Maida (Refined Flour)",
     "Bread Crumbs", "Panko Crumbs", "Hakka Noodles", "Penne Pasta", "Spaghetti", "Macaroni", "Sandwich Bread", "Pav", "Burger Buns", "Pizza Base",
+    // Reviewed 2026-12-31: most soy sauces are brewed with wheat.
+    "Soy Sauce",
   ],
   BARLEY: ["Barley"],
   OATS: ["Oats"],
   MILK: [
-    "Milk (Full Cream)", "Milk (Toned)", "Curd (Dahi)", "Paneer", "Butter", "Fresh Cream", "Whipping Cream", "Processed Cheese", "Mozzarella Cheese",
+    "Milk (Full Cream)", "Milk (Toned)", "Curd (Dahi)", "Paneer", "Butter", "Fresh Cream", "Processed Cheese", "Mozzarella Cheese",
     "Cheddar Cheese", "Cheese Slices", "Khoya (Mawa)", "Condensed Milk", "Milk Powder", "Buttermilk", "Hung Curd", "Desi Ghee",
   ],
   EGG: ["Eggs"],
@@ -41,7 +43,38 @@ const CONTAINS: Record<string, string[]> = {
   PISTACHIO: ["Pistachio (Pista)"],
   WALNUT: ["Walnuts"],
 };
-export const SUGGESTED_NAMES = Object.values(CONTAINS).flat();
+
+/**
+ * "May contain", by ingredient: the brand decides (Sharath's review 2026-12-31, sharat-docs/allergen-suggestions-review.md).
+ * Vanaspati and Refined Oil stay without a suggestion: highly refined oils are exempt from allergen labelling.
+ */
+const MASALA = ["MUSTARD", "CELERY", "WHEAT"];
+const SAUCE = ["SOY", "WHEAT", "CELERY", "MILK", "SULPHITE"];
+const BREAD = ["MILK", "SOY", "SESAME"];
+const MAY_CONTAIN: Record<string, string[]> = {
+  "Whipping Cream": ["MILK"], // many caterers use a non-dairy one
+  "Badam Milk Mix": ["MILK"],
+  "Multigrain Atta": ["OATS", "BARLEY", "SOY"],
+  "Sandwich Bread": BREAD, Pav: BREAD, "Burger Buns": BREAD, "Pizza Base": BREAD,
+  "Hing (Asafoetida)": ["WHEAT"],
+  "Malted Drink Powder": ["BARLEY", "WHEAT", "MILK"],
+  "Corn Flakes": ["BARLEY"],
+  "Custard Powder": ["MILK"],
+  Mayonnaise: ["EGG", "SOY", "MILK", "MUSTARD"],
+  "Cooking Chocolate": ["MILK", "SOY"],
+  "Cooking Margarine": ["MILK", "SOY"],
+  Vinegar: ["BARLEY"],
+  "Baking Powder": ["WHEAT"],
+  Sattu: ["BARLEY", "WHEAT"],
+  Papad: ["WHEAT"],
+  ...Object.fromEntries(
+    ["Garam Masala", "Chaat Masala", "Biryani Masala", "Chicken Masala", "Meat Masala", "Kitchen King Masala", "Pav Bhaji Masala", "Tandoori Masala", "Chole Masala", "Sambar Powder", "Rasam Powder"].map((n) => [n, MASALA]),
+  ),
+  ...Object.fromEntries(["Schezwan Sauce", "Red Chilli Sauce", "Green Chilli Sauce", "Pasta Sauce", "Pizza Sauce"].map((n) => [n, SAUCE])),
+  Pickle: ["MUSTARD"],
+  ...Object.fromEntries(["Dried Apricots", "Raisins (Kishmish)", "Figs (Anjeer)", "Prunes", "Desiccated Coconut", "Fruit Juice Concentrate"].map((n) => [n, ["SULPHITE"]])),
+};
+export const SUGGESTED_NAMES = [...new Set([...Object.values(CONTAINS).flat(), ...Object.keys(MAY_CONTAIN)])];
 
 const SECTIONS: [category: string, defaultUnit: string, lines: string[]][] = [
   ["Grains & Cereals", "kg", [
@@ -135,6 +168,7 @@ export const INGREDIENT_SEED: IngredientSeed[] = SECTIONS.flatMap(([categoryName
   lines.map((line) => {
     const [name, unit] = line.split(" | ");
     const contains = Object.keys(CONTAINS).filter((code) => CONTAINS[code].includes(name.trim()));
-    return { name: name.trim(), categoryName, unit: (unit ?? defaultUnit).trim(), allergens: contains.length > 0 ? { contains, mayContain: [] } : null };
+    const mayContain = [...(MAY_CONTAIN[name.trim()] ?? [])].sort();
+    return { name: name.trim(), categoryName, unit: (unit ?? defaultUnit).trim(), allergens: contains.length + mayContain.length > 0 ? { contains, mayContain } : null };
   }),
 );
