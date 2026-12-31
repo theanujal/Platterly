@@ -2722,6 +2722,7 @@
       "title": "Payments",
       "subtitle": "Payments received for this order.",
       "empty": "No payments yet.",
+      "emptyHintAbroad": "Record a payment to get started.",
       "emptyHint": "Record a payment or create a payment link to get started."
     },
     "row": {
@@ -2758,6 +2759,7 @@
       "method": "Method",
       "date": "Date received",
       "reference": "Reference (optional)",
+      "referencePlaceholderAbroad": "Transaction or receipt number",
       "referencePlaceholder": "UPI transaction ID or cheque number",
       "only": "Record Only",
       "send": "Record & Send Receipt",
@@ -2822,6 +2824,7 @@
       "notUpiReject": "Only a UPI payment the customer reported can be rejected here.",
       "paidInFull": "This order is already paid in full.",
       "notOfferedAbroad": "Online payments are not offered in your country yet. Record each payment on the order.",
+      "methodNotOffered": "That payment method is not offered in your country.",
       "linkKind": "Choose what the link is for.",
       "noReceipt": "This payment has no receipt yet."
     },

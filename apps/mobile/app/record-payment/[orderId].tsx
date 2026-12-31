@@ -7,12 +7,12 @@ import { useFormatter } from "@/lib/format";
 import { PAYMENT_QUERIES } from "@/components/payments-card";
 import { Button, Card, Choices, Loading, QueryView, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useAuth, useKitchenZone } from "@/lib/auth";
+import { useAuth, useKitchenCountry, useKitchenZone } from "@/lib/auth";
 import { today } from "@/lib/dates";
+import { paymentMethodsFor } from "@/lib/payment-methods";
 import type { OrderDetail, PaymentRow } from "@/lib/types";
 
 const TYPES: PaymentRow["type"][] = ["ADVANCE", "PARTIAL", "FINAL"];
-const METHODS: PaymentRow["method"][] = ["UPI", "CASH", "CARD", "NET_BANKING", "BANK_TRANSFER"];
 
 /** Record a payment the team took (web: the Record Payment dialog). Opened from the order page or the overdue list; Caterly checks everything again. */
 export default function RecordPaymentScreen() {
@@ -41,7 +41,8 @@ function Form({ order }: { order: OrderDetail }) {
   const balance = order.money?.balance ?? 0;
   const [amount, setAmount] = useState(String(balance));
   const [kind, setKind] = useState<PaymentRow["type"]>((order.money?.advance ?? 0) > 0 ? "FINAL" : "ADVANCE");
-  const [how, setHow] = useState<PaymentRow["method"]>("UPI");
+  const methods = paymentMethodsFor(useKitchenCountry());
+  const [how, setHow] = useState<PaymentRow["method"]>(methods[0] ?? "CASH");
   const zone = useKitchenZone();
   const [receivedAt, setReceivedAt] = useState(() => today(zone));
   const [reference, setReference] = useState("");
@@ -61,7 +62,7 @@ function Form({ order }: { order: OrderDetail }) {
       </Text>
       <TextInput accessibilityLabelledBy="amount-label" aria-label={t("amount")} style={styles.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputMode="decimal" />
       <Choices label={t("type")} value={kind} onChange={setKind} options={TYPES.map((v) => ({ value: v, label: type(v) }))} />
-      <Choices label={t("method")} value={how} onChange={setHow} options={METHODS.map((v) => ({ value: v, label: method(v) }))} />
+      <Choices label={t("method")} value={how} onChange={setHow} options={methods.map((v) => ({ value: v, label: method(v) }))} />
       <View style={{ gap: 8, marginTop: 8 }}>
         <Text style={styles.label}>{t("receivedOn")}</Text>
         <TextInput aria-label={t("receivedOn")} style={styles.input} value={receivedAt} onChangeText={setReceivedAt} inputMode="numeric" maxLength={10} />

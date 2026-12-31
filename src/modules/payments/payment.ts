@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { confirmedPaidForOrder, nextInvoiceNumber, syncInvoiceStatuses } from "@/modules/invoices/invoice";
-import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, round2 } from "./payment-math";
+import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, paymentMethodsFor, round2 } from "./payment-math";
 import { longDay } from "@/modules/invoices/invoice-format";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { orderLocationId } from "@/modules/locations/locations";
@@ -125,7 +125,8 @@ export async function recordPayment(input: RecordPaymentInput) {
   if (!Number.isFinite(amount) || amount <= 0) throw new PaymentError("Enter an amount greater than zero.", { key: "payments.errors.amountZero" });
   const source = input.source ?? "MANUAL";
   const status = input.status ?? (source === "UPI_QR" ? "PENDING" : "CONFIRMED");
-  const { currency } = await getKitchenMoney(input.organizationId);
+  const [{ currency }, { countryCode }] = await Promise.all([getKitchenMoney(input.organizationId), prisma.organization.findUniqueOrThrow({ where: { id: input.organizationId }, select: { countryCode: true } })]);
+  if (!paymentMethodsFor(countryCode).includes(input.method)) throw new PaymentError("That payment method is not offered in your country.", { key: "payments.errors.methodNotOffered" });
   // One payment at a time per order: the balance check and the save share a lock on the order row, so two payments made at the
   // same moment cannot both pass the check and overpay it (#123). Confirming a UPI claim takes the same lock.
   const payment = await prisma.$transaction(async (tx) => {

@@ -98,6 +98,12 @@ export function useKitchenZone() {
   return (state.status === "signedIn" && state.me.timeZone) || "Asia/Kolkata";
 }
 
+/** The kitchen's country code from /me (W2); undefined (India) from an older server or before sign-in. */
+export function useKitchenCountry() {
+  const { state } = useAuth();
+  return state.status === "signedIn" ? state.me.organization.countryCode : undefined;
+}
+
 /** The kitchen's currency and number locale (W4); India until /me says otherwise. */
 export function useKitchenMoney() {
   const { state } = useAuth();

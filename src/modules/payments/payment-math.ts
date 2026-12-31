@@ -1,6 +1,17 @@
 // Client-safe: the rules for what an order owes and what each payment kind means.
+import { countryOf } from "@platterly/contract/country";
 import { todayStartInZone } from "@/lib/time/timezone";
 export type OrderPaymentState = "UNPAID" | "PARTIALLY_PAID" | "PAID";
+
+export type CustomerPaymentMethod = "UPI" | "CARD" | "NET_BANKING" | "CASH" | "BANK_TRANSFER";
+const INDIA_METHODS: readonly CustomerPaymentMethod[] = ["UPI", "CARD", "NET_BANKING", "CASH", "BANK_TRANSFER"];
+const ABROAD_METHODS: readonly CustomerPaymentMethod[] = ["CASH", "CARD", "BANK_TRANSFER"];
+
+/** Razorpay, UPI and pay links: India only (W8). Unknown country = India. */
+export const onlinePaymentsIn = (countryCode: string | null | undefined): boolean => countryOf(countryCode).onlinePayments.length > 0;
+
+/** The ways a team can record a customer's payment: India as before; abroad no UPI or net banking (W8). */
+export const paymentMethodsFor = (countryCode: string | null | undefined): readonly CustomerPaymentMethod[] => (onlinePaymentsIn(countryCode) ? INDIA_METHODS : ABROAD_METHODS);
 
 /** Order statuses from which the customer has approved the menu and price, so the team may take money against it. */
 const CUSTOMER_APPROVED_STATUSES = ["APPROVED", "SENT_TO_KITCHEN", "COMPLETED"];

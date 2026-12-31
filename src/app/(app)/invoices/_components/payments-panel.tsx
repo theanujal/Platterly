@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { PaymentStatusBadge } from "./invoice-badges";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
+import { useCountry } from "@/lib/country/use-country";
+import { onlinePaymentsIn, paymentMethodsFor } from "@/modules/payments/payment-math";
 
 export interface PaymentRowData {
   id: string;
@@ -33,7 +35,6 @@ export interface PaymentRowData {
 }
 
 const PAYMENT_TYPES = ["ADVANCE", "PARTIAL", "FINAL"] as const;
-const PAYMENT_METHODS = ["UPI", "CARD", "NET_BANKING", "CASH", "BANK_TRANSFER"] as const;
 
 function SelectField({ id, label, value, onChange, options }: { id: string; label: string; value: string; onChange: (v: string) => void; options: Record<string, string> }) {
   return (
@@ -135,6 +136,7 @@ export function PaymentSummaryCard({ total, paid, balance, overdue = false, chil
 /** The "Payments" history card: its rows are `PaymentRowView`s. */
 export function PaymentsListCard({ empty, children }: { empty: boolean; children: React.ReactNode }) {
   const t = useTranslations("payments.list");
+  const links = onlinePaymentsIn(useCountry());
   return (
     <div className="flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
       <div className="flex items-start gap-3">
@@ -152,7 +154,7 @@ export function PaymentsListCard({ empty, children }: { empty: boolean; children
             <CreditCard className="size-5" />
           </span>
           <p className="text-sm font-medium">{t("empty")}</p>
-          <p className="text-xs text-muted-foreground">{t("emptyHint")}</p>
+          <p className="text-xs text-muted-foreground">{t(links ? "emptyHint" : "emptyHintAbroad")}</p>
         </div>
       )}
       <ul className="flex flex-col divide-y divide-border">{children}</ul>
@@ -232,6 +234,8 @@ export function PaymentsPanel({
   const [linkOpen, setLinkOpen] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // No pay links abroad (W8): the customer would have nothing to pay with.
+  const links = onlinePaymentsIn(useCountry());
 
   async function rowAction(id: string, task: () => Promise<ActionResult>) {
     setBusyId(id);
@@ -250,10 +254,12 @@ export function PaymentsPanel({
               <CreditCard />
               {t("record.button")}
             </Button>
-            <Button type="button" variant="outline" size="md" disabled={recordBlocked} onClick={() => setLinkOpen(true)}>
-              <Link2 />
-              {t("link.button")}
-            </Button>
+            {links && (
+              <Button type="button" variant="outline" size="md" disabled={recordBlocked} onClick={() => setLinkOpen(true)}>
+                <Link2 />
+                {t("link.button")}
+              </Button>
+            )}
             {recordBlocked && (
               <p className="text-xs text-muted-foreground" data-testid="payment-blocked-reason">
                 {t("blocked")}
@@ -315,7 +321,7 @@ export function PaymentsPanel({
         total={total}
         onDone={(message) => setNotice({ ok: true, text: message })}
       />
-      <PaymentLinkDialog open={linkOpen} onOpenChange={setLinkOpen} orderId={orderId} invoiceId={invoiceId} balance={balance} onDone={(message) => setNotice({ ok: true, text: message })} />
+      {links && <PaymentLinkDialog open={linkOpen} onOpenChange={setLinkOpen} orderId={orderId} invoiceId={invoiceId} balance={balance} onDone={(message) => setNotice({ ok: true, text: message })} />}
     </div>
   );
 }
@@ -358,7 +364,8 @@ export function RecordPaymentDialog({
   const router = useRouter();
   const [amount, setAmount] = useState(String(balance));
   const [type, setType] = useState(paid > 0 ? "FINAL" : "ADVANCE");
-  const [method, setMethod] = useState("UPI");
+  const methods = paymentMethodsFor(useCountry());
+  const [method, setMethod] = useState<string>(methods[0]);
   const today = useKitchenToday();
   const [receivedAt, setReceivedAt] = useState(today);
   const [reference, setReference] = useState("");
@@ -402,7 +409,7 @@ export function RecordPaymentDialog({
             <SelectField id="pay-type" label={t("payments.record.type")} value={type} onChange={setType} options={Object.fromEntries(PAYMENT_TYPES.map((k) => [k, t(`payments.record.types.${k}`)]))} />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <SelectField id="pay-method" label={t("payments.record.method")} value={method} onChange={setMethod} options={Object.fromEntries(PAYMENT_METHODS.map((k) => [k, t(`paymentMethod.${k}`)]))} />
+            <SelectField id="pay-method" label={t("payments.record.method")} value={method} onChange={setMethod} options={Object.fromEntries(methods.map((k) => [k, t(`paymentMethod.${k}`)]))} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="pay-date">{t("payments.record.date")}</Label>
               <IconInput icon={CalendarDays} id="pay-date" type="date" value={receivedAt} max={today} onChange={(e) => setReceivedAt(e.target.value)} />
@@ -410,7 +417,7 @@ export function RecordPaymentDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="pay-ref">{t("payments.record.reference")}</Label>
-            <IconInput icon={FileText} id="pay-ref" placeholder={t("payments.record.referencePlaceholder")} value={reference} onChange={(e) => setReference(e.target.value)} />
+            <IconInput icon={FileText} id="pay-ref" placeholder={t(methods.includes("UPI") ? "payments.record.referencePlaceholder" : "payments.record.referencePlaceholderAbroad")} value={reference} onChange={(e) => setReference(e.target.value)} />
           </div>
           {error && (
             <p role="alert" className="text-sm text-destructive">

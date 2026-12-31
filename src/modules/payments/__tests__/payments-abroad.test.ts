@@ -4,7 +4,7 @@ import { createOrder } from "@/modules/orders/order";
 import { createCustomer } from "@/modules/customers/customer";
 import { setSetting } from "@/lib/settings/settings";
 import { encryptSecret } from "../secret-box";
-import { PaymentError } from "../payment";
+import { PaymentError, recordPayment } from "../payment";
 import { createPaymentLink, resolvePaymentLink } from "../payment-links";
 import { getPaymentSettingsView, saveRazorpay, saveUpi, setMethodEnabled, PaymentSettingsError } from "../payment-settings";
 
@@ -15,7 +15,9 @@ const userIds: string[] = [];
 afterEach(async () => {
   await prisma.auditLog.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.notification.deleteMany({ where: { organizationId: { in: orgIds } } });
+  await prisma.payment.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.paymentLink.deleteMany({ where: { organizationId: { in: orgIds } } });
+  await prisma.invoice.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.order.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.customer.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
@@ -83,6 +85,18 @@ describe("online payments abroad", () => {
     const india = await kitchenWithOnlinePayments("IN");
     const { url } = await createPaymentLink({ organizationId: india.org.id, orderId: india.order.id, kind: "BALANCE" });
     expect(url).toContain("/pay/");
+  });
+
+  it("records cash abroad but refuses UPI and net banking there; India still takes UPI", async () => {
+    const us = await kitchenWithOnlinePayments("US");
+    await prisma.order.update({ where: { id: us.order.id }, data: { status: "APPROVED" } });
+    for (const method of ["UPI", "NET_BANKING"] as const) {
+      await expect(recordPayment({ organizationId: us.org.id, orderId: us.order.id, amount: 100, type: "ADVANCE", method })).rejects.toMatchObject({ key: "payments.errors.methodNotOffered" });
+    }
+    await expect(recordPayment({ organizationId: us.org.id, orderId: us.order.id, amount: 100, type: "ADVANCE", method: "CASH" })).resolves.toMatchObject({ method: "CASH" });
+
+    const india = await kitchenWithOnlinePayments("IN");
+    await expect(recordPayment({ organizationId: india.org.id, orderId: india.order.id, amount: 100, type: "ADVANCE", method: "UPI" })).resolves.toMatchObject({ method: "UPI" });
   });
 
   it("a link made before the kitchen moved abroad offers neither Razorpay nor UPI", async () => {

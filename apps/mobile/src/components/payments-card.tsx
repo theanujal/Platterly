@@ -6,7 +6,8 @@ import { useTranslations } from "use-intl";
 import { useFormatter } from "@/lib/format";
 import { Button, Card, styles } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useKitchenCountry } from "@/lib/auth";
+import { onlinePaymentsIn } from "@/lib/payment-methods";
 import type { OrderDetail, PaymentRow } from "@/lib/types";
 
 /** Everything a payment change can move: the order, the lists that show its balance, the dashboard's money and the overdue list. */
@@ -15,6 +16,8 @@ export const PAYMENT_QUERIES = ["order", "orders", "dashboard", "overdue-payment
 /** The order's payments panel (web: `invoices/_components/payments-panel.tsx`): the payments, Record payment, Payment link, and Confirm/Reject for a customer's UPI claim. */
 export function PaymentsCard({ orderId, payments }: { orderId: string; payments: NonNullable<OrderDetail["payments"]> }) {
   const t = useTranslations("mobile.payments");
+  // No pay links abroad (W8).
+  const links = onlinePaymentsIn(useKitchenCountry());
   return (
     <Card title={t("title")}>
       {payments.rows.length === 0 ? <Text style={styles.detail}>{t("none")}</Text> : null}
@@ -25,7 +28,7 @@ export function PaymentsCard({ orderId, payments }: { orderId: string; payments:
       {payments.can.record && !payments.recordBlocked ? (
         <>
           <Button label={t("record")} onPress={() => router.push(`/record-payment/${orderId}`)} />
-          <Button label={t("link")} onPress={() => router.push(`/payment-link/${orderId}`)} secondary />
+          {links ? <Button label={t("link")} onPress={() => router.push(`/payment-link/${orderId}`)} secondary /> : null}
         </>
       ) : null}
     </Card>

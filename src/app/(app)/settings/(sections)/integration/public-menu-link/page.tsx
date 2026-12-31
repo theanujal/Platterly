@@ -30,9 +30,11 @@ export default async function PublicMenuLinkPage() {
   const url = canonicalUrl(`/${organization.slug}`);
   const qrDataUrl = claimed ? await generateQrCodeDataUrl(withSrc(url, "qr")) : null;
   const locked = claimed && organization.slugChangeCount >= CHANGE_LIMIT;
-  const [stand, canOrderStand] = await Promise.all([getStandPageData(organizationId), hasPermission({ tenant: ["edit"] }, organizationId)]);
+  // Stands are sold in rupees and shipped from India: no stand column abroad until W9 (W8).
+  const sellsStands = organization.countryCode === "IN";
+  const [stand, canOrderStand] = sellsStands ? await Promise.all([getStandPageData(organizationId), hasPermission({ tenant: ["edit"] }, organizationId)]) : [null, false];
   // The QR on the printed stand is the direct link, with no ?src= tag.
-  const standQr = stand.linkUrl ? await generateQrCodeDataUrl(stand.linkUrl) : null;
+  const standQr = stand?.linkUrl ? await generateQrCodeDataUrl(stand.linkUrl) : null;
 
   return (
     <SettingsCard
@@ -40,7 +42,7 @@ export default async function PublicMenuLinkPage() {
       description={claimed ? "Your unique Platterly link for customers to place orders." : "Set up your unique Platterly link for customers to place orders."}
     >
       {/* Two columns from the large breakpoint (AJ, 2026-10-12): the link on the left, the Order QR stand on the right. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className={sellsStands ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-2" : "grid grid-cols-1 items-start gap-4"}>
       <SettingsPanel>
         <InfoBox tone="info">
           <p>Share this unique link with customers. They can browse your menu and place orders directly through this URL.</p>
@@ -86,7 +88,7 @@ export default async function PublicMenuLinkPage() {
               currentSlug={organization.slug}
               slugChangeCount={organization.slugChangeCount}
               suggestedSlug={organization.name !== "Unnamed Business" ? slugify(organization.name) : undefined}
-              printedStands={stand.orders.length > 0}
+              printedStands={(stand?.orders.length ?? 0) > 0}
             />
           </SettingsSection>
         )}
@@ -125,19 +127,21 @@ export default async function PublicMenuLinkPage() {
         )}
 
       </SettingsPanel>
-      <SettingsPanel>
-        <OrderStandSection
-          unavailable={stand.unavailable}
-          offer={stand.offer}
-          orders={stand.orders}
-          linkUrl={stand.linkUrl}
-          kitchenName={stand.kitchenName}
-          kitchenLogo={stand.kitchenLogo}
-          qr={standQr}
-          shipTo={stand.shipTo}
-          canOrder={canOrderStand}
-        />
-      </SettingsPanel>
+      {stand && (
+        <SettingsPanel>
+          <OrderStandSection
+            unavailable={stand.unavailable}
+            offer={stand.offer}
+            orders={stand.orders}
+            linkUrl={stand.linkUrl}
+            kitchenName={stand.kitchenName}
+            kitchenLogo={stand.kitchenLogo}
+            qr={standQr}
+            shipTo={stand.shipTo}
+            canOrder={canOrderStand}
+          />
+        </SettingsPanel>
+      )}
       </div>
     </SettingsCard>
   );

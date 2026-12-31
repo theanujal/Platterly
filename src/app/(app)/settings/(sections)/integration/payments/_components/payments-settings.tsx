@@ -74,16 +74,26 @@ export function PaymentsSettings({ settings, webhookUrl, tax }: { settings: Paym
   const offered = [settings.razorpay.enabled && "Razorpay", settings.upi?.enabled && "UPI QR"].filter(Boolean).join(" and ");
   return (
     <div className="flex flex-col gap-4">
-      <InfoBox tone={offered ? "success" : "neutral"} title="What customers can pay with">
-        <p data-testid="offered-methods">
-          {offered ? `Customers see: ${offered}.${settings.razorpay.enabled && settings.upi?.enabled ? " Both are offered side by side." : ""}` : "Nothing yet. Set up Razorpay or UPI and switch it on to let customers pay online."}
-        </p>
-      </InfoBox>
+      {settings.onlineOffered ? (
+        <InfoBox tone={offered ? "success" : "neutral"} title="What customers can pay with">
+          <p data-testid="offered-methods">
+            {offered ? `Customers see: ${offered}.${settings.razorpay.enabled && settings.upi?.enabled ? " Both are offered side by side." : ""}` : "Nothing yet. Set up Razorpay or UPI and switch it on to let customers pay online."}
+          </p>
+        </InfoBox>
+      ) : (
+        <InfoBox tone="neutral" title="How customers pay you">
+          <p data-testid="offered-methods">Online payments are not offered in your country yet. Customers pay you directly; record each payment on the order.</p>
+        </InfoBox>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <AdvancePanel settings={settings} />
-          <RazorpayPanel settings={settings} webhookUrl={webhookUrl} />
-          <UpiPanel settings={settings} />
+          {settings.onlineOffered && (
+            <>
+              <RazorpayPanel settings={settings} webhookUrl={webhookUrl} />
+              <UpiPanel settings={settings} />
+            </>
+          )}
         </div>
         {tax ? <TaxPanel tax={tax} autoInvoice={settings.autoInvoice} /> : <GstPanel settings={settings} />}
       </div>
@@ -238,7 +248,11 @@ function AdvancePanel({ settings }: { settings: PaymentSettingsView }) {
         <div className="flex max-w-xs flex-col gap-1.5">
           <Label htmlFor="advance-percent">Advance (% of the order)</Label>
           <IconInput icon={Percent} id="advance-percent" name="advancePercent" key={settings.advancePercent} type="number" min={1} max={100} step="1" required defaultValue={settings.advancePercent} />
-          <p className="text-xs text-muted-foreground">Used by the Advance option on payment links and on the customer&apos;s approval page. Default 50.</p>
+          <p className="text-xs text-muted-foreground">
+            {settings.onlineOffered
+              ? "Used by the Advance option on payment links and on the customer's approval page. Default 50."
+              : "Used when customers pay online, which is not offered in your country yet. Default 50."}
+          </p>
         </div>
         <div>
           <Button type="submit" size="md" disabled={pending}>
