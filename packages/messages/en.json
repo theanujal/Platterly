@@ -2633,6 +2633,7 @@
       "nothingToInvoice": "This order has no amount yet, so there is nothing to invoice.",
       "gstRate": "GST rate must be between 0 and 28.",
       "hasPayments": "An invoice with payments on it cannot be cancelled.",
+      "cancelledNotSent": "A cancelled invoice can't be sent.",
       "taxSent": "Cancel this invoice and make a new one to change its tax.",
       "paidOverNet": "The customer has already paid more than the total without tax.",
       "paidOverTotal": "The customer has already paid more than the new total."

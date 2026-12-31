@@ -68,7 +68,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </h1>
           <p className="text-sm text-muted-foreground">{t("invoices.detail.for", { order: invoice.order.orderNumber ?? t("invoices.detail.thisOrder"), customer: invoice.customerName })}</p>
         </div>
-        <InvoiceHeaderActions invoiceId={invoice.id} type={invoice.type} canSend={canEditInvoice} canCancel={canDelete} cancellable={invoice.status !== "CANCELLED" && invoice.status !== "PAID" && invoice.status !== "PARTIALLY_PAID"} />
+        <InvoiceHeaderActions invoiceId={invoice.id} type={invoice.type} canSend={canEditInvoice && invoice.status !== "CANCELLED"} canCancel={canDelete} cancellable={invoice.status !== "CANCELLED" && invoice.status !== "PAID" && invoice.status !== "PARTIALLY_PAID"} />
       </div>
       {tax && <InvoiceTaxSwitch invoiceId={invoice.id} tax={tax} />}
       <Separator />

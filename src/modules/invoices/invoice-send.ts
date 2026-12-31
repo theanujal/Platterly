@@ -5,7 +5,7 @@ import { notify } from "@/lib/notifications/notify";
 import { emailPayload, loadOrderContext } from "@/modules/notifications/triggers";
 import { getChannelSettings } from "@/modules/notifications/channel-settings";
 import { invoiceUrl } from "@/modules/payments/payment-links";
-import { syncInvoiceStatuses } from "./invoice";
+import { InvoiceError, syncInvoiceStatuses } from "./invoice";
 
 /**
  * "Send invoice" / "Send receipt": the customer gets the link to the invoice page. Goes through the
@@ -14,6 +14,7 @@ import { syncInvoiceStatuses } from "./invoice";
  */
 export async function sendInvoiceDocument(organizationId: string, invoiceId: string, actorUserId?: string) {
   const invoice = await prisma.invoice.findFirstOrThrow({ where: { id: invoiceId, organizationId } });
+  if (invoice.status === "CANCELLED") throw new InvoiceError("A cancelled invoice can't be sent.", { key: "invoices.errors.cancelledNotSent" });
   const url = await invoiceUrl(organizationId, invoiceId);
   const email = await getChannelSettings(organizationId, "email");
   const context = await loadOrderContext(organizationId, invoice.orderId);

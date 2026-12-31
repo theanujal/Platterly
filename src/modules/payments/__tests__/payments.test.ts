@@ -302,6 +302,15 @@ describe("invoices", () => {
     expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status).toBe("PAID");
     expect(await prisma.notification.count({ where: { organizationId: org.id, event: "invoice.sent" } })).toBe(1);
   });
+
+  it("a cancelled invoice is never sent to the customer", async () => {
+    const { org, actor, order } = await makeOrderWithTotal(10000);
+    const invoice = await generateInvoiceFromOrder(org.id, order.id);
+    await cancelInvoice(org.id, invoice.id, actor.id);
+    await expect(sendInvoiceDocument(org.id, invoice.id, actor.id)).rejects.toThrow(InvoiceError);
+    expect(await prisma.notification.count({ where: { organizationId: org.id, event: "invoice.sent" } })).toBe(0);
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status).toBe("CANCELLED");
+  });
 });
 
 describe("payment links", () => {
