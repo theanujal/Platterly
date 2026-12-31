@@ -20,7 +20,8 @@ import { PaymentStatusBadge } from "./invoice-badges";
 import { useKitchenToday } from "@/lib/time/use-kitchen-today";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import { useCountry } from "@/lib/country/use-country";
-import { onlinePaymentsIn, paymentMethodsFor } from "@/modules/payments/payment-math";
+import { countryOf } from "@platterly/contract/country";
+import { onlinePaymentsIn, paymentMethodsFor, roundCash } from "@/modules/payments/payment-math";
 
 export interface PaymentRowData {
   id: string;
@@ -311,7 +312,9 @@ export function PaymentsPanel({
         ))}
       </PaymentsListCard>
 
+      {/* Fresh each time it opens: it starts from the balance, never from the last payment typed (seen in the W8 Task 6 walk). */}
       <RecordPaymentDialog
+        key={String(recordOpen)}
         open={recordOpen}
         onOpenChange={setRecordOpen}
         orderId={orderId}
@@ -362,10 +365,18 @@ export function RecordPaymentDialog({
   const t = useTranslations();
   const { money } = useMoney();
   const router = useRouter();
-  const [amount, setAmount] = useState(String(balance));
+  const country = useCountry();
+  const methods = paymentMethodsFor(country);
+  // CA, AU: cash for the whole balance is the balance rounded to 5 cents; the server saves the exact bill with a note (W8 Task 6).
+  const step = countryOf(country).cashRoundTo;
+  const fullAmount = (m: string) => String(m === "CASH" ? roundCash(balance, step) : balance);
+  const [amount, setAmount] = useState(fullAmount(methods[0]));
   const [type, setType] = useState(paid > 0 ? "FINAL" : "ADVANCE");
-  const methods = paymentMethodsFor(useCountry());
-  const [method, setMethod] = useState<string>(methods[0]);
+  const [method, setMethodState] = useState<string>(methods[0]);
+  const setMethod = (next: string) => {
+    if (amount === fullAmount(method)) setAmount(fullAmount(next));
+    setMethodState(next);
+  };
   const today = useKitchenToday();
   const [receivedAt, setReceivedAt] = useState(today);
   const [reference, setReference] = useState("");
@@ -378,7 +389,7 @@ export function RecordPaymentDialog({
     if (!(value > 0)) return setError(t("payments.errors.amountZero"));
     if (onStage) {
       // New order: nothing to record against yet. The payment is held with the form and recorded, with its receipt, on Save.
-      if (value > balance + 0.005) return setError(t("payments.errors.overBalance", { amount: money(balance) }));
+      if (value > Math.max(balance, Number(fullAmount(method))) + 0.005) return setError(t("payments.errors.overBalance", { amount: money(balance) }));
       onStage({ amount: value, type: type as StagedPaymentDraft["type"], method: method as StagedPaymentDraft["method"], receivedAt, reference, sendReceipt });
       onOpenChange(false);
       return;

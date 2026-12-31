@@ -38,6 +38,13 @@ export function isPaymentOverdue(order: { status: string; paymentStatus: OrderPa
 }
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** Cash in a country with no small coins (CA, AU: 0.05): the nearest step, worked in whole cents. `null` leaves the amount. */
+export function roundCash(amount: number, step: number | null): number {
+  if (!step) return amount;
+  const stepCents = Math.round(step * 100);
+  return (Math.round(Math.round(amount * 100) / stepCents) * stepCents) / 100;
+}
 export const round3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
 
 /** The Advance option: a percentage of the order total, never more than what is still owed. */

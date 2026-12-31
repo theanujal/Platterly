@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit/audit";
 import { confirmedPaidForOrder, nextInvoiceNumber, syncInvoiceStatuses } from "@/modules/invoices/invoice";
-import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, paymentMethodsFor, round2 } from "./payment-math";
+import { countryOf } from "@platterly/contract/country";
+import { PAYMENT_BLOCKED_TEXT, customerHasApproved, derivePaymentState, paymentMethodsFor, round2, roundCash } from "./payment-math";
 import { longDay } from "@/modules/invoices/invoice-format";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { orderLocationId } from "@/modules/locations/locations";
@@ -133,14 +134,20 @@ export async function recordPayment(input: RecordPaymentInput) {
     await lockOrder(tx, input.orderId);
     const { balance } = await orderBalance(input.organizationId, input.orderId);
     await assertInvoiceOfOrder(input.organizationId, input.orderId, input.invoiceId);
-    if (amount > balance + 0.005) throw overBalanceError(balance, currency);
+    // Cash that settles the bill rounded to the country's step (CA, AU) is saved as the exact bill, with what was handed over in the
+    // note, so the order, invoice and reports stay to the cent (W8 Task 6, Sharath 2026-12-31). Cards and part payments never round.
+    const step = countryOf(countryCode).cashRoundTo;
+    const rounded = input.method === "CASH" && step !== null && amount !== balance && amount === roundCash(balance, step);
+    const saved = rounded ? balance : amount;
+    const note = [input.note?.trim(), rounded ? `Cash rounded: received ${docMoney(currency)(amount, "exact")}` : ""].filter(Boolean).join(" · ") || null;
+    if (saved > balance + 0.005) throw overBalanceError(balance, currency);
     return tx.payment.create({
       data: {
         organizationId: input.organizationId,
         orderId: input.orderId,
         invoiceId: input.invoiceId ?? null,
         paymentLinkId: input.paymentLinkId ?? null,
-        amount,
+        amount: saved,
         currency,
         type: input.type,
         method: input.method,
@@ -148,7 +155,7 @@ export async function recordPayment(input: RecordPaymentInput) {
         status,
         receivedAt: input.receivedAt ?? new Date(),
         reference: input.reference?.trim() || null,
-        note: input.note?.trim() || null,
+        note,
         razorpayOrderId: input.razorpayOrderId,
         razorpayPaymentId: input.razorpayPaymentId,
         recordedByUserId: input.actorUserId,
@@ -166,7 +173,7 @@ export async function recordPayment(input: RecordPaymentInput) {
     action: "payment.record",
     recordType: "Payment",
     recordId: payment.id,
-    after: { amount, status, source, method: input.method },
+    after: { amount: Number(payment.amount), status, source, method: input.method },
   });
   return payment;
 }
@@ -338,7 +345,8 @@ export async function issueReceipt(organizationId: string, paymentId: string) {
       total: amount,
       receiptForPaymentId: paymentId,
       currency: payment.currency,
-      notes: payment.reference ? `Reference: ${payment.reference}` : null,
+      // A rounded cash payment (CA, AU) tells the customer what they handed over; any other note stays the team's own.
+      notes: [payment.reference ? `Reference: ${payment.reference}` : "", payment.note?.match(/Cash rounded: received [^·]+/)?.[0].trim() ?? ""].filter(Boolean).join("\n") || null,
       items: {
         create: [
           {
