@@ -2821,6 +2821,7 @@
       "notAwaitingReject": "Only a payment that is awaiting confirmation can be rejected.",
       "notUpiReject": "Only a UPI payment the customer reported can be rejected here.",
       "paidInFull": "This order is already paid in full.",
+      "notOfferedAbroad": "Online payments are not offered in your country yet. Record each payment on the order.",
       "linkKind": "Choose what the link is for.",
       "noReceipt": "This payment has no receipt yet."
     },

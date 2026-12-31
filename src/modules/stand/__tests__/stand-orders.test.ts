@@ -114,6 +114,15 @@ describe("the page's data", () => {
   });
 });
 
+describe("ordering abroad (W8)", () => {
+  it("refuses a kitchen outside India before asking ops: stands are sold in rupees and shipped from India until W9", async () => {
+    const org = await makeKitchen();
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "US", currency: "USD" } });
+    await expect(startStandOrder(org.id, 1, shipTo)).rejects.toThrow("Ordering stands is not offered in your country yet.");
+    expect(requests).toHaveLength(0);
+  });
+});
+
 describe("ordering", () => {
   it("sends the quantity, the address, the buyer and the print details (the direct link, no redirect), and returns Razorpay's order", async () => {
     const org = await makeKitchen();

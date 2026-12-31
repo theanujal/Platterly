@@ -1,4 +1,5 @@
 import "server-only";
+import { countryOf } from "@platterly/contract/country";
 import { prisma } from "@/lib/db";
 import { getSetting, setSetting } from "@/lib/settings/settings";
 import { decryptSecret, encryptSecret, maskKeyId } from "./secret-box";
@@ -49,6 +50,8 @@ export interface PaymentSettingsView {
   autoInvoice: boolean;
   /** True when at least one method is switched on, so customers have something to pay with. */
   customersCanPay: boolean;
+  /** The kitchen's country has online payments (India). Abroad customers pay the kitchen directly and the team records it (W8). */
+  onlineOffered: boolean;
 }
 
 export interface GstSettings {
@@ -63,18 +66,27 @@ export class PaymentSettingsError extends Error {}
 /** UPI ids look like `name@bank`. */
 const UPI_ID = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/;
 
+/** False for a kitchen whose country has no online payments (W8). Not imported from tax-settings.ts, which imports this file. */
+export async function onlinePaymentsOffered(organizationId: string): Promise<boolean> {
+  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  return countryOf(countryCode).onlinePayments.length > 0;
+}
+
+const NOT_OFFERED = "Online payments are not offered in your country yet. Record each payment on the order.";
+
 export async function getPaymentSettingsView(organizationId: string): Promise<PaymentSettingsView> {
-  const [razorpay, upi, advance, flags, gst, autoInvoice] = await Promise.all([
+  const [razorpay, upi, advance, flags, gst, autoInvoice, onlineOffered] = await Promise.all([
     getSetting<StoredRazorpay>(organizationId, RAZORPAY_KEY),
     getSetting<StoredUpi>(organizationId, UPI_KEY),
     getSetting<number>(organizationId, ADVANCE_KEY),
     getSetting<{ razorpay?: boolean; upi?: boolean }>(organizationId, ENABLED_KEY),
     getGstSettings(organizationId),
     getAutoInvoice(organizationId),
+    onlinePaymentsOffered(organizationId),
   ]);
-  // A method that is set up is on until the kitchen switches it off.
-  const razorpayEnabled = !!razorpay && flags?.razorpay !== false;
-  const upiEnabled = !!upi && flags?.upi !== false;
+  // A method that is set up is on until the kitchen switches it off; abroad none is on, whatever is saved.
+  const razorpayEnabled = onlineOffered && !!razorpay && flags?.razorpay !== false;
+  const upiEnabled = onlineOffered && !!upi && flags?.upi !== false;
   return {
     razorpay: { connected: !!razorpay, keyIdMasked: razorpay ? maskKeyId(razorpay.keyId) : null, enabled: razorpayEnabled },
     upi: upi ? { ...upi, enabled: upiEnabled } : null,
@@ -82,6 +94,7 @@ export async function getPaymentSettingsView(organizationId: string): Promise<Pa
     gst,
     autoInvoice,
     customersCanPay: razorpayEnabled || upiEnabled,
+    onlineOffered,
   };
 }
 
@@ -93,6 +106,7 @@ export async function getRazorpayCredentials(organizationId: string): Promise<Ra
 }
 
 export async function saveRazorpay(organizationId: string, input: { keyId: string; keySecret: string; webhookSecret: string }) {
+  if (!(await onlinePaymentsOffered(organizationId))) throw new PaymentSettingsError(NOT_OFFERED);
   const keyId = input.keyId.trim();
   const existing = await getSetting<StoredRazorpay>(organizationId, RAZORPAY_KEY);
   if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(keyId)) throw new PaymentSettingsError("Key ID should look like rzp_live_xxxxxxxx or rzp_test_xxxxxxxx.");
@@ -107,6 +121,7 @@ export async function saveRazorpay(organizationId: string, input: { keyId: strin
 /** Which methods customers are offered. Both on means both show; a method can only be switched on once it is set up. */
 export async function setMethodEnabled(organizationId: string, method: PaymentMethodKey, enabled: boolean) {
   const view = await getPaymentSettingsView(organizationId);
+  if (enabled && !view.onlineOffered) throw new PaymentSettingsError(NOT_OFFERED);
   const configured = method === "razorpay" ? view.razorpay.connected : view.upi !== null;
   if (enabled && !configured) throw new PaymentSettingsError(method === "razorpay" ? "Save your Razorpay keys first." : "Save your UPI ID first.");
   const flags = (await getSetting<{ razorpay?: boolean; upi?: boolean }>(organizationId, ENABLED_KEY)) ?? {};
@@ -121,6 +136,7 @@ export async function saveUpi(organizationId: string, input: { upiId: string; pa
   const upiId = input.upiId.trim();
   const payeeName = input.payeeName.trim();
   if (!upiId && !payeeName) return prismaDeleteSetting(organizationId, UPI_KEY);
+  if (!(await onlinePaymentsOffered(organizationId))) throw new PaymentSettingsError(NOT_OFFERED);
   if (!UPI_ID.test(upiId)) throw new PaymentSettingsError("UPI ID should look like name@bank.");
   if (!payeeName) throw new PaymentSettingsError("Enter the name shown in the UPI app.");
   if (payeeName.length > 60) throw new PaymentSettingsError("Keep the name under 60 characters.");

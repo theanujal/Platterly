@@ -29,6 +29,8 @@ export async function createPaymentLink(params: { organizationId: string; orderI
   if (balance <= 0) throw new PaymentError("This order is already paid in full.", { key: "payments.errors.paidInFull" });
   await assertInvoiceOfOrder(params.organizationId, params.orderId, params.invoiceId);
   const settings = await getPaymentSettingsView(params.organizationId);
+  // Abroad a link would open a page with nothing to pay with (W8).
+  if (!settings.onlineOffered) throw new PaymentError("Online payments are not offered in your country yet. Record each payment on the order.", { key: "payments.errors.notOfferedAbroad" });
 
   let amount: number;
   let type: PaymentType;

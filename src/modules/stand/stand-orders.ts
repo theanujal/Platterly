@@ -88,6 +88,9 @@ function absoluteLogo(logo: string | null): string | null {
 
 /** Starts the order: validates the address, then asks ops for a Razorpay order. Returns what Razorpay Checkout needs. */
 export async function startStandOrder(organizationId: string, quantity: number, shipToInput: unknown): Promise<StandCheckoutAnswer> {
+  // Stands are sold in rupees and shipped from India until W9 prices them per currency.
+  const { countryCode } = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { countryCode: true } });
+  if (countryCode !== "IN") throw new ValidationError("Ordering stands is not offered in your country yet.");
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > STAND_MAX_PER_ORDER) throw new ValidationError(`You can order 1 to ${STAND_MAX_PER_ORDER} stands at a time.`);
   const shipTo = parseShipTo(shipToInput);
   if (!shipTo.ok) throw new ValidationError(shipTo.error);
