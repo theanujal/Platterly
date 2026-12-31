@@ -85,6 +85,17 @@ describe("deleteOrder marks the order and keeps it (#220)", () => {
     expect(await prisma.auditLog.count({ where: { organizationId: b.org.id, action: "order.delete" } })).toBe(0);
   });
 
+  it("an order already Cancelled is refused without telling the person to cancel it", async () => {
+    const b = await newBusiness();
+    const { order } = await b.makeOrder();
+    await generateInvoiceFromOrder(b.org.id, order.id);
+    await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+
+    const error = await refusal(deleteOrder(b.org.id, order.id, b.owner.user.id));
+    expect(error?.key).toBe("orders.errors.hasInvoiceOrPaymentCancelled");
+    expect((await getOrder(b.org.id, order.id))?.deletedAt).toBeNull();
+  });
+
   it("kills the customer's approval, share and payment links, and only this order's", async () => {
     const b = await newBusiness();
     const { order } = await b.makeOrder();

@@ -609,7 +609,11 @@ export async function deleteOrder(organizationId: string, id: string, actorUserI
       // Checked here because the database no longer does: its RESTRICT only stops a real delete. Payments and invoices take the same
       // order lock, so neither can slip in between.
       const [invoices, payments] = [await tx.invoice.count({ where: { orderId: id } }), await tx.payment.count({ where: { orderId: id } })];
-      if (invoices + payments > 0) throw new ValidationError("This order has an invoice or a payment, so it can't be deleted. Set its status to Cancelled instead.", { key: "orders.errors.hasInvoiceOrPayment" });
+      if (invoices + payments > 0) {
+        // Already Cancelled: that is where such an order ends, so don't tell the person to cancel it.
+        if (state.orderStatus === "CANCELLED") throw new ValidationError("This order has an invoice or a payment, so it can't be deleted. It is already Cancelled; nothing more is needed.", { key: "orders.errors.hasInvoiceOrPaymentCancelled" });
+        throw new ValidationError("This order has an invoice or a payment, so it can't be deleted. Set its status to Cancelled instead.", { key: "orders.errors.hasInvoiceOrPayment" });
+      }
       await returnAllOrderItemsInTransaction(tx, organizationId, id, actorUserId);
       await revokeOrderLinks(tx, organizationId, id);
       await tx.order.update({ where: { id }, data: { deletedAt: new Date(), deletedByUserId: actorUserId, stockDeductedAt: null, stockDeductedByUserId: null } });

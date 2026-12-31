@@ -1695,6 +1695,7 @@
       "orderCompleted": "This order is completed, so it can't be changed any more.",
       "orderLocked": "This order has been sent to the kitchen, so it can't be changed any more.",
       "hasInvoiceOrPayment": "This order has an invoice or a payment, so it can't be deleted. Set its status to Cancelled instead.",
+      "hasInvoiceOrPaymentCancelled": "This order has an invoice or a payment, so it can't be deleted. It is already Cancelled; nothing more is needed.",
       "alreadyRecalled": "This order is no longer in Deleted Orders.",
       "kitchenStarted": "The kitchen has already started on this order (it was in preparation, or stock was sent to it), so it can't be moved back. Contact the kitchen; a correction after that needs its own approved process.",
       "tax": "Check the tax: use each tax name once, with a rate from 0 to {max}.",
