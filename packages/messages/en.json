@@ -522,7 +522,9 @@
       "extra": "{quantity} {unit} above the order, authorised: {reason}",
       "legacy": "{quantity} was received before individual receipts were recorded, so it has no price or expiry date of its own.",
       "notes": "Notes",
+      "sendSms": "Send by text",
       "sendWhatsapp": "Send on WhatsApp",
+      "noPhoneAny": "The supplier has no phone number saved. Send the order another way, then mark it as ordered.",
       "noPhone": "The supplier has no WhatsApp number saved. Send the order another way, then mark it as ordered.",
       "sentQuestion": "Did you send {number} to {supplier}?",
       "yesSent": "Yes, I sent it",
@@ -670,6 +672,7 @@
     "link": {
       "customerLink": "Customer link:",
       "copy": "Copy link",
+      "sms": "Send by text",
       "whatsapp": "Send on WhatsApp"
     },
     "venue": {
@@ -2422,9 +2425,11 @@
       "inactive": "Inactive",
       "totalOrders": "Total Orders",
       "lastOrder": "Last Order",
+      "textMenu": "Send Menu by Text",
       "sendMenu": "Send Menu on WhatsApp",
       "claimLinkFirst": "Claim your public menu link first (Settings → Integration)",
       "view": "View {name}",
+      "textMenuTo": "Send menu to {name} by text",
       "sendMenuTo": "Send menu to {name} on WhatsApp"
     },
     "add": {
@@ -3376,6 +3381,7 @@
     },
     "actions": {
       "edit": "Edit",
+      "sendSms": "Send by text",
       "sendWhatsapp": "Send via WhatsApp",
       "markOrdered": "Mark as ordered",
       "receive": "Receive stock",
@@ -3387,6 +3393,7 @@
       "back": "Back",
       "sent": {
         "title": "Have you sent this purchase order to the supplier?",
+        "textSms": "Messages opened with the order for {supplier}. {number} is marked as ordered only after you confirm.",
         "textWhatsapp": "WhatsApp opened with the order for {supplier}. {number} is marked as ordered only after you confirm.",
         "textOther": "You placed this order another way. {number} is marked as ordered only after you confirm.",
         "textAnother": "You are sending it another way. {number} is marked as ordered only after you confirm.",
@@ -3402,7 +3409,9 @@
         "text": "This removes the order for good."
       },
       "noPhone": {
+        "titleAny": "No phone number for {supplier}",
         "title": "No WhatsApp number for {supplier}",
+        "textAny": "This supplier has no phone number, or it is not a valid number, so the message cannot be opened. Copy the order details and send them another way, or add a number in the supplier's details.",
         "text": "This supplier has no phone number, or it is not a valid number, so WhatsApp cannot be opened. Copy the order details and send them another way, or add a number in the supplier's details.",
         "copy": "Copy order details",
         "copied": "Copied!",

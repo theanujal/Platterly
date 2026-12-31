@@ -5,6 +5,7 @@ import { purchaseOrderForApp } from "@/modules/mobile-api/serialize";
 import { mobileRoute, refused } from "@/modules/mobile-api/route";
 import { notFound } from "next/navigation";
 import { orderInput, ownOrder } from "@/modules/mobile-api/purchasing";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -17,14 +18,15 @@ export const GET = mobileRoute(async (_request: Request, { params }: Context) =>
   const po = await getPurchaseOrder(organizationId, id);
   if (!po) notFound();
   await assertSharedOrAtMyLocation(organizationId, session.user.id, po.kitchenId);
-  const [receipts, received, costs, edit, del] = await Promise.all([
+  const [receipts, received, costs, edit, del, chat] = await Promise.all([
     listReceipts(organizationId, po.id),
     receivedValueOf(po.id),
     canSee("supplierCosts", organizationId),
     hasPermission({ inventory: ["edit"] }, organizationId),
     hasPermission({ inventory: ["delete"] }, organizationId),
+    getChatChannels(organizationId),
   ]);
-  return Response.json(purchaseOrderForApp(po, receipts, received, costs, { edit, delete: del }), { headers: { "cache-control": "no-store" } });
+  return Response.json(purchaseOrderForApp(po, receipts, received, costs, { edit, delete: del }, chat), { headers: { "cache-control": "no-store" } });
 });
 
 /** Edit a draft, as the web's Edit page: `{ supplierId, notes, items }` (only a draft; `updatePurchaseOrder` checks it). */

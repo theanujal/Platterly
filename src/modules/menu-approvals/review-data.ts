@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { dateOnly } from "@/lib/time/timezone";
 import { getMenuSelection, listMenuApprovalNotes } from "./menu-approval";
 import { listStatusChanges } from "./status-history";
@@ -92,7 +93,7 @@ export async function loadMenuApprovalReviewData(
   const showPrices = options.showPrices ?? false;
   const orderId = menuSelection.event.orderId;
   if (!orderId) return null;
-  const [order, menus, notes, statusChanges, approvalUrl, freshness, business] = await Promise.all([
+  const [order, menus, notes, statusChanges, approvalUrl, freshness, business, chat] = await Promise.all([
     getOrder(organizationId, orderId),
     listMenus(organizationId),
     listMenuApprovalNotes(organizationId, menuSelection.id),
@@ -100,6 +101,7 @@ export async function loadMenuApprovalReviewData(
     getActiveApprovalUrl(organizationId, menuSelection.id),
     options.viewVersion ? Promise.resolve(null) : getApprovalFreshness(organizationId, menuSelection.id),
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } }),
+    options.customerPhone ? getChatChannels(organizationId) : Promise.resolve(undefined),
   ]);
   if (!order) return null;
 
@@ -159,6 +161,7 @@ export async function loadMenuApprovalReviewData(
       kitchen: menuSelection.event.assignedKitchen?.name ?? null,
       customerPhone: options.customerPhone ? order.customer.phone || null : null,
       businessName: business.name,
+      ...(chat ? { chat } : {}),
     },
     pricing: !showPrices ? NO_PRICING(order.individualPricingEnabled, menuGuestCount(order), totalGuests) : {
       individualPricingEnabled: order.individualPricingEnabled,

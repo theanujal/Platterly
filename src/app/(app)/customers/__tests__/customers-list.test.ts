@@ -6,7 +6,7 @@ import type { Locale } from "@platterly/messages";
 import en from "../../../../../packages/messages/en.json";
 import { areaMessages } from "@/i18n/client-messages";
 import { CUSTOMERS_NAMESPACES } from "../customers-namespaces";
-import { CustomerCard, CustomerListCells, buildMenuMessageHref, type CustomerDisplayData } from "../_components/customer-display";
+import { CustomerCard, CustomerListCells, buildMenuMessageLinks, type CustomerDisplayData } from "../_components/customer-display";
 import { CustomerForm } from "../_components/customer-form";
 import { formatCustomerDay, formatCustomerWhen } from "../customer-format";
 
@@ -26,6 +26,8 @@ const table = (el: ReactElement, messages?: Messages, locale?: Locale) => render
 const asha: CustomerDisplayData = { id: "c1", name: "Asha Menon", phone: "+919800000101", email: "asha.menon@example.com", status: "CUSTOMER", isActive: false, orderCount: 3, lastOrderAt: new Date("2026-11-12T10:50:00Z") };
 const ravi: CustomerDisplayData = { id: "c2", name: "Ravi Kumar", phone: "+919800000102", email: null, status: "LEAD", isActive: true, orderCount: 0, lastOrderAt: null };
 const HREF = "https://wa.me/919800000101?text=hi";
+// India's send-menu button, as one WhatsApp link (W8): the snapshots below are today's markup, unchanged.
+const LINKS = [{ channel: "WHATSAPP" as const, href: HREF }];
 
 describe("customer dates (customer-format.ts)", () => {
   const d = new Date("2026-03-05T10:00:00Z");
@@ -49,14 +51,25 @@ describe("customer dates (customer-format.ts)", () => {
 
 describe("customer card and list row", () => {
   it("render today's English word for word", () => {
-    expect(render(h(CustomerCard, { customer: asha, menuHref: HREF, editAction: null }))).toMatchSnapshot();
-    expect(render(h(CustomerCard, { customer: ravi, menuHref: null, editAction: null }))).toMatchSnapshot();
-    expect(table(h(CustomerListCells, { customer: asha, menuHref: HREF, editAction: null }))).toMatchSnapshot();
-    expect(table(h(CustomerListCells, { customer: ravi, menuHref: null, editAction: null }))).toMatchSnapshot();
+    expect(render(h(CustomerCard, { customer: asha, menuLinks: LINKS, editAction: null }))).toMatchSnapshot();
+    expect(render(h(CustomerCard, { customer: ravi, menuLinks: null, editAction: null }))).toMatchSnapshot();
+    expect(table(h(CustomerListCells, { customer: asha, menuLinks: LINKS, editAction: null }))).toMatchSnapshot();
+    expect(table(h(CustomerListCells, { customer: ravi, menuLinks: null, editAction: null }))).toMatchSnapshot();
+  });
+
+  it("a kitchen with text messages on gets a text button with the same message (W8)", () => {
+    const sms = [{ channel: "SMS" as const, href: "sms:+12125550123?&body=hi" }];
+    const card = render(h(CustomerCard, { customer: asha, menuLinks: sms, editAction: null }));
+    expect(card).toContain('href="sms:+12125550123?&amp;body=hi"');
+    expect(card).toContain("Send Menu by Text");
+    expect(card).not.toContain("wa.me");
+    const row = table(h(CustomerListCells, { customer: asha, menuLinks: [], editAction: null }));
+    expect(row).not.toContain("wa.me");
+    expect(row).not.toContain("sms:");
   });
 
   it("word the labels in the person's language and leave typed data as typed", () => {
-    const html = render(h(CustomerCard, { customer: asha, menuHref: HREF, editAction: null }), HI, "hi");
+    const html = render(h(CustomerCard, { customer: asha, menuLinks: LINKS, editAction: null }), HI, "hi");
     expect(html).toContain("कुल ऑर्डर");
     expect(html).not.toContain("Total Orders");
     expect(html).toContain("Asha Menon");
@@ -81,9 +94,17 @@ describe("customer form", () => {
 });
 
 describe("the WhatsApp menu message", () => {
+  const text = "Hi Asha Menon, this is FRAGEN. Here's our menu — pick your dishes and plan your event: https://catering.platterly.in/fragen?c=1";
   it("stays English: it goes to the customer", () => {
-    expect(buildMenuMessageHref({ name: "Asha Menon", phone: "+919800000101" }, "FRAGEN", "https://catering.platterly.in/fragen?c=1")).toBe(
-      `https://wa.me/919800000101?text=${encodeURIComponent("Hi Asha Menon, this is FRAGEN. Here's our menu — pick your dishes and plan your event: https://catering.platterly.in/fragen?c=1")}`,
-    );
+    expect(buildMenuMessageLinks({ name: "Asha Menon", phone: "+919800000101" }, "FRAGEN", "https://catering.platterly.in/fragen?c=1")).toEqual([
+      { channel: "WHATSAPP", href: `https://wa.me/919800000101?text=${encodeURIComponent(text)}` },
+    ]);
+  });
+  it("abroad: the kitchen's channels, never a call, and null until the link is claimed (W8)", () => {
+    const us = { channels: ["SMS", "CALL"] as const, phoneCode: "+1" };
+    expect(buildMenuMessageLinks({ name: "Asha Menon", phone: "+12125550123" }, "FRAGEN", "https://catering.platterly.in/fragen?c=1", us)).toEqual([
+      { channel: "SMS", href: `sms:+12125550123?&body=${encodeURIComponent(text)}` },
+    ]);
+    expect(buildMenuMessageLinks({ name: "Asha Menon", phone: "+12125550123" }, "FRAGEN", null, us)).toBeNull();
   });
 });

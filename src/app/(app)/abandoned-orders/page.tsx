@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Hourglass,
   Ban,
+  MessageSquare,
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
@@ -21,7 +22,9 @@ import { getTenantTimeZone } from "@/lib/settings/timezone";
 import { todayStartInZone } from "@/lib/time/timezone";
 import { prisma } from "@/lib/db";
 import { canonicalUrl } from "@/lib/seo/canonical";
-import { formatPhoneDisplay, whatsappDigits } from "@/lib/phone";
+import { formatPhoneDisplay } from "@/lib/phone";
+import { messageLinks } from "@/lib/chat-links";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { listAbandonedOrders } from "@/modules/menu-approvals/storefront-draft";
 import { stepLabel, DRAFT_EXPIRY_DAYS } from "@/modules/menu-approvals/storefront-draft-constants";
 import { formatEventWhen, formatEventDates } from "@/modules/orders/order-card";
@@ -112,9 +115,10 @@ function timeAgo(date: Date): string {
 export default async function AbandonedOrdersPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ customers: ["view"] }, organizationId);
-  const [organization, drafts] = await Promise.all([
+  const [organization, drafts, chat] = await Promise.all([
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, slug: true } }),
     listAbandonedOrders(organizationId, "ALL"),
+    getChatChannels(organizationId),
   ]);
   const now = new Date();
   const timeZone = await getTenantTimeZone(organizationId);
@@ -127,7 +131,8 @@ export default async function AbandonedOrdersPage() {
     const { customer } = draft;
     const resumeUrl = canonicalUrl(`/${organization.slug}/plan/${draft.id}`);
     const message = `Hi ${customer.name}, this is ${organization.name}. We saw you started planning ${draft.eventTypeName ? `your ${draft.eventTypeName}` : "your event"} but didn't get to finish — pick up right where you left off: ${resumeUrl}`;
-    const whatsappHref = `https://wa.me/${whatsappDigits(customer.phone)}?text=${encodeURIComponent(message)}`;
+    // The kitchen's chat buttons (W8): WhatsApp as before, and/or a text message.
+    const links = messageLinks(customer.phone, chat, message);
     const status: FunnelState = draft.isExpired ? "EXPIRED" : draft.isAbandoned ? "ABANDONED" : "ACTIVE";
     const StatusIcon = FUNNEL_STATE_ICON[status];
     const statusBadge = (
@@ -154,9 +159,17 @@ export default async function AbandonedOrdersPage() {
       <div className="text-center">{expiredNote}</div>
     ) : (
       <div className="flex items-center gap-2">
-        <Button render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />} nativeButton={false} size="md" className={`flex-1 ${WHATSAPP_TINT}`}>
-          <WhatsAppIcon className="size-4" /> Send on WhatsApp
-        </Button>
+        {links.map((link) =>
+          link.channel === "WHATSAPP" ? (
+            <Button key={link.channel} render={<a href={link.href} target="_blank" rel="noopener noreferrer" />} nativeButton={false} size="md" className={`flex-1 ${WHATSAPP_TINT}`}>
+              <WhatsAppIcon className="size-4" /> Send on WhatsApp
+            </Button>
+          ) : (
+            <Button key={link.channel} variant="outline" render={<a href={link.href} />} nativeButton={false} size="md" className="flex-1">
+              <MessageSquare className="size-4" /> Send by text
+            </Button>
+          ),
+        )}
         <CopyButton value={resumeUrl} label="Copy link" size="md" iconOnly className="size-[38px]" />
       </div>
     );
@@ -164,18 +177,28 @@ export default async function AbandonedOrdersPage() {
       <span className="text-xs whitespace-nowrap text-muted-foreground">Link expired</span>
     ) : (
       <div className="flex items-center justify-end gap-1">
-        <IconTip label="Send on WhatsApp">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Send resume link to ${customer.name} on WhatsApp`}
-            className="text-[#128C4A]"
-            render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />}
-            nativeButton={false}
-          >
-            <WhatsAppIcon className="size-4" />
-          </Button>
-        </IconTip>
+        {links.map((link) =>
+          link.channel === "WHATSAPP" ? (
+            <IconTip key={link.channel} label="Send on WhatsApp">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Send resume link to ${customer.name} on WhatsApp`}
+                className="text-[#128C4A]"
+                render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}
+                nativeButton={false}
+              >
+                <WhatsAppIcon className="size-4" />
+              </Button>
+            </IconTip>
+          ) : (
+            <IconTip key={link.channel} label="Send by text">
+              <Button variant="ghost" size="icon-sm" aria-label={`Send resume link to ${customer.name} by text`} render={<a href={link.href} />} nativeButton={false}>
+                <MessageSquare className="size-4" />
+              </Button>
+            </IconTip>
+          ),
+        )}
         <CopyButton value={resumeUrl} label="Copy link" iconOnly className="border-transparent" />
       </div>
     );

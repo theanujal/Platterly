@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ChevronRight, Leaf, Drumstick, Mail, Phone, ShoppingBag, User } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, Leaf, Drumstick, Mail, MessageSquare, Phone, ShoppingBag, User } from "lucide-react";
 import { cn } from "cn";
 import { requireActiveOrganization, requirePermission, hasPermission, canSee } from "@/lib/auth/require-session";
 import { prisma } from "@/lib/db";
@@ -23,7 +23,8 @@ import { EditCustomerDialog } from "../_components/edit-customer-dialog";
 import { CustomerNotes, type NoteRow } from "../_components/customer-notes";
 import { listCustomerNotes } from "@/modules/customers/customer-notes";
 import { DeleteCustomerButton } from "../_components/delete-customer-button";
-import { CustomerAvatar, CustomerStatusBadge, buildMenuMessageHref } from "../_components/customer-display";
+import { CustomerAvatar, CustomerStatusBadge, buildMenuMessageLinks } from "../_components/customer-display";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { formatCustomerDay, formatCustomerEventDay, formatCustomerWhen } from "../customer-format";
 import { activityTitle, arrivalLabel, type ActivityEntry } from "../profile-text";
 import type { Locale } from "@platterly/messages";
@@ -99,7 +100,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const showPrices = await canSee("orderPrices", organizationId);
   const { money } = formatFor(await getKitchenMoney(organizationId));
   const arrival = await loadArrival(organizationId, id, canSeeIp);
-  const [customer, canEdit, canDelete, organization, orders, quotations, allDrafts, customerNotes] = await Promise.all([
+  const [customer, canEdit, canDelete, organization, orders, quotations, allDrafts, customerNotes, chat] = await Promise.all([
     getCustomer(organizationId, id),
     hasPermission({ customers: ["edit"] }, organizationId),
     hasPermission({ customers: ["delete"] }, organizationId),
@@ -108,6 +109,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     prisma.quotation.findMany({ where: { organizationId, customerId: id }, include: { eventType: { select: { name: true } }, order: { select: { deletedAt: true } } }, orderBy: { createdAt: "desc" } }),
     listAbandonedOrders(organizationId, "ALL"),
     listCustomerNotes(organizationId, id),
+    getChatChannels(organizationId),
   ]);
   const noteRows: NoteRow[] = customerNotes.map((n) => ({ id: n.id, body: n.body, authorName: n.authorName, createdAt: n.createdAt.toISOString(), updatedAt: n.updatedAt.toISOString() }));
   if (!customer) notFound();
@@ -123,7 +125,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     leadSource: customer.leadSource ?? "MANUAL_ENTRY",
   };
   const menuUrl = organization.slugChangeCount > 0 ? canonicalUrl(`/${organization.slug}`) : null;
-  const menuHref = buildMenuMessageHref(customer, organization.name, menuUrl && prefillMenuUrl(menuUrl, customer.id));
+  const menuLinks = buildMenuMessageLinks(customer, organization.name, menuUrl && prefillMenuUrl(menuUrl, customer.id), chat);
 
   const orderRows: FilterableRow[] = orders.map((order) => {
     const StatusIcon = ORDER_STATUS_ICON[order.status];
@@ -333,16 +335,26 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                className="bg-[#25D366] text-white hover:bg-[#1FAD54]"
-                disabled={!menuHref}
-                title={menuHref ? undefined : t("card.claimLinkFirst")}
-                render={menuHref ? <a href={menuHref} target="_blank" rel="noreferrer" /> : undefined}
-                nativeButton={!menuHref}
-              >
-                <WhatsAppIcon className="size-5" />
-                {t("card.sendMenu")}
-              </Button>
+              {menuLinks === null ? (
+                <Button className="bg-[#25D366] text-white hover:bg-[#1FAD54]" disabled title={t("card.claimLinkFirst")} nativeButton>
+                  <WhatsAppIcon className="size-5" />
+                  {t("card.sendMenu")}
+                </Button>
+              ) : (
+                menuLinks.map((link) =>
+                  link.channel === "WHATSAPP" ? (
+                    <Button key={link.channel} className="bg-[#25D366] text-white hover:bg-[#1FAD54]" disabled={false} render={<a href={link.href} target="_blank" rel="noreferrer" />} nativeButton={false}>
+                      <WhatsAppIcon className="size-5" />
+                      {t("card.sendMenu")}
+                    </Button>
+                  ) : (
+                    <Button key={link.channel} variant="outline" render={<a href={link.href} />} nativeButton={false}>
+                      <MessageSquare className="size-5" />
+                      {t("card.textMenu")}
+                    </Button>
+                  ),
+                )
+              )}
               {canEdit && <EditCustomerDialog customerId={customer.id} name={customer.name} initialValues={initialValues} triggerStyle="header" />}
               {canDelete && <DeleteCustomerButton customerId={customer.id} name={customer.name} />}
             </div>

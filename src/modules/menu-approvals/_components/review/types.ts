@@ -37,6 +37,8 @@ export interface ReviewHeaderData {
   /** For the "Send on WhatsApp" link beside Copy link (#127): the customer's phone and the business name the message signs with. */
   customerPhone: string | null;
   businessName: string;
+  /** The kitchen's chat buttons (W8), with the phone; India's WhatsApp when absent. */
+  chat?: { channels: ("WHATSAPP" | "SMS" | "CALL")[]; phoneCode: string };
 }
 
 export interface ReviewPricing {

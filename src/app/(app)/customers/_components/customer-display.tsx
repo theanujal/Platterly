@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Eye, Mail, Phone, ShoppingBag, CalendarDays } from "lucide-react";
+import { Eye, Mail, MessageSquare, Phone, ShoppingBag, CalendarDays } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell } from "@/components/ui/table";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
-import { formatPhoneDisplay, whatsappDigits } from "@/lib/phone";
+import { formatPhoneDisplay } from "@/lib/phone";
+import { INDIA_CHAT, messageLinks, type ChatLink, type ChatSetup } from "@/lib/chat-links";
 import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/timezone";
 import type { Locale } from "@platterly/messages";
@@ -62,26 +63,36 @@ export function CustomerStatusBadge({ status }: { status: CustomerDisplayData["s
 }
 
 /** Null until the caterer has claimed a real public link — the placeholder slug must never be sent to a customer. */
-export function buildMenuMessageHref(customer: Pick<CustomerDisplayData, "name" | "phone">, organizationName: string, menuUrl: string | null): string | null {
+/** The send-menu links for the kitchen's chat buttons (W8: WhatsApp and/or text), or null until a real public link is claimed. */
+export function buildMenuMessageLinks(customer: Pick<CustomerDisplayData, "name" | "phone">, organizationName: string, menuUrl: string | null, chat: ChatSetup = INDIA_CHAT): ChatLink[] | null {
   if (!menuUrl) return null;
   const message = `Hi ${customer.name}, this is ${organizationName}. Here's our menu — pick your dishes and plan your event: ${menuUrl}`;
-  return `https://wa.me/${whatsappDigits(customer.phone)}?text=${encodeURIComponent(message)}`;
+  return messageLinks(customer.phone, chat, message);
 }
 
-export function SendMenuButton({ href, className }: { href: string | null; className?: string }) {
+/** One button per chat link; with no claimed link yet, one disabled button that says why (as before W8). */
+export function SendMenuButton({ links, className }: { links: ChatLink[] | null; className?: string }) {
   const t = useTranslations("customers.card");
-  return (
-    <Button
-      size="md"
-      className={cn("bg-[#25D366]/15 text-[#128C4A] hover:bg-[#25D366]/25", className)}
-      disabled={!href}
-      title={href ? undefined : t("claimLinkFirst")}
-      render={href ? <a href={href} target="_blank" rel="noreferrer" /> : undefined}
-      nativeButton={!href}
-    >
-      <WhatsAppIcon className="size-4" />
-      {t("sendMenu")}
-    </Button>
+  if (!links) {
+    return (
+      <Button size="md" className={cn("bg-[#25D366]/15 text-[#128C4A] hover:bg-[#25D366]/25", className)} disabled title={t("claimLinkFirst")} nativeButton>
+        <WhatsAppIcon className="size-4" />
+        {t("sendMenu")}
+      </Button>
+    );
+  }
+  return links.map((link) =>
+    link.channel === "WHATSAPP" ? (
+      <Button key={link.channel} size="md" className={cn("bg-[#25D366]/15 text-[#128C4A] hover:bg-[#25D366]/25", className)} disabled={false} render={<a href={link.href} target="_blank" rel="noreferrer" />} nativeButton={false}>
+        <WhatsAppIcon className="size-4" />
+        {t("sendMenu")}
+      </Button>
+    ) : (
+      <Button key={link.channel} size="md" variant="outline" className={className} render={<a href={link.href} />} nativeButton={false}>
+        <MessageSquare className="size-4" />
+        {t("textMenu")}
+      </Button>
+    ),
   );
 }
 
@@ -94,7 +105,7 @@ export function ViewCustomerButton({ id, name }: { id: string; name: string }) {
   );
 }
 
-export function CustomerCard({ customer, menuHref, editAction }: { customer: CustomerDisplayData; menuHref: string | null; editAction: React.ReactNode }) {
+export function CustomerCard({ customer, menuLinks, editAction }: { customer: CustomerDisplayData; menuLinks: ChatLink[] | null; editAction: React.ReactNode }) {
   const t = useTranslations("customers.card");
   const locale = useLocale() as Locale;
   const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
@@ -145,7 +156,7 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
 
       <div className="flex items-center gap-2">
         {/* Other languages: the long send label wraps instead of pushing the eye button out of the card. */}
-        <SendMenuButton href={menuHref} className="flex-1 [&:not(:lang(en))]:h-auto [&:not(:lang(en))]:min-h-[38px] [&:not(:lang(en))]:min-w-0 [&:not(:lang(en))]:shrink [&:not(:lang(en))]:py-1.5 [&:not(:lang(en))]:text-center [&:not(:lang(en))]:whitespace-normal" />
+        <SendMenuButton links={menuLinks} className="flex-1 [&:not(:lang(en))]:h-auto [&:not(:lang(en))]:min-h-[38px] [&:not(:lang(en))]:min-w-0 [&:not(:lang(en))]:shrink [&:not(:lang(en))]:py-1.5 [&:not(:lang(en))]:text-center [&:not(:lang(en))]:whitespace-normal" />
         <ViewCustomerButton id={customer.id} name={customer.name} />
       </div>
     </div>
@@ -153,7 +164,7 @@ export function CustomerCard({ customer, menuHref, editAction }: { customer: Cus
 }
 
 /** The list view's cells — same data as the card, merged the way Orders' rich list merges its own. */
-export function CustomerListCells({ customer, menuHref, editAction }: { customer: CustomerDisplayData; menuHref: string | null; editAction: React.ReactNode }) {
+export function CustomerListCells({ customer, menuLinks, editAction }: { customer: CustomerDisplayData; menuLinks: ChatLink[] | null; editAction: React.ReactNode }) {
   const t = useTranslations("customers.card");
   const locale = useLocale() as Locale;
   const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
@@ -201,17 +212,23 @@ export function CustomerListCells({ customer, menuHref, editAction }: { customer
       </TableCell>
       <TableCell className="px-3 py-3">
         <div className="flex items-center justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("sendMenuTo", { name: customer.name })}
-            className="text-[#128C4A]"
-            disabled={!menuHref}
-            render={menuHref ? <a href={menuHref} target="_blank" rel="noreferrer" /> : undefined}
-            nativeButton={!menuHref}
-          >
-            <WhatsAppIcon className="size-4" />
-          </Button>
+          {menuLinks === null ? (
+            <Button variant="ghost" size="icon-sm" aria-label={t("sendMenuTo", { name: customer.name })} className="text-[#128C4A]" disabled nativeButton>
+              <WhatsAppIcon className="size-4" />
+            </Button>
+          ) : (
+            menuLinks.map((link) =>
+              link.channel === "WHATSAPP" ? (
+                <Button key={link.channel} variant="ghost" size="icon-sm" aria-label={t("sendMenuTo", { name: customer.name })} className="text-[#128C4A]" disabled={false} render={<a href={link.href} target="_blank" rel="noreferrer" />} nativeButton={false}>
+                  <WhatsAppIcon className="size-4" />
+                </Button>
+              ) : (
+                <Button key={link.channel} variant="ghost" size="icon-sm" aria-label={t("textMenuTo", { name: customer.name })} render={<a href={link.href} />} nativeButton={false}>
+                  <MessageSquare className="size-4" />
+                </Button>
+              ),
+            )
+          )}
           <Button variant="ghost" size="icon-sm" aria-label={t("view", { name: customer.name })} render={<Link href={`/customers/${customer.id}`} />} nativeButton={false}>
             <Eye className="size-4" />
           </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, MessageSquare } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@platterly/messages";
 import { Badge } from "@/components/ui/badge";
@@ -8,20 +8,26 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import type { MenuSelectionStatus } from "@/generated/prisma/enums";
-import { approvalWhatsAppUrl } from "../../approval-whatsapp";
+import type { ChatSetup } from "@/lib/chat-links";
+import { approvalChatLinks } from "../../approval-whatsapp";
 import { BANNER_CLASS, formatDateTime, stageBanner } from "./approval-format";
 
-type WhatsAppTo = { phone: string | null; customerName: string; kitchenName: string };
+/** `chat`: the kitchen's chat buttons (W8); India's WhatsApp when not given. */
+type WhatsAppTo = { phone: string | null; customerName: string; kitchenName: string; chat?: ChatSetup };
 
-/** "Send on WhatsApp" beside Copy link, as on the quotation page (#127); nothing when the customer has no usable number, or for a view-only person, whose page is not given the number (#212). */
+/** "Send on WhatsApp" (and, W8, "Send by text") beside Copy link, as on the quotation page (#127); nothing when the customer has no usable number, or for a view-only person, whose page is not given the number (#212). */
 function WhatsAppLink({ to, link, purpose }: { to: WhatsAppTo; link: string; purpose: "approval" | "venue" }) {
   const t = useTranslations("menuApprovalReview.link");
-  const href = approvalWhatsAppUrl({ ...to, link, purpose });
-  if (!href) return null;
-  return (
-    <Button variant="outline" size="md" render={<a href={href} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
-      <WhatsAppIcon className="size-4 text-[#128C4A]" /> {t("whatsapp")}
-    </Button>
+  return approvalChatLinks({ ...to, link, purpose }).map((chat) =>
+    chat.channel === "WHATSAPP" ? (
+      <Button key={chat.channel} variant="outline" size="md" render={<a href={chat.href} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
+        <WhatsAppIcon className="size-4 text-[#128C4A]" /> {t("whatsapp")}
+      </Button>
+    ) : (
+      <Button key={chat.channel} variant="outline" size="md" render={<a href={chat.href} />} nativeButton={false}>
+        <MessageSquare className="size-4" /> {t("sms")}
+      </Button>
+    ),
   );
 }
 

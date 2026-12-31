@@ -146,6 +146,8 @@ export type PurchaseOrder = {
   legacyQuantity: number;
   receipts: PoReceipt[];
   whatsapp?: { link: string | null; message: string };
+  /** The text-message button (W8), only when the kitchen has it on; missing from an older server. */
+  sms?: { link: string | null };
   can: { edit: boolean; delete: boolean; receive: boolean; costs: boolean };
 };
 export type PoForm = { suppliers: { id: string; name: string }[]; items: { id: string; name: string; unit: string }[]; supplierProducts: Record<string, string[]>; suggested: { inventoryId: string; quantity: number }[] };

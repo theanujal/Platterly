@@ -56,6 +56,8 @@ vi.mock("@/modules/purchasing/purchase-order", () => ({
 vi.mock("@/modules/suppliers/supplier", () => ({ listSupplierOptions: async () => data.suppliers, listSupplierProductMap: async () => ({ s1: ["i1", "i2"], s2: [] }) }));
 vi.mock("@/modules/inventory/inventory", () => ({ listInventoryItems: async () => [{ id: "i1", name: "Sona Masoori Rice", unit: "kg" }, { id: "i2", name: "Cow Ghee", unit: "ltr" }] }));
 vi.mock("../actions", () => ({ createPurchaseOrderAction: async () => ({ ok: true, id: "x" }), updatePurchaseOrderAction: async () => ({ ok: true }) }));
+// The kitchen's chat buttons (W8): India's WhatsApp, as these pages had before.
+vi.mock("@/lib/settings/chat-channels", () => ({ getChatChannels: async () => ({ channels: ["WHATSAPP"], phoneCode: "+91" }) }));
 // The order actions (dialogs, Receive drawer) are Task 5.
 vi.mock("../_components/purchase-order-actions", () => ({ PurchaseOrderActions: () => null }));
 

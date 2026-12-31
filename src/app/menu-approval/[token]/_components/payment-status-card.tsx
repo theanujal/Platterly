@@ -12,6 +12,7 @@ import type { KitchenMoney } from "@platterly/contract/money";
 import { instant } from "@/lib/time/timezone";
 import type { CustomerPaymentView } from "@/modules/payments/payment";
 import { ContactLinks } from "./contact-links";
+import type { ChatSetup } from "@/lib/chat-links";
 import { PaymentDialog } from "./payment-dialog";
 import type { VenuePayment } from "./venue-screen";
 
@@ -42,9 +43,12 @@ export function PaymentStatusCard({
   token,
   pay,
   contact,
+  chat,
   timeZone,
   money: km,
 }: {
+  /** The kitchen's chat buttons (W8); India's WhatsApp when not given. */
+  chat?: ChatSetup;
   money: KitchenMoney;
   /** The kitchen's zone, for the payment dates. */
   timeZone: string;
@@ -175,7 +179,7 @@ export function PaymentStatusCard({
           <p className="text-sm text-muted-foreground" data-testid="payment-later">
             Your caterer will share payment details with you. You can also reach out any time, and please quote your order number.
           </p>
-          <ContactLinks contact={contact} message={message} />
+          <ContactLinks contact={contact} message={message} chat={chat} />
         </>
       )}
     </FormCard>

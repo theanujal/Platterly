@@ -23,3 +23,13 @@ export function chatLinks(input: { phone: string | null | undefined; phoneCode: 
   };
   return CHAT_CHANNELS.filter((channel) => input.channels.includes(channel)).map((channel) => ({ channel, href: href[channel] }));
 }
+
+/** A kitchen's switched-on channels and its calling code, as getChatChannels() gives them. */
+export type ChatSetup = { channels: readonly ChatChannel[]; phoneCode: string };
+
+/** India before W8: WhatsApp only. For a caller that was given no setup (an older caller or a test). */
+export const INDIA_CHAT: ChatSetup = { channels: ["WHATSAPP"], phoneCode: "+91" };
+
+/** The links that carry a message (WhatsApp, text): a call cannot, so "send the menu / link / order" places leave it out. */
+export const messageLinks = (phone: string | null | undefined, chat: ChatSetup, message?: string): ChatLink[] =>
+  chatLinks({ phone, phoneCode: chat.phoneCode, channels: chat.channels.filter((channel) => channel !== "CALL"), message });

@@ -16,8 +16,10 @@ import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Button } from "@/components/ui/button";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
+import { MessageSquare } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { whatsappDigits } from "@/lib/phone";
+import { messageLinks } from "@/lib/chat-links";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { EditQuotationClient } from "./_components/edit-quotation-client";
 import { QuotationStatusActions } from "./_components/quotation-status-actions";
@@ -64,9 +66,10 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
   // The customer link opens the priced quotation, so it is a commercial document: shown only with that right (AJ, 2026-10-17).
   const shareableLink = quotation.status !== "DRAFT" && prices.commercialDocuments ? await getOrIssueQuotationLink(organizationId, id) : null;
   const kitchenName = shareableLink ? (await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } })).name : "";
-  const whatsappHref = shareableLink
-    ? `https://wa.me/${whatsappDigits(quotation.customer.phone)}?text=${encodeURIComponent(`Hi ${quotation.customer.name}, this is ${kitchenName}. Here is your quotation. Please review it and let us know: ${shareableLink}`)}`
-    : null;
+  // The kitchen's chat buttons (W8): WhatsApp as before, and/or a text message.
+  const chatHrefs = shareableLink
+    ? messageLinks(quotation.customer.phone, await getChatChannels(organizationId), `Hi ${quotation.customer.name}, this is ${kitchenName}. Here is your quotation. Please review it and let us know: ${shareableLink}`)
+    : [];
 
   const initialValues: QuotationFormValues = {
     customerId: quotation.customerId,
@@ -145,10 +148,16 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
                   {shareableLink}
                 </a>
                 <CopyButton value={shareableLink} label={t("menuApprovalReview.link.copy")} />
-                {whatsappHref && (
-                  <Button variant="outline" size="sm" render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
-                    <WhatsAppIcon className="size-4 text-[#128C4A]" /> {t("menuApprovalReview.link.whatsapp")}
-                  </Button>
+                {chatHrefs.map((link) =>
+                  link.channel === "WHATSAPP" ? (
+                    <Button key={link.channel} variant="outline" size="sm" render={<a href={link.href} target="_blank" rel="noopener noreferrer" />} nativeButton={false}>
+                      <WhatsAppIcon className="size-4 text-[#128C4A]" /> {t("menuApprovalReview.link.whatsapp")}
+                    </Button>
+                  ) : (
+                    <Button key={link.channel} variant="outline" size="sm" render={<a href={link.href} />} nativeButton={false}>
+                      <MessageSquare className="size-4" /> {t("menuApprovalReview.link.sms")}
+                    </Button>
+                  ),
                 )}
               </div>
             )}

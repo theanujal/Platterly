@@ -9,7 +9,8 @@ import { PageBreadcrumb } from "@/components/ui/breadcrumb";
 import { CatalogBrowser, type CatalogEntry, type CatalogFilterOption, type CatalogSortOption } from "@/components/catalog/catalog-browser";
 import { AddCustomerDialog } from "./_components/add-customer-dialog";
 import { EditCustomerDialog } from "./_components/edit-customer-dialog";
-import { CustomerCard, CustomerListCells, buildMenuMessageHref, type CustomerDisplayData } from "./_components/customer-display";
+import { CustomerCard, CustomerListCells, buildMenuMessageLinks, type CustomerDisplayData } from "./_components/customer-display";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import type { CustomerFormValues } from "./_components/customer-form";
 import { getTranslations } from "next-intl/server";
 
@@ -22,9 +23,10 @@ export default async function CustomersPage() {
   const t = await getTranslations("customers.list");
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ customers: ["view"] }, organizationId);
-  const [customers, organization] = await Promise.all([
+  const [customers, organization, chat] = await Promise.all([
     listCustomers(organizationId),
     prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, slug: true, slugChangeCount: true } }),
+    getChatChannels(organizationId),
   ]);
   const menuUrl = organization.slugChangeCount > 0 ? canonicalUrl(`/${organization.slug}`) : null;
 
@@ -49,7 +51,7 @@ export default async function CustomersPage() {
       orderCount: customer.orderCount,
       lastOrderAt: customer.lastOrderAt,
     };
-    const menuHref = buildMenuMessageHref(customer, organization.name, menuUrl && prefillMenuUrl(menuUrl, customer.id));
+    const menuLinks = buildMenuMessageLinks(customer, organization.name, menuUrl && prefillMenuUrl(menuUrl, customer.id), chat);
     const editAction = <EditCustomerDialog customerId={customer.id} name={customer.name} initialValues={initialValues} />;
 
     return {
@@ -59,8 +61,8 @@ export default async function CustomersPage() {
       searchText: `${customer.name} ${customer.phone} ${customer.email ?? ""}`,
       filterValues: { activeStatus: customer.isActive ? "ACTIVE" : "INACTIVE", recordStatus: customer.status },
       sortValues: { name: customer.name, newest: customer.createdAt.getTime() },
-      card: <CustomerCard customer={display} menuHref={menuHref} editAction={editAction} />,
-      listRow: <CustomerListCells customer={display} menuHref={menuHref} editAction={editAction} />,
+      card: <CustomerCard customer={display} menuLinks={menuLinks} editAction={editAction} />,
+      listRow: <CustomerListCells customer={display} menuLinks={menuLinks} editAction={editAction} />,
     };
   });
 

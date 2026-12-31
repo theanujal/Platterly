@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildPoWhatsappMessage, whatsappOrderLink } from "../po-whatsapp";
+import { buildPoWhatsappMessage, poChatLinks } from "../po-whatsapp";
 import { isPriced } from "../po-math";
 
 const lines = [
@@ -42,6 +42,9 @@ describe("purchase order WhatsApp message", () => {
   });
 });
 
+// India's WhatsApp link, as before W8.
+const whatsappOrderLink = (phone: string | null, message: string) => poChatLinks(phone, message).whatsapp;
+
 describe("WhatsApp click-to-chat link", () => {
   const message = "Hello A & B,\n\n• Item — 3 kg";
   it("uses the saved number in international form and URL-encodes the message", () => {
@@ -60,6 +63,12 @@ describe("WhatsApp click-to-chat link", () => {
     expect(whatsappOrderLink("", "x")).toBeNull();
     expect(whatsappOrderLink("12345", "x")).toBeNull();
     expect(whatsappOrderLink("+91 12345", "x")).toBeNull();
+  });
+  it("follows the kitchen's chat buttons abroad: text only in the US, nothing for a channel that is off (W8)", () => {
+    const us = { channels: ["SMS", "CALL"] as const, phoneCode: "+1" };
+    expect(poChatLinks("(212) 555-0123", "Hi & bye", us)).toEqual({ sms: "sms:+12125550123?&body=Hi%20%26%20bye" });
+    expect(poChatLinks(null, "x", us)).toEqual({ sms: null });
+    expect(poChatLinks("+447400123456", "x", { channels: [], phoneCode: "+44" })).toEqual({});
   });
 });
 

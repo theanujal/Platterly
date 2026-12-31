@@ -4,7 +4,8 @@ import type { listOrderPayments } from "@/modules/payments/payment";
 import type { listMembers } from "@/modules/team/team";
 import type { getPurchaseOrder, listPurchaseOrders, listReceipts } from "@/modules/purchasing/purchase-order";
 import { isPriced, listValue, orderedValue, remainingQuantity } from "@/modules/purchasing/po-math";
-import { buildPoWhatsappMessage, whatsappOrderLink } from "@/modules/purchasing/po-whatsapp";
+import { buildPoWhatsappMessage, poChatLinks } from "@/modules/purchasing/po-whatsapp";
+import { INDIA_CHAT, type ChatSetup } from "@/lib/chat-links";
 import { getGuestCount } from "@/modules/orders/order-card";
 import { orderTaxOf } from "@/modules/orders/order-tax";
 import type { getKitchenPrepSheet, listKitchenProductionBoard } from "@/modules/menu-approvals/menu-approval";
@@ -204,7 +205,7 @@ const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
  * The web's purchase order page. Without the supplierCosts key no price leaves the server: no unit costs, totals, received value, receipt costs
  * or free-goods notes (the web shows "Costs are not shown for your role"). `whatsapp` only for a draft the person may send.
  */
-export function purchaseOrderForApp(po: Po, receipts: Receipt[], received: { value: number; legacyQuantity: number }, costs: boolean, can: { edit: boolean; delete: boolean }) {
+export function purchaseOrderForApp(po: Po, receipts: Receipt[], received: { value: number; legacyQuantity: number }, costs: boolean, can: { edit: boolean; delete: boolean }, chatSetup: ChatSetup = INDIA_CHAT) {
   const lines = po.items.map((i) => ({ quantity: Number(i.quantity), receivedQuantity: Number(i.receivedQuantity), unitCost: Number(i.unitCost) }));
   const priced = costs && isPriced(lines);
   const message = buildPoWhatsappMessage({ supplierName: po.supplier.name, number: po.number, lines: po.items.map((i) => ({ name: i.inventory.name, quantity: Number(i.quantity), unit: i.inventory.unit })) });
@@ -237,7 +238,8 @@ export function purchaseOrderForApp(po: Po, receipts: Receipt[], received: { val
       notes: r.notes,
       lines: r.lines.map((l) => ({ id: l.id, name: l.name, unit: l.unit, quantity: l.quantity, expiryDate: isoDay(l.expiryDate), lotNumber: l.lotNumber, extraQuantity: l.extraQuantity, extraReason: l.extraReason, ...(costs ? { unitCost: l.unitCost, costNote: l.costNote } : {}) })),
     })),
-    ...(po.status === "DRAFT" && can.edit ? { whatsapp: { link: whatsappOrderLink(po.supplier.phone, message), message } } : {}),
+    // `whatsapp` as before (link null when the kitchen's WhatsApp button is off, W8); `sms` only when its text button is on (newer apps).
+    ...(po.status === "DRAFT" && can.edit ? (({ whatsapp, sms }) => ({ whatsapp: { link: whatsapp ?? null, message }, ...(sms !== undefined ? { sms: { link: sms } } : {}) }))(poChatLinks(po.supplier.phone, message, chatSetup)) : {}),
     can: { edit: can.edit, delete: can.delete, receive: can.edit && costs, costs },
   };
 }

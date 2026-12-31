@@ -6,7 +6,8 @@ import { requireActiveOrganization, requirePermission, hasPermission, canSee } f
 import { assertSharedOrAtMyLocation } from "@/modules/locations/active-location";
 import { getPurchaseOrder, listReceipts, receivedValueOf } from "@/modules/purchasing/purchase-order";
 import { isPriced, orderedValue, remainingQuantity, PO_STATUS_TONE } from "@/modules/purchasing/po-math";
-import { buildPoWhatsappMessage, whatsappOrderLink } from "@/modules/purchasing/po-whatsapp";
+import { buildPoWhatsappMessage, poChatLinks } from "@/modules/purchasing/po-whatsapp";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +45,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const priced = isPriced(lines);
   // Click-to-chat for a draft: no prices, and the order only becomes "Ordered" once the person confirms they sent it.
   const message = buildPoWhatsappMessage({ supplierName: po.supplier.name, number: po.number, lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, unit: l.unit })) });
-  const waLink = whatsappOrderLink(po.supplier.phone, message);
+  const chat = poChatLinks(po.supplier.phone, message, await getChatChannels(organizationId));
 
   return (
     <div className="flex flex-col gap-4 p-6 md:p-8">
@@ -79,7 +80,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
             canDelete={canDelete}
             supplierName={po.supplier.name}
             message={message}
-            waLink={waLink}
+            waLink={chat.whatsapp}
+            smsLink={chat.sms}
             hasReceipts={receipts.length > 0 || received.legacyQuantity > 0}
             orderPlacedOn={dayKeyInZone(po.createdAt, await getTimeZone())}
             receiveLines={!showCosts ? [] : lines.map((l, index) => ({ itemId: po.items[index].id, name: l.name, unit: l.unit, remaining: remainingQuantity(l), expiryRequired: po.items[index].inventory.tracksExpiry, lastCost: po.items[index].inventory.costPerUnit === null ? null : Number(po.items[index].inventory.costPerUnit) }))}

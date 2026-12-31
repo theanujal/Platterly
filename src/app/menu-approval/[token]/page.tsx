@@ -19,6 +19,7 @@ import { getCustomerPaymentView, orderBalance } from "@/modules/payments/payment
 import { advanceAmount } from "@/modules/payments/payment-math";
 import { getPaymentSettingsView } from "@/modules/payments/payment-settings";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { AreaIntl } from "@/i18n/area-intl";
 import { CountryProvider } from "@/lib/country/use-country";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
@@ -100,6 +101,8 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
   }
 
   const shareState = link.orderId ? await getShareState(link.organizationId, link.orderId) : { allowed: false, url: null };
+  // The kitchen's chat buttons on its contact card (W8): Call, then WhatsApp and/or text.
+  const chat = await getChatChannels(link.organizationId);
   const shareQr = shareState.url ? await generateQrCodeDataUrl(shareState.url) : null;
 
   const summary = [view.eventType, view.dateText, view.guests !== null ? `${view.guests} Guests${guestDetail(view) ? ` (${guestDetail(view)})` : ""}` : null].filter(Boolean).join(" · ");
@@ -110,13 +113,13 @@ export default async function MenuApprovalPage({ params }: { params: Promise<{ t
         <div className="order-2 flex flex-col gap-4 lg:order-1">
           <ApprovedMenuCard view={view} title="Event & Menu" />
           <ChangesCard token={token} canRequest={false}>
-            <ContactLinks contact={link.organizationContact} message={`Hello, I have a question about my order${money?.orderNumber ? ` ${money.orderNumber}` : ""}.`} />
+            <ContactLinks contact={link.organizationContact} message={`Hello, I have a question about my order${money?.orderNumber ? ` ${money.orderNumber}` : ""}.`} chat={chat} />
           </ChangesCard>
           {shareState.allowed && <ShareOrderCard token={token} initial={{ url: shareState.url, qr: shareQr }} />}
         </div>
         <div className="order-1 flex flex-col gap-4 lg:order-2">
           {paymentView && (paymentView.payments.length > 0 || paymentView.balance > 0) && (
-            <PaymentStatusCard view={paymentView} kitchenName={link.organizationName} orderNumber={orderNumber} token={token} pay={venuePayment} contact={link.organizationContact} timeZone={timeZone} money={km} />
+            <PaymentStatusCard view={paymentView} kitchenName={link.organizationName} orderNumber={orderNumber} token={token} pay={venuePayment} contact={link.organizationContact} chat={chat} timeZone={timeZone} money={km} />
           )}
           <PriceSummary money={km} rows={view.priceRows} total={view.total} />
           <VenueSummaryCard view={view} venue={link.venue} perEvent={link.venuePerEvent ? link.eventVenues : null} />

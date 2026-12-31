@@ -76,7 +76,7 @@ export function ApprovalReviewBody({
           currentVersion={currentVersion}
           withCustomer={c.withCustomer}
           liveUrl={c.liveUrl}
-          whatsapp={{ phone: data.header.customerPhone, customerName: data.header.customer, kitchenName: data.header.businessName }}
+          whatsapp={{ phone: data.header.customerPhone, customerName: data.header.customer, kitchenName: data.header.businessName, chat: data.header.chat }}
           venueDetailsSubmittedAt={venueDetailsSubmittedAt}
           lockedAt={lockedAt}
         />

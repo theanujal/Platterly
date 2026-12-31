@@ -96,9 +96,23 @@ function Order({ po }: { po: PurchaseOrder }) {
                   setAsk("sent");
                 }}
               />
-            ) : (
+            ) : po.sms ? null : (
               <Text style={styles.warn}>{t("noPhone")}</Text>
             )}
+            {/* W8: the kitchen's text button. With text on, a missing WhatsApp link means WhatsApp is off or there is no number; the text row says which. */}
+            {po.sms ? (
+              po.sms.link ? (
+                <Button
+                  label={t("sendSms")}
+                  onPress={() => {
+                    void Linking.openURL(po.sms!.link!);
+                    setAsk("sent");
+                  }}
+                />
+              ) : (
+                <Text style={styles.warn}>{t("noPhoneAny")}</Text>
+              )
+            ) : null}
             <Button label={t("markOrdered")} onPress={() => setAsk("sent")} secondary />
             <Text style={styles.label}>{t("draftHint")}</Text>
           </>

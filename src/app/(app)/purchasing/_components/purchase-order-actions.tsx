@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CheckCheck, ClipboardList, Copy, PackageCheck, Pencil, Trash2, XCircle } from "lucide-react";
+import { CheckCheck, ClipboardList, Copy, MessageSquare, PackageCheck, Pencil, Trash2, XCircle } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import {
   AlertDialog,
@@ -50,6 +50,7 @@ export function PurchaseOrderActions({
   supplierName,
   message,
   waLink,
+  smsLink,
   hasReceipts,
   orderPlacedOn,
 }: {
@@ -62,8 +63,10 @@ export function PurchaseOrderActions({
   supplierName: string;
   /** The WhatsApp text for this order (no prices). */
   message: string;
-  /** Click-to-chat link with the message; null when the supplier has no usable phone number. */
-  waLink: string | null;
+  /** Click-to-chat link with the message; null when the supplier has no usable phone number; undefined when the kitchen's WhatsApp button is off (W8). */
+  waLink: string | null | undefined;
+  /** The same for a text message (W8): absent when the kitchen's text button is off. */
+  smsLink?: string | null;
   hasReceipts: boolean;
   /** YYYY-MM-DD the order was raised; a delivery cannot be dated before it. */
   orderPlacedOn: string;
@@ -115,7 +118,7 @@ export function PurchaseOrderActions({
             <Button variant="outline" render={<Link href={`/purchasing/${id}/edit`} />} nativeButton={false}>
               <Pencil /> {t("edit")}
             </Button>
-            {waLink ? (
+            {waLink === undefined ? null : waLink ? (
               <Button
                 render={<a href={waLink} target="_blank" rel="noopener noreferrer" />}
                 nativeButton={false}
@@ -126,6 +129,15 @@ export function PurchaseOrderActions({
             ) : (
               <Button onClick={() => setNoPhoneOpen(true)}>
                 <WhatsAppIcon className="size-4" /> {t("sendWhatsapp")}
+              </Button>
+            )}
+            {smsLink === undefined ? null : smsLink ? (
+              <Button render={<a href={smsLink} />} nativeButton={false} onClick={() => setConfirm(askSent(t("sent.textSms", { supplier: supplierName, number })))}>
+                <MessageSquare className="size-4" /> {t("sendSms")}
+              </Button>
+            ) : (
+              <Button onClick={() => setNoPhoneOpen(true)}>
+                <MessageSquare className="size-4" /> {t("sendSms")}
               </Button>
             )}
             <Button variant="outline" onClick={() => setConfirm(askSent(t("sent.textOther", { number })))}>
@@ -211,10 +223,12 @@ export function PurchaseOrderActions({
       </AlertDialog>
 
       <AlertDialog open={noPhoneOpen} onOpenChange={setNoPhoneOpen}>
-        <AlertDialogContent>
+        {/* Wider than the default 384 px on desktop: its three buttons need about 435 px in one row, and spilled past the card. */}
+        <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("noPhone.title", { supplier: supplierName })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("noPhone.text")}</AlertDialogDescription>
+            {/* With the kitchen's text button on (W8) the dialog speaks of a phone number, not WhatsApp; WhatsApp-only kitchens keep today's words. */}
+            <AlertDialogTitle>{t(smsLink === undefined ? "noPhone.title" : "noPhone.titleAny", { supplier: supplierName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t(smsLink === undefined ? "noPhone.text" : "noPhone.textAny")}</AlertDialogDescription>
           </AlertDialogHeader>
           <pre className="max-h-48 overflow-y-auto rounded-lg bg-muted p-3 text-sm whitespace-pre-wrap">{message}</pre>
           <AlertDialogFooter>

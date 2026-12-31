@@ -21,6 +21,7 @@ import { ScrollToTop } from "../../_components/scroll-to-top";
 import { KitchenContactLinks } from "../../_components/kitchen-contact-links";
 import { CopyButton } from "@/components/ui/copy-button";
 import { getTenantTimeZone } from "@/lib/settings/timezone";
+import { getChatChannels } from "@/lib/settings/chat-channels";
 import { CountryProvider } from "@/lib/country/use-country";
 import { getKitchenMoney } from "@/lib/money/kitchen-money";
 import { MoneyProvider } from "@/lib/money/use-money";
@@ -100,7 +101,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
             <p className="max-w-md text-sm text-muted-foreground">Our team will review your menu and follow up with you shortly over WhatsApp or email to finalise everything.</p>
           )}
           <p className="text-sm font-medium">Need to change something or have a question? Get in touch:</p>
-          <KitchenContactLinks tenantSlug={tenantSlug} organization={organization} />
+          <KitchenContactLinks tenantSlug={tenantSlug} organization={organization} chat={await getChatChannels(organization.id)} />
         </div>
       </Shell>
     );
@@ -119,7 +120,7 @@ export default async function PlanPage({ params, searchParams }: PlanPageProps) 
           <p className="max-w-md text-sm text-muted-foreground">
             This booking request is no longer available online. Please contact {organization.name} directly to start a new one:
           </p>
-          <KitchenContactLinks tenantSlug={tenantSlug} organization={organization} />
+          <KitchenContactLinks tenantSlug={tenantSlug} organization={organization} chat={await getChatChannels(organization.id)} />
         </div>
       </Shell>
     );
