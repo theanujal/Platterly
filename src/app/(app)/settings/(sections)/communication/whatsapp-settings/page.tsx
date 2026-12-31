@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Receipt } from "lucide-react";
 import { requireActiveOrganization, requirePermission } from "@/lib/auth/require-session";
 import { getChannelSettings } from "@/modules/notifications/channel-settings";
+import { usesWhatsApp } from "@platterly/contract/country";
+import { countryOfKitchen } from "@/modules/payments/tax-settings";
 import { kitchenWhatsAppPhone } from "@/modules/notifications/triggers";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { ChannelPreferences, ChannelServiceStatus } from "../../../_components/channel-settings-ui";
@@ -26,7 +28,7 @@ const BILLING_MESSAGES = [
 export default async function WhatsappSettingsPage() {
   const { organizationId } = await requireActiveOrganization();
   await requirePermission({ settings: ["view"] }, organizationId);
-  const [settings, phone] = await Promise.all([getChannelSettings(organizationId, "whatsapp"), kitchenWhatsAppPhone(organizationId)]);
+  const [settings, phone, country] = await Promise.all([getChannelSettings(organizationId, "whatsapp"), kitchenWhatsAppPhone(organizationId), countryOfKitchen(organizationId)]);
 
   return (
     <SettingsCard title="WhatsApp Settings" description="WhatsApp messages go to your kitchen's own team, never to your customers.">
@@ -39,12 +41,15 @@ export default async function WhatsappSettingsPage() {
       </p>
       <ChannelServiceStatus channel="whatsapp" providerConnected={settings.providerConnected} active={settings.active} />
       <ChannelPreferences key={String(settings.active)} disabled={!settings.active} channel="whatsapp" title="Notification Preferences" description="Choose which WhatsApp messages to send to your kitchen" messages={settings.messages} saveLabel="Save WhatsApp Settings" />
-      <SettingsPanel>
-        <PanelHeader icon={Receipt} title="Billing messages (always on)" description="Platterly sends these about your own plan. They can't be switched off." />
-        <div className="text-sm">
-          <InfoList items={BILLING_MESSAGES} />
-        </div>
-      </SettingsPanel>
+      {/* Ops sends no billing WhatsApps in the US or Canada (W8 Task 5); there they come by email. */}
+      {usesWhatsApp(country.code) && (
+        <SettingsPanel>
+          <PanelHeader icon={Receipt} title="Billing messages (always on)" description="Platterly sends these about your own plan. They can't be switched off." />
+          <div className="text-sm">
+            <InfoList items={BILLING_MESSAGES} />
+          </div>
+        </SettingsPanel>
+      )}
     </SettingsCard>
   );
 }

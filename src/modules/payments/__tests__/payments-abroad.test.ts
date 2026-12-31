@@ -6,7 +6,7 @@ import { setSetting } from "@/lib/settings/settings";
 import { encryptSecret } from "../secret-box";
 import { PaymentError, recordPayment } from "../payment";
 import { createPaymentLink, resolvePaymentLink } from "../payment-links";
-import { getPaymentSettingsView, saveRazorpay, saveUpi, setMethodEnabled, PaymentSettingsError } from "../payment-settings";
+import { getPaymentSettingsView, saveAdvancePercent, saveRazorpay, saveUpi, setMethodEnabled, PaymentSettingsError } from "../payment-settings";
 
 /** W8: a kitchen abroad offers no online way to pay (Razorpay, UPI, pay links); India stays as it is. */
 const orgIds: string[] = [];
@@ -74,6 +74,14 @@ describe("online payments abroad", () => {
     await expect(saveUpi(org.id, { upiId: "other@okhdfc", payeeName: "Kitchen" })).rejects.toBeInstanceOf(PaymentSettingsError);
     await expect(setMethodEnabled(org.id, "razorpay", true)).rejects.toBeInstanceOf(PaymentSettingsError);
     await expect(setMethodEnabled(org.id, "upi", false)).resolves.toBeUndefined();
+  });
+
+  it("refuses the Advance % abroad (only online payments use it); India still saves it (W8 Task 5)", async () => {
+    const us = await kitchenWithOnlinePayments("US");
+    await expect(saveAdvancePercent(us.org.id, 30)).rejects.toBeInstanceOf(PaymentSettingsError);
+    const india = await kitchenWithOnlinePayments("IN");
+    await saveAdvancePercent(india.org.id, 30);
+    expect((await getPaymentSettingsView(india.org.id)).advancePercent).toBe(30);
   });
 
   it("makes no payment link abroad; India still gets one", async () => {

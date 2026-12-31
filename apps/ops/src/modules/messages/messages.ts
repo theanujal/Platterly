@@ -1,4 +1,5 @@
 import "server-only";
+import { usesWhatsApp } from "@platterly/contract";
 import { Prisma, type MessageChannel } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { renderCreditNote } from "@/modules/billing/invoice-pdf";
@@ -81,6 +82,8 @@ export async function attemptMessage(id: string, now: Date = new Date(), fetchIm
     row.attempts < MAX_ATTEMPTS ? finish({ ...base, error: reason, nextAttemptAt: new Date(now.getTime() + RETRY_DELAYS_SECONDS[row.attempts - 1] * 1000) }, "retry") : finish({ ...base, status: "FAILED", error: reason, nextAttemptAt: null }, "failed");
 
   if (row.channel === "WHATSAPP") {
+    // WhatsApps go to India, the UK and Australia (W8 Task 5, Sharath 2026-12-31); in the US and Canada the owner gets the email only.
+    if (business && !usesWhatsApp(business.countryCode)) return finish({ status: "SKIPPED", error: "WhatsApp messages are not sent to businesses in this country.", nextAttemptAt: null }, "skipped");
     if (!business?.ownerPhone) return finish({ status: "SKIPPED", error: "The business has no WhatsApp number.", nextAttemptAt: null }, "skipped");
     const config = wacrmConfig(process.env, process.env.WACRM_ALLOW_IN_TESTS === "1");
     if (!config) return finish({ status: "SKIPPED", error: "WhatsApp is not set up.", nextAttemptAt: null }, "skipped");

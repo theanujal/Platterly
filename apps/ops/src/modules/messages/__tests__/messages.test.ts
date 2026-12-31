@@ -257,4 +257,32 @@ describe("WhatsApp", () => {
     expect(await attemptMessage(wa.id, new Date(Date.now() + RETRY_DELAYS_SECONDS[0] * 1000 + 1000), both)).toBe("sent");
     expect((await prisma.messageLog.findUniqueOrThrow({ where: { id: wa.id } })).toPhone).toBe("+910000000000");
   });
+
+  it("goes to India, the UK and Australia; in the US and Canada the WhatsApp row is skipped and only the email is sent (W8 Task 5)", async () => {
+    process.env.WACRM_BASE_URL = "https://wacrm.example";
+    process.env.WACRM_API_KEY = "k";
+    process.env.WACRM_TEST_TO = "+910000000000";
+    process.env.WACRM_TEMPLATES_APPROVED = "platterly_plan_locked";
+    process.env.WACRM_ALLOW_IN_TESTS = "1";
+    const waCalls: string[] = [];
+    const both = (async (url: string, init: { body: string }) => {
+      if (!url.startsWith("https://wacrm.example")) return fakeFetch(url, init as never);
+      waCalls.push(url);
+      return new Response(JSON.stringify({ data: { whatsapp_message_id: "wamid.1" } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    for (const code of ["US", "CA"]) {
+      await prisma.business.update({ where: { id: BIZ }, data: { countryCode: code } });
+      await sendMessage({ businessId: BIZ, productKey: KEY, template: "plan_locked", dedupeKey: `x-${code}` }, both);
+      const wa = await prisma.messageLog.findFirstOrThrow({ where: { dedupeKey: `wa:x-${code}` } });
+      expect([wa.status, wa.error], code).toEqual(["SKIPPED", "WhatsApp messages are not sent to businesses in this country."]);
+    }
+    expect(waCalls).toHaveLength(0);
+    expect(calls).toHaveLength(2);
+
+    for (const code of ["IN", "GB", "AU"]) {
+      await prisma.business.update({ where: { id: BIZ }, data: { countryCode: code } });
+      await sendMessage({ businessId: BIZ, productKey: KEY, template: "plan_locked", dedupeKey: `y-${code}` }, both);
+    }
+    expect(waCalls).toHaveLength(3);
+  });
 });

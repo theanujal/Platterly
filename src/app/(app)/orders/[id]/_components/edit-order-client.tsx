@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { usesWhatsApp } from "@platterly/contract/country";
+import { useCountry } from "@/lib/country/use-country";
 import type { OrderTaxSetup } from "@/modules/orders/order-tax";
 import { OrderForm, type OrderFormValues } from "../../_components/order-form";
 import { updateOrderAction, updateOrderAndNotifyAction } from "../../actions";
@@ -78,6 +80,8 @@ export function EditOrderClient({
 }: EditOrderClientProps) {
   const router = useRouter();
   const t = useTranslations("orders.form");
+  // No Platterly WhatsApp in the US or Canada (W8 Task 5).
+  const whatsapp = usesWhatsApp(useCountry());
 
   return (
     <OrderForm
@@ -108,7 +112,7 @@ export function EditOrderClient({
       initialValues={initialValues}
       submitLabel={t("saveChanges")}
       onSubmit={(formData) => updateOrderAction(orderId, formData)}
-      onSubmitAndNotify={(formData) => updateOrderAndNotifyAction(orderId, formData)}
+      onSubmitAndNotify={whatsapp ? (formData) => updateOrderAndNotifyAction(orderId, formData) : undefined}
       cancelHref="/orders"
       onSuccess={() => router.refresh()}
     />

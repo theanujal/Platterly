@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRIES_BY_CODE, COUNTRY_CODES, checkAddressAbroad, checkBuyer, checkPostcode, checkTaxId, countryOf, formatAddress, isCountryCode, type CountryCode } from "../index";
+import { COUNTRIES_BY_CODE, COUNTRY_CODES, checkAddressAbroad, checkBuyer, checkPostcode, checkTaxId, countryOf, formatAddress, isCountryCode, usesWhatsApp, type CountryCode } from "../index";
 
 const all = COUNTRY_CODES.map((code) => COUNTRIES_BY_CODE[code]);
 
 describe("country file", () => {
+  it("Platterly's WhatsApps go to India, the UK and Australia; not the US or Canada (Sharath, 2026-12-31)", () => {
+    expect(COUNTRY_CODES.filter((code) => usesWhatsApp(code))).toEqual(["IN", "GB", "AU"]);
+    expect(usesWhatsApp(null)).toBe(true);
+    expect(usesWhatsApp("UK")).toBe(true);
+  });
+
   it("has one entry per code, keyed by its own code", () => {
     expect(Object.keys(COUNTRIES_BY_CODE)).toEqual([...COUNTRY_CODES]);
     for (const code of COUNTRY_CODES) expect(COUNTRIES_BY_CODE[code].code).toBe(code);

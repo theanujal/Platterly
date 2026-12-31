@@ -6,6 +6,7 @@ import { DetailsFrozenError, PriceFrozenError, detailFieldChanges, priceFieldCha
 import { orderTaxOf, sameTax } from "./order-tax";
 import { changedOrderTax, newOrderTax, taxLinesOf } from "@/modules/payments/tax-settings";
 import type { TaxLine } from "@platterly/contract/tax";
+import { usesWhatsApp } from "@platterly/contract/country";
 import { isPriceFrozenStatus } from "@/modules/menu-approvals/approval-stages";
 import { guestNeedsColumn } from "@/modules/allergens/guest-needs";
 import { runAfterCommit, type AfterCommit } from "@/lib/after-commit";
@@ -833,8 +834,10 @@ export async function getOrder(organizationId: string, id: string) {
 export async function sendOrderWhatsApp(organizationId: string, orderId: string, actorUserId: string) {
   const order = await prisma.order.findFirstOrThrow({
     where: { id: orderId, organizationId },
-    include: { customer: true },
+    include: { customer: true, organization: { select: { countryCode: true } } },
   });
+  // No Platterly WhatsApp in the US or Canada (W8 Task 5); the screen hides the button there too.
+  if (!usesWhatsApp(order.organization.countryCode)) return;
 
   await notify({
     organizationId,

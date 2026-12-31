@@ -145,6 +145,7 @@ export async function saveUpi(organizationId: string, input: { upiId: string; pa
 
 export async function saveAdvancePercent(organizationId: string, percent: number) {
   if (!Number.isInteger(percent) || percent < 1 || percent > 100) throw new PaymentSettingsError("Advance must be a whole number from 1 to 100.");
+  if (!(await onlinePaymentsOffered(organizationId))) throw new PaymentSettingsError(NOT_OFFERED);
   await setSetting(organizationId, ADVANCE_KEY, percent);
 }
 

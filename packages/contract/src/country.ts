@@ -290,6 +290,14 @@ export function formatAddress(code: CountryCode, a: AddressParts): string[] {
   return parts(a.line1, a.line2, ...last);
 }
 
+/**
+ * Whether Platterly's own WhatsApps (team alerts, the order's "Create & Send WhatsApp", Ops billing messages) go to a
+ * kitchen in this country: where its chat buttons start with WhatsApp, so India, the UK and Australia (Sharath, 2026-12-31).
+ */
+export function usesWhatsApp(code: string | null | undefined): boolean {
+  return countryOf(code).chatDefaults.includes("WHATSAPP");
+}
+
 /** The country for a stored or typed code; "UK" means GB, and anything unknown means India. */
 export function countryOf(code: string | null | undefined): Country {
   const upper = (code ?? "").trim().toUpperCase();

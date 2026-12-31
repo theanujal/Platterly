@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { usesWhatsApp } from "@platterly/contract/country";
+import { useCountry } from "@/lib/country/use-country";
 import type { OrderTaxSetup } from "@/modules/orders/order-tax";
 import { OrderForm } from "../../_components/order-form";
 import { createOrderAction, createOrderAndNotifyAction } from "../../actions";
@@ -28,6 +30,8 @@ interface NewOrderClientProps {
 export function NewOrderClient({ customers, eventTypes, menus, header, showPrices, tax }: NewOrderClientProps) {
   const router = useRouter();
   const t = useTranslations("orders.new");
+  // No Platterly WhatsApp in the US or Canada (W8 Task 5).
+  const whatsapp = usesWhatsApp(useCountry());
 
   return (
     <OrderForm
@@ -39,7 +43,7 @@ export function NewOrderClient({ customers, eventTypes, menus, header, showPrice
       tax={tax}
       submitLabel={t("save")}
       onSubmit={createOrderAction}
-      onSubmitAndNotify={createOrderAndNotifyAction}
+      onSubmitAndNotify={whatsapp ? createOrderAndNotifyAction : undefined}
       onSuccess={() => router.push("/orders")}
     />
   );

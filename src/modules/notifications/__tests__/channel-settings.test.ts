@@ -16,9 +16,9 @@ afterEach(async () => {
   cleanupOrgIds.length = 0;
 });
 
-async function makeOrg() {
+async function makeOrg(countryCode?: string) {
   const org = await prisma.organization.create({
-    data: { id: crypto.randomUUID(), name: "Channel Org", slug: `ch-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date() },
+    data: { id: crypto.randomUUID(), name: "Channel Org", slug: `ch-${crypto.randomUUID().slice(0, 8)}`, createdAt: new Date(), ...(countryCode ? { countryCode } : {}) },
   });
   cleanupOrgIds.push(org.id);
   return org;
@@ -116,4 +116,27 @@ describe("channel settings (WhatsApp / Email / Push)", () => {
     expect((await getChannelSettings(org.id, "email")).messages.quotation).toBe(false);
   });
 
+  it("abroad, team WhatsApp starts off with every message off until the kitchen switches it on (W8 Task 5)", async () => {
+    const us = await makeOrg("US");
+    const fresh = await getChannelSettings(us.id, "whatsapp");
+    expect(fresh.providerConnected).toBe(true);
+    expect(fresh.active).toBe(false);
+    expect(Object.values(fresh.messages).every((on) => on === false)).toBe(true);
+
+    await setChannelActive(us.id, "whatsapp", true);
+    const on = await getChannelSettings(us.id, "whatsapp");
+    expect(on.active).toBe(true);
+    expect(Object.values(on.messages).every((v) => v === true)).toBe(true);
+    // Email abroad keeps its default (on).
+    expect((await getChannelSettings(us.id, "email")).active).toBe(true);
+  });
+
+  it("India, the UK and Australia with nothing saved: WhatsApp on; Canada like the US: off (Sharath, 2026-12-31)", async () => {
+    for (const code of ["IN", "GB", "AU"]) {
+      const fresh = await getChannelSettings((await makeOrg(code)).id, "whatsapp");
+      expect(fresh.active, code).toBe(true);
+      expect(Object.values(fresh.messages).every((on) => on === true), code).toBe(true);
+    }
+    expect((await getChannelSettings((await makeOrg("CA")).id, "whatsapp")).active).toBe(false);
+  });
 });

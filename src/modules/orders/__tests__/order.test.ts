@@ -517,6 +517,29 @@ describe("sendOrderWhatsApp (Group 10.5 — Create & Send WhatsApp)", () => {
     const log = await prisma.auditLog.findFirst({ where: { organizationId: org.id, action: "order.whatsapp_sent", recordId: order.id } });
     expect(log).not.toBeNull();
   });
+
+  it("sends for a UK kitchen (WhatsApp country)", async () => {
+    const org = await makeOrg();
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "GB", currency: "GBP" } });
+    const actor = await makeActor();
+    const customer = await createCustomer(org.id, { name: "Sam Hill", phone: "+447700900123" }, actor.id);
+    const order = await createOrder(org.id, { customerId: customer.id, eventStartDate: new Date(), eventEndDate: new Date() }, actor.id);
+    await sendOrderWhatsApp(org.id, order.id, actor.id);
+    expect(await prisma.whatsAppMessage.count({ where: { organizationId: org.id } })).toBe(1);
+  });
+
+  it("sends nothing for a US kitchen (W8 Task 5: no Platterly WhatsApp in the US or Canada)", async () => {
+    const org = await makeOrg();
+    await prisma.organization.update({ where: { id: org.id }, data: { countryCode: "US", currency: "USD" } });
+    const actor = await makeActor();
+    const customer = await createCustomer(org.id, { name: "Pat Lee", phone: "+12125550123" }, actor.id);
+    const order = await createOrder(org.id, { customerId: customer.id, eventStartDate: new Date(), eventEndDate: new Date() }, actor.id);
+
+    await sendOrderWhatsApp(org.id, order.id, actor.id);
+
+    expect(await prisma.whatsAppMessage.count({ where: { organizationId: org.id } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { organizationId: org.id, action: "order.whatsapp_sent" } })).toBe(0);
+  });
 });
 
 describe("createEventForOrder (Group 10.6 — Event Creation Prompt)", () => {

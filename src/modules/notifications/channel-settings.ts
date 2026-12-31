@@ -1,5 +1,7 @@
 import "server-only";
 import { getSetting, setSetting } from "@/lib/settings/settings";
+import { usesWhatsApp } from "@platterly/contract/country";
+import { countryOfKitchen } from "@/modules/payments/tax-settings";
 import { CHANNEL_CONFIG, type ChannelSettings, type MessageKey, type SettingsChannel } from "./channel-settings-config";
 
 /**
@@ -30,12 +32,14 @@ export async function getChannelSettings(organizationId: string, channel: Settin
   // Email and WhatsApp are both sent from Platterly's own accounts, so they are connected for every kitchen unless the Platterly team switches one off.
   const providerConnected = !config.hasService ? true : provider?.connected !== false;
 
+  // Email (kitchen -> customer) and, in India, the UK and Australia, WhatsApp (to the kitchen) are on until the kitchen switches a
+  // message off; the other channels start off. In the US and Canada WhatsApp starts off too (W8 Task 5): the kitchen switches it on.
+  const onByDefault = channel === "email" || (channel === "whatsapp" && usesWhatsApp((await countryOfKitchen(organizationId)).code));
   const messages: ChannelSettings["messages"] = {};
-  // Email (kitchen -> customer) and WhatsApp (to the kitchen) are on until the kitchen switches a message off; the other channels start off.
-  for (const message of config.messages) messages[message.key] = message.available && (channel === "email" || channel === "whatsapp" ? stored?.messages?.[message.key] !== false : stored?.messages?.[message.key] === true);
+  for (const message of config.messages) messages[message.key] = message.available && (onByDefault ? stored?.messages?.[message.key] !== false : stored?.messages?.[message.key] === true);
 
   // A caterer can't stay active once the provider is disconnected.
-  const active = channel === "email" || channel === "whatsapp" ? stored?.active !== false : stored?.active === true;
+  const active = onByDefault ? stored?.active !== false : stored?.active === true;
   return { providerConnected, active: providerConnected && active, messages };
 }
 
