@@ -215,7 +215,7 @@ Step 6 ships behind a flag (`OPS_BILLING`, off by default). Off means catering b
 
 - Products never send these themselves. They emit `message.requested` with a template key and variables. Ops renders the template in that product's email design, sends via ZeptoMail (and WhatsApp when connected), and logs it.
 - Ops itself sends billing messages (payment receipts, failed payment, trial ending) because it owns the facts.
-- Ops also sends some messages on WhatsApp, to the business's number from `business.updated.contactPhone`: `payment_received`, `plan_renewal_due`, `autopay_upcoming`, `autopay_today`, `autopay_failed`, `plan_grace`, `plan_locked`. A product never sends these itself.
+- Ops also sends some messages on WhatsApp, to the business's number from `business.updated.contactPhone`: `payment_received`, `plan_renewal_due`, `autopay_upcoming`, `autopay_today`, `autopay_failed`, `plan_grace`, `plan_locked`. A product never sends these itself. Only to businesses in India, the UK and Australia (`usesWhatsApp()` in the country file, W8): for a business in the US or Canada the WhatsApp row is logged as skipped and the owner gets the email only.
 - A business's messages to **its own customers** stay in the product with the business's own channels. Ops is never in that path.
 
 ## 10. Versioning and compatibility
