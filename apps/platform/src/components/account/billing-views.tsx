@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Icon } from "./icons";
 import { AccountShell } from "./shell";
 import { Badge, PageHeader } from "./ui";
-import { Gate, day, inr, term, useBilling, TONE } from "./billing-shared";
+import { Gate, day, money, term, useBilling, TONE } from "./billing-shared";
 import { SubscriptionsOverview } from "./subscriptions-overview";
 import { useState } from "react";
 import type { InvoiceRow, PaymentRow, SubscriptionRow } from "@/modules/account/billing";
@@ -79,7 +79,7 @@ export function BillingSummary() {
                       <Icon name="receipt" size={18} />
                       <strong>{i.invoiceNumber}</strong>
                       <span className="pa-hint">{day(i.paidAt)}</span>
-                      <span className="pa-inv-amount">{inr(i.total)}</span>
+                      <span className="pa-inv-amount">{money(i.total, i.currency)}</span>
                       <a className="pa-btn pa-btn-outline pa-btn-sm" href={`/api/account/invoices/${encodeURIComponent(i.id)}?product=${encodeURIComponent(i.productKey)}`} download>
                         <Icon name="download" size={14} /> Download PDF
                       </a>

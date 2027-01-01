@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CreditCard, Gift, History, Receipt, Sparkles } from "lucide-react";
 import { describeSubscription, type BillingView, type PlanOffer } from "@platterly/contract";
+import { money as moneyIn, moneyFor, planPricesIn, saleCurrencyOf, type Currency } from "@platterly/contract/money";
+import { countryOfKitchen } from "@/modules/payments/tax-settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { canSee, hasPermission, requireActiveOrganization } from "@/lib/auth/require-session";
@@ -18,6 +20,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const inr = (value: number) => `₹${value.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`;
+/** Plan money in its currency (W9): abroad the payment's or plan's currency, whole or two decimals like inr(); no currency or INR is inr(), as before. */
+const money = (value: number, currency?: Currency) => (currency && currency !== "INR" ? moneyIn(value, currency, moneyFor(currency).locale, "auto") : inr(value));
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "");
 const term = (interval: "MONTHLY" | "ANNUAL") => (interval === "ANNUAL" ? "yearly" : "monthly");
 const TONE = { good: "success", info: "info", warn: "warning", bad: "danger", none: "neutral" } as const;
@@ -33,6 +37,7 @@ export default async function SubscriptionPage() {
   if (!(await canSee("planBilling", organizationId))) redirect("/dashboard");
   const isAdmin = await hasPermission({ tenant: ["edit"] }, organizationId);
   const page = await loadPlanBilling(organizationId);
+  const country = (await countryOfKitchen(organizationId)).code;
   const entitlements = page.state === "ok" ? await getEntitlements(organizationId) : null;
   const limits = {
     team: entitlements ? (limitOf(entitlements, "maxUsers") ?? null) : null,
@@ -47,7 +52,7 @@ export default async function SubscriptionPage() {
       ) : page.state === "unavailable" ? (
         <InfoBox tone="warning" title="We could not load your subscription">Please reload the page in a few minutes.</InfoBox>
       ) : (
-        <Loaded view={page.view} plans={page.plans} isAdmin={isAdmin} limits={limits} />
+        <Loaded view={page.view} plans={page.plans} isAdmin={isAdmin} limits={limits} currency={saleCurrencyOf(country, page.view)} />
       )}
     </SettingsCard>
   );
@@ -65,15 +70,17 @@ function Row({ label, value, testId }: { label: string; value: string; testId?: 
 
 const limitText = (limit: number | null) => (limit === null ? "Unlimited" : limit.toLocaleString("en-IN"));
 
-function Loaded({ view, plans, isAdmin, limits }: { view: BillingView; plans: PlanOffer[]; isAdmin: boolean; limits: { team: number | null; events: number | null; orders: number | null } }) {
+function Loaded({ view, plans, isAdmin, limits, currency }: { view: BillingView; plans: PlanOffer[]; isAdmin: boolean; limits: { team: number | null; events: number | null; orders: number | null }; currency: Currency }) {
   const sub = view.subscription;
   const display = describeSubscription(sub ? { status: sub.status, trialEndsAt: sub.trialEndsAt, currentPeriodEnd: sub.currentPeriodEnd, cancelledAt: sub.cancelledAt ?? null, autoPay: sub.autoPay ?? null } : null);
   const offer = sub ? plans.find((p) => p.id === sub.plan.id) : undefined;
+  // The plan's prices in the currency the business buys in (W9); India: the plan's own, as before.
+  const prices = offer ? planPricesIn(offer, currency) : null;
   const trialing = sub?.status === "TRIALING";
   const paymentMethod = trialing ? "Free trial" : sub?.paymentMethod ?? "Set by Platterly";
   const priceOf = (planName: string) => {
     const paid = view.payments.find((p) => p.planName === planName);
-    return paid ? `${inr(paid.total)} ${paid.interval === "ANNUAL" ? "a year" : "a month"}` : "—";
+    return paid ? `${money(paid.total, paid.currency)} ${paid.interval === "ANNUAL" ? "a year" : "a month"}` : "—";
   };
 
   return (
@@ -106,8 +113,8 @@ function Loaded({ view, plans, isAdmin, limits }: { view: BillingView; plans: Pl
           <InfoBox tone="neutral">Plan changes and payments are made by your Business Admin.</InfoBox>
         )}
         <dl className="grid grid-cols-1 gap-x-12 sm:grid-cols-2">
-          <Row label="Monthly price" value={offer ? inr(offer.monthly.total) : "—"} />
-          <Row label="Annual price" value={offer?.annual ? inr(offer.annual.total) : "—"} />
+          <Row label="Monthly price" value={prices ? money(prices.monthly.total, currency) : "—"} />
+          <Row label="Annual price" value={prices?.annual ? money(prices.annual.total, currency) : "—"} />
           <Row label="Team members" value={limitText(limits.team)} />
           <Row label="Events" value={limitText(limits.events)} />
           <Row label="Orders" value={limitText(limits.orders)} />
@@ -145,7 +152,7 @@ function Loaded({ view, plans, isAdmin, limits }: { view: BillingView; plans: Pl
       </SettingsPanel>
 
       <SettingsPanel>
-        <PanelHeader icon={Receipt} title="Payments" description="What you have paid for your plan, GST included" />
+        <PanelHeader icon={Receipt} title="Payments" description={currency === "INR" ? "What you have paid for your plan, GST included" : "What you have paid for your plan"} />
         {view.payments.length === 0 ? (
           <p className="rounded-lg border border-border bg-muted/50 p-4 text-sm text-muted-foreground">No plan payments yet. Once you pay for a plan, each payment and its invoice number shows here.</p>
         ) : (
@@ -153,11 +160,11 @@ function Loaded({ view, plans, isAdmin, limits }: { view: BillingView; plans: Pl
             {view.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-4 text-sm" data-testid={`payment-${p.id}`}>
                 <span className="flex flex-col">
-                  <span className="font-medium">{p.planName}, {term(p.interval)} · {inr(p.total)}</span>
+                  <span className="font-medium">{p.planName}, {term(p.interval)} · {money(p.total, p.currency)}</span>
                   <span className="text-xs text-muted-foreground">{day(p.paidAt)}{p.invoiceNumber ? ` · invoice ${p.invoiceNumber}` : ""}</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
-                  {p.refund ? <Badge variant={p.refund.status === "REFUNDED" ? "success" : p.refund.status === "REJECTED" ? "neutral" : "info"}>{REFUND[p.refund.status]}{p.refund.status === "PARTIAL" ? ` ${inr(p.refund.refunded)}` : ""}</Badge> : null}
+                  {p.refund ? <Badge variant={p.refund.status === "REFUNDED" ? "success" : p.refund.status === "REJECTED" ? "neutral" : "info"}>{REFUND[p.refund.status]}{p.refund.status === "PARTIAL" ? ` ${money(p.refund.refunded, p.currency)}` : ""}</Badge> : null}
                   {p.invoiceNumber ? <a className="underline underline-offset-2" href={`/settings/subscription/invoice/${encodeURIComponent(p.id)}`}>Invoice</a> : null}
                   {(p.creditNotes ?? []).map((n) => <a key={n.id} className="underline underline-offset-2" href={`/settings/subscription/credit-note/${encodeURIComponent(n.id)}`}>Credit note {n.number}</a>)}
                 </span>

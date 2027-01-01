@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { currencyOf, money as formatMoney, moneyFor } from "@platterly/contract/money";
 
 /** Small building blocks that follow the design system: 10px radius, 44px / 38px buttons, orange primary, 5-tone badges. */
 
@@ -84,7 +85,12 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
-export const money = (value: unknown) => `₹${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** An amount in a payment's currency (W9); no currency or INR prints rupees exactly as before. */
+export const money = (value: unknown, currency?: string | null) => {
+  const c = currencyOf(currency);
+  if (c !== "INR") return formatMoney(value, c, moneyFor(c).locale);
+  return `₹${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
 
 export function formatWhen(date: Date | null | undefined): string {
   if (!date) return "—";

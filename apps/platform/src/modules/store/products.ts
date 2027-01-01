@@ -10,7 +10,7 @@ import { describeSubscription } from "./status";
 import { loadAccountOverview } from "@/modules/account/overview";
 import { isActiveAdminInDb } from "./billing-rights";
 import { fetchOpsBilling, fetchOpsCatalogue, opsCatalogueConfigured } from "./ops-catalogue";
-import { inr } from "./format";
+import { inCurrency, inr, storeCurrency } from "./format";
 import { pendingBuyerFor } from "./pending-buyer";
 import { SAMPLE_BUNDLES, SAMPLE_PRODUCTS, type SampleBundle, type SampleProduct } from "./sample-catalogue";
 
@@ -74,6 +74,12 @@ export function applyBilling(products: SampleProduct[], billing: PlatformBusines
   });
 }
 
+/** Each product in the business's currency (W9): its own running paid subscription's currency, else the country's. India: the same products. */
+function priced(products: SampleProduct[], country: string | null | undefined, billing?: PlatformBusinessBilling): SampleProduct[] {
+  const views = new Map((billing?.products ?? []).map((b) => [storeKeyFor(b.productKey), b.billing]));
+  return products.flatMap((p) => inCurrency([p], storeCurrency(country, views.get(p.key))));
+}
+
 /** The zone on the person's profile. A date is never worth failing the Store for, so any problem means India. */
 async function zoneOf(session: Session | null): Promise<string> {
   try {
@@ -112,8 +118,9 @@ export async function loadStoreProducts(session: Session | null = null): Promise
   const business: StoreBusiness = { state: "ok", id: section.business.id, name: section.business.name };
   const billing = await fetchOpsBilling(business.id);
   // A business Ops has no record of (not_found) simply has no subscriptions; any other failure is "unavailable", never a guess.
-  if (!billing.ok) return { source: "ops", products, bundles: [], business, billing: billing.reason === "not_found" ? "ok" : "unavailable" };
-  return { source: "ops", products: applyBilling(products, billing.billing, undefined, await zoneOf(session)), bundles: [], business, billing: "ok" };
+  const country = section.business.country;
+  if (!billing.ok) return { source: "ops", products: priced(products, country), bundles: [], business, billing: billing.reason === "not_found" ? "ok" : "unavailable" };
+  return { source: "ops", products: priced(applyBilling(products, billing.billing, undefined, await zoneOf(session)), country, billing.billing), bundles: [], business, billing: "ok" };
 }
 
 export { opsKeyFor } from "./keys";

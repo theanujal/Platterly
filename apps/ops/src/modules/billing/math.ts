@@ -2,7 +2,19 @@
  * The arithmetic of a plan payment, kept free of the database so checkout, the webhook and the tests all use the same
  * numbers (ported unchanged from catering's Chunk 20). Plan prices are BEFORE GST; GST is added on top.
  */
+import type { Currency } from "@platterly/contract";
+
 export type Interval = "MONTHLY" | "ANNUAL";
+
+/**
+ * A payment's value in rupees, for Ops reports (W10): a rupee payment is its total; abroad it is what Razorpay settles
+ * (`base_amount`, paise), or null while Razorpay has not given it.
+ */
+export function inrTotalFor(payment: { base_amount?: unknown }, currency: Currency, total: number): number | null {
+  if (currency === "INR") return total;
+  const base = payment.base_amount;
+  return typeof base === "number" && Number.isInteger(base) && base > 0 ? base / 100 : null;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A monthly plan buys 30 days, an annual plan 365. */
@@ -59,8 +71,8 @@ export function periodEndFrom(start: Date, interval: Interval): Date {
   return new Date(start.getTime() + INTERVAL_DAYS[interval] * DAY_MS);
 }
 
-/** How the GST on an invoice is shown: same state as Platterly pays CGST + SGST (half each), another state pays IGST. */
-export type GstKind = "INTRA" | "INTER" | "UNKNOWN";
+/** How the GST on an invoice is shown: same state as Platterly pays CGST + SGST (half each), another state pays IGST. NONE: a business abroad (W9), one "Tax (0%)" line. */
+export type GstKind = "INTRA" | "INTER" | "UNKNOWN" | "NONE";
 
 const norm = (value?: string | null) => (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -84,6 +96,7 @@ export interface GstLine {
 }
 
 export function gstLines(kind: GstKind, gstPercent: number, gstAmount: number): GstLine[] {
+  if (kind === "NONE") return [{ label: `Tax (${gstPercent}%)`, amount: gstAmount }];
   if (kind === "INTRA") {
     const half = Math.round((gstAmount / 2) * 100) / 100;
     return [
@@ -138,4 +151,8 @@ export interface InvoiceSnapshot {
   highlights: string[];
   /** Present when an upgrade credit was taken off: the full plan price, and the credit (both before GST). The payment's own `amount` is the price less the credit, and GST is on that. */
   credit?: { planPrice: number; amount: number; label: string };
+  /** Set only abroad (W9), so India's snapshot is unchanged: the payment's currency and the seller's export wording and LUT on the day it was paid. */
+  currency?: Currency;
+  exportNote?: string | null;
+  lutNumber?: string | null;
 }

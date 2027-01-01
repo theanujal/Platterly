@@ -26,6 +26,7 @@ export default async function BillingPage() {
             legalName: profile.legalName ?? "", addressLine1: profile.addressLine1 ?? "", addressLine2: profile.addressLine2 ?? "", city: profile.city ?? "", state: profile.state ?? "", stateCode: profile.stateCode ?? "",
             postalCode: profile.postalCode ?? "", country: profile.country ?? "", gstin: profile.gstin ?? "", pan: profile.pan ?? "", sacCode: profile.sacCode, invoicePrefix: profile.invoicePrefix,
             email: profile.email ?? "", phone: profile.phone ?? "", website: profile.website ?? "", invoiceNote: profile.invoiceNote ?? "",
+            exportNote: profile.exportNote ?? "", lutNumber: profile.lutNumber ?? "",
           }}
         />
         <div className="text-sm text-muted-foreground">
@@ -46,7 +47,7 @@ export default async function BillingPage() {
               <td><Link className="font-mono text-xs font-medium text-accent-foreground hover:underline" href={`/payments/${p.id}`}>{p.invoiceNumber ?? "—"}</Link></td>
               <td><Link className="hover:underline" href={`/businesses/${p.business.id}`}>{p.business.name}</Link></td>
               <td>{p.product.name} · {p.plan.name}<div className="text-xs text-muted-foreground">{p.interval === "ANNUAL" ? "1 year" : "30 days"}</div></td>
-              <td>{money(p.total)}</td>
+              <td>{money(p.total, p.currency)}</td>
               <td>{formatWhen(p.paidAt)}</td>
             </tr>
           ))}

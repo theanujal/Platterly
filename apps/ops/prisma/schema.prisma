@@ -545,9 +545,27 @@ model Plan {
   subscriptions Subscription[]
   payments      SubscriptionPayment[]
   razorpayPlans RazorpayPlan[]
+  prices        PlanPrice[]
 
   @@unique([productKey, code])
   @@map("plan")
+}
+
+// A plan's price in one currency abroad (worldwide W9). India's price stays on Plan; a plan with no row in a currency is not sold
+// in that country. `currency` is USD, GBP, CAD or AUD, never INR. Prices are before tax; `taxPercent` is 0 for every country abroad.
+model PlanPrice {
+  id           String   @id @default(cuid())
+  planId       String
+  plan         Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  currency     String
+  priceMonthly Decimal  @db.Decimal(10, 2)
+  priceAnnual  Decimal? @db.Decimal(10, 2)
+  taxPercent   Decimal  @default(0) @db.Decimal(5, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([planId, currency])
+  @@map("plan_price")
 }
 
 // One business's subscription to one product. History is kept: a change ends the current row (`endDate`) and starts a new one.
@@ -611,11 +629,14 @@ model SubscriptionPayment {
   planId                 String
   plan                   Plan            @relation(fields: [planId], references: [id], onDelete: Restrict)
   interval               BillingInterval
-  // Rupees. amount + gstAmount = total.
+  // In `currency` (INR for every payment before W9). amount + gstAmount = total.
+  currency               String          @default("INR")
   amount                 Decimal         @db.Decimal(10, 2)
   gstPercent             Decimal         @db.Decimal(5, 2)
   gstAmount              Decimal         @db.Decimal(10, 2)
   total                  Decimal         @db.Decimal(10, 2)
+  // `total` in rupees, for Ops reports (W10): INR payments copy `total`; abroad it is Razorpay's settled rupee amount. Null until known.
+  inrTotal               Decimal?        @db.Decimal(10, 2)
   status                 PaymentStatus   @default(PENDING)
   razorpayOrderId        String?         @unique
   // Set for an auto-pay charge: the first is written at checkout, each later one when Razorpay's webhook says it was charged.
@@ -650,17 +671,18 @@ model SubscriptionPayment {
   @@map("subscription_payment")
 }
 
-// The Razorpay plan behind monthly auto-pay for one of our plans at one price (with GST, in paise). Razorpay plans cannot be
-// edited, so a new price gets a new row; businesses already on the old one keep that price until they change plan.
+// The Razorpay plan behind monthly auto-pay for one of our plans at one price (with tax, in the currency's smallest unit). Razorpay
+// plans cannot be edited, so a new price gets a new row; businesses already on the old one keep that price until they change plan.
 model RazorpayPlan {
   id             String   @id @default(cuid())
   planId         String
   plan           Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  currency       String   @default("INR")
   amountPaise    Int
   razorpayPlanId String   @unique
   createdAt      DateTime @default(now())
 
-  @@unique([planId, amountPaise])
+  @@unique([planId, currency, amountPaise])
   @@map("razorpay_plan")
 }
 
@@ -687,6 +709,9 @@ model PlatformBillingProfile {
   phone         String?
   website       String?
   invoiceNote   String?
+  // Printed on plan invoices to businesses abroad only (W9), as "<exportNote> LUT: <lutNumber>"; frozen into each invoice's snapshot.
+  exportNote    String?
+  lutNumber     String?
   updatedAt     DateTime @updatedAt
 
   @@map("platform_billing_profile")

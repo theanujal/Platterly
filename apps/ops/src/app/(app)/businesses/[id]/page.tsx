@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, Empty, Table, formatWhen } from "@/components/ui";
+import { Badge, Card, Empty, Table, formatWhen, money } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { Tabs } from "@/components/tabs";
 import { getBusiness, getBusinessActivity } from "@/modules/directory/businesses";
@@ -154,7 +154,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
             {activity.payments.length === 0 ? <Empty>No payments yet.</Empty> : (
               <Table head={["Invoice", "Plan", "Total", "Paid"]}>
                 {activity.payments.map((p) => (
-                  <tr key={p.id}><td><Link className="font-mono text-xs font-medium text-accent-foreground hover:underline" href={`/payments/${p.id}`}>{p.invoiceNumber ?? "—"}</Link></td><td>{p.plan.name}</td><td>₹{Number(p.total).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td><td>{formatWhen(p.paidAt)}</td></tr>
+                  <tr key={p.id}><td><Link className="font-mono text-xs font-medium text-accent-foreground hover:underline" href={`/payments/${p.id}`}>{p.invoiceNumber ?? "—"}</Link></td><td>{p.plan.name}</td><td>{money(p.total, p.currency)}</td><td>{formatWhen(p.paidAt)}</td></tr>
                 ))}
               </Table>
             )}

@@ -1,6 +1,7 @@
 import { fail, isIsoDate, isRecord, ok, type ParseResult } from "./result";
 import { isId, isProductKey } from "./ids";
-import type { BillingView, PlanOffer, PriceView } from "./billing";
+import type { BillingView, PlanOffer, PlanPriceAbroad, PriceView } from "./billing";
+import { FOREIGN_PLAN_CURRENCIES, isCurrency, type Currency } from "./money";
 
 /**
  * The product list Platterly Ops gives the platform (docs/platform-foundation-plan.md section 5a). Read-only: no secrets,
@@ -65,14 +66,38 @@ const money = (v: unknown): v is number => typeof v === "number" && Number.isFin
 
 function parsePrice(input: unknown): ParseResult<PriceView> {
   if (!isRecord(input)) return fail("a price must be an object");
-  const { amount, gstPercent, gstAmount, total } = input;
+  const { amount, gstPercent, gstAmount, total, currency } = input;
   if (!money(amount) || !money(gstPercent) || !money(gstAmount) || !money(total)) return fail("a price needs amount, gstPercent, gstAmount and total as numbers");
-  return ok({ amount, gstPercent, gstAmount, total });
+  if (currency === undefined) return ok({ amount, gstPercent, gstAmount, total });
+  if (!isCurrency(currency)) return fail("a price's currency must be INR, USD, GBP, CAD or AUD");
+  return ok({ amount, gstPercent, gstAmount, total, currency });
+}
+
+/** A plan's prices abroad (W9): at most one row per foreign currency, never INR. */
+function parsePricesAbroad(input: unknown): ParseResult<PlanPriceAbroad[]> {
+  if (!Array.isArray(input) || input.length > FOREIGN_PLAN_CURRENCIES.length) return fail("prices must be a list of at most four rows");
+  const out: PlanPriceAbroad[] = [];
+  for (const row of input) {
+    if (!isRecord(row)) return fail("each price row must be an object");
+    const { currency, monthly, annual } = row;
+    if (!(FOREIGN_PLAN_CURRENCIES as readonly unknown[]).includes(currency)) return fail("a price row's currency must be USD, GBP, CAD or AUD");
+    if (out.some((r) => r.currency === currency)) return fail("one price row per currency");
+    const m = parsePrice(monthly);
+    if (!m.ok) return m;
+    let a: PriceView | null = null;
+    if (annual !== null) {
+      const parsed = parsePrice(annual);
+      if (!parsed.ok) return parsed;
+      a = parsed.value;
+    }
+    out.push({ currency: currency as PlanPriceAbroad["currency"], monthly: m.value, annual: a });
+  }
+  return ok(out);
 }
 
 function parsePlan(input: unknown): ParseResult<PlanOffer> {
   if (!isRecord(input)) return fail("each plan must be an object");
-  const { id, code, name, description, highlights, monthly, annual } = input;
+  const { id, code, name, description, highlights, monthly, annual, prices } = input;
   if (typeof id !== "string" || !id || id.length > 100) return fail("a plan needs an id");
   if (typeof code !== "string" || !code || code.length > 100) return fail("a plan needs a code");
   if (typeof name !== "string" || !name.trim() || name.length > 200) return fail("a plan needs a name");
@@ -86,7 +111,11 @@ function parsePlan(input: unknown): ParseResult<PlanOffer> {
     if (!parsed.ok) return parsed;
     a = parsed.value;
   }
-  return ok({ id, code, name, description, highlights: highlights as string[], monthly: m.value, annual: a });
+  const plan: PlanOffer = { id, code, name, description, highlights: highlights as string[], monthly: m.value, annual: a };
+  if (prices === undefined) return ok(plan);
+  const abroad = parsePricesAbroad(prices);
+  if (!abroad.ok) return abroad;
+  return ok({ ...plan, prices: abroad.value });
 }
 
 export function parsePlatformPlanCatalogue(input: unknown): ParseResult<PlatformPlanCatalogue> {
@@ -150,7 +179,8 @@ export interface PlatformBusinessBilling {
     name: string;
     billing: BillingView;
     /** Payments that did not complete (newest first, at most 20): started and abandoned, or failed. Paid ones are in `billing.payments`. Absent from an older Ops. */
-    attempts?: { id: string; planName: string; interval: "MONTHLY" | "ANNUAL"; total: number; status: "PENDING" | "FAILED"; createdAt: string; failureReason: string | null }[];
+    /** `currency` (W9): the attempt's currency abroad; absent means INR. */
+    attempts?: { id: string; planName: string; interval: "MONTHLY" | "ANNUAL"; total: number; status: "PENDING" | "FAILED"; createdAt: string; failureReason: string | null; currency?: Currency }[];
   }[];
 }
 

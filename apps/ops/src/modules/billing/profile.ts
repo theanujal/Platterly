@@ -26,6 +26,8 @@ export interface ProfileInput {
   phone: string;
   website: string;
   invoiceNote: string;
+  exportNote?: string;
+  lutNumber?: string;
 }
 
 export async function getProfile() {
@@ -44,6 +46,10 @@ export async function saveProfile(input: ProfileInput, actorUserId: string | nul
   if (gstin && stateCode && gstin.slice(0, 2) !== stateCode) throw new ProfileError("The GSTIN starts with a different state code than the one entered.");
   if (!/^[A-Z0-9]{1,6}$/.test(prefix)) throw new ProfileError("Invoice prefix is 1 to 6 letters or digits.");
   if (input.sacCode.trim() && !/^\d{4,8}$/.test(input.sacCode.trim())) throw new ProfileError("SAC code is 4 to 8 digits.");
+  const exportNote = (input.exportNote ?? "").trim();
+  const lutNumber = (input.lutNumber ?? "").trim();
+  if (exportNote.length > 500) throw new ProfileError("Export wording is at most 500 characters.");
+  if (lutNumber.length > 50) throw new ProfileError("LUT number is at most 50 characters.");
 
   const data = {
     legalName: clean(input.legalName),
@@ -62,6 +68,8 @@ export async function saveProfile(input: ProfileInput, actorUserId: string | nul
     phone: clean(input.phone),
     website: clean(input.website),
     invoiceNote: clean(input.invoiceNote),
+    exportNote: clean(exportNote),
+    lutNumber: clean(lutNumber),
   };
   const saved = await prisma.platformBillingProfile.upsert({ where: { id: ID }, create: { id: ID, ...data }, update: data });
   await audit({ actorUserId, action: "billing_profile.saved", subject: ID });

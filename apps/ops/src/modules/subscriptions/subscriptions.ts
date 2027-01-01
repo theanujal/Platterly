@@ -186,10 +186,12 @@ export async function sendRenewalReminders(now: Date = new Date(), productKey?: 
     const endsOn = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: zone }).format(end);
     const base = { businessId: sub.businessId, productKey: sub.productKey };
     if (autoPayOn) {
-      const lastPaid = sub.razorpaySubscriptionId ? await prisma.subscriptionPayment.findFirst({ where: { razorpaySubscriptionId: sub.razorpaySubscriptionId, status: "PAID" }, orderBy: { createdAt: "desc" }, select: { total: true } }) : null;
+      const lastPaid = sub.razorpaySubscriptionId ? await prisma.subscriptionPayment.findFirst({ where: { razorpaySubscriptionId: sub.razorpaySubscriptionId, status: "PAID" }, orderBy: { createdAt: "desc" }, select: { total: true, currency: true } }) : null;
       const amount = lastPaid ? Number(lastPaid.total) : priceBreakdown(Number(sub.plan.priceMonthly ?? 0), Number(sub.plan.gstPercent)).total;
       const template = stage === 0 ? "autopay_today" : "autopay_upcoming";
-      await tellOwner({ ...base, template, variables: { planName: sub.plan.name, amount, chargeOn: endsOn }, dedupeKey: `${template}:${sub.id}:${end.getTime()}` });
+      // The charge comes in the last payment's currency (W9); India's variables stay exactly as before.
+      const currency: Record<string, string> = lastPaid && lastPaid.currency !== "INR" ? { currency: lastPaid.currency } : {};
+      await tellOwner({ ...base, template, variables: { planName: sub.plan.name, amount, chargeOn: endsOn, ...currency }, dedupeKey: `${template}:${sub.id}:${end.getTime()}` });
     } else {
       await tellOwner({ ...base, template: "plan_renewal_due", variables: { daysLeft, endsOn, planName: sub.plan.name, ...(sub.autoPay === "PAUSED" ? { paused: 1 } : {}) }, dedupeKey: `renewal:${sub.id}:${end.getTime()}:${stage}`, emailOnly: stage === 1 || stage === 30 });
     }

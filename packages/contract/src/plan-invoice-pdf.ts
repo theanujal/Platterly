@@ -40,6 +40,8 @@ export interface PlanInvoiceData {
   /** An upgrade credit taken off the amount before GST ("Credit for unused days of Pro", shown as a negative). When set, `amount` is the full plan price and the taxes are on what is left. */
   creditLine?: { label: string; amount: string };
   taxLines: { label: string; amount: string }[];
+  /** The Payment Summary's currency note; absent = "Currency: INR (Rs.)" (W9: abroad, for example "Currency: USD ($)"). */
+  currencyLabel?: string;
   total: string;
   totalLabel: string;
   paymentNote: string;
@@ -307,7 +309,7 @@ export function renderPlanInvoicePdf(data: PlanInvoiceData): ArrayBuffer {
   const noteLines = wrap(data.paymentNote, width - 70, "normal", 8.5);
   const summaryHeight = 30 + summaryRows * 24 + 46 + 14 + noteLines.length * 11 + 14;
   ensure(summaryHeight + 50);
-  panel("Payment Summary", summaryHeight, "Currency: INR (Rs.)");
+  panel("Payment Summary", summaryHeight, data.currencyLabel ?? "Currency: INR (Rs.)");
   let rowY = y + 30 + 20;
   const line = (label: string, value: string) => {
     font("normal", 10);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Buyer, PlanOffer, ProductBillingProfileRecord } from "@platterly/contract";
 import { Icon } from "@/components/account/icons";
-import { inr, longDate, type Interval } from "@/modules/store/format";
+import { NOT_ON_SALE, longDate, price as formatPrice, type Interval } from "@/modules/store/format";
 import { checkBuyer, type BuyerField } from "@/modules/store/buyer-check";
 import { billingComplete } from "@/modules/store/profile-ready";
 import type { StoreQuote } from "@/modules/store/ops-checkout";
@@ -41,6 +41,9 @@ export type InitialChoice = { planCode: string; interval: "MONTHLY" | "ANNUAL" }
 
 export function ManageFlow({ product, live = false, savedBuyer = null, accountUrl = null, initialChoice = null, continueUrl = null, hasLogo = false, profile = null, profileState = "ok", collectDetails = false, detailsStart = null, editUrl = null }: { product: SampleProduct; live?: boolean; savedBuyer?: Buyer | null; accountUrl?: string | null; initialChoice?: InitialChoice | null; continueUrl?: string | null; hasLogo?: boolean; profile?: ProductBillingProfileRecord | null; profileState?: "ok" | "unavailable"; collectDetails?: boolean; detailsStart?: Record<string, string> | null; editUrl?: string | null }) {
   const sub = product.subscription;
+  // W9: a business abroad sees its own currency and no GST (tax abroad is 0%); India exactly as before.
+  const money = (value: number) => formatPrice(value, product.currency);
+  const abroad = !!product.currency && product.currency !== "INR";
   const currentPlan = sub ? product.plans.find((p) => p.id === sub.planId) ?? null : null;
   // A paid-plan sign-up arrives with its plan chosen, so the page opens on the confirm step (its price is fetched once, below).
   const startPlan = initialChoice ? product.plans.find((p) => p.code === initialChoice.planCode) ?? null : null;
@@ -250,14 +253,14 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
         `Your current ${currentPlan?.name ?? sub?.planName ?? "plan"} plan will remain active until ${date}.`,
         `From ${date}, your plan will change to ${chosen.plan.name}.`,
         "No payment is required now.",
-        chosen.interval === "ANNUAL" ? `Your next payment will be ${inr(price.total)} (${inr(price.amount)} + ${price.gstPercent}% GST), due on ${date}, for the next ${per}.` : `From ${date} you will be charged ${inr(price.total)} (${inr(price.amount)} + ${price.gstPercent}% GST) a ${per}, by auto-pay.`,
+        chosen.interval === "ANNUAL" ? `Your next payment will be ${money(price.total)}${abroad ? "" : ` (${money(price.amount)} + ${price.gstPercent}% GST)`}, due on ${date}, for the next ${per}.` : `From ${date} you will be charged ${money(price.total)}${abroad ? "" : ` (${money(price.amount)} + ${price.gstPercent}% GST)`} a ${per}, by auto-pay.`,
       ];
     }
     const today = live && quote ? quote.total : price.total;
     return [
       `Your ${chosen.plan.name} plan starts as soon as your payment is confirmed.`,
-      `You pay ${inr(today)} today${live && quote && quote.credit > 0 ? `, after a credit of ${inr(quote.credit)} for your unused days` : ""}.`,
-      ...(live && quote && quote.renewalTotal !== null && quote.renewalFrom ? [`From ${longDate(quote.renewalFrom)} it renews at ${inr(quote.renewalTotal)} a month.`] : []),
+      `You pay ${money(today)} today${live && quote && quote.credit > 0 ? `, after a credit of ${money(quote.credit)} for your unused days` : ""}.`,
+      ...(live && quote && quote.renewalTotal !== null && quote.renewalFrom ? [`From ${longDate(quote.renewalFrom)} it renews at ${money(quote.renewalTotal)} a month.`] : []),
       "Your invoice is issued to the billing profile shown on this page.",
     ];
   }
@@ -301,7 +304,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
               </div>
               <dl className="pm-current-facts">
                 <div><Icon name="calendar" size={22} /><dt>Next renewal</dt><dd>{longDate(sub.nextRenewal)}</dd></div>
-                {currentPrice && <div><Icon name="rupee" size={22} /><dt>Renewal amount</dt><dd>{inr(currentPrice.total)}</dd><dd className="pm-sub">({inr(currentPrice.amount)} + {currentPrice.gstPercent}% GST)</dd></div>}
+                {currentPrice && <div><Icon name={abroad ? "card" : "rupee"} size={22} /><dt>Renewal amount</dt><dd>{money(currentPrice.total)}</dd>{abroad ? null : <dd className="pm-sub">({money(currentPrice.amount)} + {currentPrice.gstPercent}% GST)</dd>}</div>}
                 <div><Icon name="card" size={22} /><dt>Billing cycle</dt><dd>{cycle}</dd><dd className="pm-sub">{sub.interval === "ANNUAL" ? "One-time payment" : "Auto-pay"}</dd></div>
               </dl>
               <span className={`ps-badge ps-badge-${tone} pm-status`}>{tone === "success" ? <Icon name="check" size={14} /> : null}{product.display?.label ?? "Active"}</span>
@@ -342,8 +345,8 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                     {plan.description && <p className="pm-muted">{plan.description}</p>}
                     {p ? (
                       <div className="ps-price">
-                        <p className="ps-total"><span>{inr(p.amount)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"} + GST</span></p>
-                        <p className="ps-gst"><span data-testid="total">{inr(p.total)}</span> with {p.gstPercent}% GST ({inr(p.gstAmount)})</p>
+                        <p className="ps-total"><span>{money(p.amount)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"}{abroad ? "" : " + GST"}</span></p>
+                        {abroad ? <p className="ps-gst"><span data-testid="total">{money(p.total)}</span>, no tax added</p> : <p className="ps-gst"><span data-testid="total">{money(p.total)}</span> with {p.gstPercent}% GST ({money(p.gstAmount)})</p>}
                       </div>
                     ) : (
                       <div className="ps-price">
@@ -363,15 +366,17 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
               );
             })}
           </ul>
+          {/* W9: a business abroad whose country has no prices yet sees why there is nothing to pick. */}
+          {product.plans.length === 0 && <p role="status" className="pm-muted">{NOT_ON_SALE}</p>}
 
-          <section className="pm-compare" aria-label="Compare plans">
+          {product.plans.length > 0 && <section className="pm-compare" aria-label="Compare plans">
             <span className="pm-compare-icon" aria-hidden="true"><Icon name="scale" size={24} /></span>
             <div>
               <h2>Compare all plan features</h2>
               <p>See a detailed, side-by-side comparison of {product.plans.map((pl) => pl.name).join(" and ")}.</p>
             </div>
             <button type="button" className="ps-outline" aria-expanded={compare} onClick={() => setCompare(!compare)}>Compare plans <Icon name="arrowRight" size={16} /></button>
-          </section>
+          </section>}
           {compare && (
             <div className="ps-compare">
               <table>
@@ -380,8 +385,8 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                   {product.plans.map((plan) => (
                     <tr key={plan.id}>
                       <th scope="row">{plan.name}</th>
-                      <td>{inr(plan.monthly.total)}</td>
-                      <td>{plan.annual ? inr(plan.annual.total) : "Not offered"}</td>
+                      <td>{money(plan.monthly.total)}</td>
+                      <td>{plan.annual ? money(plan.annual.total) : "Not offered"}</td>
                       <td>{plan.highlights.join(", ")}</td>
                     </tr>
                   ))}
@@ -447,18 +452,18 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                     <dl className="pm-pay-rows" aria-label="Payment summary">
                       {live && quote ? (
                         <>
-                          <div><dt>Plan price</dt><dd data-testid="amount">{inr(quote.planPrice)}</dd></div>
-                          {quote.credit > 0 && <div><dt>{quote.creditLabel ?? "Credit for unused days"}</dt><dd data-testid="credit">&minus;{inr(quote.credit)}</dd></div>}
-                          {quote.discount > 0 && <div><dt>Coupon {quote.couponCode}</dt><dd data-testid="discount">&minus;{inr(quote.discount)}</dd></div>}
-                          <div><dt>GST ({quote.gstPercent}%)</dt><dd data-testid="gst">{inr(quote.gstAmount)}</dd></div>
-                          <div className="ps-sum-total"><dt>Total today</dt><dd data-testid="total">{inr(quote.total)}</dd></div>
-                          {quote.renewalTotal !== null && quote.renewalFrom && <div><dt>Then, from {longDate(quote.renewalFrom)}</dt><dd data-testid="renewal">{inr(quote.renewalTotal)} a month</dd></div>}
+                          <div><dt>Plan price</dt><dd data-testid="amount">{money(quote.planPrice)}</dd></div>
+                          {quote.credit > 0 && <div><dt>{quote.creditLabel ?? "Credit for unused days"}</dt><dd data-testid="credit">&minus;{money(quote.credit)}</dd></div>}
+                          {quote.discount > 0 && <div><dt>Coupon {quote.couponCode}</dt><dd data-testid="discount">&minus;{money(quote.discount)}</dd></div>}
+                          {abroad ? null : <div><dt>GST ({quote.gstPercent}%)</dt><dd data-testid="gst">{money(quote.gstAmount)}</dd></div>}
+                          <div className="ps-sum-total"><dt>Total today</dt><dd data-testid="total">{money(quote.total)}</dd></div>
+                          {quote.renewalTotal !== null && quote.renewalFrom && <div><dt>Then, from {longDate(quote.renewalFrom)}</dt><dd data-testid="renewal">{money(quote.renewalTotal)} a month</dd></div>}
                         </>
                       ) : (
                         <>
-                          <div><dt>Plan price</dt><dd data-testid="amount">{inr(price.amount)}</dd></div>
-                          <div><dt>GST ({price.gstPercent}%)</dt><dd data-testid="gst">{inr(price.gstAmount)}</dd></div>
-                          <div className="ps-sum-total"><dt>Total today</dt><dd data-testid="total">{inr(price.total)}</dd></div>
+                          <div><dt>Plan price</dt><dd data-testid="amount">{money(price.amount)}</dd></div>
+                          {abroad ? null : <div><dt>GST ({price.gstPercent}%)</dt><dd data-testid="gst">{money(price.gstAmount)}</dd></div>}
+                          <div className="ps-sum-total"><dt>Total today</dt><dd data-testid="total">{money(price.total)}</dd></div>
                         </>
                       )}
                     </dl>
@@ -507,7 +512,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                   {kind !== "downgrade" && (
                     <div className="ps-payblock" role="group" aria-label="Payment">
                       {live ? <p className="ps-hint">{chosen.interval === "ANNUAL" ? "You pay once for the year, by card, UPI or net banking, through Razorpay." : "You set up auto-pay through Razorpay, by card, UPI or bank mandate: you pay today, then it renews every month until you cancel."} Your plan starts as soon as the payment is confirmed.</p> : <p className="ps-sample-pay" role="note">Sample payment. No card or UPI is used and no money moves. Real Razorpay checkout comes in a later step.</p>}
-                      <p>Amount to pay today: <strong>{live && quote ? inr(quote.total) : live ? "Working out your price..." : inr(price.total)}</strong></p>
+                      <p>Amount to pay today: <strong>{live && quote ? money(quote.total) : live ? "Working out your price..." : money(price.total)}</strong></p>
                       {quoteError && <p className="ps-error" role="alert">{quoteError}</p>}
                     </div>
                   )}
@@ -515,7 +520,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                     <Link href="/" className="pm-cancel-link">Cancel</Link>
                     <div className="pm-bar-actions">
                       <button type="button" className="ps-secondary" onClick={() => setStep("plans")} disabled={paying}>Back</button>
-                      <button type="submit" className="ps-cta" disabled={paying || changing || blockedByProfile || (live && kind !== "downgrade" && !quote)}>{kind === "downgrade" ? (changing ? "Please wait..." : "Schedule downgrade") : paying ? "Please wait..." : live ? (quote ? `Pay ${inr(quote.total)}` : "Pay") : "Simulate successful payment"}</button>
+                      <button type="submit" className="ps-cta" disabled={paying || changing || blockedByProfile || (live && kind !== "downgrade" && !quote)}>{kind === "downgrade" ? (changing ? "Please wait..." : "Schedule downgrade") : paying ? "Please wait..." : live ? (quote ? `Pay ${money(quote.total)}` : "Pay") : "Simulate successful payment"}</button>
                     </div>
                   </div>
                   {(payError ?? changeError) && <p className="ps-error" role="alert">{payError ?? changeError}</p>}
@@ -608,7 +613,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
                   {live && receipt ? <span className="ps-badge ps-badge-success pm-paid"><Icon name="check" size={14} />Paid</span> : null}
                 </h2>
                 <dl className="pm-rows">
-                  <div><dt>Amount paid</dt><dd>{inr(live && quote ? quote.total : price.total)}</dd></div>
+                  <div><dt>Amount paid</dt><dd>{money(live && quote ? quote.total : price.total)}</dd></div>
                   <div><dt>Payment mode</dt><dd>{live ? "Razorpay" : "Sample (no money moved)"}</dd></div>
                   {receipt?.razorpayPaymentId && <div><dt>Transaction ID</dt><dd>{receipt.razorpayPaymentId}</dd></div>}
                   {receipt && <div><dt>Payment date</dt><dd>{new Date(receipt.paidAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })}</dd></div>}
@@ -622,7 +627,7 @@ export function ManageFlow({ product, live = false, savedBuyer = null, accountUr
               <h3><Icon name="info" size={22} />What happens next?</h3>
               <div className="pm-strip-cols">
                 <div><span className="pm-tick" aria-hidden="true"><Icon name="check" size={18} /></span><p><strong>{kind === "upgrade" ? "Upgrade" : "Your plan"} is active now</strong><span>You can now use all the features of the {chosen.plan.name} plan.</span></p></div>
-                <div><Icon name="fileText" size={28} /><p><strong>Next renewal</strong>{live && quote?.renewalFrom ? <><b>{longDate(quote.renewalFrom)}</b><span>{inr(quote.renewalTotal ?? price.total)} / {chosen.interval === "ANNUAL" ? "year" : "month"}</span></> : <span>{inr(price.total)} / {chosen.interval === "ANNUAL" ? "year" : "month"}, one year after today. The exact date is on your subscription page.</span>}</p></div>
+                <div><Icon name="fileText" size={28} /><p><strong>Next renewal</strong>{live && quote?.renewalFrom ? <><b>{longDate(quote.renewalFrom)}</b><span>{money(quote.renewalTotal ?? price.total)} / {chosen.interval === "ANNUAL" ? "year" : "month"}</span></> : <span>{money(price.total)} / {chosen.interval === "ANNUAL" ? "year" : "month"}, one year after today. The exact date is on your subscription page.</span>}</p></div>
                 <div><Icon name="shield" size={28} /><p><strong>Your invoices</strong><span>Previously issued invoices remain unchanged.</span></p></div>
               </div>
             </section>
@@ -648,8 +653,9 @@ function PlanMini({ logo, tag, tagTone = "blue", name, price, interval }: { logo
       <div className="pm-mini-id">{logo}<h3>{name}</h3></div>
       {price ? (
         <>
-          <p className="ps-total"><span>{inr(price.amount)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"} + GST</span></p>
-          <p className="ps-gst">{inr(price.total)} with {price.gstPercent}% GST</p>
+          {/* W9: a price abroad carries its currency and has no GST. */}
+          <p className="ps-total"><span>{formatPrice(price.amount, price.currency)}</span><span className="ps-per"> / {interval === "ANNUAL" ? "year" : "month"}{price.currency && price.currency !== "INR" ? "" : " + GST"}</span></p>
+          {price.currency && price.currency !== "INR" ? null : <p className="ps-gst">{formatPrice(price.total)} with {price.gstPercent}% GST</p>}
         </>
       ) : null}
     </div>

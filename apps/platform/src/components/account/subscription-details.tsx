@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PaymentRow, SubscriptionRow } from "@/modules/account/billing";
-import { AUTO_PAY_LABEL, AutoRenewalControls, Gate, RefundRequest, TONE, daysLeft, day, inr, label, paymentBadge, term, useBilling } from "./billing-shared";
+import { AUTO_PAY_LABEL, AutoRenewalControls, Gate, RefundRequest, TONE, daysLeft, day, money, label, paymentBadge, term, useBilling } from "./billing-shared";
 import { useProductCards } from "./cards";
 import { Icon } from "./icons";
 import { useDialog } from "./use-dialog";
@@ -59,7 +59,7 @@ export function PaymentsBody({ payments, onChanged }: { payments: PaymentRow[]; 
       {payments.map((p) => (
         <li className="pa-session" key={p.id}>
           <span className="pa-session-text">
-            <span className="pa-row-label">{p.planName}, {term(p.interval)} · {inr(p.total)}</span>
+            <span className="pa-row-label">{p.planName}, {term(p.interval)} · {money(p.total, p.currency)}</span>
             <span className="pa-hint">{day(p.at)}{p.invoiceNumber ? ` · invoice ${p.invoiceNumber}` : ""}{p.status === "FAILED" ? ` · ${p.reason ?? "the payment was declined or not finished"}` : ""}</span>
           </span>
           <span className="pa-row-actions">
@@ -78,7 +78,8 @@ export type Popup = "history" | "payments" | null;
 /** The two popups of one product's subscription. */
 export function SubscriptionPopups({ s, payments, open, onClose, onChanged }: { s: SubscriptionRow; payments: PaymentRow[]; open: Popup; onClose: () => void; onChanged: () => void }) {
   if (open === "history") return <Modal title="Subscription History" subtitle={`Every ${s.product} plan you have had`} onClose={onClose} testId="history-popup"><HistoryBody s={s} /></Modal>;
-  if (open === "payments") return <Modal title="Payment History" subtitle="What you have paid, GST included, with each invoice" onClose={onClose} testId="payments-popup"><PaymentsBody payments={payments.filter((p) => p.productKey === s.productKey)} onChanged={onChanged} /></Modal>;
+  // W9: payments abroad carry their currency and have no GST.
+  if (open === "payments") return <Modal title="Payment History" subtitle={payments.some((p) => p.productKey === s.productKey && p.currency) ? "What you have paid, with each invoice" : "What you have paid, GST included, with each invoice"} onClose={onClose} testId="payments-popup"><PaymentsBody payments={payments.filter((p) => p.productKey === s.productKey)} onChanged={onChanged} /></Modal>;
   return null;
 }
 
@@ -258,7 +259,7 @@ function SubscriptionDetails({ productKey, storeOrigin }: { productKey: string; 
                     <>
                       <Fact icon="box" label="Current plan"><strong>{s.product}{s.planName ? ` – ${s.planName}` : ""}</strong></Fact>
                       <Fact icon="refresh" label="Billing cycle"><strong>{c.interval === "ANNUAL" ? "Annual" : c.interval === "MONTHLY" ? "Monthly" : "—"}</strong></Fact>
-                      {s.planDetails?.total != null && c.interval ? <Fact icon="card" label="Plan amount"><strong data-testid="plan-price">{inr(s.planDetails.total)} / {c.interval === "ANNUAL" ? "year" : "month"} (incl. GST)</strong></Fact> : null}
+                      {s.planDetails?.total != null && c.interval ? <Fact icon="card" label="Plan amount"><strong data-testid="plan-price">{money(s.planDetails.total, s.planDetails.currency)} / {c.interval === "ANNUAL" ? "year" : "month"}{s.planDetails.currency ? "" : " (incl. GST)"}</strong></Fact> : null}
                       <Fact icon="calendar" label="Started on"><strong>{day(c.startDate) || "—"}</strong></Fact>
                       <Fact icon="calendar" label={trialing ? "Trial ends on" : "Renews on"}><strong>{day(end) || "—"}{trialing && c.trialEndsAt ? ` (${daysLeft(c.trialEndsAt)} days left)` : ""}</strong></Fact>
                       {c.autoPay ? <Fact icon="refresh" label="Auto-renewal"><strong data-testid="autopay-status">{AUTO_PAY_LABEL[c.autoPay.status] ?? c.autoPay.status}{c.autoPay.nextChargeAt ? `, next charge ${day(c.autoPay.nextChargeAt)}` : ""}</strong></Fact> : null}

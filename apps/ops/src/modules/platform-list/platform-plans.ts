@@ -1,16 +1,32 @@
 import "server-only";
-import { CONTRACT_VERSION, isId, isProductKey, requestTarget, signedHeaders, verifyRequest, type PlatformBusinessBilling, type PlatformPlanCatalogue } from "@platterly/contract";
+import { CONTRACT_VERSION, FOREIGN_PLAN_CURRENCIES, currencyOf, isId, isProductKey, requestTarget, signedHeaders, verifyRequest, type PlanOffer, type PlanPriceAbroad, type PlatformBusinessBilling, type PlatformPlanCatalogue } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import { getBillingView, listSellablePlans } from "@/modules/billing/billing";
 import { renderCreditNote, renderPaymentInvoice } from "@/modules/billing/invoice-pdf";
 import { readerSecrets } from "./platform-list";
 
-/** The plans on sale for every active product (public price information only: no business, subscription or payment data). */
+/**
+ * The plans on sale for every active product (public price information only: no business, subscription or payment data). Each plan's
+ * `monthly`/`annual` stay India's; its prices abroad (W9) ride along as `prices`, left out when it has none, so India's bytes are unchanged.
+ * shortcut: a plan priced abroad but with no rupee monthly price is not listed (the offer needs India's price); add it if staff ever sell one.
+ */
 export async function buildPlanCatalogue(now = new Date()): Promise<PlatformPlanCatalogue> {
   const products = await prisma.product.findMany({ where: { status: "ACTIVE" }, orderBy: { key: "asc" }, select: { key: true, name: true } });
   const out = [];
-  for (const p of products) out.push({ productKey: p.key, name: p.name, plans: await listSellablePlans(p.key) });
+  for (const p of products) out.push({ productKey: p.key, name: p.name, plans: await plansWithPricesAbroad(p.key) });
   return { generatedAt: now.toISOString(), products: out };
+}
+
+/** One product's plans on sale: India's offers, each with its prices abroad (W9) as `prices` when it has any. Also what the product's own plans route answers. */
+export async function plansWithPricesAbroad(productKey: string): Promise<PlanOffer[]> {
+  const abroad = await Promise.all(FOREIGN_PLAN_CURRENCIES.map(async (currency) => ({ currency, plans: await listSellablePlans(productKey, currency) })));
+  return (await listSellablePlans(productKey)).map((plan): PlanOffer => {
+    const prices: PlanPriceAbroad[] = abroad.flatMap(({ currency, plans: list }) => {
+      const offer = list.find((o) => o.id === plan.id);
+      return offer ? [{ currency, monthly: offer.monthly, annual: offer.annual }] : [];
+    });
+    return prices.length ? { ...plan, prices } : plan;
+  });
 }
 
 /**
@@ -41,7 +57,7 @@ export async function buildBusinessBilling(businessId: string, now = new Date())
       productKey: l.productKey,
       name: l.product.name,
       billing: await getBillingView(businessId, l.productKey),
-      attempts: unfinished.map((p) => ({ id: p.id, planName: p.plan.name, interval: p.interval, total: Number(p.total), status: p.status === "FAILED" ? ("FAILED" as const) : ("PENDING" as const), createdAt: p.createdAt.toISOString(), failureReason: p.failureReason })),
+      attempts: unfinished.map((p) => ({ id: p.id, planName: p.plan.name, interval: p.interval, total: Number(p.total), status: p.status === "FAILED" ? ("FAILED" as const) : ("PENDING" as const), createdAt: p.createdAt.toISOString(), failureReason: p.failureReason, ...(p.currency !== "INR" ? { currency: currencyOf(p.currency) } : {}) })),
     });
   }
   return { businessId, generatedAt: now.toISOString(), products };

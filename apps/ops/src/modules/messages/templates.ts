@@ -1,4 +1,4 @@
-import { storeKeyFor } from "@platterly/contract";
+import { currencyOf, money, moneyFor, storeKeyFor } from "@platterly/contract";
 import { escapeHtml, p, renderEmail } from "./layout";
 import { cleanParams } from "./wacrm";
 
@@ -35,6 +35,13 @@ interface Template {
 const text = (v: Variables, key: string, fallback = "") => String(v[key] ?? fallback);
 const greet = (c: MessageContext) => `Dear ${c.ownerName || "there"},`;
 const inr = (value: string | number) => `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+/** A message's `amount` in its `currency` variable (W9: a payment abroad); none or INR prints rupees exactly as before. */
+const amountOf = (v: Variables) => {
+  const cur = currencyOf(text(v, "currency"));
+  return cur === "INR" ? inr(text(v, "amount")) : money(text(v, "amount"), cur, moneyFor(cur).locale, "upTo2");
+};
+/** "Amount (with GST)" in India; abroad there is no GST, so just "Amount". */
+const withGst = (v: Variables, label: string) => (currencyOf(text(v, "currency")) === "INR" ? `${label} (with GST)` : label);
 /** Where a person pays: the Store's page for this product, or the product's own /subscribe while the Store address is not set. */
 const payUrl = (c: MessageContext) => (c.storeUrl && c.productKey ? `${c.storeUrl}/manage/${storeKeyFor(c.productKey)}` : `${c.productUrl}/subscribe`);
 /** Where a person looks after their payment method and auto-renewal: the Account's Payment method page, or the product's own page while the Account address is not set. */
@@ -151,11 +158,11 @@ export const TEMPLATES: Record<string, Template> = {
         title: "Thank you, we have your payment",
         greeting: greet(c),
         bodyHtml: p(`We received your payment for <strong>${escapeHtml(c.businessName)}</strong>. Your plan is active.`),
-        details: [["Plan", text(v, "planName")], ["Amount (with GST)", inr(text(v, "amount"))], ...(v.invoiceNumber ? ([["Invoice", text(v, "invoiceNumber")]] as Array<[string, string]>) : []), ...(v.validUntil ? ([["Valid until", text(v, "validUntil")]] as Array<[string, string]>) : [])],
+        details: [["Plan", text(v, "planName")], [withGst(v, "Amount"), amountOf(v)], ...(v.invoiceNumber ? ([["Invoice", text(v, "invoiceNumber")]] as Array<[string, string]>) : []), ...(v.validUntil ? ([["Valid until", text(v, "validUntil")]] as Array<[string, string]>) : [])],
         cta: { label: "View subscription", url: `${c.productUrl}/settings/subscription` },
       }),
     }),
-    whatsapp: { name: "platterly_plan_payment_received", body: "Hi {{1}}, we received your payment of {{2}} for the {{3}} plan. Your plan is active until {{4}}. Invoice {{5}} is in Settings > Subscription in Platterly.", params: (v, c) => [c.businessName, inr(text(v, "amount")), text(v, "planName"), text(v, "validUntil"), text(v, "invoiceNumber")] },
+    whatsapp: { name: "platterly_plan_payment_received", body: "Hi {{1}}, we received your payment of {{2}} for the {{3}} plan. Your plan is active until {{4}}. Invoice {{5}} is in Settings > Subscription in Platterly.", params: (v, c) => [c.businessName, amountOf(v), text(v, "planName"), text(v, "validUntil"), text(v, "invoiceNumber")] },
   },
   refund_approved: {
     requires: ["amount", "creditNoteNumber", "endMode"],
@@ -169,11 +176,11 @@ export const TEMPLATES: Record<string, Template> = {
         bodyHtml:
           p(`We have approved a refund for <strong>${escapeHtml(c.businessName)}</strong> and sent it back to the way you paid. Banks usually take 5 to 7 working days to show it. Your credit note is attached, and you can download it any time from your Account.`) +
           p(text(v, "endMode") === "END_NOW" ? "Your plan has ended, so the account is locked. Nothing is deleted: choose a plan in the Store to carry on where you left off." : "Your plan keeps working until the days you paid for run out, and it will not renew."),
-        details: [["Refund (with GST)", inr(text(v, "amount"))], ["Credit note", text(v, "creditNoteNumber")]],
+        details: [[withGst(v, "Refund"), amountOf(v)], ["Credit note", text(v, "creditNoteNumber")]],
         cta: { label: "View subscription", url: `${c.accountUrl ?? c.productUrl}/subscriptions` },
       }),
     }),
-    whatsapp: { name: "platterly_refund_approved", body: "Hi {{1}}, we approved your refund of {{2}}. It goes back to the way you paid; banks usually take 5 to 7 working days to show it. {{3}} Credit note {{4}}: download it from your Account, {{5}}", params: (v, c) => [c.businessName, inr(text(v, "amount")), text(v, "endMode") === "END_NOW" ? "Your plan has ended, so the account is locked." : "Your plan works until the paid days run out and will not renew.", text(v, "creditNoteNumber"), `${c.accountUrl ?? c.productUrl}/subscriptions`] },
+    whatsapp: { name: "platterly_refund_approved", body: "Hi {{1}}, we approved your refund of {{2}}. It goes back to the way you paid; banks usually take 5 to 7 working days to show it. {{3}} Credit note {{4}}: download it from your Account, {{5}}", params: (v, c) => [c.businessName, amountOf(v), text(v, "endMode") === "END_NOW" ? "Your plan has ended, so the account is locked." : "Your plan works until the paid days run out and will not renew.", text(v, "creditNoteNumber"), `${c.accountUrl ?? c.productUrl}/subscriptions`] },
   },
   refund_declined: {
     requires: [],
@@ -269,14 +276,14 @@ export const TEMPLATES: Record<string, Template> = {
       html: renderEmail({
         tag: "Payment",
         eyebrow: "Auto-pay coming up",
-        title: `We will charge ${inr(text(v, "amount"))} on ${escapeHtml(text(v, "chargeOn"))}`,
+        title: `We will charge ${amountOf(v)} on ${escapeHtml(text(v, "chargeOn"))}`,
         greeting: greet(c),
-        bodyHtml: p(`The <strong>${escapeHtml(text(v, "planName"))}</strong> plan for <strong>${escapeHtml(c.businessName)}</strong> renews on <strong>${escapeHtml(text(v, "chargeOn"))}</strong>. We will charge <strong>${inr(text(v, "amount"))}</strong> (with GST) through your auto-pay, so there is nothing you need to do.`),
-        details: [["Plan", text(v, "planName")], ["Amount (with GST)", inr(text(v, "amount"))], ["Charge date", text(v, "chargeOn")]],
+        bodyHtml: p(`The <strong>${escapeHtml(text(v, "planName"))}</strong> plan for <strong>${escapeHtml(c.businessName)}</strong> renews on <strong>${escapeHtml(text(v, "chargeOn"))}</strong>. We will charge ${withGst(v, `<strong>${amountOf(v)}</strong>`)} through your auto-pay, so there is nothing you need to do.`),
+        details: [["Plan", text(v, "planName")], [withGst(v, "Amount"), amountOf(v)], ["Charge date", text(v, "chargeOn")]],
         cta: { label: "View subscription", url: `${methodsUrl(c, "/settings/subscription")}` },
       }),
     }),
-    whatsapp: { name: "platterly_autopay_upcoming", body: "Hi {{1}}, your {{2}} plan renews on {{3}}. We will charge {{4}} through your auto-pay, so there is nothing you need to do. To change or pause it, open Settings > Subscription in Platterly.", params: (v, c) => [c.businessName, text(v, "planName"), text(v, "chargeOn"), inr(text(v, "amount"))] },
+    whatsapp: { name: "platterly_autopay_upcoming", body: "Hi {{1}}, your {{2}} plan renews on {{3}}. We will charge {{4}} through your auto-pay, so there is nothing you need to do. To change or pause it, open Settings > Subscription in Platterly.", params: (v, c) => [c.businessName, text(v, "planName"), text(v, "chargeOn"), amountOf(v)] },
   },
   autopay_today: {
     requires: ["planName", "amount"],
@@ -285,13 +292,13 @@ export const TEMPLATES: Record<string, Template> = {
       html: renderEmail({
         tag: "Payment",
         eyebrow: "Auto-pay today",
-        title: `We will charge ${inr(text(v, "amount"))} today`,
+        title: `We will charge ${amountOf(v)} today`,
         greeting: greet(c),
-        bodyHtml: p(`The <strong>${escapeHtml(text(v, "planName"))}</strong> plan for <strong>${escapeHtml(c.businessName)}</strong> renews today. We will charge <strong>${inr(text(v, "amount"))}</strong> (with GST) through your auto-pay and send you a confirmation once it goes through.`),
+        bodyHtml: p(`The <strong>${escapeHtml(text(v, "planName"))}</strong> plan for <strong>${escapeHtml(c.businessName)}</strong> renews today. We will charge ${withGst(v, `<strong>${amountOf(v)}</strong>`)} through your auto-pay and send you a confirmation once it goes through.`),
         cta: { label: "View subscription", url: `${methodsUrl(c, "/settings/subscription")}` },
       }),
     }),
-    whatsapp: { name: "platterly_autopay_today", body: "Hi {{1}}, your {{2}} plan renews today. We will charge {{3}} through your auto-pay and send you a confirmation once it goes through.", params: (v, c) => [c.businessName, text(v, "planName"), inr(text(v, "amount"))] },
+    whatsapp: { name: "platterly_autopay_today", body: "Hi {{1}}, your {{2}} plan renews today. We will charge {{3}} through your auto-pay and send you a confirmation once it goes through.", params: (v, c) => [c.businessName, text(v, "planName"), amountOf(v)] },
   },
   autopay_stopped: {
     requires: ["planName"],

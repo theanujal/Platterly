@@ -1,0 +1,1355 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`W10: reports count every payment in rupees > rupee-only data gives exactly the answers it gave before W10 1`] = `
+{
+  "churn": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "hint": "0 of 1 paying at the start",
+            "label": "Business churn",
+            "value": "0%",
+          },
+          {
+            "hint": "₹0.00 of MRR lost",
+            "label": "Revenue churn",
+            "value": "0%",
+          },
+          {
+            "label": "Retention",
+            "value": "100%",
+          },
+          {
+            "label": "Paying today",
+            "value": "2",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "description": "Paying businesses that started or stopped paying",
+        "kind": "bar",
+        "labels": [
+          "Nov 2025",
+          "Dec 2025",
+          "Jan 2026",
+          "Feb 2026",
+          "Mar 2026",
+          "Apr 2026",
+          "May 2026",
+          "Jun 2026",
+          "Jul 2026",
+          "Aug 2026",
+          "Sept 2026",
+          "Oct 2026",
+        ],
+        "series": [
+          {
+            "name": "Gained",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+            ],
+          },
+          {
+            "name": "Lost",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+            ],
+          },
+        ],
+        "title": "Gained and lost each month",
+        "type": "chart",
+      },
+      {
+        "columns": [
+          {
+            "label": "Month",
+          },
+          {
+            "align": "right",
+            "label": "At start",
+          },
+          {
+            "align": "right",
+            "label": "Gained",
+          },
+          {
+            "align": "right",
+            "label": "Lost",
+          },
+          {
+            "align": "right",
+            "label": "At end",
+          },
+          {
+            "align": "right",
+            "label": "Churn",
+          },
+        ],
+        "rows": [
+          [
+            "Nov 2025",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Dec 2025",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Jan 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Feb 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Mar 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Apr 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "May 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Jun 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Jul 2026",
+            "0",
+            "0",
+            "0",
+            "0",
+            "—",
+          ],
+          [
+            "Aug 2026",
+            "0",
+            "1",
+            "0",
+            "1",
+            "—",
+          ],
+          [
+            "Sept 2026",
+            "1",
+            "0",
+            "0",
+            "1",
+            "0%",
+          ],
+          [
+            "Oct 2026",
+            "1",
+            "1",
+            "0",
+            "2",
+            "0%",
+          ],
+        ],
+        "title": "Month by month",
+        "type": "table",
+      },
+      {
+        "lines": [
+          "A business is paying on a day when a paid plan payment covers it. Lost: paying at the start of the month, not paying at its end. Gained: the opposite.",
+          "Business churn is lost divided by paying at the start; revenue churn weighs each by its monthly payment.",
+        ],
+        "title": "How this is worked out",
+        "type": "text",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "churn",
+    "title": "Churn and retention",
+  },
+  "email-delivery": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "label": "Sent",
+            "value": "0",
+          },
+          {
+            "hint": "After every retry",
+            "label": "Failed",
+            "value": "0",
+          },
+          {
+            "hint": "No email provider set",
+            "label": "Skipped",
+            "value": "0",
+          },
+          {
+            "hint": "Will be retried",
+            "label": "Waiting",
+            "value": "0",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "columns": [
+          {
+            "label": "Template",
+          },
+          {
+            "align": "right",
+            "label": "Sent",
+          },
+          {
+            "align": "right",
+            "label": "Failed",
+          },
+          {
+            "align": "right",
+            "label": "Other",
+          },
+        ],
+        "emptyText": "No emails in this period.",
+        "rows": [],
+        "title": "By email type",
+        "type": "table",
+      },
+      {
+        "columns": [
+          {
+            "label": "When",
+          },
+          {
+            "label": "Template",
+          },
+          {
+            "label": "To",
+          },
+          {
+            "label": "Error",
+          },
+        ],
+        "emptyText": "No failures.",
+        "rows": [],
+        "title": "Recent failures",
+        "type": "table",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "email-delivery",
+    "title": "Email delivery",
+  },
+  "failed-payments": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "label": "Failed in the period",
+            "value": "1",
+          },
+          {
+            "hint": "The business paid afterwards",
+            "label": "Recovered",
+            "value": "0",
+          },
+          {
+            "hint": "₹1,178.82 including GST",
+            "label": "Still unpaid",
+            "value": "1",
+          },
+          {
+            "label": "Recovery rate",
+            "value": "0%",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "description": "Last 12 months",
+        "kind": "bar",
+        "labels": [
+          "Nov 2025",
+          "Dec 2025",
+          "Jan 2026",
+          "Feb 2026",
+          "Mar 2026",
+          "Apr 2026",
+          "May 2026",
+          "Jun 2026",
+          "Jul 2026",
+          "Aug 2026",
+          "Sept 2026",
+          "Oct 2026",
+        ],
+        "series": [
+          {
+            "name": "Failed",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+            ],
+          },
+        ],
+        "title": "Failed payments by month",
+        "type": "chart",
+      },
+      {
+        "columns": [
+          {
+            "label": "When",
+          },
+          {
+            "label": "Business",
+          },
+          {
+            "label": "Plan",
+          },
+          {
+            "align": "right",
+            "label": "Amount",
+          },
+          {
+            "label": "Since",
+          },
+        ],
+        "emptyText": "No failed payments in this period.",
+        "rows": [
+          [
+            "2026-10-13",
+            "INR Rep 4",
+            "Pro",
+            "₹1,178.82",
+            "Unpaid",
+          ],
+        ],
+        "title": "Failed payments in the period",
+        "type": "table",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "failed-payments",
+    "title": "Failed payments",
+  },
+  "gst": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "label": "Invoices",
+            "value": "3",
+          },
+          {
+            "hint": "Before GST",
+            "label": "Taxable value",
+            "value": "₹6,997.00",
+          },
+          {
+            "hint": "Same-state invoices",
+            "label": "CGST + SGST",
+            "value": "₹539.46",
+          },
+          {
+            "hint": "Other-state invoices",
+            "label": "IGST",
+            "value": "₹0.00",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "columns": [
+          {
+            "label": "Month",
+          },
+          {
+            "align": "right",
+            "label": "Invoices",
+          },
+          {
+            "align": "right",
+            "label": "Taxable value",
+          },
+          {
+            "align": "right",
+            "label": "CGST",
+          },
+          {
+            "align": "right",
+            "label": "SGST",
+          },
+          {
+            "align": "right",
+            "label": "IGST",
+          },
+          {
+            "align": "right",
+            "label": "Other GST",
+          },
+        ],
+        "description": "By the day each payment was made (India time)",
+        "emptyText": "No invoices in this period.",
+        "rows": [
+          [
+            "Aug 2026",
+            "1",
+            "₹999.00",
+            "₹89.91",
+            "₹89.91",
+            "₹0.00",
+            "₹0.00",
+          ],
+          [
+            "Sept 2026",
+            "1",
+            "₹999.00",
+            "₹89.91",
+            "₹89.91",
+            "₹0.00",
+            "₹0.00",
+          ],
+          [
+            "Oct 2026",
+            "1",
+            "₹4,999.00",
+            "₹89.91",
+            "₹89.91",
+            "₹0.00",
+            "₹720.00",
+          ],
+        ],
+        "title": "By month",
+        "type": "table",
+      },
+      {
+        "columns": [
+          {
+            "label": "Invoice",
+          },
+          {
+            "label": "Date",
+          },
+          {
+            "label": "Business",
+          },
+          {
+            "label": "Buyer GSTIN",
+          },
+          {
+            "align": "right",
+            "label": "Taxable",
+          },
+          {
+            "align": "right",
+            "label": "GST",
+          },
+          {
+            "align": "right",
+            "label": "Total",
+          },
+        ],
+        "description": "Buyer GSTIN as it was on the invoice",
+        "emptyText": "No invoices in this period.",
+        "rows": [
+          [
+            "INR-5",
+            "2026-08-26",
+            "INR Rep 3",
+            "—",
+            "₹999.00",
+            "₹179.82",
+            "₹1,178.82",
+          ],
+          [
+            "INR-6",
+            "2026-09-25",
+            "INR Rep 3",
+            "—",
+            "₹999.00",
+            "₹179.82",
+            "₹1,178.82",
+          ],
+          [
+            "INR-7",
+            "2026-10-05",
+            "INR Rep 4",
+            "—",
+            "₹4,999.00",
+            "₹899.82",
+            "₹5,898.82",
+          ],
+        ],
+        "title": "Invoices",
+        "type": "table",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "gst",
+    "title": "GST report",
+  },
+  "plan-mix": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "label": "Paying businesses",
+            "value": "2",
+          },
+          {
+            "label": "On trial",
+            "value": "0",
+          },
+          {
+            "hint": "Trial or plan ended unpaid",
+            "label": "Locked",
+            "value": "0",
+          },
+          {
+            "hint": "Before GST",
+            "label": "MRR",
+            "value": "₹5,998.00",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "description": "Paying today",
+        "emptyText": "No business is paying yet.",
+        "kind": "bar",
+        "labels": [
+          "Pro",
+        ],
+        "series": [
+          {
+            "name": "Businesses",
+            "values": [
+              2,
+            ],
+          },
+        ],
+        "title": "Businesses on each plan",
+        "type": "chart",
+      },
+      {
+        "columns": [
+          {
+            "label": "Plan",
+          },
+          {
+            "align": "right",
+            "label": "Businesses",
+          },
+          {
+            "align": "right",
+            "label": "MRR",
+          },
+          {
+            "align": "right",
+            "label": "Share",
+          },
+        ],
+        "emptyText": "No business is paying yet.",
+        "rows": [
+          [
+            "Pro",
+            "2",
+            "₹5,998.00",
+            "100%",
+          ],
+        ],
+        "title": "MRR by plan",
+        "type": "table",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "plan-mix",
+    "title": "Plan mix",
+  },
+  "revenue-trend": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "hint": "Before GST",
+            "label": "MRR today",
+            "value": "₹5,998.00",
+          },
+          {
+            "label": "ARR (MRR x 12)",
+            "value": "₹71,976.00",
+          },
+          {
+            "hint": "3 payments, before GST",
+            "label": "Collected in the period",
+            "value": "₹6,997.00",
+          },
+          {
+            "hint": "A month",
+            "label": "Average per paying business",
+            "value": "₹2,999.00",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "description": "Last 12 months, before GST",
+        "kind": "area",
+        "labels": [
+          "Nov 2025",
+          "Dec 2025",
+          "Jan 2026",
+          "Feb 2026",
+          "Mar 2026",
+          "Apr 2026",
+          "May 2026",
+          "Jun 2026",
+          "Jul 2026",
+          "Aug 2026",
+          "Sept 2026",
+          "Oct 2026",
+        ],
+        "series": [
+          {
+            "format": "currency",
+            "name": "MRR",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              999,
+              999,
+              5998,
+            ],
+          },
+        ],
+        "title": "MRR at the end of each month",
+        "type": "chart",
+      },
+      {
+        "description": "By the day each payment was made, before GST",
+        "kind": "bar",
+        "labels": [
+          "Nov 2025",
+          "Dec 2025",
+          "Jan 2026",
+          "Feb 2026",
+          "Mar 2026",
+          "Apr 2026",
+          "May 2026",
+          "Jun 2026",
+          "Jul 2026",
+          "Aug 2026",
+          "Sept 2026",
+          "Oct 2026",
+        ],
+        "series": [
+          {
+            "format": "currency",
+            "name": "Collected",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              999,
+              999,
+              4999,
+            ],
+          },
+        ],
+        "title": "Revenue collected by month",
+        "type": "chart",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "revenue-trend",
+    "title": "Revenue and MRR trend",
+  },
+  "signups": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "hint": "On this product",
+            "label": "Businesses",
+            "value": "2",
+          },
+          {
+            "label": "New in the period",
+            "value": "2",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "emptyText": "No sign-ups in this period.",
+        "kind": "bar",
+        "labels": [
+          "Jul 2026",
+        ],
+        "series": [
+          {
+            "name": "Sign-ups",
+            "values": [
+              2,
+            ],
+          },
+        ],
+        "title": "Sign-ups by month",
+        "type": "chart",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "signups",
+    "title": "Sign-ups",
+  },
+  "subscriptions": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "hint": "What paying businesses pay per month, today, before GST",
+            "label": "MRR (monthly recurring revenue)",
+            "value": "₹5,998.00",
+          },
+          {
+            "hint": "MRR x 12",
+            "label": "ARR (annual run rate)",
+            "value": "₹71,976.00",
+          },
+          {
+            "hint": "₹2,999.00 a month each, on average",
+            "label": "Paying businesses",
+            "value": "2",
+          },
+          {
+            "hint": "Paid before, not covered today",
+            "label": "Locked for non-payment",
+            "value": "0",
+          },
+          {
+            "hint": "3 payments in the period, before GST",
+            "label": "Revenue collected",
+            "value": "₹6,997.00",
+          },
+          {
+            "hint": "Passed on, not income",
+            "label": "GST collected",
+            "value": "₹1,259.46",
+          },
+          {
+            "hint": "First payment in the period",
+            "label": "New paying businesses",
+            "value": "2",
+          },
+          {
+            "hint": "Attempts that did not go through",
+            "label": "Failed payments",
+            "value": "1",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "tiles": [
+          {
+            "hint": "In the period",
+            "label": "Trials started",
+            "value": "0",
+          },
+          {
+            "hint": "0 of 0 have paid since",
+            "label": "Trial conversion",
+            "value": "—",
+          },
+          {
+            "hint": "0 still running now",
+            "label": "Trials ended unpaid",
+            "value": "0",
+          },
+          {
+            "hint": "Choose a period, such as This month",
+            "label": "Churn",
+            "value": "—",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "description": "Who pays what per month today.",
+        "emptyText": "No business is paying yet.",
+        "rows": [
+          {
+            "label": "Pro",
+            "sub": "2 businesss",
+            "text": "₹5,998.00 (100%)",
+            "value": 5998,
+          },
+        ],
+        "title": "MRR by plan",
+        "type": "bars",
+      },
+      {
+        "description": "Collected in the period, before GST.",
+        "rows": [
+          {
+            "label": "Pro",
+            "sub": "3 payments",
+            "text": "₹6,997.00 (100%)",
+            "value": 6997,
+          },
+        ],
+        "title": "Revenue by plan",
+        "type": "bars",
+      },
+      {
+        "description": "By the day each payment was made (India time), before GST.",
+        "rows": [
+          {
+            "label": "Aug 2026",
+            "sub": "1 payment",
+            "text": "₹999.00",
+            "value": 999,
+          },
+          {
+            "label": "Sept 2026",
+            "sub": "1 payment",
+            "text": "₹999.00",
+            "value": 999,
+          },
+          {
+            "label": "Oct 2026",
+            "sub": "1 payment",
+            "text": "₹4,999.00",
+            "value": 4999,
+          },
+        ],
+        "title": "Revenue by month",
+        "type": "bars",
+      },
+      {
+        "lines": [
+          "A business is paying on a day when one of its paid plan payments covers that day. A yearly payment counts one twelfth a month.",
+          "Amounts are before GST: GST is collected for the government, not earned. Only paid payments count.",
+          "Trial conversion: of the businesses whose trial started in the period, the share that has paid since.",
+          "Churn: of the businesses paying on the first day of the period, the share no longer paying on its last day (never later than today).",
+        ],
+        "title": "How these are worked out",
+        "type": "text",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "subscriptions",
+    "title": "Subscriptions",
+  },
+  "top-businesses": {
+    "blocks": [
+      {
+        "columns": [
+          {
+            "label": "Business",
+          },
+          {
+            "label": "Products",
+          },
+          {
+            "align": "right",
+            "label": "MRR",
+          },
+          {
+            "align": "right",
+            "label": "Paid in total",
+          },
+          {
+            "label": "Joined",
+          },
+        ],
+        "description": "Paying today, then by what they have paid in total (before GST)",
+        "emptyText": "No businesses yet.",
+        "rows": [
+          [
+            "INR Rep 4",
+            "inronly",
+            "₹4,999.00",
+            "₹4,999.00",
+            "2026-07-17",
+          ],
+          [
+            "INR Rep 3",
+            "inronly",
+            "₹999.00",
+            "₹1,998.00",
+            "2026-07-17",
+          ],
+        ],
+        "title": "By monthly revenue",
+        "type": "table",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "top-businesses",
+    "title": "Top businesses",
+  },
+  "trial-funnel": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "hint": "In the period",
+            "label": "Trials started",
+            "value": "0",
+          },
+          {
+            "label": "Became paying",
+            "value": "0",
+          },
+          {
+            "label": "Conversion",
+            "value": "—",
+          },
+          {
+            "hint": "0 still running",
+            "label": "Ended unpaid",
+            "value": "0",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "rows": [
+          {
+            "label": "Started",
+            "text": "0",
+            "value": 0,
+          },
+          {
+            "label": "Became paying",
+            "text": "0 (—)",
+            "value": 0,
+          },
+          {
+            "label": "Ended unpaid",
+            "text": "0",
+            "value": 0,
+          },
+          {
+            "label": "Still running",
+            "text": "0",
+            "value": 0,
+          },
+        ],
+        "title": "Where trials ended up",
+        "type": "bars",
+      },
+      {
+        "description": "And how many of them have paid since",
+        "kind": "bar",
+        "labels": [
+          "Nov 2025",
+          "Dec 2025",
+          "Jan 2026",
+          "Feb 2026",
+          "Mar 2026",
+          "Apr 2026",
+          "May 2026",
+          "Jun 2026",
+          "Jul 2026",
+          "Aug 2026",
+          "Sept 2026",
+          "Oct 2026",
+        ],
+        "series": [
+          {
+            "name": "Started",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+            ],
+          },
+          {
+            "name": "Paid since",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+            ],
+          },
+        ],
+        "title": "Trials by the month they started",
+        "type": "chart",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "trial-funnel",
+    "title": "Trial to paid funnel",
+  },
+  "usage": {
+    "blocks": [
+      {
+        "tiles": [
+          {
+            "label": "Businesses",
+            "value": "2",
+          },
+          {
+            "hint": "0%",
+            "label": "Active in the last 30 days",
+            "value": "0",
+          },
+        ],
+        "type": "tiles",
+      },
+      {
+        "description": "Businesses seen in the last 30 days",
+        "emptyText": "No business is on a product yet.",
+        "rows": [
+          {
+            "label": "inronly",
+            "sub": "0%",
+            "text": "0 of 2",
+            "value": 0,
+          },
+        ],
+        "title": "Active share by product",
+        "type": "bars",
+      },
+      {
+        "columns": [
+          {
+            "label": "Measure",
+          },
+          {
+            "align": "right",
+            "label": "Total",
+          },
+        ],
+        "emptyText": "Nothing reported yet.",
+        "rows": [],
+        "title": "inronly: what its businesses have reported",
+        "type": "table",
+      },
+      {
+        "columns": [
+          {
+            "label": "Business",
+          },
+          {
+            "label": "Product",
+          },
+          {
+            "align": "right",
+            "label": "Activity",
+          },
+        ],
+        "description": "By everything they have reported",
+        "emptyText": "Nothing reported yet.",
+        "rows": [
+          [
+            "INR Rep 3",
+            "inronly",
+            "0",
+          ],
+          [
+            "INR Rep 4",
+            "inronly",
+            "0",
+          ],
+        ],
+        "title": "Most active businesses",
+        "type": "table",
+      },
+    ],
+    "period": {
+      "from": null,
+      "to": null,
+    },
+    "report": "usage",
+    "title": "Usage and adoption",
+  },
+}
+`;
+
+exports[`W10: reports count every payment in rupees > rupee-only data gives exactly the answers it gave before W10 2`] = `
+{
+  "attention": [
+    {
+      "action": "View billing",
+      "count": 1,
+      "detail": "In the last 30 days",
+      "href": "/billing",
+      "key": "failed",
+      "title": "1 failed payment",
+    },
+  ],
+  "growth": [
+    {
+      "label": "May 2026",
+      "paying": 0,
+      "total": 0,
+    },
+    {
+      "label": "Jun 2026",
+      "paying": 0,
+      "total": 0,
+    },
+    {
+      "label": "Jul 2026",
+      "paying": 0,
+      "total": 2,
+    },
+    {
+      "label": "Aug 2026",
+      "paying": 1,
+      "total": 2,
+    },
+    {
+      "label": "Sept 2026",
+      "paying": 1,
+      "total": 2,
+    },
+    {
+      "label": "Oct 2026",
+      "paying": 2,
+      "total": 2,
+    },
+  ],
+  "kpis": [
+    {
+      "delta": {
+        "pct": 0,
+        "value": 0,
+      },
+      "display": "2",
+      "href": "/businesses",
+      "key": "businesses",
+      "label": "Total businesses",
+    },
+    {
+      "delta": null,
+      "display": "2",
+      "hint": "0 suspended",
+      "href": "/businesses",
+      "key": "active",
+      "label": "Active businesses",
+    },
+    {
+      "delta": {
+        "pct": 100,
+        "value": 1,
+      },
+      "display": "2",
+      "href": "/reports",
+      "key": "paying",
+      "label": "Paying businesses",
+    },
+    {
+      "delta": {
+        "pct": 500.4,
+        "value": 4999,
+      },
+      "display": "₹5,998",
+      "href": "/reports",
+      "key": "mrr",
+      "label": "Monthly revenue (MRR)",
+    },
+    {
+      "delta": {
+        "pct": null,
+        "value": 0,
+      },
+      "display": "0",
+      "href": "/businesses",
+      "key": "new",
+      "label": "New businesses",
+    },
+    {
+      "delta": null,
+      "display": "0",
+      "hint": "none ending this week",
+      "href": "/businesses",
+      "key": "trials",
+      "label": "Active trials",
+    },
+    {
+      "delta": null,
+      "display": "—",
+      "hint": "0 of 0 trials started",
+      "href": "/reports",
+      "key": "conversion",
+      "label": "Trial to paid",
+    },
+    {
+      "delta": null,
+      "display": "0%",
+      "hint": "0 of 1 paying",
+      "href": "/reports",
+      "key": "churn",
+      "label": "Churn",
+      "lowerIsBetter": true,
+    },
+  ],
+  "mrr": [
+    {
+      "label": "May 2026",
+      "mrr": 0,
+    },
+    {
+      "label": "Jun 2026",
+      "mrr": 0,
+    },
+    {
+      "label": "Jul 2026",
+      "mrr": 0,
+    },
+    {
+      "label": "Aug 2026",
+      "mrr": 999,
+    },
+    {
+      "label": "Sept 2026",
+      "mrr": 999,
+    },
+    {
+      "label": "Oct 2026",
+      "mrr": 5998,
+    },
+  ],
+  "products": [
+    {
+      "businesses": 2,
+      "connection": "waiting",
+      "key": "inronly",
+      "mrr": 5998,
+      "name": "inronly",
+      "paying": 2,
+    },
+  ],
+}
+`;

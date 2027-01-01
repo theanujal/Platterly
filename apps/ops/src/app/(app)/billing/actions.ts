@@ -9,7 +9,7 @@ export interface ProfileFormState {
   saved?: boolean;
 }
 
-const FIELDS: (keyof ProfileInput)[] = ["legalName", "addressLine1", "addressLine2", "city", "state", "stateCode", "postalCode", "country", "gstin", "pan", "sacCode", "invoicePrefix", "email", "phone", "website", "invoiceNote"];
+const FIELDS: (keyof ProfileInput)[] = ["legalName", "addressLine1", "addressLine2", "city", "state", "stateCode", "postalCode", "country", "gstin", "pan", "sacCode", "invoicePrefix", "email", "phone", "website", "invoiceNote", "exportNote", "lutNumber"];
 
 export async function saveProfileAction(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
   const staff = await requireStaff();

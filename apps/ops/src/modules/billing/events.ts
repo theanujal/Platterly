@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db";
 export type RazorpayWebhook = {
   event?: string;
   payload?: {
-    payment?: { entity?: { id?: string; order_id?: string; amount?: number; status?: string; error_description?: string | null } };
+    payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string; status?: string; error_description?: string | null } };
     subscription?: { entity?: { id?: string; status?: string } };
   };
 };
@@ -50,12 +50,14 @@ export function listRazorpayEvents(where: Prisma.RazorpayEventWhereInput, take?:
 export function describeRazorpayEvent(row: { source: string; payload: unknown; error: string | null; processedAt: Date | null }) {
   if (row.source === "product") {
     const report = row.payload as { reason?: string; detail?: string | null };
-    return { amount: null, status: report.reason === "declined" ? "declined" : "not finished", reason: report.detail ?? null };
+    return { amount: null, currency: null, status: report.reason === "declined" ? "declined" : "not finished", reason: report.detail ?? null };
   }
   const event = row.payload as RazorpayWebhook;
   const payment = event.payload?.payment?.entity;
   return {
     amount: typeof payment?.amount === "number" ? payment.amount / 100 : null,
+    // Razorpay's own currency of the charge (W9: USD, GBP, CAD, AUD abroad); absent = rupees.
+    currency: payment?.currency ?? null,
     status: row.error ? "not applied" : (payment?.status ?? event.payload?.subscription?.entity?.status ?? null),
     reason: row.error ?? payment?.error_description ?? null,
   };

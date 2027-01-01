@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import type { InvoiceRow, PaymentRow } from "@/modules/account/billing";
-import { Gate, day, inr, term, useBilling } from "./billing-shared";
+import type { Currency } from "@platterly/contract/money";
+import { Gate, day, money, term, useBilling } from "./billing-shared";
 import { useProductCards } from "./cards";
 import { Icon } from "./icons";
 import { AccountShell } from "./shell";
@@ -81,7 +82,11 @@ function InvoiceList({ invoices, payments }: { invoices: InvoiceRow[]; payments:
   const products = [...new Map(invoices.map((i) => [i.productKey, i.product])).entries()];
 
   // What has been paid: each invoice's total, less what has been refunded on its payment.
-  const totalPaid = invoices.reduce((sum, i) => sum + i.total - (payment.get(i.id)?.refund?.refunded ?? 0), 0);
+  // Summed per currency (W9: a business that paid in rupees and later in dollars shows both); India: one rupee total, as before.
+  const paidBy = new Map<Currency, number>();
+  for (const i of invoices) paidBy.set(i.currency ?? "INR", (paidBy.get(i.currency ?? "INR") ?? 0) + i.total - (payment.get(i.id)?.refund?.refunded ?? 0));
+  const totalPaid = [...paidBy].map(([c, total]) => money(total, c)).join(" + ");
+  const abroad = invoices.some((i) => i.currency);
   const last = invoices[0];
 
   const days = RANGES.find((r) => r.id === range)!.days;
@@ -99,7 +104,7 @@ function InvoiceList({ invoices, payments }: { invoices: InvoiceRow[]; payments:
     <>
       <div className="pa-sum-grid">
         <Summary tone="green" icon="receipt" label="Total invoices">{invoices.length}</Summary>
-        <Summary tone="orange" icon="rupee" label="Total amount paid">{inr(totalPaid)}</Summary>
+        <Summary tone="orange" icon={abroad ? "receipt" : "rupee"} label="Total amount paid">{totalPaid}</Summary>
         <Summary tone="violet" icon="calendar" label="Last invoice" extra={<span className="pa-hint">{day(last.paidAt)}</span>}>{last.invoiceNumber}</Summary>
       </div>
 
@@ -121,7 +126,7 @@ function InvoiceList({ invoices, payments }: { invoices: InvoiceRow[]; payments:
         <div className="pa-inv-scroll">
           <table className="pa-table">
             <thead>
-              <tr><th>Invoice number</th><th>Product</th><th>Plan</th><th>Invoice date</th><th className="pa-num">Amount (incl. GST)</th><th>Status</th><th>Actions</th></tr>
+              <tr><th>Invoice number</th><th>Product</th><th>Plan</th><th>Invoice date</th><th className="pa-num">{abroad ? "Amount" : "Amount (incl. GST)"}</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {rows.map((i) => {
@@ -143,7 +148,7 @@ function InvoiceList({ invoices, payments }: { invoices: InvoiceRow[]; payments:
                     </td>
                     <td>{i.planName} ({term(i.interval) === "yearly" ? "Annual" : "Monthly"})</td>
                     <td>{day(i.paidAt)}</td>
-                    <td className="pa-num">{inr(i.total)}</td>
+                    <td className="pa-num">{money(i.total, i.currency)}</td>
                     <td><Badge tone={status.tone}>{status.text}</Badge></td>
                     <td>
                       <span className="pa-inv-actions">

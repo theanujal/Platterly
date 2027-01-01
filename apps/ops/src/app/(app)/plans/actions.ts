@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { EntitlementDef, EntitlementValues, ProductManifest } from "@platterly/contract";
+import { FOREIGN_PLAN_CURRENCIES, type EntitlementDef, type EntitlementValues, type ProductManifest } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
 import { PlanError, createPlan, setPlanActive, updatePlan, type PlanInput } from "@/modules/plans/plans";
+import { checkPlanPrices, savePlanPrices, type PlanPriceRow } from "@/modules/plans/plan-prices";
 import { SubscriptionError, assignPlan } from "@/modules/subscriptions/subscriptions";
 
 export interface PlanFormState {
@@ -53,14 +54,20 @@ export async function savePlanAction(_prev: PlanFormState, formData: FormData): 
     isFeatured: formData.get("isFeatured") === "on",
     entitlements: readEntitlements(formData, manifest.entitlements),
   };
+  // Prices abroad (W9): `abroad:<currency>:monthly|annual`. Missing fields (the section is hidden for a trial) read as empty.
+  const abroad: PlanPriceRow[] = FOREIGN_PLAN_CURRENCIES.map((currency) => ({ currency, priceMonthly: optionalNumber(formData, `abroad:${currency}:monthly`), priceAnnual: optionalNumber(formData, `abroad:${currency}:annual`) }));
   try {
+    // Checked before the plan is saved, so a wrong price abroad saves nothing.
+    checkPlanPrices(abroad, { isTrial: input.isTrial });
     if (id) {
       const { reissued } = await updatePlan(id, input, staff.id);
+      await savePlanPrices(id, abroad, staff.id);
       revalidatePath("/plans");
       revalidatePath(`/plans/${id}`);
       return { saved: reissued > 0 ? `Saved. A new snapshot went to ${reissued} business${reissued === 1 ? "" : "es"} on this plan.` : "Saved." };
     }
     const plan = await createPlan(input, staff.id);
+    await savePlanPrices(plan.id, abroad, staff.id);
     revalidatePath("/plans");
     redirect(`/plans/${plan.id}`);
   } catch (error) {

@@ -130,7 +130,7 @@ export async function setPlanActive(id: string, isActive: boolean, actorUserId: 
 }
 
 export async function listPlans(productKey?: string) {
-  return prisma.plan.findMany({ where: productKey ? { productKey } : {}, orderBy: [{ productKey: "asc" }, { isTrial: "desc" }, { priceMonthly: "asc" }], include: { product: { select: { name: true } }, _count: { select: { subscriptions: { where: { endDate: null } } } } } });
+  return prisma.plan.findMany({ where: productKey ? { productKey } : {}, orderBy: [{ productKey: "asc" }, { isTrial: "desc" }, { priceMonthly: "asc" }], include: { product: { select: { name: true } }, prices: { select: { currency: true } }, _count: { select: { subscriptions: { where: { endDate: null } } } } } });
 }
 
 export async function getPlan(id: string) {

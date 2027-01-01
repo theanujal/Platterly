@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/account/icons";
-import { inr, longDate } from "@/modules/store/format";
+import { inr, longDate, price } from "@/modules/store/format";
 import type { SampleBundle, SampleProduct } from "@/modules/store/sample-catalogue";
 import type { StoreBusiness } from "@/modules/store/products";
 import type { AccountProductCard } from "@/modules/account/types";
@@ -148,7 +148,7 @@ function Subscribed({ products, cardOf }: { products: SampleProduct[]; cardOf: (
         const facts: Fact[] = [
           { icon: "layers", label: "Current plan", value: current?.name ?? sub.planName ?? "Your plan" },
           { icon: "calendar", label: "Next renewal", value: longDate(sub.nextRenewal) },
-          ...(amount === undefined ? [] : [{ icon: "card" as const, label: "Renewal amount", value: `${inr(amount)} / ${sub.interval === "ANNUAL" ? "year" : "month"}` }]),
+          ...(amount === undefined ? [] : [{ icon: "card" as const, label: "Renewal amount", value: `${price(amount, p.currency)} / ${sub.interval === "ANNUAL" ? "year" : "month"}` }]),
         ];
         return <ProductCard product={p} card={cardOf(p.key)} facts={facts} lines={p.display && p.display.state !== "active" ? [p.display.detail] : []} action="Manage subscription" />;
       }}

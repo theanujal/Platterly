@@ -1,8 +1,8 @@
 import "server-only";
 import { notifySafely } from "@/modules/notifications/notifications";
 import { randomBytes } from "node:crypto";
-import { PAID_GRACE_DAYS } from "@platterly/contract";
-import type { AutoPayCheckoutAnswer, AutoPayFailure, AutoPayStatus, BillingView, Buyer, OrderCheckoutAnswer, PlanOffer, PriceView } from "@platterly/contract";
+import { PAID_GRACE_DAYS, countryOf, money, moneyFor, planCurrencyOf } from "@platterly/contract";
+import { currencyOf, type AutoPayCheckoutAnswer, type AutoPayFailure, type AutoPayStatus, type BillingView, type Buyer, type Currency, type OrderCheckoutAnswer, type PlanOffer, type PriceView } from "@platterly/contract";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -11,8 +11,8 @@ import { refundState } from "./refund-math";
 import { renderPaymentInvoice } from "./invoice-pdf";
 import { tellOwner } from "@/modules/messages/messages";
 import { issueSnapshot, newSubscriptionId } from "@/modules/snapshots/issue";
-import { INTERVAL_DAYS, formatInvoiceNumber, gstKind, gstLines, periodEndFrom, priceBreakdown, stackedCredit, type Interval, type InvoiceSnapshot, type PriceBreakdown } from "./math";
-import { cancelRazorpaySubscription, createRazorpayOrder, pauseRazorpaySubscription, resumeRazorpaySubscription, createRazorpayPlan, createRazorpaySubscription, fetchPaidChargeId, fetchRazorpaySubscription, platformRazorpay, verifyCheckoutSignature, verifySubscriptionSignature, type PlatformRazorpay, type RazorpaySubscription } from "./razorpay";
+import { INTERVAL_DAYS, formatInvoiceNumber, gstKind, gstLines, inrTotalFor, periodEndFrom, priceBreakdown, stackedCredit, type Interval, type InvoiceSnapshot, type PriceBreakdown } from "./math";
+import { cancelRazorpaySubscription, createRazorpayOrder, pauseRazorpaySubscription, resumeRazorpaySubscription, createRazorpayPlan, createRazorpaySubscription, fetchPaidChargeId, fetchRazorpayPayment, fetchRazorpaySubscription, platformRazorpay, verifyCheckoutSignature, verifySubscriptionSignature, type PlatformRazorpay, type RazorpaySubscription } from "./razorpay";
 import { getProfile } from "./profile";
 import { createProfileFromPayment, getProductBuyer } from "./product-billing-profile";
 import { recordRazorpayEvent } from "./events";
@@ -40,8 +40,13 @@ export async function requireBusiness(businessId: string, productKey: string) {
   return link.business;
 }
 
-/** The paid plans a business can choose from: active, not the trial, with a monthly price set by staff. */
-export async function listSellablePlans(productKey: string): Promise<PlanOffer[]> {
+/**
+ * The paid plans a business can choose from: active, not the trial, with a monthly price set by staff. In rupees (the default) that is
+ * the plan's own price, exactly as before W9. In a currency abroad it is the plan's `plan_price` row, at its tax (0%); a plan with no row
+ * in that currency is not sold there.
+ */
+export async function listSellablePlans(productKey: string, currency: Currency = "INR"): Promise<PlanOffer[]> {
+  if (currency !== "INR") return listSellablePlansAbroad(productKey, currency);
   const plans = await prisma.plan.findMany({ where: { productKey, isActive: true, isTrial: false, priceMonthly: { not: null } }, orderBy: { priceMonthly: "asc" } });
   return plans.map((plan) => {
     const gst = Number(plan.gstPercent);
@@ -53,6 +58,49 @@ export async function listSellablePlans(productKey: string): Promise<PlanOffer[]
       highlights: plan.highlights,
       monthly: view(priceBreakdown(Number(plan.priceMonthly), gst)),
       annual: plan.priceAnnual === null ? null : view(priceBreakdown(Number(plan.priceAnnual), gst)),
+    };
+  });
+}
+
+/**
+ * The currency this business buys in (W9): a running paid subscription keeps the currency it was paid in, so a business whose country
+ * changes keeps paying as before until that subscription ends; otherwise the business's country decides (India and unknown: rupees).
+ */
+export async function saleCurrencyFor(business: { id: string; countryCode: string }, productKey: string): Promise<Currency> {
+  const current = await prisma.subscription.findFirst({ where: { businessId: business.id, productKey, endDate: null, status: "ACTIVE", billingInterval: { not: null } }, select: { id: true } });
+  if (current) {
+    const last = await prisma.subscriptionPayment.findFirst({ where: { businessId: business.id, productKey, status: "PAID" }, orderBy: { paidAt: "desc" }, select: { currency: true } });
+    if (last) return currencyOf(last.currency);
+  }
+  return planCurrencyOf(business.countryCode);
+}
+
+const NOT_ON_SALE = "Plans are not on sale in your country yet. Please contact Platterly.";
+
+/** The plans this business can buy, in its currency. Abroad, a product with no price at all in that currency is "not on sale" there. */
+async function sellablePlansFor(business: { id: string; countryCode: string }, productKey: string): Promise<{ currency: Currency; plans: PlanOffer[] }> {
+  const currency = await saleCurrencyFor(business, productKey);
+  const plans = await listSellablePlans(productKey, currency);
+  if (currency !== "INR" && plans.length === 0) throw new BillingError(NOT_ON_SALE);
+  return { currency, plans };
+}
+
+/** An amount for a checkout description: India word for word as before (`₹1,180`), abroad in the currency ("$29"). */
+const describeAmount = (amount: number, currency: Currency, countryCode: string) => (currency === "INR" ? `₹${amount.toLocaleString("en-IN")}` : money(amount, currency, countryOf(countryCode).locale, "auto"));
+
+async function listSellablePlansAbroad(productKey: string, currency: Currency): Promise<PlanOffer[]> {
+  const rows = await prisma.planPrice.findMany({ where: { currency, plan: { productKey, isActive: true, isTrial: false } }, include: { plan: true }, orderBy: { priceMonthly: "asc" } });
+  return rows.map(({ plan, ...price }) => {
+    const tax = Number(price.taxPercent);
+    const priced = (value: number): PriceView => ({ ...view(priceBreakdown(value, tax)), currency });
+    return {
+      id: plan.id,
+      code: plan.code,
+      name: plan.name,
+      description: plan.description,
+      highlights: plan.highlights,
+      monthly: priced(Number(price.priceMonthly)),
+      annual: price.priceAnnual === null ? null : priced(Number(price.priceAnnual)),
     };
   });
 }
@@ -88,7 +136,7 @@ export async function getBillingView(businessId: string, productKey: string): Pr
       paymentMethod: primaryMethod?.label ?? null,
     },
     history: subs.map((s) => ({ id: s.id, planName: s.plan.name, status: s.status, startDate: s.startDate.toISOString(), endDate: iso(s.endDate) })),
-    payments: payments.map((p) => ({ id: p.id, planName: p.plan.name, interval: p.interval, total: Number(p.total), paidAt: iso(p.paidAt), periodStart: iso(p.periodStart), periodEnd: iso(p.periodEnd), invoiceNumber: p.invoiceNumber, refund: refundState({ total: Number(p.total), refunded: p.refunds.reduce((sum, r) => sum + Number(r.total), 0), pending: p.refundRequests.some((r) => r.status === "PENDING"), lastRequest: p.refundRequests[0]?.status ?? null }), creditNotes: p.refunds.map((r) => ({ id: r.id, number: r.creditNoteNumber, total: Number(r.total) })) })),
+    payments: payments.map((p) => ({ id: p.id, planName: p.plan.name, interval: p.interval, total: Number(p.total), currency: currencyOf(p.currency), paidAt: iso(p.paidAt), periodStart: iso(p.periodStart), periodEnd: iso(p.periodEnd), invoiceNumber: p.invoiceNumber, refund: refundState({ total: Number(p.total), refunded: p.refunds.reduce((sum, r) => sum + Number(r.total), 0), pending: p.refundRequests.some((r) => r.status === "PENDING"), lastRequest: p.refundRequests[0]?.status ?? null }), creditNotes: p.refunds.map((r) => ({ id: r.id, number: r.creditNoteNumber, total: Number(r.total) })) })),
   };
 }
 
@@ -110,6 +158,8 @@ export interface CheckoutQuote {
   gstPercent: number;
   gstAmount: number;
   total: number;
+  /** Every amount above is in this currency (W9): the business's, or its running subscription's. */
+  currency: Currency;
 }
 
 /**
@@ -118,16 +168,19 @@ export interface CheckoutQuote {
  * Checkout works this out again itself and never trusts a number from the caller.
  */
 export async function quoteCheckout(input: { businessId: string; productKey: string; planId: string; interval: Interval; couponCode?: string | null }, now: Date = new Date()): Promise<CheckoutQuote> {
-  await requireBusiness(input.businessId, input.productKey);
-  const plan = (await listSellablePlans(input.productKey)).find((candidate) => candidate.id === input.planId);
+  const business = await requireBusiness(input.businessId, input.productKey);
+  const { currency, plans } = await sellablePlansFor(business, input.productKey);
+  const plan = plans.find((candidate) => candidate.id === input.planId);
   if (!plan) throw new BillingError("That plan is not available.");
   const price = priceFor(plan, input.interval);
   let credit = 0;
   let creditDays = 0;
   let creditLabel: string | null = null;
   const current = await prisma.subscription.findFirst({ where: { businessId: input.businessId, productKey: input.productKey, endDate: null }, include: { plan: { select: { name: true, priceMonthly: true } } } });
-  // Only an upgrade (a dearer plan, by monthly price) is credited; buying a cheaper plan outright starts it at its own price.
-  const dearer = !!current && plan.monthly.amount > Number(current.plan.priceMonthly ?? 0);
+  // Only an upgrade (a dearer plan, by monthly price) is credited; buying a cheaper plan outright starts it at its own price. Abroad both prices
+  // come from the same currency's list (a current plan not sold in it counts as 0).
+  const currentMonthly = currency === "INR" ? Number(current?.plan.priceMonthly ?? 0) : (plans.find((p) => p.id === current?.planId)?.monthly.amount ?? 0);
+  const dearer = !!current && plan.monthly.amount > currentMonthly;
   // A monthly plan is auto-pay, which charges the plan's own price (Razorpay knows no credit), so only a yearly purchase takes credit (AJ, 2026-11-14).
   if (input.interval === "ANNUAL" && current && dearer && current.status === "ACTIVE" && current.planId !== input.planId && current.currentPeriodEnd && current.currentPeriodEnd > now) {
     // Renewing early stacks paid periods, so every paid period of the CURRENT subscription that has not run out counts: the rest of the running one and
@@ -147,11 +200,13 @@ export async function quoteCheckout(input: { businessId: string; productKey: str
   let couponCode: string | null = null;
   if (input.couponCode?.trim()) {
     const coupon = await findUsableCoupon({ code: input.couponCode, productKey: input.productKey, businessId: input.businessId, now });
+    // A fixed coupon is rupees off, so it never applies to a price in another currency. Percent coupons work everywhere.
+    if (currency !== "INR" && coupon.kind !== "PERCENT") throw new BillingError("This coupon works only for payments in rupees.");
     discount = applyCoupon({ kind: coupon.kind, value: Number(coupon.value) }, Math.round((price.amount - credit) * 100) / 100);
     couponCode = coupon.code;
   }
   const net = priceBreakdown(Math.round((price.amount - credit - discount) * 100) / 100, price.gstPercent);
-  return { planName: plan.name, interval: input.interval, planPrice: price.amount, credit, creditDays, creditLabel, couponCode, discount, renewalTotal: couponCode && input.interval === "MONTHLY" ? price.total : null, renewalFrom: couponCode && input.interval === "MONTHLY" ? new Date(now.getTime() + INTERVAL_DAYS.MONTHLY * 86_400_000).toISOString() : null, amount: net.amount, gstPercent: net.gstPercent, gstAmount: net.gstAmount, total: net.total };
+  return { planName: plan.name, interval: input.interval, planPrice: price.amount, credit, creditDays, creditLabel, couponCode, discount, renewalTotal: couponCode && input.interval === "MONTHLY" ? price.total : null, renewalFrom: couponCode && input.interval === "MONTHLY" ? new Date(now.getTime() + INTERVAL_DAYS.MONTHLY * 86_400_000).toISOString() : null, amount: net.amount, gstPercent: net.gstPercent, gstAmount: net.gstAmount, total: net.total, currency };
 }
 
 /** Starts a Razorpay Checkout for one period of a plan. A PENDING payment is written first so the webhook can find it. */
@@ -164,7 +219,7 @@ export async function startCheckout(input: { businessId: string; productKey: str
   if (quote.total < 1) throw new BillingError("The credit or coupon covers this plan. Please contact Platterly to switch.");
   const price = { amount: quote.amount, gstPercent: quote.gstPercent, gstAmount: quote.gstAmount, total: quote.total };
 
-  const { razorpayOrderId } = await createRazorpayOrder(creds, { amountRupees: price.total, receipt: `sub-${input.businessId.slice(4, 24)}`, notes: { businessId: input.businessId, productKey: input.productKey, planId: input.planId, interval: input.interval } }, fetchImpl);
+  const { razorpayOrderId } = await createRazorpayOrder(creds, { amount: price.total, currency: quote.currency, receipt: `sub-${input.businessId.slice(4, 24)}`, notes: { businessId: input.businessId, productKey: input.productKey, planId: input.planId, interval: input.interval } }, fetchImpl);
   const payment = await prisma.subscriptionPayment.create({
     data: {
       id: `pay_${randomBytes(16).toString("hex")}`,
@@ -172,6 +227,7 @@ export async function startCheckout(input: { businessId: string; productKey: str
       productKey: input.productKey,
       planId: input.planId,
       interval: input.interval,
+      currency: quote.currency,
       amount: price.amount,
       gstPercent: price.gstPercent,
       gstAmount: price.gstAmount,
@@ -184,7 +240,7 @@ export async function startCheckout(input: { businessId: string; productKey: str
     },
   });
   await audit({ actorUserId: null, action: "billing.checkout_started", subject: input.businessId, detail: { paymentId: payment.id, productKey: input.productKey, planId: input.planId, interval: input.interval, total: price.total, coupon: quote.couponCode, discount: quote.discount } });
-  return { kind: "order", keyId: creds.keyId, razorpayOrderId, amountPaise: Math.round(price.total * 100), businessName: business.name, description: `${quote.planName} plan, ${input.interval === "ANNUAL" ? "1 year" : "30 days"}` };
+  return { kind: "order", keyId: creds.keyId, razorpayOrderId, amountPaise: Math.round(price.total * 100), businessName: business.name, description: `${quote.planName} plan, ${input.interval === "ANNUAL" ? "1 year" : "30 days"}`, ...(quote.currency === "INR" ? {} : { currency: quote.currency }) };
 }
 
 /** Checkout's own signature check, then the same confirmation the webhook does. Only the caller's own payment counts. */
@@ -198,6 +254,39 @@ export async function verifyCheckout(input: { businessId: string; productKey: st
 }
 
 type PaymentToSettle = Prisma.SubscriptionPaymentGetPayload<{ include: { plan: true; business: true } }>;
+
+/**
+ * W10: a foreign payment's rupee value is what Razorpay settles (`base_amount`), read once it is paid. If Razorpay gives
+ * none or does not answer, the payment still stands: Ops is told once, reports count it as ₹0, and staff fetch it again
+ * from the payment's page. Never throws.
+ */
+async function recordInrTotal(payment: { id: string; businessId: string; productKey: string; currency: string; total: Prisma.Decimal }, razorpayPaymentId: string): Promise<number | null> {
+  const currency = currencyOf(payment.currency);
+  let inrTotal: number | null = null;
+  try {
+    const creds = platformRazorpay();
+    if (creds) inrTotal = inrTotalFor(await fetchRazorpayPayment(creds, razorpayPaymentId), currency, Number(payment.total));
+    if (inrTotal !== null) await prisma.subscriptionPayment.updateMany({ where: { id: payment.id, inrTotal: null }, data: { inrTotal } });
+  } catch (error) {
+    console.error("[billing] could not read the rupee amount of a payment", payment.id, error);
+    inrTotal = null;
+  }
+  if (inrTotal === null) {
+    const amount = money(Number(payment.total), currency, moneyFor(currency).locale);
+    await notifySafely({ productKey: payment.productKey, businessId: payment.businessId, kind: "payment.inr_missing", severity: "WARNING", title: "A payment has no rupee amount yet", body: `Razorpay gave no rupee amount for the ${amount} payment ${razorpayPaymentId}. The payment stands and the business has its plan. Reports count it as ₹0 until you fetch the amount again on the payment's page.`, link: `/payments/${payment.id}`, dedupeKey: `payment_inr_missing:${payment.id}` });
+  }
+  return inrTotal;
+}
+
+/** Staff ask Razorpay again for a paid foreign payment's rupee amount (W10). Returns it, or null while Razorpay still has none. */
+export async function refetchInrTotal(paymentId: string, actorUserId: string | null): Promise<number | null> {
+  const payment = await prisma.subscriptionPayment.findUnique({ where: { id: paymentId } });
+  if (!payment || payment.status !== "PAID" || payment.currency === "INR" || !payment.razorpayPaymentId) throw new BillingError("This payment has no rupee amount to fetch.");
+  if (payment.inrTotal !== null) return Number(payment.inrTotal);
+  const inrTotal = await recordInrTotal(payment, payment.razorpayPaymentId);
+  await audit({ actorUserId, action: "billing.inr_total_fetched", subject: payment.businessId, detail: { paymentId, inrTotal } });
+  return inrTotal;
+}
 type AutoPayCycle = { razorpaySubscriptionId: string; periodStart: Date; periodEnd: Date };
 
 export async function confirmPayment(razorpayOrderId: string, razorpayPaymentId: string, now: Date = new Date(), capturedPaise?: number) {
@@ -234,7 +323,9 @@ async function settle(payment: PaymentToSettle, razorpayPaymentId: string, now: 
   };
   const product = await prisma.product.findUniqueOrThrow({ where: { key: productKey }, select: { invoicePrefix: true } });
   const prefix = product.invoicePrefix ?? seller.invoicePrefix;
-  const kind = gstKind(seller, buyer);
+  // Abroad (W9) there is no GST: one "Tax (0%)" line, and the export wording as it is today is frozen into the invoice.
+  const abroad = payment.currency !== "INR";
+  const kind = abroad ? "NONE" : gstKind(seller, buyer);
   const snapshot: InvoiceSnapshot = {
     seller: {
       legalName: seller.legalName,
@@ -256,13 +347,15 @@ async function settle(payment: PaymentToSettle, razorpayPaymentId: string, now: 
     buyer,
     gst: { kind, lines: gstLines(kind, Number(payment.gstPercent), Number(payment.gstAmount)) },
     highlights: payment.plan.highlights,
+    ...(abroad ? { currency: currencyOf(payment.currency), exportNote: seller.exportNote, lutNumber: seller.lutNumber } : {}),
   };
 
   let invoiceNumber = "";
   let periodEnd = now;
   let replaced: string | null = null;
   const done = await prisma.$transaction(async (tx) => {
-    const claimed = await tx.subscriptionPayment.updateMany({ where: { id: payment.id, status: { in: ["PENDING", "FAILED"] } }, data: { status: "PAID", razorpayPaymentId, paidAt: now } });
+    // A rupee payment's rupee value is its total (W10); abroad it comes from Razorpay's settlement (W10 Task 7).
+    const claimed = await tx.subscriptionPayment.updateMany({ where: { id: payment.id, status: { in: ["PENDING", "FAILED"] } }, data: { status: "PAID", razorpayPaymentId, paidAt: now, ...(payment.currency === "INR" ? { inrTotal: payment.total } : {}) } });
     if (claimed.count === 0) return false;
     // The details used at this checkout become the product's billing profile when it has none (only a confirmed payment gets here, never an abandoned attempt).
     await createProfileFromPayment(businessId, productKey, buyer, tx);
@@ -296,18 +389,19 @@ async function settle(payment: PaymentToSettle, razorpayPaymentId: string, now: 
   if (!done) return prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: payment.id } });
   if (replaced) await stopAutoPay({ businessId, productKey, razorpaySubscriptionId: replaced }, false);
   await audit({ actorUserId: null, action: "billing.payment_confirmed", subject: businessId, detail: { paymentId: payment.id, productKey, total: Number(payment.total), interval, invoiceNumber, periodEnd: periodEnd.toISOString() } });
+  if (abroad) await recordInrTotal(payment, razorpayPaymentId);
   // The product learns the new state through a fresh snapshot. A problem delivering it never undoes a payment.
   try {
     await issueSnapshot(businessId, productKey, now);
   } catch (error) {
     console.error("[billing] could not issue a snapshot after payment", payment.id, error);
   }
-  await notifySafely({ productKey, businessId, kind: "payment.received", title: "Payment received", body: `${payment.plan.name}: ₹${Number(payment.total).toLocaleString("en-IN")} (invoice ${invoiceNumber}).`, link: `/payments/${payment.id}`, dedupeKey: `payment_received:${payment.id}`, emailStaff: true });
+  await notifySafely({ productKey, businessId, kind: "payment.received", title: "Payment received", body: `${payment.plan.name}: ${describeAmount(Number(payment.total), currencyOf(payment.currency), payment.business.countryCode)} (invoice ${invoiceNumber}).`, link: `/payments/${payment.id}`, dedupeKey: `payment_received:${payment.id}`, emailStaff: true });
   await tellOwner({
     businessId,
     productKey,
     template: "payment_received",
-    variables: { planName: payment.plan.name, amount: Number(payment.total), invoiceNumber, validUntil: new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(periodEnd) },
+    variables: { planName: payment.plan.name, amount: Number(payment.total), invoiceNumber, validUntil: new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(periodEnd), ...(abroad ? { currency: payment.currency } : {}) },
     dedupeKey: `payment_received:${payment.id}`,
   });
   return prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: payment.id } });
@@ -337,14 +431,15 @@ export async function stopAutoPay(sub: { businessId: string; productKey: string;
   }
 }
 
-/** The Razorpay plan for this plan at its current monthly price (with GST), made the first time it is sold. */
+/** The Razorpay plan for this plan at its current monthly price (with tax) in the offer's currency, made the first time it is sold. */
 export async function razorpayPlanFor(creds: PlatformRazorpay, plan: PlanOffer, fetchImpl: typeof fetch) {
-  const key = { planId: plan.id, amountPaise: Math.round(plan.monthly.total * 100) };
-  const found = await prisma.razorpayPlan.findUnique({ where: { planId_amountPaise: key } });
+  const currency = plan.monthly.currency ?? "INR";
+  const key = { planId: plan.id, currency, amountPaise: Math.round(plan.monthly.total * 100) };
+  const found = await prisma.razorpayPlan.findUnique({ where: { planId_currency_amountPaise: key } });
   if (found) return found.razorpayPlanId;
-  const { id } = await createRazorpayPlan(creds, { name: `${plan.name} (every 30 days)`, amountPaise: key.amountPaise }, fetchImpl);
+  const { id } = await createRazorpayPlan(creds, { name: `${plan.name} (every 30 days)`, amountPaise: key.amountPaise, ...(currency === "INR" ? {} : { currency }) }, fetchImpl);
   // Two first checkouts at once may each make one; the first saved wins and the other Razorpay plan is never used.
-  return (await prisma.razorpayPlan.upsert({ where: { planId_amountPaise: key }, create: { ...key, razorpayPlanId: id }, update: {} })).razorpayPlanId;
+  return (await prisma.razorpayPlan.upsert({ where: { planId_currency_amountPaise: key }, create: { ...key, razorpayPlanId: id }, update: {} })).razorpayPlanId;
 }
 
 /**
@@ -369,7 +464,8 @@ export async function startAutoPayCheckout(input: { businessId: string; productK
   if (!creds) throw new BillingError("Online payment is not switched on yet. Please contact Platterly.");
   // Renewals reach ops only by webhook: without its secret every renewal would be lost, so auto-pay is not offered.
   if (!creds.webhookSecret) throw new BillingError("Auto-pay is not switched on yet. Please contact Platterly.");
-  const plan = (await listSellablePlans(input.productKey)).find((candidate) => candidate.id === input.planId);
+  const { currency, plans } = await sellablePlansFor(business, input.productKey);
+  const plan = plans.find((candidate) => candidate.id === input.planId);
   if (!plan) throw new BillingError("That plan is not available.");
   const current = await prisma.subscription.findFirst({ where: { businessId: input.businessId, productKey: input.productKey, endDate: null } });
   // Locked (paid days and grace over) means the auto-pay is dead even if Razorpay's stop event never came (#170); the first new charge cancels it.
@@ -387,16 +483,16 @@ export async function startAutoPayCheckout(input: { businessId: string; productK
   // own amount cannot be lowered for one cycle). The plan at Razorpay keeps its full price, so the renewal from the start date charges that.
   const startAt = discounted ? Math.floor(Date.now() / 1000) + INTERVAL_DAYS.MONTHLY * 86_400 : undefined;
   const addons = discounted ? [{ name: `${plan.name} first month (coupon ${discounted.couponCode})`, amountPaise: Math.round(discounted.total * 100) }] : undefined;
-  const sub = await createRazorpaySubscription(creds, { razorpayPlanId, customerId, startAt, addons, notes: { businessId: input.businessId, productKey: input.productKey, planId: plan.id } }, fetchImpl);
+  const sub = await createRazorpaySubscription(creds, { razorpayPlanId, customerId, startAt, addons, notes: { businessId: input.businessId, productKey: input.productKey, planId: plan.id }, ...(currency === "INR" ? {} : { currency }) }, fetchImpl);
   const price = discounted ? { amount: discounted.amount, gstPercent: discounted.gstPercent, gstAmount: discounted.gstAmount, total: discounted.total } : plan.monthly;
   const couponId = discounted?.couponCode ? (await prisma.coupon.findUnique({ where: { code: discounted.couponCode }, select: { id: true } }))?.id ?? null : null;
   const payment = await prisma.subscriptionPayment.create({
-    data: { id: `pay_${randomBytes(16).toString("hex")}`, businessId: input.businessId, productKey: input.productKey, planId: plan.id, interval: "MONTHLY", amount: price.amount, gstPercent: price.gstPercent, gstAmount: price.gstAmount, total: price.total, razorpaySubscriptionId: sub.id, buyer: input.buyer as unknown as Prisma.InputJsonValue, ...(discounted && couponId ? { couponId, couponDiscount: discounted.discount } : {}) },
+    data: { id: `pay_${randomBytes(16).toString("hex")}`, businessId: input.businessId, productKey: input.productKey, planId: plan.id, interval: "MONTHLY", currency, amount: price.amount, gstPercent: price.gstPercent, gstAmount: price.gstAmount, total: price.total, razorpaySubscriptionId: sub.id, buyer: input.buyer as unknown as Prisma.InputJsonValue, ...(discounted && couponId ? { couponId, couponDiscount: discounted.discount } : {}) },
   });
   await audit({ actorUserId: null, action: "billing.autopay_started", subject: input.businessId, detail: { paymentId: payment.id, productKey: input.productKey, planId: plan.id, razorpaySubscriptionId: sub.id } });
-  const amount = `₹${(discounted ? plan.monthly.total : price.total).toLocaleString("en-IN")}`;
-  const description = discounted ? `${plan.name} plan, ₹${price.total.toLocaleString("en-IN")} now (coupon ${discounted.couponCode}), then ${amount} every 30 days (auto-pay)` : `${plan.name} plan, ${amount} every 30 days (auto-pay)`;
-  return { kind: "subscription", keyId: creds.keyId, razorpaySubscriptionId: sub.id, amountPaise: Math.round(price.total * 100), businessName: business.name, description };
+  const amount = describeAmount(discounted ? plan.monthly.total : price.total, currency, business.countryCode);
+  const description = discounted ? `${plan.name} plan, ${describeAmount(price.total, currency, business.countryCode)} now (coupon ${discounted.couponCode}), then ${amount} every 30 days (auto-pay)` : `${plan.name} plan, ${amount} every 30 days (auto-pay)`;
+  return { kind: "subscription", keyId: creds.keyId, razorpaySubscriptionId: sub.id, amountPaise: Math.round(price.total * 100), businessName: business.name, description, ...(currency === "INR" ? {} : { currency }) };
 }
 
 /** Checkout's own signature check for auto-pay, then the first charge. */
@@ -471,7 +567,19 @@ export async function firstMonthInvoicePaid(input: { razorpaySubscriptionId: str
   return chargeFirstMonth({ razorpaySubscriptionId: input.razorpaySubscriptionId, razorpayPaymentId: input.razorpayPaymentId, startAt: new Date(sub.start_at * 1000) }, now);
 }
 
-export async function chargeAutoPay(input: AutoPayCycle & { razorpayPaymentId: string; capturedPaise?: number }, now: Date = new Date()) {
+/**
+ * A charge in another currency than the subscription's (a Razorpay plan made before W9, or a wrong plan) is not this
+ * subscription's payment: nothing is written as paid, access is unchanged, the payment log keeps the refusal and Ops is told once per charge.
+ */
+async function wrongCurrency(input: { razorpaySubscriptionId: string; razorpayPaymentId: string; currency?: string }, expected: { businessId: string; productKey: string; currency: string }) {
+  if (!input.currency || input.currency === expected.currency) return false;
+  const { businessId, productKey } = expected;
+  await recordRazorpayEvent({ source: "webhook", type: "subscription.charged.refused", payload: { reason: "currency_mismatch", expected: expected.currency, charged: input.currency }, businessId, razorpaySubscriptionId: input.razorpaySubscriptionId, razorpayPaymentId: input.razorpayPaymentId, error: "currency_mismatch" });
+  await notifySafely({ productKey, businessId, kind: "autopay.currency_mismatch", severity: "WARNING", title: "An auto-pay charge came in the wrong currency", body: `Razorpay charged in ${input.currency} on a ${expected.currency} subscription (payment ${input.razorpayPaymentId}). Nothing was recorded as paid and access is unchanged: check the charge in Razorpay and refund it.`, link: `/businesses/${businessId}?tab=subscription`, dedupeKey: `autopay_currency_mismatch:${input.razorpayPaymentId}`, emailStaff: true });
+  return true;
+}
+
+export async function chargeAutoPay(input: AutoPayCycle & { razorpayPaymentId: string; capturedPaise?: number; currency?: string }, now: Date = new Date()) {
   const include = { plan: true, business: true } as const;
   const already = await prisma.subscriptionPayment.findUnique({ where: { razorpayPaymentId: input.razorpayPaymentId } });
   if (already) return already;
@@ -486,6 +594,7 @@ export async function chargeAutoPay(input: AutoPayCycle & { razorpayPaymentId: s
       if (switched && !switched.endDate) last = await prisma.subscriptionPayment.findFirst({ where: { businessId: switched.businessId, productKey: switched.productKey, status: "PAID" }, orderBy: { paidAt: "desc" } });
     }
     if (!last) return null;
+    if (await wrongCurrency(input, last)) return null;
     // A renewal uses the product's current saved billing profile (so an edit in the Account or the product reaches the next invoice), else the previous payment's.
     const renewalBuyer = (await getProductBuyer(last.businessId, last.productKey)) ?? last.buyer;
     // ponytail: two deliveries of one charge at the same moment can each write a row here; the second fails on the unique payment id
@@ -493,10 +602,10 @@ export async function chargeAutoPay(input: AutoPayCycle & { razorpayPaymentId: s
     // A coupon is for the first payment only: a renewal after a discounted first month charges the full price, so the discount is added back before GST.
     const full = last.couponId && last.couponDiscount ? priceBreakdown(Math.round((Number(last.amount) + Number(last.couponDiscount)) * 100) / 100, Number(last.gstPercent)) : null;
     payment = await prisma.subscriptionPayment.create({
-      data: { id: `pay_${randomBytes(16).toString("hex")}`, businessId: last.businessId, productKey: last.productKey, planId: last.planId, interval: "MONTHLY", amount: full ? full.amount : last.amount, gstPercent: last.gstPercent, gstAmount: full ? full.gstAmount : last.gstAmount, total: full ? full.total : last.total, razorpaySubscriptionId: input.razorpaySubscriptionId, ...(renewalBuyer ? { buyer: renewalBuyer as Prisma.InputJsonValue } : {}) },
+      data: { id: `pay_${randomBytes(16).toString("hex")}`, businessId: last.businessId, productKey: last.productKey, planId: last.planId, interval: "MONTHLY", currency: last.currency, amount: full ? full.amount : last.amount, gstPercent: last.gstPercent, gstAmount: full ? full.gstAmount : last.gstAmount, total: full ? full.total : last.total, razorpaySubscriptionId: input.razorpaySubscriptionId, ...(renewalBuyer ? { buyer: renewalBuyer as Prisma.InputJsonValue } : {}) },
       include,
     });
-  }
+  } else if (await wrongCurrency(input, payment)) return null;
   return settle(payment, input.razorpayPaymentId, now, input.capturedPaise, { razorpaySubscriptionId: input.razorpaySubscriptionId, periodStart: input.periodStart, periodEnd: input.periodEnd });
 }
 
@@ -515,9 +624,9 @@ export async function setAutoPay(current: CurrentWithPlan, status: AutoPayStatus
 }
 
 /** Razorpay's `subscription.*` webhooks. A charge is a payment; anything else only updates the auto-pay state of a current subscription. */
-export async function autoPayEvent(event: string, sub: RazorpaySubscription, payment?: { id?: string; amount?: number }, now: Date = new Date()) {
+export async function autoPayEvent(event: string, sub: RazorpaySubscription, payment?: { id?: string; amount?: number; currency?: string }, now: Date = new Date()) {
   if (event === "subscription.charged") {
-    if (payment?.id && sub.current_start && sub.current_end) await chargeAutoPay({ razorpaySubscriptionId: sub.id, razorpayPaymentId: payment.id, periodStart: new Date(sub.current_start * 1000), periodEnd: new Date(sub.current_end * 1000), capturedPaise: payment.amount }, now);
+    if (payment?.id && sub.current_start && sub.current_end) await chargeAutoPay({ razorpaySubscriptionId: sub.id, razorpayPaymentId: payment.id, periodStart: new Date(sub.current_start * 1000), periodEnd: new Date(sub.current_end * 1000), capturedPaise: payment.amount, currency: payment.currency }, now);
     return;
   }
   const status = FROM_RAZORPAY[sub.status];
@@ -570,8 +679,8 @@ export async function resumeAutoPay(businessId: string, productKey: string, fetc
 
 /** A lower plan chosen mid-period starts at the next payment, never now. */
 export async function scheduleDowngrade(input: { businessId: string; productKey: string; planId: string; interval: Interval }) {
-  await requireBusiness(input.businessId, input.productKey);
-  const [current, plans] = await Promise.all([prisma.subscription.findFirst({ where: { businessId: input.businessId, productKey: input.productKey, endDate: null } }), listSellablePlans(input.productKey)]);
+  const business = await requireBusiness(input.businessId, input.productKey);
+  const [current, { plans }] = await Promise.all([prisma.subscription.findFirst({ where: { businessId: input.businessId, productKey: input.productKey, endDate: null } }), sellablePlansFor(business, input.productKey)]);
   const target = plans.find((plan) => plan.id === input.planId);
   if (!current || current.status !== "ACTIVE") throw new BillingError("There is no paid plan to change.");
   if (!target) throw new BillingError("That plan is not available.");

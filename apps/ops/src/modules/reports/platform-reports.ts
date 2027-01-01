@@ -1,10 +1,10 @@
 import "server-only";
 import type { ReportBlock, ReportDoc } from "@platterly/contract";
+import { currencyOf, money, moneyFor } from "@platterly/contract/money";
 import { prisma } from "@/lib/db";
 import { monthEnds } from "@/modules/dashboard/dashboard";
-import type { InvoiceSnapshot } from "@/modules/billing/math";
-import { loadSaasReport, loadSignupsByMonth } from "./saas-report";
-import { computeSaas, monthKeyIst, monthLabelOf, recurringRevenue, type SaasPayment, type SaasTrial } from "./saas-math";
+import { loadFailedPayments, loadPaidPayments as loadPayments, loadSaasReport, loadSignupsByMonth, missingRupees } from "./saas-report";
+import { computeSaas, monthKeyIst, monthLabelOf, recurringRevenue, type SaasTrial } from "./saas-math";
 import { saasToDoc } from "./saas-doc";
 import { toIsoDate } from "./range";
 
@@ -39,17 +39,11 @@ const inRange = (d: Date, range: ReportContext["range"]) => (!range.from || d.ge
 const period = (ctx: ReportContext) => ({ from: ctx.range.from ? toIsoDate(ctx.range.from) : null, to: ctx.range.to ? toIsoDate(ctx.range.to) : null });
 const doc = (key: string, title: string, ctx: ReportContext, blocks: ReportBlock[]): ReportDoc => ({ report: key, title, period: period(ctx), blocks });
 
-async function loadPayments(productKey: string | undefined) {
-  const rows = await prisma.subscriptionPayment.findMany({
-    where: { ...(productKey ? { productKey } : {}), status: "PAID", paidAt: { not: null } },
-    select: { id: true, businessId: true, productKey: true, planId: true, plan: { select: { name: true } }, interval: true, amount: true, gstAmount: true, total: true, paidAt: true, periodStart: true, periodEnd: true, invoiceNumber: true, invoiceSnapshot: true, business: { select: { name: true } } },
-  });
-  const payments: (SaasPayment & { id: string; productKey: string; total: number; invoiceNumber: string | null; snapshot: InvoiceSnapshot | null; businessName: string })[] = rows.map((p) => ({
-    id: p.id, businessId: p.businessId, productKey: p.productKey, planId: p.planId, planName: p.plan.name, interval: p.interval, amount: Number(p.amount), gstAmount: Number(p.gstAmount), total: Number(p.total),
-    paidAt: p.paidAt!, periodStart: p.periodStart, periodEnd: p.periodEnd, invoiceNumber: p.invoiceNumber, snapshot: (p.invoiceSnapshot as unknown as InvoiceSnapshot | null) ?? null, businessName: p.business.name,
-  }));
-  return payments;
-}
+/** Under a money report whose payments include one abroad with no rupee amount yet (W10): how many, and that each counts ₹0. */
+const missingNote = (payments: { inrMissing: boolean }[]) => noteFor(missingRupees(payments));
+const noteFor = (text: string | null): ReportBlock[] => (text ? [{ type: "text", title: "Rupee amounts missing", lines: [`${text}: each counts as ₹0 until Razorpay gives it. Fetch it again on the payment's page.`] }] : []);
+/** A failed payment's amount in its own currency: rupees exactly as before, abroad the currency's own (W10). */
+const amountIn = (total: unknown, currency: string) => { const c = currencyOf(currency); return c === "INR" ? inr(Number(total)) : money(total, c, moneyFor(c).locale); };
 
 /** Month starts for the last `count` months (India time), oldest first, as [label, start, end]. The current month ends now. */
 function months(now: Date, count: number) {
@@ -74,6 +68,7 @@ async function revenueTrend(ctx: ReportContext): Promise<ReportDoc> {
     ] },
     { type: "chart", title: "MRR at the end of each month", description: "Last 12 months, before GST", kind: "area", labels: ms.map((m) => m.label), series: [{ name: "MRR", values: mrr, format: "currency" }] },
     { type: "chart", title: "Revenue collected by month", description: "By the day each payment was made, before GST", kind: "bar", labels: ms.map((m) => m.label), series: [{ name: "Collected", values: collected, format: "currency" }] },
+    ...missingNote(payments),
   ]);
 }
 
@@ -86,22 +81,20 @@ async function planMix(ctx: ReportContext): Promise<ReportDoc> {
     { type: "tiles", tiles: [{ label: "Paying businesses", value: whole(now.payingKitchens) }, { label: "On trial", value: whole(count("TRIALING")) }, { label: "Locked", value: whole(count("LOCKED")), hint: "Trial or plan ended unpaid" }, { label: "MRR", value: inr(now.mrr), hint: "Before GST" }] },
     { type: "chart", title: "Businesses on each plan", description: "Paying today", kind: "bar", labels: now.byPlan.map((p) => p.planName), series: [{ name: "Businesses", values: now.byPlan.map((p) => p.kitchens) }], emptyText: "No business is paying yet." },
     { type: "table", title: "MRR by plan", columns: [{ label: "Plan" }, { label: "Businesses", align: "right" }, { label: "MRR", align: "right" }, { label: "Share", align: "right" }], rows: now.byPlan.map((p) => [p.planName, whole(p.kitchens), inr(p.mrr), `${p.sharePercent}%`]), emptyText: "No business is paying yet." },
+    ...missingNote(payments),
   ]);
 }
 
 async function failedPayments(ctx: ReportContext): Promise<ReportDoc> {
-  const failed = await prisma.subscriptionPayment.findMany({
-    where: { ...(ctx.productKey ? { productKey: ctx.productKey } : {}), status: "FAILED" },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, businessId: true, total: true, createdAt: true, plan: { select: { name: true } }, business: { select: { name: true } } },
-  });
+  const failed = await loadFailedPayments(ctx.productKey);
   const paid = await loadPayments(ctx.productKey);
   const firstPaid = new Map<string, Date[]>();
   for (const p of paid) firstPaid.set(p.businessId, [...(firstPaid.get(p.businessId) ?? []), p.paidAt]);
   const recovered = (f: (typeof failed)[number]) => (firstPaid.get(f.businessId) ?? []).some((d) => d.getTime() > f.createdAt.getTime());
   const mine = failed.filter((f) => inRange(f.createdAt, ctx.range));
   const ms = months(ctx.now, 12);
-  const atRisk = round2(mine.filter((f) => !recovered(f)).reduce((s, f) => s + Number(f.total), 0));
+  // shortcut: an unpaid payment abroad has no rupee value, so the at-risk sum is rupee payments only; give it one if staff ask.
+  const atRisk = round2(mine.filter((f) => !recovered(f) && f.currency === "INR").reduce((s, f) => s + Number(f.total), 0));
   return doc("failed-payments", "Failed payments", ctx, [
     { type: "tiles", tiles: [
       { label: "Failed in the period", value: whole(mine.length) },
@@ -110,7 +103,7 @@ async function failedPayments(ctx: ReportContext): Promise<ReportDoc> {
       { label: "Recovery rate", value: pctText(pct(mine.filter(recovered).length, mine.length)) },
     ] },
     { type: "chart", title: "Failed payments by month", description: "Last 12 months", kind: "bar", labels: ms.map((m) => m.label), series: [{ name: "Failed", values: ms.map((m) => failed.filter((f) => monthKeyIst(f.createdAt) === m.key).length) }] },
-    { type: "table", title: "Failed payments in the period", columns: [{ label: "When" }, { label: "Business" }, { label: "Plan" }, { label: "Amount", align: "right" }, { label: "Since" }], rows: mine.slice(0, 200).map((f) => [toIsoDate(f.createdAt), f.business.name, f.plan.name, inr(Number(f.total)), recovered(f) ? "Paid afterwards" : "Unpaid"]), emptyText: "No failed payments in this period." },
+    { type: "table", title: "Failed payments in the period", columns: [{ label: "When" }, { label: "Business" }, { label: "Plan" }, { label: "Amount", align: "right" }, { label: "Since" }], rows: mine.slice(0, 200).map((f) => [toIsoDate(f.createdAt), f.business.name, f.plan.name, amountIn(f.total, f.currency), recovered(f) ? "Paid afterwards" : "Unpaid"]), emptyText: "No failed payments in this period." },
   ]);
 }
 
@@ -145,6 +138,7 @@ async function churn(ctx: ReportContext): Promise<ReportDoc> {
     { type: "chart", title: "Gained and lost each month", description: "Paying businesses that started or stopped paying", kind: "bar", labels: rows.map((r) => r.label), series: [{ name: "Gained", values: rows.map((r) => r.gained) }, { name: "Lost", values: rows.map((r) => r.lost) }] },
     { type: "table", title: "Month by month", columns: [{ label: "Month" }, { label: "At start", align: "right" }, { label: "Gained", align: "right" }, { label: "Lost", align: "right" }, { label: "At end", align: "right" }, { label: "Churn", align: "right" }], rows: rows.map((r) => [r.label, whole(r.start), whole(r.gained), whole(r.lost), whole(r.end), pctText(pct(r.lost, r.start))]) },
     { type: "text", title: "How this is worked out", lines: ["A business is paying on a day when a paid plan payment covers it. Lost: paying at the start of the month, not paying at its end. Gained: the opposite.", "Business churn is lost divided by paying at the start; revenue churn weighs each by its monthly payment."] },
+    ...missingNote(payments),
   ]);
 }
 
@@ -211,6 +205,7 @@ async function topBusinesses(ctx: ReportContext): Promise<ReportDoc> {
     .sort((a, b) => b.mrr - a.mrr || b.lifetime - a.lifetime).slice(0, 25);
   return doc("top-businesses", "Top businesses", ctx, [
     { type: "table", title: "By monthly revenue", description: "Paying today, then by what they have paid in total (before GST)", columns: [{ label: "Business" }, { label: "Products" }, { label: "MRR", align: "right" }, { label: "Paid in total", align: "right" }, { label: "Joined" }], rows: rows.map((r) => [r.name, r.products, inr(r.mrr), inr(round2(r.lifetime)), r.joined]), emptyText: "No businesses yet." },
+    ...missingNote(payments),
   ]);
 }
 
@@ -236,6 +231,7 @@ async function gst(ctx: ReportContext): Promise<ReportDoc> {
     { type: "tiles", tiles: [{ label: "Invoices", value: whole(total.invoices) }, { label: "Taxable value", value: inr(total.taxable), hint: "Before GST" }, { label: "CGST + SGST", value: inr(round2(total.cgst + total.sgst)), hint: "Same-state invoices" }, { label: "IGST", value: inr(total.igst), hint: "Other-state invoices" }] },
     { type: "table", title: "By month", description: "By the day each payment was made (India time)", columns: [{ label: "Month" }, { label: "Invoices", align: "right" }, { label: "Taxable value", align: "right" }, { label: "CGST", align: "right" }, { label: "SGST", align: "right" }, { label: "IGST", align: "right" }, { label: "Other GST", align: "right" }], rows: [...byMonth.entries()].map(([k, m]) => [monthLabelOf(k), whole(m.invoices), inr(m.taxable), inr(m.cgst), inr(m.sgst), inr(m.igst), inr(m.other)]), emptyText: "No invoices in this period." },
     { type: "table", title: "Invoices", description: "Buyer GSTIN as it was on the invoice", columns: [{ label: "Invoice" }, { label: "Date" }, { label: "Business" }, { label: "Buyer GSTIN" }, { label: "Taxable", align: "right" }, { label: "GST", align: "right" }, { label: "Total", align: "right" }], rows: payments.slice(0, 500).map((p) => [p.invoiceNumber ?? "—", toIsoDate(p.paidAt), p.businessName, p.snapshot?.buyer.gstin ?? "—", inr(p.amount), inr(p.gstAmount), inr(p.total)]), emptyText: "No invoices in this period." },
+    ...missingNote(payments),
   ]);
 }
 
@@ -277,7 +273,11 @@ async function staffActivity(ctx: ReportContext): Promise<ReportDoc> {
 }
 
 export const PLATFORM_REPORTS: PlatformReport[] = [
-  { key: "subscriptions", label: "Subscriptions", category: "Revenue", description: "MRR, ARR, revenue collected, plans and trials in one view.", scoped: true, build: async (c) => saasToDoc(await loadSaasReport(c.range, c.productKey, c.now), { periodChosen: Boolean(c.range.from), from: period(c).from, to: period(c).to }) },
+  { key: "subscriptions", label: "Subscriptions", category: "Revenue", description: "MRR, ARR, revenue collected, plans and trials in one view.", scoped: true, build: async (c) => {
+    const saas = await loadSaasReport(c.range, c.productKey, c.now);
+    const built = saasToDoc(saas, { periodChosen: Boolean(c.range.from), from: period(c).from, to: period(c).to });
+    return { ...built, blocks: [...built.blocks, ...noteFor(saas.missingRupees)] };
+  } },
   { key: "revenue-trend", label: "Revenue and MRR trend", category: "Revenue", description: "MRR and what was collected, month by month for a year.", scoped: true, build: revenueTrend },
   { key: "plan-mix", label: "Plan mix", category: "Revenue", description: "Who is on which plan, and what each plan earns.", scoped: true, build: planMix },
   { key: "failed-payments", label: "Failed payments", category: "Revenue", description: "Payments that did not go through, and how many were recovered.", scoped: true, build: failedPayments },

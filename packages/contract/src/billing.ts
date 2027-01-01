@@ -1,5 +1,6 @@
 import { fail, isRecord, ok, type ParseResult } from "./result";
 import { BILLING_INTERVALS, type BillingInterval, type SubscriptionStatus } from "./version";
+import type { Currency } from "./money";
 
 /**
  * The billing API (docs/ops-contract.md section 8.1): what a product asks ops for, so the owner-facing billing screens can
@@ -168,6 +169,15 @@ export interface PriceView {
   gstPercent: number;
   gstAmount: number;
   total: number;
+  /** The price's currency (W9). Absent means INR, so India's answer is unchanged. */
+  currency?: Currency;
+}
+
+/** A plan's price in one currency abroad (W9): USD, GBP, CAD or AUD, never INR. */
+export interface PlanPriceAbroad {
+  currency: Currency;
+  monthly: PriceView;
+  annual: PriceView | null;
 }
 
 export interface PlanOffer {
@@ -178,6 +188,8 @@ export interface PlanOffer {
   highlights: string[];
   monthly: PriceView;
   annual: PriceView | null;
+  /** The plan's prices abroad, in the catalogue to the Platform (W9). Absent when the plan has none; `monthly`/`annual` stay India's. */
+  prices?: PlanPriceAbroad[];
 }
 
 export interface BillingView {
@@ -200,6 +212,8 @@ export interface BillingView {
   } | null;
   history: { id: string; planName: string; status: SubscriptionStatus; startDate: string; endDate: string | null }[];
   payments: { id: string; planName: string; interval: BillingInterval; total: number; paidAt: string | null; periodStart: string | null; periodEnd: string | null; invoiceNumber: string | null;
+    /** The payment's currency (W9); `total` and the refund amounts are in it. Absent from an older ops, meaning INR. */
+    currency?: Currency;
     /** Where a refund stands on this payment: asked for and waiting, turned down, partly or fully given back (`refunded` is the rupees so far). Null or absent when none was asked for, and from an older ops. */
     refund?: { status: "PENDING" | "REJECTED" | "PARTIAL" | "REFUNDED"; refunded: number } | null;
     /** The credit notes issued on this payment (one per refund), each downloadable. Absent from an older ops. */
@@ -214,6 +228,8 @@ export interface OrderCheckoutAnswer {
   amountPaise: number;
   businessName: string;
   description: string;
+  /** The order's currency for the Razorpay window (W9). Absent means INR, so India's answer is unchanged. `amountPaise` is in its smallest unit. */
+  currency?: Currency;
 }
 
 export interface AutoPayCheckoutAnswer {
@@ -223,6 +239,8 @@ export interface AutoPayCheckoutAnswer {
   amountPaise: number;
   businessName: string;
   description: string;
+  /** As on OrderCheckoutAnswer (W9): absent means INR. */
+  currency?: Currency;
 }
 
 /** An order unless the product asked for `autoPay` on a monthly plan. */

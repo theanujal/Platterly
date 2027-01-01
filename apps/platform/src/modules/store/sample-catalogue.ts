@@ -1,4 +1,4 @@
-import type { PlanOffer, PriceView, ProductBillingProfileRecord } from "@platterly/contract";
+import type { Currency, PlanOffer, PriceView, ProductBillingProfileRecord } from "@platterly/contract";
 import type { Interval } from "./format";
 import type { SubscriptionDisplay } from "./status";
 
@@ -36,6 +36,8 @@ export interface SampleProduct {
   trialEndsAt?: string;
   /** Real mode: how the subscription reads to a person (Payment due, Locked, Ending...), worked out from Ops's dates. Absent in the prototype. */
   display?: SubscriptionDisplay;
+  /** The currency its plans are priced in for this business (W9). Absent = INR. */
+  currency?: Currency;
 }
 
 export const SAMPLE_PRODUCTS: SampleProduct[] = [

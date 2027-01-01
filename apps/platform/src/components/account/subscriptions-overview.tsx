@@ -7,8 +7,7 @@ import { useProductCards } from "./cards";
 import { Icon } from "./icons";
 import { SubscriptionMenu, SupportCard } from "./subscription-details";
 import { Badge, type Tone } from "./ui";
-
-const inr = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value);
+import { money } from "./billing-shared";
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 const TONE: Record<string, Tone> = { good: "success", info: "info", warn: "warning", bad: "warning", none: "neutral" };
 const RENEWAL_LABEL: Record<string, string> = { trial: "Trial ends on", trial_ended: "Trial ended on", active: "Renews on", ending: "Ends on", payment_due: "Ended on", ended_in_grace: "Ended on", locked: "Ended on" };
@@ -121,7 +120,7 @@ export function SubscriptionsOverview({ subscriptions, invoices, payments, store
               {s?.current ? (
                 <dl className="pa-sub-facts">
                   <div><Icon name="calendar" size={18} /><dt>{RENEWAL_LABEL[s.display.state] ?? "Next billing"}</dt><dd>{day(end) || "—"}</dd></div>
-                  <div><Icon name="receipt" size={18} /><dt>Plan amount</dt><dd>{s.planDetails?.total != null && s.current.interval ? `${inr(s.planDetails.total)} / ${s.current.interval === "ANNUAL" ? "year" : "month"} (incl. GST)` : "—"}</dd></div>
+                  <div><Icon name="receipt" size={18} /><dt>Plan amount</dt><dd>{s.planDetails?.total != null && s.current.interval ? `${money(s.planDetails.total, s.planDetails.currency)} / ${s.current.interval === "ANNUAL" ? "year" : "month"}${s.planDetails.currency ? "" : " (incl. GST)"}` : "—"}</dd></div>
                   <div><Icon name="card" size={18} /><dt>Payment method</dt><dd>{paymentLabel(s)}</dd></div>
                 </dl>
               ) : (

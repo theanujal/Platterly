@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Badge } from "./ui";
 import type { PaymentRow, SubscriptionRow, InvoiceRow } from "@/modules/account/billing";
+import type { Currency } from "@platterly/contract/money";
+import { price } from "@/modules/store/format";
 
 export type State =
   | { phase: "loading" }
@@ -39,6 +41,8 @@ export function useBilling(reloadKey = 0): State {
 }
 
 export const inr = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value);
+/** An amount in a row's currency (W9); no currency means rupees, exactly inr(). */
+export const money = (value: number, currency?: Currency) => (currency && currency !== "INR" ? price(value, currency) : inr(value));
 export const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 export const term = (interval: "MONTHLY" | "ANNUAL") => (interval === "ANNUAL" ? "yearly" : "monthly");
 export const TONE = { good: "success", info: "info", warn: "warning", bad: "warning", none: "neutral" } as const;
@@ -150,7 +154,7 @@ export function RefundRequest({ payment, onChanged }: { payment: PaymentRow; onC
   return (
     <div data-testid={`refund-${payment.id}`}>
       <span className="pa-row-actions">
-        {badge ? <Badge tone={badge.tone}>{badge.text}{status === "PARTIAL" && payment.refund ? ` ${inr(payment.refund.refunded)}` : ""}</Badge> : null}
+        {badge ? <Badge tone={badge.tone}>{badge.text}{status === "PARTIAL" && payment.refund ? ` ${money(payment.refund.refunded, payment.currency)}` : ""}</Badge> : null}
         {(payment.creditNotes ?? []).map((n) => (
           <a key={n.id} className="pa-btn pa-btn-outline" href={`/api/account/credit-notes/${encodeURIComponent(n.id)}?product=${encodeURIComponent(payment.productKey)}`} download>Credit note {n.number}</a>
         ))}

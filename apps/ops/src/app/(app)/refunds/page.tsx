@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { Badge, Card, Empty, PageHeader, Table, formatWhen } from "@/components/ui";
+import { Badge, Card, Empty, PageHeader, Table, formatWhen, money } from "@/components/ui";
 import { listRefundHistory, listRefundQueue } from "@/modules/billing/refunds";
 import { DecisionForms } from "./decision-forms";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Refunds" };
 
-const rupees = (value: number) => `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+// Rupees exactly as before; a payment abroad (W9) in its own currency.
+const rupees = (value: number, currency: string) => (currency === "INR" ? `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : money(value, currency));
 const daysAgo = (date: Date | null) => {
   const n = date ? Math.floor((Date.now() - date.getTime()) / 86_400_000) : 0;
   return n === 0 ? "today" : n === 1 ? "1 day ago" : `${n} days ago`;
@@ -29,13 +30,13 @@ export default async function RefundsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <Link href={`/businesses/${r.business.id}`} className="font-semibold hover:underline">{r.business.name}</Link>
-                      <p className="text-sm text-muted-foreground">{r.productName} · {r.planName}, {r.interval === "ANNUAL" ? "yearly" : "monthly"} · {rupees(r.total)} paid {formatWhen(r.paidAt)} ({daysAgo(r.paidAt)}){r.invoiceNumber ? ` · invoice ${r.invoiceNumber}` : ""}</p>
+                      <p className="text-sm text-muted-foreground">{r.productName} · {r.planName}, {r.interval === "ANNUAL" ? "yearly" : "monthly"} · {rupees(r.total, r.currency)} paid {formatWhen(r.paidAt)} ({daysAgo(r.paidAt)}){r.invoiceNumber ? ` · invoice ${r.invoiceNumber}` : ""}</p>
                       {r.business.ownerEmail ? <p className="text-sm text-muted-foreground">{r.business.ownerEmail}</p> : null}
                     </div>
                     <Badge tone="warning">Asked {formatWhen(r.createdAt)}</Badge>
                   </div>
                   <blockquote className="border-l-2 border-border pl-3 text-sm">{r.reason}</blockquote>
-                  <DecisionForms requestId={r.id} max={r.refundable} />
+                  <DecisionForms requestId={r.id} max={r.refundable} currency={r.currency} />
                 </div>
               </Card>
             ))
@@ -56,7 +57,7 @@ export default async function RefundsPage() {
                     <Badge tone={h.status === "APPROVED" ? "success" : "neutral"}>{h.status === "APPROVED" ? (h.refund?.endMode === "END_NOW" ? "Refunded, plan ended" : "Refunded, plan runs to period end") : "Declined"}</Badge>
                     {h.rejectionNote ? <span className="block text-xs text-muted-foreground">{h.rejectionNote}</span> : null}
                   </td>
-                  <td>{h.refund ? rupees(h.refund.total) : ""}</td>
+                  <td>{h.refund ? rupees(h.refund.total, h.currency) : ""}</td>
                   <td>{h.refund ? <a href={`/refunds/${h.refund.id}/credit-note`} className="hover:underline">{h.refund.creditNoteNumber}</a> : ""}</td>
                 </tr>
               ))}

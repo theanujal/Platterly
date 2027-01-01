@@ -384,7 +384,7 @@ describe("failed or unfinished auto-pay setup", () => {
   });
 });
 
-const hook = (event: string, sub: { id: string; status: string; current_start?: number | null; current_end?: number | null }, payment?: { id: string; amount: number }) => {
+const hook = (event: string, sub: { id: string; status: string; current_start?: number | null; current_end?: number | null }, payment?: { id: string; amount: number; currency?: string }) => {
   const body = JSON.stringify({ event, payload: { subscription: { entity: sub }, ...(payment ? { payment: { entity: { ...payment, order_id: "order_rzp_internal" } } } : {}) } });
   return webhookPOST(new Request("http://127.0.0.1:3200/api/webhooks/razorpay", { method: "POST", body, headers: { "x-razorpay-signature": createHmac("sha256", WEBHOOK_SECRET).update(body).digest("hex") } }));
 };
@@ -628,6 +628,8 @@ describe("renewal reminders", () => {
 
   it("W7: a business abroad counts its days, the 8 am rule and the printed date in its own time zone", async () => {
     const { pro } = await setup();
+    // A US business buys in dollars since W9, so the plan needs a dollar price (the money itself is not what this test is about).
+    await prisma.planPrice.create({ data: { planId: pro.id, currency: "USD", priceMonthly: 39 } });
     const onAutoPayIn = async (zone: string, end: Date) => {
       const id = businessId();
       await prisma.business.create({ data: { id, name: "AutoPayTest LA", ownerEmail: "la@example.test", ownerPhone: "9845671205", countryCode: "US", timeZone: zone, products: { create: { productKey: KEY } } } });
@@ -643,6 +645,8 @@ describe("renewal reminders", () => {
     expect(await sent(la)).toEqual([]);
     await sendRenewalReminders(new Date("2027-01-01T08:01:00Z"), KEY);
     expect((await sent(la)).map((l) => l.template)).toEqual(["autopay_upcoming"]);
+    // W9 Task 6: the heads-up names the dollar amount it will charge.
+    expect((await sent(la))[0].variables).toMatchObject({ amount: 39, currency: "USD" });
     // "Charging today" waits for 8 am in Los Angeles: 00:10 there is 13:40 in India, the same day there (the plan ends 23:30 India time).
     const today = await onAutoPayIn("America/Los_Angeles", new Date("2027-01-08T18:00:00Z"));
     await sendRenewalReminders(new Date("2027-01-08T08:10:00Z"), KEY);
@@ -653,5 +657,54 @@ describe("renewal reminders", () => {
     const late = await onAutoPayIn("America/Los_Angeles", new Date("2027-01-09T05:30:00Z"));
     await sendRenewalReminders(new Date("2027-01-01T08:01:00Z"), KEY);
     expect((await sent(late)).map((l) => (l.variables as { chargeOn: string }).chargeOn)).toEqual(["8 Jan 2027"]);
+  });
+});
+
+describe("W9: auto-pay renewals keep their currency", () => {
+  /** A US kitchen on Pro at $39 a month by auto-pay, charged once; `entity` is the next cycle's subscription.charged. */
+  async function onDollarAutoPay() {
+    const { pro } = await setup();
+    await prisma.planPrice.create({ data: { planId: pro.id, currency: "USD", priceMonthly: 39 } });
+    const biz = businessId();
+    await prisma.business.create({ data: { id: biz, name: "AutoPayTest NY", ownerEmail: "ny@example.test", ownerPhone: "9845671206", countryCode: "US", products: { create: { productKey: KEY } } } });
+    const a = await startAutoPayCheckout({ businessId: biz, productKey: KEY, planId: pro.id, buyer });
+    const first = cycle(a.razorpaySubscriptionId, new Date());
+    await chargeAutoPay({ razorpaySubscriptionId: a.razorpaySubscriptionId, razorpayPaymentId: "pay_u1", ...first });
+    const next = cycle(a.razorpaySubscriptionId, first.periodEnd);
+    const entity = { id: a.razorpaySubscriptionId, status: "active", current_start: secs(next.periodStart), current_end: secs(next.periodEnd) };
+    return { biz, first, next, entity };
+  }
+  const periodEnd = async (biz: string) => (await prisma.subscription.findFirstOrThrow({ where: { businessId: biz, endDate: null } })).currentPeriodEnd!.getTime();
+
+  it("a dollar renewal is one PAID row in dollars with no tax, and the period moves on; the same webhook again adds nothing", async () => {
+    const { biz, next, entity } = await onDollarAutoPay();
+    for (let i = 0; i < 2; i++) expect((await hook("subscription.charged", entity, { id: "pay_u2", amount: 3900, currency: "USD" })).status).toBe(200);
+    const paid = await prisma.subscriptionPayment.findMany({ where: { businessId: biz, status: "PAID" }, orderBy: { paidAt: "asc" } });
+    expect(paid.map((p) => [p.razorpayPaymentId, p.currency, Number(p.total), Number(p.gstAmount)])).toEqual([["pay_u1", "USD", 39, 0], ["pay_u2", "USD", 39, 0]]);
+    // A dollar payment's rupee value comes from Razorpay's settlement (W10 Task 7), never from its own total.
+    expect(paid[1].inrTotal).toBeNull();
+    expect(await periodEnd(biz)).toBe(next.periodEnd.getTime());
+  });
+
+  it("a rupee charge on a dollar subscription pays nothing, keeps the period, is logged as refused and tells Ops once", async () => {
+    const { biz, first, entity } = await onDollarAutoPay();
+    for (let i = 0; i < 2; i++) expect((await hook("subscription.charged", entity, { id: "pay_inr", amount: 3900, currency: "INR" })).status).toBe(200);
+    // Only the first charge's row: no renewal row, not even an unpaid one.
+    expect((await prisma.subscriptionPayment.findMany({ where: { businessId: biz } })).map((p) => p.razorpayPaymentId)).toEqual(["pay_u1"]);
+    expect(await periodEnd(biz)).toBe(first.periodEnd.getTime());
+    const refused = await prisma.razorpayEvent.findMany({ where: { razorpayPaymentId: "pay_inr", error: "currency_mismatch" } });
+    expect(refused.length).toBe(2);
+    expect(refused.every((r) => r.businessId === biz && r.processedAt === null)).toBe(true);
+    const notes = await prisma.notification.findMany({ where: { productKey: KEY, kind: "autopay.currency_mismatch" } });
+    expect(notes.map((n) => [n.businessId, n.severity])).toEqual([[biz, "WARNING"]]);
+  });
+
+  it("an India renewal that names its currency (INR) is recorded as before, its rupee value its total", async () => {
+    const { biz, subId, first } = await onAutoPay();
+    const next = cycle(subId, first.periodEnd);
+    await hook("subscription.charged", { id: subId, status: "active", current_start: secs(next.periodStart), current_end: secs(next.periodEnd) }, { id: "pay_2", amount: 354000, currency: "INR" });
+    const paid = await prisma.subscriptionPayment.findMany({ where: { businessId: biz, status: "PAID" }, orderBy: { paidAt: "asc" } });
+    expect(paid.map((p) => [p.currency, Number(p.total), Number(p.inrTotal)])).toEqual([["INR", 3540, 3540], ["INR", 3540, 3540]]);
+    expect(await prisma.notification.count({ where: { productKey: KEY, kind: "autopay.currency_mismatch" } })).toBe(0);
   });
 });

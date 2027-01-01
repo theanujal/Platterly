@@ -21,6 +21,8 @@ export interface PlanFormValues {
   /** Whether the plan is active (a new plan is). A retired plan cannot be featured. */
   isActive: boolean;
   entitlements: Record<string, number | boolean | string | null>;
+  /** Prices abroad (W9), one line per currency in order USD, GBP, CAD, AUD; an empty monthly means not sold there. */
+  pricesAbroad: { currency: string; monthly: string; annual: string }[];
 }
 
 export function PlanForm({ productKey, productName, defs, values, otherFeatured, businessesOnPlan = 0, trialNote = null }: { productKey: string; productName: string; defs: EntitlementDef[]; values: PlanFormValues; /** The product's featured plan when it is not this one. */ otherFeatured: string | null; /** Businesses whose current subscription is this plan. */ businessesOnPlan?: number; /** Whether new sign-ups get this trial plan (null when it isn't a trial plan). */ trialNote?: string | null }) {
@@ -45,6 +47,11 @@ export function PlanForm({ productKey, productName, defs, values, otherFeatured,
     <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-line">{value || "Not set"}</dd></div>
   );
   const rupees = (value: string) => (value.trim() === "" ? "Not sold" : `₹${Number(value).toLocaleString("en-IN")} + ${values.gstPercent}% GST`);
+  const abroad = (p: PlanFormValues["pricesAbroad"][number]) => {
+    if (p.monthly.trim() === "") return "Not sold";
+    const amount = (v: string) => `${p.currency} ${Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    return `${amount(p.monthly)} a month${p.annual.trim() === "" ? "" : ` · ${amount(p.annual)} a year`}, tax 0%`;
+  };
 
   if (!open) {
     return (
@@ -71,6 +78,15 @@ export function PlanForm({ productKey, productName, defs, values, otherFeatured,
             <div className="sm:col-span-3">{shown("Benefits shown to the owner", values.highlights)}</div>
           </dl>
         </Card>
+        {values.isTrial ? null : (
+          <Card>
+            <h2 className="mb-1 text-base font-semibold">Prices abroad</h2>
+            <p className="mb-4 text-sm text-muted-foreground">Seen only by businesses in that country. India sees the rupee price above.</p>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2" data-testid="prices-abroad">
+              {values.pricesAbroad.map((p) => <div key={p.currency}>{shown(p.currency, abroad(p))}</div>)}
+            </dl>
+          </Card>
+        )}
         <Card>
           <h2 className="mb-4 text-base font-semibold">Entitlements</h2>
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
@@ -126,6 +142,21 @@ export function PlanForm({ productKey, productName, defs, values, otherFeatured,
           </div>
         </div>
       </Card>
+
+      {isTrial ? null : (
+        <Card>
+          <h2 className="mb-1 text-base font-semibold">Prices abroad</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Before tax. Tax abroad is 0%. Empty = not sold in that country. Only businesses in that country see it.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {values.pricesAbroad.map((p) => (
+              <div key={p.currency} className="grid grid-cols-2 gap-3">
+                <Field label={`Monthly (${p.currency})`} htmlFor={`abroad:${p.currency}:monthly`}><input id={`abroad:${p.currency}:monthly`} name={`abroad:${p.currency}:monthly`} type="number" min={0} step="0.01" defaultValue={p.monthly} className={inputClass} /></Field>
+                <Field label={`Yearly (${p.currency})`} htmlFor={`abroad:${p.currency}:annual`}><input id={`abroad:${p.currency}:annual`} name={`abroad:${p.currency}:annual`} type="number" min={0} step="0.01" defaultValue={p.annual} className={inputClass} /></Field>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card>
         <h2 className="mb-1 text-base font-semibold">Entitlements</h2>

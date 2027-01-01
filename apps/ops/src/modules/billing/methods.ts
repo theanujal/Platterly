@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { notifySafely } from "@/modules/notifications/notifications";
 import { BillingError } from "./billing-error";
-import { razorpayPlanFor, listSellablePlans, requireBusiness, stopAutoPay } from "./billing";
+import { razorpayPlanFor, listSellablePlans, requireBusiness, saleCurrencyFor, stopAutoPay } from "./billing";
 import { ensureRazorpayCustomer } from "./razorpay-customer";
 import { createRazorpaySubscription, createTokenRegistrationOrder, deleteRazorpayToken, fetchRazorpayPayment, fetchRazorpaySubscription, refundRazorpayPayment, verifyCheckoutSignature, verifySubscriptionSignature, type PlatformRazorpay, type RazorpayPayment } from "./razorpay";
 
@@ -139,7 +139,10 @@ export interface MakePrimaryAnswer {
  */
 export async function startMakePrimary(input: { businessId: string; productKey: string; methodId?: string; newMethod?: "upi" }, creds?: PlatformRazorpay | null, fetchImpl: typeof fetch = fetch): Promise<MakePrimaryAnswer> {
   const keys = needCreds(creds);
-  await requireBusiness(input.businessId, input.productKey);
+  const business = await requireBusiness(input.businessId, input.productKey);
+  const currency = await saleCurrencyFor(business, input.productKey);
+  // UPI takes rupees only (W9).
+  if (input.newMethod === "upi" && currency !== "INR") throw new BillingError("UPI is only for businesses in India.");
   // Either a saved method is made primary, or a new UPI id is added as the primary ("Add UPI", decided 2026-11-16: the old primary card stays as a secondary).
   const method = input.methodId ? await prisma.paymentMethod.findUnique({ where: { id: input.methodId } }) : null;
   if (input.methodId && (!method || method.businessId !== input.businessId)) throw new BillingError("That payment method was not found.");
@@ -149,12 +152,14 @@ export async function startMakePrimary(input: { businessId: string; productKey: 
   if (method && method.razorpaySubscriptionId === current.razorpaySubscriptionId) throw new BillingError("That method is already the primary.");
   if (!method && (await prisma.paymentMethod.findFirst({ where: { businessId: input.businessId, kind: "UPI", razorpaySubscriptionId: current.razorpaySubscriptionId } }))) throw new BillingError("A UPI id is already your primary method. Make another method primary first, then add a new UPI id.");
   if (!current.currentPeriodEnd || current.currentPeriodEnd.getTime() <= Date.now() + 60_000) throw new BillingError("The paid period is over. Renew first, then change the payment method.");
-  const plan = (await listSellablePlans(input.productKey)).find((candidate) => candidate.id === current.planId);
+  const plan = (await listSellablePlans(input.productKey, currency)).find((candidate) => candidate.id === current.planId);
   if (!plan) throw new BillingError("This plan is no longer sold, so the payment method cannot be changed.");
   const customerId = await ensureRazorpayCustomer(input.businessId, keys, fetchImpl);
   const razorpayPlanId = await razorpayPlanFor(keys, plan, fetchImpl);
-  const sub = await createRazorpaySubscription(keys, { razorpayPlanId, customerId, startAt: Math.floor(current.currentPeriodEnd.getTime() / 1000), notes: { businessId: input.businessId, productKey: input.productKey, planId: plan.id, purpose: "change_primary_method", ...(method ? { methodId: method.id } : { newMethod: "upi" }) } }, fetchImpl);
-  return { keyId: keys.keyId, customerId, razorpaySubscriptionId: sub.id, description: method ? "Authorise your new payment method (₹5, refunded straight away)" : "Authorise your UPI id (₹5, refunded straight away)", ...(method ? {} : { onlyMethod: "upi" as const }) };
+  const sub = await createRazorpaySubscription(keys, { razorpayPlanId, customerId, startAt: Math.floor(current.currentPeriodEnd.getTime() / 1000), notes: { businessId: input.businessId, productKey: input.productKey, planId: plan.id, purpose: "change_primary_method", ...(method ? { methodId: method.id } : { newMethod: "upi" }) }, ...(currency === "INR" ? {} : { currency }) }, fetchImpl);
+  // Abroad the card check is in the card's own currency, so no rupee amount is named.
+  const check = currency === "INR" ? "₹5, refunded straight away" : "a small amount, refunded straight away";
+  return { keyId: keys.keyId, customerId, razorpaySubscriptionId: sub.id, description: method ? `Authorise your new payment method (${check})` : `Authorise your UPI id (${check})`, ...(method ? {} : { onlyMethod: "upi" as const }) };
 }
 
 /** Step two: the subscription must be this business's own and authorised. Then the business's subscription row points at it and the old one is cancelled. */

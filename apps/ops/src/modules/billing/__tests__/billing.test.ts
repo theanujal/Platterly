@@ -529,7 +529,7 @@ describe("the seller's billing details", () => {
   it("creates the Razorpay order only through the injected fetch", async () => {
     const calls: string[] = [];
     const f = (async (url: RequestInfo | URL) => (calls.push(String(url)), new Response(JSON.stringify({ id: "order_X" }), { status: 200 }))) as typeof fetch;
-    expect(await createRazorpayOrder({ keyId: "k", keySecret: "s", webhookSecret: "w" }, { amountRupees: 1.5, receipt: "r", notes: {} }, f)).toEqual({ razorpayOrderId: "order_X" });
+    expect(await createRazorpayOrder({ keyId: "k", keySecret: "s", webhookSecret: "w" }, { amount: 1.5, receipt: "r", notes: {} }, f)).toEqual({ razorpayOrderId: "order_X" });
     expect(calls).toEqual(["https://api.razorpay.com/v1/orders"]);
   });
 });

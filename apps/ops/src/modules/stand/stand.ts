@@ -62,7 +62,7 @@ export async function startStandCheckout(input: { businessId: string; productKey
   if (input.quantity < 1 || input.quantity > STAND_MAX_PER_ORDER) throw new StandError(`You can order 1 to ${STAND_MAX_PER_ORDER} stands at a time.`);
 
   const price = priceBreakdown(offer.unitAmount * input.quantity, offer.gstPercent);
-  const { razorpayOrderId } = await createRazorpayOrder(creds, { amountRupees: price.total, receipt: `stand-${input.businessId.slice(4, 24)}`, notes: { businessId: input.businessId, productKey: input.productKey, kind: "stand", quantity: String(input.quantity) } }, fetchImpl);
+  const { razorpayOrderId } = await createRazorpayOrder(creds, { amount: price.total, receipt: `stand-${input.businessId.slice(4, 24)}`, notes: { businessId: input.businessId, productKey: input.productKey, kind: "stand", quantity: String(input.quantity) } }, fetchImpl);
   const order = await prisma.standOrder.create({
     data: {
       id: newOrderId(),
@@ -222,7 +222,8 @@ export async function getStandInvoice(businessId: string, productKey: string, or
     shipTo: row.shipTo as unknown as ShipTo,
     seller: snapshot.seller,
     buyer: snapshot.buyer,
-    gst: snapshot.gst,
+    // Stand orders are India only (refused abroad since W8), so "NONE" (W9, plans abroad) never reaches here.
+    gst: { ...snapshot.gst, kind: snapshot.gst.kind === "NONE" ? "UNKNOWN" : snapshot.gst.kind },
   };
 }
 

@@ -22,7 +22,11 @@ export interface ProfileValues {
   phone: string;
   website: string;
   invoiceNote: string;
+  exportNote: string;
+  lutNumber: string;
 }
+
+const EXPORT_HINT = "Printed on invoices to businesses abroad. Leave empty until the accountant gives the wording.";
 
 export function ProfileForm({ values }: { values: ProfileValues }) {
   const { state, onSubmit, pending } = useFormAction(saveProfileAction, {});
@@ -60,6 +64,8 @@ export function ProfileForm({ values }: { values: ProfileValues }) {
             {shown("Phone", values.phone)}
             {shown("Website", values.website)}
             {shown("SAC code", values.sacCode, true)}
+            <div className="sm:col-span-2">{shown("Export wording (invoices abroad)", values.exportNote)}</div>
+            {shown("LUT number", values.lutNumber, true)}
           </dl>
         </Card>
         {state.saved ? <p role="status" className="text-sm text-success">Saved.</p> : null}
@@ -87,6 +93,14 @@ export function ProfileForm({ values }: { values: ProfileValues }) {
           {text("phone", "Phone")}
           {text("website", "Website")}
           {text("sacCode", "SAC code", "998314 is hosting / IT infrastructure; confirm with your CA.")}
+          <div className="sm:col-span-2">
+            <Field label="Export wording (invoices abroad)" htmlFor="exportNote" hint={EXPORT_HINT}>
+              <textarea id="exportNote" name="exportNote" defaultValue={values.exportNote} maxLength={500} rows={2} className={inputClass} />
+            </Field>
+          </div>
+          <Field label="LUT number" htmlFor="lutNumber" hint="Printed after the export wording, only when both are set.">
+            <input id="lutNumber" name="lutNumber" defaultValue={values.lutNumber} maxLength={50} className={inputClass} />
+          </Field>
         </div>
         {/* The prefix is set per product now; the saved fallback is kept. There is no invoice note any more, so saving clears it. */}
         <input type="hidden" name="invoicePrefix" value={values.invoicePrefix} />

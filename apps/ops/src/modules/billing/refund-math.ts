@@ -17,6 +17,18 @@ export function splitRefund(payment: { total: number; gstAmount: number }, refun
   return { amount: round2(total - gstAmount), gstAmount, total };
 }
 
+/**
+ * A refund's value in rupees (W10), at the rate of the payment it gives back: refund × (payment's rupees / payment's total),
+ * to the paisa, half up, worked in whole paise so past reports never change. Null while the payment has no rupee value.
+ */
+export function refundInr(refundTotal: number, payment: { total: number; inrTotal: number | null }): number | null {
+  if (payment.inrTotal === null || payment.total <= 0) return null;
+  const paise = (n: number) => BigInt(Math.round(n * 100));
+  const [refund, inr, total] = [paise(refundTotal), paise(payment.inrTotal), paise(payment.total)];
+  const two = BigInt(2);
+  return Number((two * refund * inr + total) / (two * total)) / 100;
+}
+
 /** What can still be refunded on a payment: what was paid less every refund already issued, never negative. */
 export function refundable(paidTotal: number, alreadyRefunded: number): number {
   return Math.max(round2(paidTotal - alreadyRefunded), 0);

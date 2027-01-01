@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { Currency } from "@platterly/contract";
 
 /**
  * PLATTERLY's own Razorpay account (kitchens paying for their plan), read from the environment:
@@ -22,11 +23,12 @@ export function platformRazorpay(): PlatformRazorpay | null {
 
 export class RazorpayError extends Error {}
 
-export async function createRazorpayOrder(creds: PlatformRazorpay, params: { amountRupees: number; receipt: string; notes: Record<string, string> }, fetchImpl: typeof fetch = fetch) {
+/** `amount` is in the currency's main unit (rupees, dollars, pounds); Razorpay takes the smallest unit. All five currencies have 2 decimals. */
+export async function createRazorpayOrder(creds: PlatformRazorpay, params: { amount: number; currency?: Currency; receipt: string; notes: Record<string, string> }, fetchImpl: typeof fetch = fetch) {
   const response = await fetchImpl(`${API}/orders`, {
     method: "POST",
     headers: { Authorization: `Basic ${Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString("base64")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ amount: Math.round(params.amountRupees * 100), currency: "INR", receipt: params.receipt.slice(0, 40), notes: params.notes }),
+    body: JSON.stringify({ amount: Math.round(params.amount * 100), currency: params.currency ?? "INR", receipt: params.receipt.slice(0, 40), notes: params.notes }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new RazorpayError(`Razorpay refused the order (${response.status}).`);
@@ -74,13 +76,13 @@ async function call<T>(creds: PlatformRazorpay, method: "GET" | "POST" | "PUT" |
   return (await response.json()) as T;
 }
 
-/** A plan that charges every 30 days (our period), for the price with GST. Razorpay plans cannot be edited. */
-export const createRazorpayPlan = (creds: PlatformRazorpay, p: { name: string; amountPaise: number }, fetchImpl: typeof fetch = fetch) =>
-  call<{ id: string }>(creds, "POST", "/plans", { period: "daily", interval: 30, item: { name: p.name, amount: p.amountPaise, currency: "INR" } }, fetchImpl).then(({ id }) => ({ id }));
+/** A plan that charges every 30 days (our period), for the price with tax, in the currency's smallest unit. Razorpay plans cannot be edited. */
+export const createRazorpayPlan = (creds: PlatformRazorpay, p: { name: string; amountPaise: number; currency?: Currency }, fetchImpl: typeof fetch = fetch) =>
+  call<{ id: string }>(creds, "POST", "/plans", { period: "daily", interval: 30, item: { name: p.name, amount: p.amountPaise, currency: p.currency ?? "INR" } }, fetchImpl).then(({ id }) => ({ id }));
 
-/** 120 cycles of 30 days is about ten years: auto-pay until the owner pauses, changes plan or is locked. */
-export const createRazorpaySubscription = (creds: PlatformRazorpay, p: { razorpayPlanId: string; notes: Record<string, string>; customerId?: string; startAt?: number; addons?: { name: string; amountPaise: number }[] }, fetchImpl: typeof fetch = fetch) =>
-  call<RazorpaySubscription>(creds, "POST", "/subscriptions", { plan_id: p.razorpayPlanId, total_count: 120, customer_notify: 1, notes: p.notes, ...(p.customerId ? { customer_id: p.customerId } : {}), ...(p.startAt ? { start_at: p.startAt } : {}), ...(p.addons?.length ? { addons: p.addons.map((a) => ({ item: { name: a.name, amount: a.amountPaise, currency: "INR" } })) } : {}) }, fetchImpl);
+/** 120 cycles of 30 days is about ten years: auto-pay until the owner pauses, changes plan or is locked. Add-ons are in the plan's currency. */
+export const createRazorpaySubscription = (creds: PlatformRazorpay, p: { razorpayPlanId: string; notes: Record<string, string>; customerId?: string; startAt?: number; addons?: { name: string; amountPaise: number }[]; currency?: Currency }, fetchImpl: typeof fetch = fetch) =>
+  call<RazorpaySubscription>(creds, "POST", "/subscriptions", { plan_id: p.razorpayPlanId, total_count: 120, customer_notify: 1, notes: p.notes, ...(p.customerId ? { customer_id: p.customerId } : {}), ...(p.startAt ? { start_at: p.startAt } : {}), ...(p.addons?.length ? { addons: p.addons.map((a) => ({ item: { name: a.name, amount: a.amountPaise, currency: p.currency ?? "INR" } })) } : {}) }, fetchImpl);
 
 export const fetchRazorpaySubscription = (creds: PlatformRazorpay, id: string, fetchImpl: typeof fetch = fetch) => call<RazorpaySubscription>(creds, "GET", `/subscriptions/${id}`, undefined, fetchImpl);
 
@@ -116,6 +118,9 @@ export interface RazorpayPayment {
   id: string;
   status: string;
   amount: number;
+  currency?: string;
+  // A payment in another currency: what Razorpay settles to Platterly, in paise (W10). Absent for rupee payments.
+  base_amount?: number | null;
   amount_refunded?: number;
   method: string;
   token_id?: string | null;

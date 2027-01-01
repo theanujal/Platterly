@@ -3,6 +3,7 @@ import type { ProductManifest } from "@platterly/contract";
 import { Badge, Button, PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { getPlan } from "@/modules/plans/plans";
+import { pricesAbroadValues } from "@/modules/plans/plan-prices";
 import { signupTrialPlan } from "@/modules/subscriptions/subscriptions";
 import { setPlanActiveAction } from "../actions";
 import { PlanForm } from "../plan-form";
@@ -54,6 +55,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             isFeatured: plan.isFeatured,
             isActive: plan.isActive,
             entitlements: (plan.entitlements ?? {}) as Record<string, number | boolean | string | null>,
+            pricesAbroad: await pricesAbroadValues(plan.id),
           }}
         />
       ) : (

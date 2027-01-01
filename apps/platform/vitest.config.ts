@@ -12,6 +12,7 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
       "@platterly/platform-contract": path.resolve(__dirname, "../../packages/platform-contract/index.ts"),
+      "@platterly/contract/money": path.resolve(__dirname, "../../packages/contract/src/money.ts"),
       "@platterly/contract": path.resolve(__dirname, "../../packages/contract/index.ts"),
       "server-only": path.resolve(__dirname, "./vitest.server-only-stub.ts"),
     },

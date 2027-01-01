@@ -17,6 +17,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@platterly/contract": ["../../packages/contract/index.ts"],
+      "@platterly/contract/money": ["../../packages/contract/src/money.ts"],
       "@platterly/platform-contract": ["../../packages/platform-contract/index.ts"],
       "jose": ["./node_modules/jose"]
     }

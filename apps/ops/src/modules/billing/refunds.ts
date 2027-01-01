@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { currencyOf, money, moneyFor } from "@platterly/contract";
 import { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
@@ -69,7 +70,8 @@ export async function approveRefund(
   const left = refundable(Number(payment.total), await alreadyRefunded(payment.id));
   const total = round2(input.totalRupees);
   if (!(total > 0)) throw new BillingError("Enter an amount to refund.");
-  if (total > left) throw new BillingError(`The most that can be refunded on this payment is Rs ${left.toFixed(2)}.`);
+  const c = currencyOf(payment.currency);
+  if (total > left) throw new BillingError(`The most that can be refunded on this payment is ${c === "INR" ? `Rs ${left.toFixed(2)}` : money(left, c, moneyFor(c).locale)}.`);
   if (!payment.razorpayPaymentId) throw new BillingError("This payment has no Razorpay payment to refund.");
   const creds = credsOverride ?? platformRazorpay();
   if (!creds) throw new BillingError("Razorpay is not switched on yet.");
@@ -91,7 +93,7 @@ export async function approveRefund(
     }).then(async (refund) => {
       await audit({ actorUserId: input.actorUserId, action: "refund.approved", subject: request.id, detail: { paymentId: payment.id, total: split.total, endMode: input.endMode, creditNoteNumber: refund.creditNoteNumber, razorpayRefundId: razorpay.id } });
       await applyEndMode({ businessId: payment.businessId, productKey: payment.productKey }, input.endMode, now);
-      await tellOwner({ businessId: payment.businessId, productKey: payment.productKey, template: "refund_approved", variables: { amount: split.total, creditNoteNumber: refund.creditNoteNumber, endMode: input.endMode, refundId: refund.id }, dedupeKey: `refund:${request.id}:approved` });
+      await tellOwner({ businessId: payment.businessId, productKey: payment.productKey, template: "refund_approved", variables: { amount: split.total, creditNoteNumber: refund.creditNoteNumber, endMode: input.endMode, refundId: refund.id, ...(c !== "INR" ? { currency: c } : {}) }, dedupeKey: `refund:${request.id}:approved` });
       return refund;
     });
   } catch (error) {
@@ -139,6 +141,7 @@ export async function listRefundQueue() {
     invoiceNumber: r.payment.invoiceNumber,
     paidAt: r.payment.paidAt,
     total: Number(r.payment.total),
+    currency: r.payment.currency,
     refundable: refundable(Number(r.payment.total), r.payment.refunds.reduce((sum, x) => sum + Number(x.total), 0)),
   }));
 }
@@ -149,7 +152,7 @@ export async function listRefundHistory(take = 50) {
     where: { status: { not: "PENDING" } },
     orderBy: { decidedAt: "desc" },
     take,
-    include: { refund: true, payment: { select: { business: { select: { id: true, name: true } }, product: { select: { name: true } } } } },
+    include: { refund: true, payment: { select: { currency: true, business: { select: { id: true, name: true } }, product: { select: { name: true } } } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -158,6 +161,7 @@ export async function listRefundHistory(take = 50) {
     rejectionNote: r.rejectionNote,
     business: r.payment.business,
     productName: r.payment.product.name,
+    currency: r.payment.currency,
     refund: r.refund && { id: r.refund.id, total: Number(r.refund.total), creditNoteNumber: r.refund.creditNoteNumber, endMode: r.refund.endMode },
   }));
 }

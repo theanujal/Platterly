@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { computeSaas, monthKeyIst, monthLabelOf, recurringRevenue, type SaasPayment, type SaasTrial } from "@/modules/reports/saas-math";
+import { computeSaas, monthKeyIst, monthLabelOf, recurringRevenue, type SaasTrial } from "@/modules/reports/saas-math";
+import { loadPaidPayments, missingRupees } from "@/modules/reports/saas-report";
 import { getOverview } from "./overview";
 
 
@@ -79,10 +80,10 @@ export async function getDashboard(now: Date = new Date(), productKey?: string, 
   const start = new Date(now.getTime() - range.days * DAY);
   const before = new Date(start.getTime() - range.days * DAY);
 
-  const [overview, businesses, paid, trialRows, activeTrials, failedRecent, lockedNow, unreadSerious, products] = await Promise.all([
+  const [overview, businesses, payments, trialRows, activeTrials, failedRecent, lockedNow, unreadSerious, products] = await Promise.all([
     getOverview(now, productKey),
     prisma.business.findMany({ where: link, select: { createdAt: true } }),
-    prisma.subscriptionPayment.findMany({ where: { ...scope, status: "PAID", paidAt: { not: null } }, select: { businessId: true, productKey: true, planId: true, plan: { select: { name: true } }, interval: true, amount: true, gstAmount: true, paidAt: true, periodStart: true, periodEnd: true } }),
+    loadPaidPayments(productKey),
     prisma.subscription.findMany({ where: { ...scope, plan: { isTrial: true } }, select: { businessId: true, startDate: true, trialEndsAt: true } }),
     prisma.subscription.findMany({ where: { ...scope, status: "TRIALING", endDate: null }, select: { trialEndsAt: true } }),
     prisma.subscriptionPayment.count({ where: { ...scope, status: "FAILED", createdAt: { gte: start } } }),
@@ -91,7 +92,6 @@ export async function getDashboard(now: Date = new Date(), productKey?: string, 
     prisma.product.findMany({ where: { status: "ACTIVE", ...(productKey ? { key: productKey } : {}) }, orderBy: { name: "asc" }, select: { key: true, name: true, manifestVersion: true, manifestError: true } }),
   ]);
 
-  const payments: (SaasPayment & { productKey: string })[] = paid.map((p) => ({ businessId: p.businessId, productKey: p.productKey, planId: p.planId, planName: p.plan.name, interval: p.interval, amount: Number(p.amount), gstAmount: Number(p.gstAmount), paidAt: p.paidAt!, periodStart: p.periodStart, periodEnd: p.periodEnd }));
   const trials: SaasTrial[] = trialRows;
 
   const countAt = (at: Date) => businesses.filter((b) => b.createdAt.getTime() <= at.getTime()).length;
@@ -122,6 +122,7 @@ export async function getDashboard(now: Date = new Date(), productKey?: string, 
     { key: "failed", count: failedRecent, title: `${failedRecent} failed ${failedRecent === 1 ? "payment" : "payments"}`, detail: `In the last ${range.days} days`, action: "View billing", href: "/billing" },
     { key: "locked", count: lockedNow, title: `${lockedNow} ${lockedNow === 1 ? "business is" : "businesses are"} locked`, detail: "Trial or plan ended without payment", action: "View businesses", href: "/businesses" },
     { key: "errors", count: errored, title: `${errored} ${errored === 1 ? "product has" : "products have"} a connection problem`, detail: "Ops could not read what it offers", action: "View products", href: "/settings/products" },
+    { key: "inr", count: payments.filter((p) => p.inrMissing).length, title: missingRupees(payments) ?? "", detail: "Counted as ₹0 in revenue for now", action: "View notifications", href: "/notifications" },
     { key: "unread", count: unreadSerious, title: `${unreadSerious} unread ${unreadSerious === 1 ? "warning" : "warnings"}`, detail: "Raised by products or payments", action: "View notifications", href: "/notifications" },
   ].filter((item) => item.count > 0);
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FOREIGN_PLAN_CURRENCIES } from "@platterly/contract";
 import { prisma } from "@/lib/db";
 import { Badge, Empty, LinkButton, PageHeader } from "@/components/ui";
 import { PickProduct } from "@/components/pick-product";
@@ -41,6 +42,7 @@ export default async function PlansPage() {
                   <>
                     <p className="text-2xl font-bold">{money(p.priceMonthly)} <span className="text-sm font-normal text-muted-foreground">/ month</span></p>
                     <p className="text-sm text-muted-foreground">{money(p.priceAnnual)} a year · plus {Number(p.gstPercent)}% GST</p>
+                    {p.prices.length > 0 ? <p className="text-sm text-muted-foreground" data-testid="sold-abroad">Also sold in {FOREIGN_PLAN_CURRENCIES.filter((c) => p.prices.some((x) => x.currency === c)).join(", ")}</p> : null}
                   </>
                 )}
               </div>

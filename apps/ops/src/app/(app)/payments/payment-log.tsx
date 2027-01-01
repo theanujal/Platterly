@@ -7,12 +7,12 @@ export function PaymentLog({ rows }: { rows: Awaited<ReturnType<typeof listRazor
   return (
     <Table head={["When", "Event", "Amount", "Status", "Reason"]}>
       {rows.map((row) => {
-        const { amount, status, reason } = describeRazorpayEvent(row);
+        const { amount, currency, status, reason } = describeRazorpayEvent(row);
         return (
           <tr key={row.id} data-testid="payment-log-row">
             <td className="whitespace-nowrap">{formatWhen(row.receivedAt)}</td>
             <td className="font-mono text-xs">{row.type}{row.source === "product" ? " (checkout)" : ""}</td>
-            <td>{amount === null ? "—" : money(amount)}</td>
+            <td>{amount === null ? "—" : money(amount, currency)}</td>
             <td>{status ? <Badge tone={row.error || status === "failed" || status === "declined" || status === "halted" ? "danger" : "neutral"}>{status}</Badge> : "—"}</td>
             <td className="text-sm text-muted-foreground">{reason ?? "—"}</td>
           </tr>

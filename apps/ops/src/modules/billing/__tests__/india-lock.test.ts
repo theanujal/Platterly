@@ -58,6 +58,6 @@ describe("India lock: Platterly plan invoice and credit note", () => {
 
   it("the Ops rupee formatters print exactly today's output", () => {
     const amounts = [0, 7.5, 60000, 121558.14, 1234567.891];
-    expect({ money: amounts.map(money), dashboardInr: amounts.map(inr) }).toMatchSnapshot();
+    expect({ money: amounts.map((a) => money(a)), dashboardInr: amounts.map(inr) }).toMatchSnapshot();
   });
 });
